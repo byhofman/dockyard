@@ -11,6 +11,9 @@ sealed class ToolCheck : Observable
     bool hasCompose = true;
     bool hasBuildx = true;
     Task? running;
+    readonly Func<string[], Task<bool>> answers;
+
+    public ToolCheck(Func<string[], Task<bool>>? answers = null) => this.answers = answers ?? Answers;
 
     public bool HasDocker { get => hasDocker; private set { if (Set(ref hasDocker, value)) Raise(nameof(Hint), nameof(HasHint)); } }
     public bool HasCompose { get => hasCompose; private set { if (Set(ref hasCompose, value)) Raise(nameof(Hint), nameof(HasHint)); } }
@@ -31,17 +34,17 @@ sealed class ToolCheck : Observable
     async Task Check()
     {
         LastError = "";
-        var docker = await Answers("--version");
+        var docker = await answers(["--version"]);
         HasDocker = docker;
-        HasCompose = docker && await Answers("compose", "version");
-        HasBuildx = docker && await Answers("buildx", "version");
+        HasCompose = docker && await answers(["compose", "version"]);
+        HasBuildx = docker && await answers(["buildx", "version"]);
         Raise(nameof(Hint));
     }
 
     // What docker said when a plugin check failed, shown with the hint so a plugin it cannot find says why.
     static string LastError = "";
 
-    static async Task<bool> Answers(params string[] args)
+    static async Task<bool> Answers(string[] args)
     {
         try
         {

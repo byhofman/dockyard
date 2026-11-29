@@ -22,8 +22,9 @@ sealed class ShellViewModel : Observable
     int hitIndex = -1;
     Dialog? dialog;
 
-    public ShellViewModel(Features.Setup.ISetupSource? setup = null)
+    public ShellViewModel(Features.Setup.ISetupSource? setup = null, ToolCheck? tools = null)
     {
+        Tools = tools ?? new ToolCheck();
         SetupSource = setup ?? new Features.Setup.StubSetupSource();
         Containers = new ContainersViewModel(this, Session);
         // No tab of its own: clusters are rows in Containers, which shows these details and actions for them.
@@ -180,7 +181,7 @@ sealed class ShellViewModel : Observable
     }
 
     public ActivityLog Activity { get; } = new();
-    public ToolCheck Tools { get; } = new();
+    public ToolCheck Tools { get; }
     public LogPanel Logs => logs ??= new LogPanel(Activity);
     LogPanel? logs;
 
