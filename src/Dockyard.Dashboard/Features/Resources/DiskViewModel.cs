@@ -61,6 +61,13 @@ sealed class DiskViewModel : SectionViewModel
 
     protected override void ApplyFilter() { }
 
+    protected override void EngineGone()
+    {
+        Categories.Clear();
+        loaded = false;
+        Raise(nameof(TotalText), nameof(ReclaimableText));
+    }
+
     public override async Task Reload()
     {
         IsLoading = true;

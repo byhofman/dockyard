@@ -15,7 +15,15 @@ abstract class SectionViewModel : Observable, ISearchable
     {
         Shell = shell;
         Session = session;
+        // What another engine, or one that is gone, had must not stay on screen with buttons that act on it.
+        session.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(EngineSession.ContextName) || e.PropertyName == nameof(EngineSession.State) && session.State == SessionState.Unavailable)
+                EngineGone();
+        };
     }
+
+    protected virtual void EngineGone() { }
 
     protected ShellViewModel Shell { get; }
     public EngineSession Session { get; }
@@ -34,7 +42,7 @@ abstract class SectionViewModel : Observable, ISearchable
         Raise("Summary");
     }
 
-    public string? Busy { get => busy; private set { if (Set(ref busy, value)) Raise(nameof(IsBusy)); } }
+    public string? Busy { get => busy; protected set { if (Set(ref busy, value)) Raise(nameof(IsBusy)); } }
     public bool IsBusy => Busy is not null;
 
     public void ApplySearch(string text)

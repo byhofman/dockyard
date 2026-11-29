@@ -20,6 +20,7 @@ sealed class Settings
     public bool Dockctx { get; set; } = true;
 
     string file = Paths.SettingsFile;
+    internal string Folder => Path.GetDirectoryName(file)!;
     JsonObject loaded = [];
 
     public static Settings Load() => Load(Paths.SettingsFile);

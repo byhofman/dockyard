@@ -156,7 +156,20 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
         }
     }
 
-    public void Update(ComposeProject updated) => Project = updated;
+    // Up or a recreate makes new containers, and a stop ends the streams: the logs follow what runs now.
+    public void Update(ComposeProject updated)
+    {
+        var before = LogState(Project);
+        Project = updated;
+        if (ShowLogs && !before.SequenceEqual(LogState(updated)))
+        {
+            Logs.Dispose();
+            StartLogs();
+        }
+    }
+
+    static List<(string Id, bool Running)> LogState(ComposeProject project) =>
+        project.Services.SelectMany(s => s.Containers).Select(c => (c.Id, c.IsRunning)).OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
 
     public Task Up() => Cli("Starting", "up", "-d");
 

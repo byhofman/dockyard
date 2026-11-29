@@ -4,7 +4,7 @@ namespace Dockyard.Kind;
 sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
 {
     // Returns the kubeconfig file the cluster's context went into.
-    // Add-ons go in with helm once the cluster is in the kubeconfig, so a chart that fails leaves a cluster kubectl can reach.
+    // Storage and add-ons go in once the cluster is in the kubeconfig, so one that fails leaves a cluster kubectl can reach.
     public async Task<string> Create(string name, Action<string>? onLine = null, int workers = 0, ClusterStorage storage = ClusterStorage.None,
         IReadOnlyList<ClusterAddon>? addons = null, string? helm = null, string? definition = null, bool publishNames = false,
         Func<string, Task<string>>? clusterCa = null, NodeImage? image = null)
@@ -24,10 +24,10 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
             }
             try { Check(await KindCli.Run(kind, dockerContext, KindCli.Create(name, own, config, image), onLine)); }
             finally { await prefetch; }
-            if (storage == ClusterStorage.HostFolder) await SharedStorage.Install(dockerContext.Length > 0 ? dockerContext : "default", name, onLine);
-            if (storage == ClusterStorage.Nfs) await NfsStorage.Install(dockerContext.Length > 0 ? dockerContext : "default", name, own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
             var text = await File.ReadAllTextAsync(own);
             var file = await Into(name, text, "was created");
+            if (storage == ClusterStorage.HostFolder) await SharedStorage.Install(dockerContext.Length > 0 ? dockerContext : "default", name, onLine);
+            if (storage == ClusterStorage.Nfs) await NfsStorage.Install(dockerContext.Length > 0 ? dockerContext : "default", name, own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
             if (publishNames)
             {
                 try { await ExternalDns.Install(dockerContext.Length > 0 ? dockerContext : "default", name, onLine); }
