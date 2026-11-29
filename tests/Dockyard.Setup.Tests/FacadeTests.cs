@@ -205,13 +205,13 @@ public sealed class FacadeTests : IDisposable
         return new(host, settings.Settings, new ShellProfiles((_, _, _) => { }, _ => []))
         {
             Caller = app,
-            HandOff = (exe, args) => handedOff.Add($"{exe} {string.Join(' ', args)}"),
+            HandOff = (exe, args, reopen) => handedOff.Add($"{exe} {string.Join(' ', args)}{(reopen is null ? "" : $" reopen {reopen.Exe}: {reopen.Done}")}"),
             AppExists = present.Contains,
         };
     }
 
     [Fact]
-    public async Task From_the_dashboard_its_own_update_and_dockyard_itself_go_to_the_dashboard_itself_and_it_exits()
+    public async Task From_the_dashboard_its_own_update_and_dockyard_itself_go_to_the_dashboard_itself_which_exits_and_is_opened_again()
     {
         var host = new FakeHost { Installed = true, Newest = new Version(2, 0, 0) };
         List<string> handedOff = [];
@@ -222,7 +222,7 @@ public sealed class FacadeTests : IDisposable
         await setup.Update(["DockyardCli", "Tray", ComponentRules.DashboardId], progress);
 
         Assert.Equal(["update Tray"], host.Calls);
-        Assert.Equal([$"{DashboardExe} --update {ComponentRules.DashboardId} DockyardCli"], handedOff);
+        Assert.Equal([$"{DashboardExe} --update {ComponentRules.DashboardId} DockyardCli reopen {DashboardExe}: Updated Dashboard and Dockyard CLI"], handedOff);
         Assert.Equal(1, exits);
     }
 
@@ -235,7 +235,7 @@ public sealed class FacadeTests : IDisposable
 
         await setup.Update([ComponentRules.DashboardId], progress);
 
-        Assert.Equal([$"{DashboardExe} --update {ComponentRules.DashboardId}"], handedOff);
+        Assert.Equal([$"{DashboardExe} --update {ComponentRules.DashboardId} reopen {DashboardExe}: Updated Dashboard"], handedOff);
     }
 
     [Fact]
@@ -294,7 +294,7 @@ public sealed class FacadeTests : IDisposable
     {
         var host = new FakeHost { Installed = true };
         List<IReadOnlyList<string>> handedOff = [];
-        var setup = new DockyardSetup(host, settings.Settings, new ShellProfiles((_, _, _) => { }, _ => [])) { Caller = null, HandOff = (_, args) => handedOff.Add(args) };
+        var setup = new DockyardSetup(host, settings.Settings, new ShellProfiles((_, _, _) => { }, _ => [])) { Caller = null, HandOff = (_, args, _) => handedOff.Add(args) };
 
         await setup.Update(["DockyardCli", ComponentRules.DashboardId], progress);
         await setup.Remove("tray", removeData: false, progress);

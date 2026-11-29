@@ -76,8 +76,9 @@ sealed record Launch(
 // over to a copy of itself. Exit codes are the installer's.
 static class Headless
 {
-    public static int Run(AppCommand command, IReadOnlyList<string> problems, Launch launch)
+    public static int Run(AppCommand command, IReadOnlyList<string> problems, Launch launch, out string? error)
     {
+        error = null;
         if (problems.Count > 0)
         {
             return Wrong(problems, launch);
@@ -112,12 +113,14 @@ static class Headless
         }
         catch (ArgumentException e)
         {
+            error = e.Message;
             launch.Error.WriteLine(e.Message);
             return DockyardSetup.WrongArguments;
         }
         // Whatever else went wrong, as a network, a process or a file can: its message, never a stack trace.
         catch (Exception e)
         {
+            error = e.Message;
             launch.Error.WriteLine(e.Message);
             return DockyardSetup.Failed;
         }

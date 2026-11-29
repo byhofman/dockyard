@@ -14,6 +14,7 @@ sealed class DockyardSetupSource(DockyardSetup setup) : ISetupSource
     public IReadOnlyList<ComponentRow> Components() => setup.Components();
     public Task<IReadOnlyList<ComponentRow>> ComponentsAsync(CancellationToken ct) => Task.Run(() => setup.ComponentsAsync(ct), ct);
     public string GetSetting(string key) => setup.GetSetting(key);
+    public HandedOverResult? TakeHandedOver() => setup.TakeHandedOver();
     public Task SetSetting(string key, string value, IProgress<SetupProgress> progress) => Task.Run(() => setup.SetSetting(key, value, Ui(progress)));
     public Task<int> Setup(SetupRequest request, IProgress<SetupProgress> progress, CancellationToken ct) => Task.Run(() => setup.Setup(request, Ui(progress), ct), ct);
     public Task Add(string id, IProgress<SetupProgress> progress) => Task.Run(() => setup.Add(id, Ui(progress)));
