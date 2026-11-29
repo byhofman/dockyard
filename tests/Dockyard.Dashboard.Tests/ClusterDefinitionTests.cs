@@ -9,6 +9,18 @@ public sealed class ClusterDefinitionTests : IDisposable
     public void Dispose() => Directory.Delete(dir, recursive: true);
 
     [Fact]
+    public void A_lost_definition_is_kept_apart_from_what_the_agent_runs_and_shows_until_its_cluster_is_back()
+    {
+        var lost = Path.Combine(dir, "lost");
+        ClusterDefinitions.Save("dev", new ClusterDefinition(KindCli.Config(0), ClusterStorage.Nfs, [], true, [80], null), lost);
+
+        Assert.Empty(ClusterDefinitions.Wants(dir));
+        Assert.Equal(["dev"], ClustersViewModel.LostNames(lost, ["other"]));
+        Assert.Empty(ClustersViewModel.LostNames(lost, ["dev"]));
+        Assert.Equal(ClusterStorage.Nfs, ClusterDefinitions.Load("dev", lost)!.Storage);
+    }
+
+    [Fact]
     public void What_the_form_writes_is_a_definition_kind_takes()
     {
         Assert.Null(ClusterDefinitions.Problem(KindCli.Config(0)));
