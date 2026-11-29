@@ -2,6 +2,29 @@
 
 Non-obvious choices, newest first.
 
+## 2026-11-29: The Mac's VM gets its network from gvproxy, not Apple's NAT
+
+#204. While a VM uses `VZNATNetworkDeviceAttachment`, macOS runs its DNS proxy in mDNSResponder on `*:53` for the vmnet
+network, and Cloudflare WARP (and other local DNS proxies) refuses to connect: "Another process is bound to port 53".
+Seen on a real Mac: stopping the engine freed port 53, and with gvproxy WARP connected while containers resolved, pulled
+and reached the internet.
+
+- **gvproxy** (containers/gvisor-tap-vsock, the user-space stack Podman and Lima use) runs as a child of dockyard-host for
+  each boot, attached through `VZFileHandleNetworkDeviceAttachment` on a unixgram socket. Guest connections become this
+  user's own sockets, so they follow the Mac's routes and VPNs, and its DNS goes through Go's resolver, which on macOS is
+  the system's: scoped `/etc/resolver` entries and DNS proxies apply. Bridged networking needs an entitlement Apple
+  grants on request, and vmnet's host mode needs root.
+- **Pinned like every other download** and put in `~/.dockyard/bin` by setup, not in the bundle, so both ways
+  dockyard-host is installed find it. Without it dockyard-host falls back to Apple's NAT and says so, rather than
+  booting a VM without a network. When gvproxy exits the VM stops with a failure, so launchd starts both again.
+- **gvproxy's configuration has no forwards and no DNS zones:** published ports already go over vsock, and names are the
+  agent's. It maps 192.168.127.254 to the Mac's 127.0.0.1 and cannot be told not to, so the agent drops that address in
+  the raw table: `host.docker.internal`, which refuses Docker's and Dockyard's ports, stays the one way to the Mac.
+- **Container domains on the Mac move to 127.77.0.1**, as on Windows and a Linux host, because the Mac can no longer
+  reach the VM's own address. A LaunchDaemon (`com.byhofman.dockyard.loopback`) adds the alias to `lo0` at every boot,
+  and dockyard-host relays its ports 80 and 443 over vsock to the proxy's relay entry points, trying again until the
+  alias is there. This also ends the Local Network prompt, and the DNAT of the Mac's port 80 on `eth0` is gone.
+
 ## 2026-11-27: Components release on their own, found through `components.json`
 
 From docs/design/components-and-releases.md (accepted 2026-11-25: "one binary is wrong"), deleted with the move to issues.
@@ -358,14 +381,14 @@ What Task Manager's Details tab, Activity Monitor and `ps` show comes from the f
 | Asked from | Answer | Why |
 |---|---|---|
 | A container | 198.19.250.1 | Ports 80 and 443 there redirect to the proxy |
-| The Mac | The VM's own address, through `/etc/resolver` and a DNS relay on 127.0.0.1:15353 | Needs no root process on the Mac and no port on its loopback. The MAC address is now fixed so the lease stays |
+| The Mac | 127.77.0.1, through `/etc/resolver` and a DNS relay on 127.0.0.1:15353, then a relay in dockyard-host | Was the VM's own address until 2026-11-29, when the VM left Apple's NAT for gvproxy (see that entry) |
 | Windows | 127.77.0.1, through an NRPT rule, then a relay in the tray to WSL's loopback | Only loopback is shared with WSL. All of 127/8 is loopback on Windows, so this cannot clash with `127.0.0.1:80` |
 | A Linux host | 127.77.0.1, through a systemd-resolved routing domain to port 2353 | iptables redirects 80 and 443 on that address: binding them would make every later `-p 80:80` fail, since Linux refuses a wildcard bind next to a specific one |
 
 - **Names are flat, `project-service.dockyard.test`, not `service.project.dockyard.test`.** A wildcard certificate covers one label, so deeper names would need a certificate per project and the CA key online.
 - **Port choice:** one chosen in the dashboard, then the `dockyard.port` label (`dev.orbstack.http-port` also counts), then what actually listens in the container, then what it exposes. Choices are kept by container name, because Compose replaces containers when their configuration changes.
 - **Redirected listeners are open on all interfaces and refuse anything not redirected from port 80 or 443,** which is what keeps them off the LAN on a Linux host and mirrored WSL.
-- **macOS 15 and later may ask for Local Network access for a browser** reaching the VM's address. The other route is a root daemon holding a loopback alias, and that is a larger thing to install than one prompt.
+- **macOS 15 and later asked for Local Network access for a browser** reaching the VM's address. Since 2026-11-29 a LaunchDaemon holds the loopback alias instead.
 
 ## 2026-11-06: Tray actions are a native menu, not a popover window
 
@@ -398,7 +421,7 @@ On macOS and in WSL the app renders the engine's `daemon.json` at every start (m
 - **A proxy on the host's loopback is rewritten to 198.19.250.254**, the host address only the engine's Linux has, so corporate agents listening on `127.0.0.1` work.
 - **A change while the engine runs applies at its next start**, not at once: restarting by itself would stop the user's containers.
 - **PAC files are not followed:** the engine takes one fixed proxy. Following one would need a proxy of our own that evaluates JavaScript, and that is memory this app is competing on.
-- **No VPN code exists on purpose.** On macOS the VM's traffic goes through vmnet NAT and the Mac's routes, and DNS through the Mac's resolver; WSL mirrored networking and DNS tunnelling do the same. CI cannot run a VPN, so this is unverified until tried on a real one.
+- **No VPN code exists on purpose.** On macOS the VM's traffic goes through gvproxy (vmnet NAT until 2026-11-29) and the Mac's routes, and DNS through the Mac's resolver; WSL mirrored networking and DNS tunnelling do the same. CI cannot run a VPN, so this is unverified until tried on a real one.
 
 ## 2026-11-06: Shared Docker paths are only taken when free
 

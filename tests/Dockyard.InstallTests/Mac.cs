@@ -166,6 +166,7 @@ public sealed class MacEngineTests(MacInstalled mac) : IClassFixture<MacInstalle
     {
         Assert.SkipUnless(MacInstalled.Admin, "Set DOCKYARD_INSTALL_ADMIN=1 to let setup change system files");
         Assert.Contains("port 15353", await File.ReadAllTextAsync("/etc/resolver/dockyard.internal"));
+        Assert.Contains("inet 127.77.0.1 ", (await Sh.Ok("ifconfig", "lo0")).Output);
         // Dockyard uses the login keychain by its path, so this home needs one; made here and unlocked, as a login does.
         var keychain = Path.Combine(mac.Home, "Library", "Keychains", "login.keychain-db");
         Directory.CreateDirectory(Path.GetDirectoryName(keychain)!);
@@ -198,7 +199,7 @@ public sealed class MacUninstallTests(MacInstalled mac) : IClassFixture<MacInsta
         Assert.False(File.Exists(config) && (await File.ReadAllTextAsync(config)).Contains("credsStore"), "no credential store left in the config");
         if (MacInstalled.Admin)
         {
-            foreach (var path in new[] { "/usr/local/bin/dockyard", "/var/run/docker.sock", "/Library/LaunchDaemons/com.byhofman.dockyard.socket.plist", "/etc/resolver/dockyard.internal" })
+            foreach (var path in new[] { "/usr/local/bin/dockyard", "/var/run/docker.sock", "/Library/LaunchDaemons/com.byhofman.dockyard.socket.plist", "/Library/LaunchDaemons/com.byhofman.dockyard.loopback.plist", "/etc/resolver/dockyard.internal" })
                 Assert.False(File.Exists(path) || Directory.Exists(path) || new FileInfo(path).LinkTarget is not null, path);
             Assert.NotEqual(0, (await Sh.Run("security", "find-certificate", "-c", "Dockyard Local CA", "/Library/Keychains/System.keychain")).Exit);
         }

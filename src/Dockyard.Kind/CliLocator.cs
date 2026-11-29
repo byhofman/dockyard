@@ -30,6 +30,14 @@ static class CliLocator
             ?? (wingetPackages is null ? null : InWingetPackage(wingetPackages, file));
     }
 
+    // docker itself runs its credential helper from the PATH, also when kind or the dashboard started it, so finding docker
+    // is not enough: the folders it was found in go on the PATH the children get.
+    public static string WithKnownDirs(string? path, string home)
+    {
+        var onPath = (path ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        return string.Join(Path.PathSeparator, KnownDirs(home).Except(onPath).Concat(onPath));
+    }
+
     public static string WingetPackages => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Packages");
 
     internal static string? InWingetPackage(string packages, string file)

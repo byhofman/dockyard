@@ -44,6 +44,10 @@ static class Program
     {
         Shell.StartupTrace.Mark("main");
         WatchFailures();
+        // Started from Finder, the Dock or at login, the dashboard gets launchd's PATH without /etc/paths.d, so docker
+        // could not find the Keychain helper Dockyard set it up to use.
+        if (OperatingSystem.IsMacOS())
+            Environment.SetEnvironmentVariable("PATH", CliLocator.WithKnownDirs(Environment.GetEnvironmentVariable("PATH"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
         if (LocalPipe.TrySend(LocalPipe.DashboardName, section is null ? "show" : $"show {section}")) return 0;
         Shell.ShellViewModel.InitialSection = section;
         if (!DisplayGate.WaitUntilUsable(TimeSpan.FromMinutes(10))) return 0;
