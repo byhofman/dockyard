@@ -8,6 +8,23 @@ static partial class Terminal
 {
     public static bool IsAttached => !Console.IsInputRedirected && !Console.IsOutputRedirected;
 
+    // Whether sudo or pkexec can ask for a password here. They ask on the controlling terminal themselves, so they still can
+    // when setup's output goes to a pipe, as with dockyard setup --silent | tee, unlike setup's own questions.
+    public static bool ElevationCanAsk => !OperatingSystem.IsWindows() && ElevationCanAskWith(ControllingTerminalOpens(), !Console.IsInputRedirected, !Console.IsErrorRedirected);
+
+    internal static bool ElevationCanAskWith(bool controllingTerminal, bool inputIsTerminal, bool errorIsTerminal) =>
+        controllingTerminal && (inputIsTerminal || errorIsTerminal);
+
+    static bool ControllingTerminalOpens()
+    {
+        try
+        {
+            using var tty = new FileStream("/dev/tty", FileMode.Open, FileAccess.ReadWrite);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     const int ParentProcess = -1;
 
     public static void AttachParent()

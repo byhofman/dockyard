@@ -291,6 +291,16 @@ public sealed class LinuxSetupTests
         Assert.Equal(expected, string.Join(' ', LinuxElevation.Prefix(root, passwordless, display, pkexec, sudo, terminal)!));
     }
 
+    [Theory]
+    [InlineData(true, true, false, true)]
+    [InlineData(true, false, true, true)]
+    [InlineData(true, false, false, false)]
+    [InlineData(false, true, true, false)]
+    public void Sudo_can_ask_on_the_controlling_terminal_when_the_output_goes_to_a_pipe(bool controllingTerminal, bool input, bool error, bool asks)
+    {
+        Assert.Equal(asks, Terminal.ElevationCanAskWith(controllingTerminal, input, error));
+    }
+
     [Fact]
     public void Silent_without_any_way_to_ask_has_no_way_up()
     {
