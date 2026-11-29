@@ -97,6 +97,26 @@ public sealed class PolishTests
     });
 
     [Fact]
+    public Task Settings_cover_the_window_with_a_tab_per_group_and_tools_and_close_back_to_where_you_were() => Ui(() =>
+    {
+        var shell = new ShellViewModel(new RecordingSetup());
+        Assert.DoesNotContain(shell.Sections, s => s.Title == "Tools");
+        var settings = shell.SettingsPage;
+        Assert.Equal([.. settings.Groups.Select(g => g.Title), "Tools"], settings.Tabs.Select(t => t.Title));
+
+        shell.ShowSection("Images");
+        Assert.False(shell.IsSettingsOpen);
+        shell.ShowSection("Tools");
+        Assert.True(shell.IsSettingsOpen);
+        Assert.Same(shell.ToolsPage, settings.SelectedTab!.Content);
+
+        settings.SelectedTab = settings.Tabs[0];
+        shell.CloseSettingsCommand.Execute(null);
+        Assert.Equal("Images", shell.CurrentSection.Title);
+        Assert.False(shell.IsSettingsOpen);
+    });
+
+    [Fact]
     public Task Settings_read_their_values_again_when_shown() => Ui(() =>
     {
         var setup = new RecordingSetup();

@@ -10,6 +10,9 @@ daemon_json="${3:-}"
 [ "$action" = install ] && daemon_json="${4:-}"
 kept_dns="${5:-}"
 tool_arg="${3:-}"
+# uninstall: the tools, by command and comma separated, that stay.
+kept_tools=""
+[ "$action" = uninstall ] && kept_tools="${4:-}"
 rule=/etc/polkit-1/rules.d/50-dockyard.rules
 socket_dropin_dir=/etc/systemd/system/docker.socket.d
 
@@ -450,7 +453,9 @@ case "$action" in
     rm -rf /usr/local/lib/dockyard
     apply_daemon_json now
     rm -f "$rule"
-    for tool in kind kubectl helm; do user="$tool"; remove_bin; done
+    for tool in kind kubectl helm; do
+      case ",$kept_tools," in *",$tool,"*) echo "Kept /usr/local/bin/$tool" ;; *) user="$tool"; remove_bin ;; esac
+    done
     rm -rf "$socket_dropin_dir" /etc/dockyard
     rm -f /usr/local/bin/docker-credential-secretservice
     if has_systemd; then

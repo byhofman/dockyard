@@ -133,32 +133,46 @@ static partial class UserSetup
         log("WSL uses mirrored networking from its next start (~/.wslconfig)");
     }
 
-    public static async Task Uninstall(Action<string> log, bool removeData = false)
+    // keep: components that stay working. A kept Linux engine keeps dockyard-host at logon, its context and its distro with
+    // the images; a kept Windows engine its context; a kept docker command the credential store it uses.
+    public static async Task Uninstall(Action<string> log, bool removeData = false, IReadOnlyCollection<string>? keep = null)
     {
+        keep ??= [];
+        // The tray and the dashboard hold locks in the settings folder; the one running this uninstall stays.
+        MachineApps.StopApps(Environment.ProcessId);
+        var keepsLinux = keep.Contains(nameof(Component.LinuxEngine));
+        var keepsWindows = keep.Contains(nameof(Component.Engine));
         using (var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true))
         {
             key?.DeleteValue(Paths.AppName, throwOnMissingValue: false);
-            key?.DeleteValue(HostRunValue, throwOnMissingValue: false);
+            if (!keepsLinux) key?.DeleteValue(HostRunValue, throwOnMissingValue: false);
         }
         StartMenu.Remove(log);
-        foreach (var host in System.Diagnostics.Process.GetProcessesByName(Paths.HostProcess))
-            using (host) try { host.Kill(); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        if (!keepsLinux)
+            foreach (var host in System.Diagnostics.Process.GetProcessesByName(Paths.HostProcess))
+                using (host) try { host.Kill(); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
 
-        await CredentialStore.Forget(Paths.CredentialStoreMarker, Paths.CredentialHelper, log);
-        await EngineConfig.ApplyClientProxy(Paths.LinuxHost, null);
+        if (!keep.Contains(nameof(Component.DockerCli))) await CredentialStore.Forget(Paths.CredentialStoreMarker, Paths.CredentialHelper, log);
+        if (!keepsLinux) await EngineConfig.ApplyClientProxy(Paths.LinuxHost, null);
         if (File.Exists(Paths.DockerCli))
         {
-            await Shell.Run(Paths.DockerCli, "context", "use", "default");
-            await Shell.Run(Paths.DockerCli, "context", "rm", "-f", "linux", "win");
-            log("Removed docker contexts");
+            string[] gone = [.. keepsLinux ? Array.Empty<string>() : ["linux"], .. keepsWindows ? Array.Empty<string>() : ["win"]];
+            var current = (await Shell.Run(Paths.DockerCli, "context", "show")).Output.Trim();
+            if (gone.Contains(current)) await Shell.Run(Paths.DockerCli, "context", "use", keepsLinux ? "linux" : keepsWindows ? "win" : "default");
+            if (gone.Length > 0)
+            {
+                await Shell.Run(Paths.DockerCli, ["context", "rm", "-f", .. gone]);
+                log($"Removed the docker context{(gone.Length > 1 ? "s" : "")} {string.Join(" and ", gone)}");
+            }
         }
-        PinTestcontainers(log, TestcontainersFile, withLinux: false);
+        if (!keepsLinux) PinTestcontainers(log, TestcontainersFile, withLinux: false);
 
-        if (File.Exists(Paths.WslConfigFile) && WslConfig.WithoutDockyardLine(File.ReadAllText(Paths.WslConfigFile)) is { } restored)
+        if (!keepsLinux && File.Exists(Paths.WslConfigFile) && WslConfig.WithoutDockyardLine(File.ReadAllText(Paths.WslConfigFile)) is { } restored)
             File.WriteAllText(Paths.WslConfigFile, restored);
 
         var distro = new WslDistro(ProcessRunner.Instance);
-        if (await distro.Exists())
+        if (keepsLinux) log($"The '{distro.Name}' WSL distro keeps running your Linux engine, started by {Path.GetFileName(Paths.HostExe)} at logon");
+        else if (await distro.Exists())
         {
             await distro.StopEngine();
             if (removeData)
@@ -168,7 +182,20 @@ static partial class UserSetup
             }
             else log($"The '{distro.Name}' WSL distro with your Linux images and containers was kept");
         }
-        if (Directory.Exists(Paths.SettingsDir)) Directory.Delete(Paths.SettingsDir, recursive: true);
+        RemoveSettings(log);
+    }
+
+    // A file the app running this still holds, such as its lock, stays behind rather than stopping the uninstall halfway.
+    static void RemoveSettings(Action<string> log)
+    {
+        if (!Directory.Exists(Paths.SettingsDir)) return;
+        try { Directory.Delete(Paths.SettingsDir, recursive: true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            foreach (var file in Directory.EnumerateFiles(Paths.SettingsDir, "*", SearchOption.AllDirectories))
+                try { File.Delete(file); } catch (Exception f) when (f is IOException or UnauthorizedAccessException) { }
+            log($"{Paths.SettingsDir} is still in use and goes when you delete it");
+        }
     }
 
     // --image, then a dockyard-linux-*.tar.gz given with --assets; without either the release asset is downloaded.

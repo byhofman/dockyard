@@ -30,10 +30,10 @@ static class WindowsSetup
         .. MachineSetup.InstallsCli(without) && runningCli is { } cli ? new[] { "--cli-file", cli } : [],
     ];
 
-    public static async Task MachineUninstall(Action<string> log)
+    public static async Task MachineUninstall(Action<string> log, IReadOnlyCollection<string> keep)
     {
-        if (Elevation.IsElevated) await MachineSetup.Uninstall(log, Environment.ProcessId);
-        else await Elevation.Run(log, "--machine-uninstall");
+        if (Elevation.IsElevated) await MachineSetup.Uninstall(log, Environment.ProcessId, keep);
+        else await Elevation.Run(log, "--machine-uninstall", keep.Count == 0 ? [] : ["--keep", string.Join(',', keep)]);
     }
 
     // appFile: the tray's zip to put in place.

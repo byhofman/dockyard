@@ -66,7 +66,8 @@ public sealed class FacadeWiringTests
         {
             var shell = new ShellViewModel(new RecordingSetup());
             shell.OpenToolsCommand.Execute(null);
-            Assert.Equal("Tools", shell.CurrentSection.Title);
+            Assert.Same(shell.Settings, shell.CurrentSection);
+            Assert.Same(shell.ToolsPage, shell.SettingsPage.SelectedTab!.Content);
             shell.SettingsCommand.Execute(null);
             Assert.Equal("Settings", shell.CurrentSection.Title);
             Assert.Contains("in Tools", ToolCheck.Missing(docker: true, compose: false, buildx: true));
@@ -78,7 +79,8 @@ public sealed class FacadeWiringTests
             Assert.Equal("Open Tools", shell.Clusters.HintLink);
             shell.ShowSection("Images");
             shell.Clusters.HintCommand.Execute(null);
-            Assert.Equal("Tools", shell.CurrentSection.Title);
+            Assert.Same(shell.Settings, shell.CurrentSection);
+            Assert.Same(shell.ToolsPage, shell.SettingsPage.SelectedTab!.Content);
 
             // On the Windows engine kind cannot run at all, so there is nothing to install; a switch back brings the hint.
             const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;

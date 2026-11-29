@@ -29,7 +29,8 @@ public sealed class DashboardSilentSetupTests
         public Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress) => Record(ids is null ? "update all" : "update " + string.Join(",", ids), progress);
         public Task Add(string id, IProgress<SetupProgress> progress) => Record("add " + id, progress);
         public Task Remove(string id, bool removeData, IProgress<SetupProgress> progress) => Record($"remove {id} data={removeData}", progress);
-        public Task Uninstall(bool removeData, IProgress<SetupProgress> progress, bool silent) => Record($"uninstall data={removeData} silent={silent}", progress);
+        public Task Uninstall(bool removeData, IProgress<SetupProgress> progress, bool silent, IReadOnlyCollection<string> keep) =>
+            Record(keep.Count == 0 ? $"uninstall data={removeData} silent={silent}" : $"uninstall data={removeData} silent={silent} keep={string.Join(',', keep)}", progress);
         public void Dispose() => Disposed = true;
     }
 
@@ -187,6 +188,7 @@ public sealed class DashboardSilentSetupTests
     [InlineData("remove dashboard data=True", "--component", "remove", "dashboard", "--remove-data")]
     [InlineData("uninstall data=False silent=True", "--uninstall")]
     [InlineData("uninstall data=True silent=True", "--uninstall", "--remove-data", "--silent")]
+    [InlineData("uninstall data=False silent=True keep=linux-engine,kind,kubectl", "--uninstall", "--keep", "linux-engine", "--keep", "kind,kubectl")]
     public void Update_component_and_uninstall_run_headless_through_the_facade(string call, params string[] args)
     {
         var h = new Harness();

@@ -76,7 +76,8 @@ public sealed partial class PrototypeScreens
         public Task Add(string id, IProgress<SetupProgress> progress) => Play(progress);
         public Task Remove(string id, bool removeData, IProgress<SetupProgress> progress) => Play(progress);
         public Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress) => Play(progress);
-        public Task Uninstall(bool removeData, IProgress<SetupProgress> progress) => Play(progress);
+        public IReadOnlyList<string> KeepableOnUninstall => ["LinuxEngine", "DockerCli", "Compose", "Buildx", "Kind", "Kubectl", "Helm"];
+        public Task Uninstall(bool removeData, IReadOnlyCollection<string> keep, IProgress<SetupProgress> progress) => Play(progress);
         public Task Import(IProgress<SetupProgress> progress) => Play(progress);
         public Task StartEngine(string id) => Task.CompletedTask;
         public Task UseEngine(string id) => Task.CompletedTask;
@@ -192,16 +193,16 @@ public sealed partial class PrototypeScreens
                 compose.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Remove").Focus(Avalonia.Input.NavigationMethod.Tab);
                 break;
             case "tools-remove":
-                var kindTools = (ToolsViewModel)shell.CurrentSection.Content;
+                var kindTools = shell.ToolsPage;
                 kindTools.RemoveCommand.Execute(kindTools.Groups.SelectMany(g => g.Items).First(i => i.Row.Id == "Kind"));
                 break;
             case "tools-updating":
-                var tools = (ToolsViewModel)shell.CurrentSection.Content;
+                var tools = shell.ToolsPage;
                 tools.UpdateCommand.Execute(tools.Groups.SelectMany(g => g.Items).First(i => i.Row.Id == "DockerCli"));
                 break;
             case "tools-uninstall":
-                var self = (ToolsViewModel)shell.CurrentSection.Content;
-                self.UninstallCommand.Execute(self.Groups.SelectMany(g => g.Items).First(i => i.IsSelf));
+                var self = shell.ToolsPage;
+                self.UninstallCommand.Execute(null);
                 break;
             case "settings-approving":
                 ((SettingsViewModel)shell.CurrentSection.Content).Items.First(i => i.Definition.Key == SettingDefinitions.TrustedHttps).Value = SettingDefinitions.On;

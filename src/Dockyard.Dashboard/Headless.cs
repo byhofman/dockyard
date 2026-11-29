@@ -10,7 +10,7 @@ interface IHeadlessSetup : IDisposable
     Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress);
     Task Add(string id, IProgress<SetupProgress> progress);
     Task Remove(string id, bool removeData, IProgress<SetupProgress> progress);
-    Task Uninstall(bool removeData, IProgress<SetupProgress> progress, bool silent);
+    Task Uninstall(bool removeData, IProgress<SetupProgress> progress, bool silent, IReadOnlyCollection<string> keep);
 }
 
 sealed class HeadlessSetup(DockyardSetup setup) : IHeadlessSetup
@@ -19,7 +19,7 @@ sealed class HeadlessSetup(DockyardSetup setup) : IHeadlessSetup
     public Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress) => setup.Update(ids, progress);
     public Task Add(string id, IProgress<SetupProgress> progress) => setup.Add(id, progress);
     public Task Remove(string id, bool removeData, IProgress<SetupProgress> progress) => setup.Remove(id, removeData, progress);
-    public Task Uninstall(bool removeData, IProgress<SetupProgress> progress, bool silent) => setup.Uninstall(removeData, progress, silent);
+    public Task Uninstall(bool removeData, IProgress<SetupProgress> progress, bool silent, IReadOnlyCollection<string> keep) => setup.Uninstall(removeData, progress, silent, keep);
     public void Dispose() => setup.Dispose();
 }
 
@@ -105,7 +105,7 @@ static class Headless
                     setup.Remove(command.Components[0], command.RemoveData, progress).GetAwaiter().GetResult();
                     break;
                 default:
-                    setup.Uninstall(command.RemoveData, progress, silent: SetupArguments.Silent(command.Silent, launch.HasTerminal())).GetAwaiter().GetResult();
+                    setup.Uninstall(command.RemoveData, progress, SetupArguments.Silent(command.Silent, launch.HasTerminal()), command.Components).GetAwaiter().GetResult();
                     break;
             }
             return DockyardSetup.Ok;

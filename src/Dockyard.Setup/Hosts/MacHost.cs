@@ -161,7 +161,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
 
     public string DoneMessage(bool reboot) => File.Exists(MacLayout.LaunchAgent) ? "Done. Dockyard runs in the menu bar." : "Done. Dockyard and the docker command are ready.";
 
-    public Task Uninstall(Action<string> log, bool removeData, bool silent) => Setup.Uninstall(log, removeData, silent, this);
+    public Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<string> keep) => Setup.Uninstall(log, removeData, silent, this);
 
     public void ReleaseResources() => vm.ReleaseResources();
 }
