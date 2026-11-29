@@ -103,6 +103,9 @@ public sealed partial class DockyardSetup : IDisposable
         catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or TimeoutException or Dockyard.Engine.EngineUnavailableException) { return false; }
     }
     public string ActiveEngine() => host.ActiveEngine();
+
+    // What the last check by any app found to have an update, less what was updated since; null before any check.
+    public IReadOnlySet<string>? KnownUpdates() => UpdateState.Read(settings.Folder);
     public Task StartEngine(string id) => host.Start(Engine(id).Id);
     public Task StopEngine(string id) => host.Stop(Engine(id).Id);
 
@@ -153,6 +156,7 @@ public sealed partial class DockyardSetup : IDisposable
         foreach (var check in checks.Where(c => c.Error is null)) newest[check.Row.Id] = check.Latest;
         ct.ThrowIfCancellationRequested();
         if (ids is null) Duties.Checked(all: checks.All(c => c.Error is null));
+        UpdateState.Checked(settings.Folder, checks.Where(c => c.Error is null).Select(c => (c.Row.Id, c.Row.CanUpdate)));
         return checks;
     }
 
@@ -264,7 +268,12 @@ public sealed partial class DockyardSetup : IDisposable
         progress.Report(new SetupProgress($"Updating {string.Join(", ", items.Select(i => Find(i.Component).Title))}", Step: 1, Steps: 1));
         var mine = items.Where(i => HandsOver(i.Component, update: true)).ToList();
         var here = items.Except(mine).ToList();
-        if (here.Count > 0 && await host.Update(log, here)) ExitRequested?.Invoke();
+        if (here.Count > 0)
+        {
+            var exits = await host.Update(log, here);
+            UpdateState.Updated(settings.Folder, here.Select(i => i.Component));
+            if (exits) ExitRequested?.Invoke();
+        }
         if (mine.Count > 0) HandOver(log, ["update", .. mine.Select(i => i.Component)], mine.Select(i => i.Component).ToList());
     }
 

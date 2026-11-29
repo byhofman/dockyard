@@ -130,4 +130,60 @@ public sealed class ToolsTests
             window.Close();
         }, TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public async Task A_row_reloaded_during_a_run_is_busy_until_the_run_ends_and_a_failed_run_still_reloads()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToolsTests).Assembly);
+        await session.Dispatch(() =>
+        {
+            var setup = new RecordingSetup();
+            var (window, _, tools) = Open(setup);
+            ComponentItem Kubectl() => tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Kubectl");
+            tools.UpdateCommand.Execute(Kubectl());
+            Dispatcher.UIThread.RunJobs();
+
+            // Leaving Settings and coming back makes the rows anew while the update runs.
+            tools.Load();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("Updating…", Kubectl().BusyText);
+            var loads = setup.ComponentLoads;
+
+            setup.Fail("kubectl could not be downloaded");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Null(Kubectl().BusyText);
+            Assert.Equal("kubectl could not be downloaded", tools.Run!.Error);
+            Assert.True(setup.ComponentLoads > loads, "a failed run did not read the components again");
+            window.Close();
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task The_source_picker_shows_what_is_set_after_a_move_that_did_not_happen()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToolsTests).Assembly);
+        await session.Dispatch(() =>
+        {
+            var setup = new RecordingSetup();
+            var (window, _, tools) = Open(setup);
+            var before = tools.SourceSetting.Value;
+            var other = tools.SourceSetting.Definition.Choices!.First(c => c != before);
+
+            tools.UpdateCommand.Execute(tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Kubectl"));
+            Dispatcher.UIThread.RunJobs();
+            // While the update runs the move cannot start, so the picker goes back.
+            tools.SourceSetting.Value = other;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(before, tools.SourceSetting.Value);
+            setup.Release();
+            Dispatcher.UIThread.RunJobs();
+
+            // Set from the command line meanwhile.
+            setup.Set(SettingDefinitions.Source, other);
+            tools.Load();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(other, tools.SourceSetting.Value);
+            window.Close();
+        }, TestContext.Current.CancellationToken);
+    }
 }

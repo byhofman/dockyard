@@ -14,6 +14,9 @@ sealed class TrayController : ITrayActions
     readonly Action quit;
     string? busy;
     string? problem;
+    // A background duty's failure while the engine was down, such as it not starting at logon: the engine running again makes it past.
+    bool problemFromDuty;
+    bool activeRunning;
     bool updateAvailable;
     IReadOnlyList<TrayContainer> containers = [];
     KubeContexts kube = new([], null);
@@ -48,6 +51,7 @@ sealed class TrayController : ITrayActions
     {
         if (progress.Kind != SetupProgressKind.Error) return;
         problem = progress.Line;
+        problemFromDuty = !activeRunning;
         _ = Refresh();
     }
 
@@ -64,6 +68,13 @@ sealed class TrayController : ITrayActions
         var active = setup.ActiveEngine();
         foreach (var e in setup.Engines)
             engines.Add(new TrayEngine(e.Id, e.Name, await IsRunning(e.Id), e.Id == active, e.ComponentId is not { } id || setup.IsPresent(id)));
+        activeRunning = engines.Any(e => e.Active && e.Running);
+        if (problemFromDuty && activeRunning)
+        {
+            problem = null;
+            problemFromDuty = false;
+        }
+        if (setup.KnownUpdates() is { } updates) updateAvailable = updates.Count > 0;
         kube = ReadKubeContexts();
         Menu.Update(new TrayState(engines, setup.HasDashboard, containers, busy, updateAvailable, problem, kube.Names, kube.Current));
         Changed?.Invoke();
@@ -113,6 +124,7 @@ sealed class TrayController : ITrayActions
         if (busy is not null) return;
         busy = what;
         problem = null;
+        problemFromDuty = false;
         await Refresh();
         try { await action(); }
         catch (Exception e) when (e is not OutOfMemoryException) { problem = e.Message; }

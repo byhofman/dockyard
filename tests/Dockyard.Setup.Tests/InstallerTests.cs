@@ -111,6 +111,25 @@ public sealed class InstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_check_records_what_has_an_update_beside_the_settings_and_an_update_takes_it_off()
+    {
+        var host = new FakeHost { Installed = true, Newest = new Version(2, 0, 0) };
+        var setup = Facade.For(host, settings);
+        Assert.Null(setup.KnownUpdates());
+
+        await setup.ComponentsAsync(TestContext.Current.CancellationToken);
+        Assert.Equal([ComponentRules.DashboardId, "DockyardCli", "Tray"], setup.KnownUpdates()!.Order());
+        Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(settings.File)!, "updates.json")));
+
+        await setup.Update(["Tray"], new ProgressLines());
+        Assert.Equal([ComponentRules.DashboardId, "DockyardCli"], setup.KnownUpdates()!.Order());
+
+        host.Newest = new Version(1, 0, 0);
+        await setup.ComponentsAsync(TestContext.Current.CancellationToken);
+        Assert.Empty(setup.KnownUpdates()!);
+    }
+
+    [Fact]
     public async Task Uninstall_keeps_what_was_named_by_id_flag_or_required_flag_and_only_what_can_stay()
     {
         var host = new FakeHost

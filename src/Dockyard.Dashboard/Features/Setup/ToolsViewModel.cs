@@ -11,6 +11,8 @@ sealed class ToolsViewModel : Observable
     IReadOnlyList<ComponentGroup> groups = [];
     SetupRun? run;
     bool isLoading;
+    // By component: the rows are made anew on every load, also while a run goes on.
+    readonly Dictionary<string, string> busy = [];
 
     public ToolsViewModel(ISetupSource source, ShellViewModel? shell = null)
     {
@@ -68,15 +70,26 @@ sealed class ToolsViewModel : Observable
     async Task LoadNow()
     {
         IsLoading = true;
-        try { Show(await source.ComponentsAsync(CancellationToken.None)); }
+        try
+        {
+            Show(await source.ComponentsAsync(CancellationToken.None));
+            ShowSource();
+        }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or HttpRequestException) { shell?.ShowError(ex.Message); }
         finally { IsLoading = false; }
     }
 
     void Show(IReadOnlyList<ComponentRow> rows)
     {
-        var busy = Items.Where(i => i.IsBusy).ToDictionary(i => i.Row.Id, i => i.BusyText);
         Groups = ComponentGroup.Of(rows.Select(r => new ComponentItem(r, r.Id == source.SelfId) { BusyText = busy.GetValueOrDefault(r.Id) }));
+    }
+
+    // What is set, which a move that did not happen or a change from the command line makes differ from what the picker shows.
+    void ShowSource()
+    {
+        if (SourceSetting.IsWorking) return;
+        try { SourceSetting.Show(source.GetSetting(SettingDefinitions.Source)); }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException) { }
     }
 
     void Refresh()
@@ -94,12 +107,16 @@ sealed class ToolsViewModel : Observable
             p => source.Update(items.Select(i => i.Row.Id).ToList(), p));
     }
 
-    Task ChangeSource(SettingItem item, string value) => Act([], $"Moving the tools to {Shown(item.Definition, value)}", "", async p =>
+    async Task ChangeSource(SettingItem item, string value)
     {
-        item.Status = $"Moving docker, kind, kubectl and helm to {Shown(item.Definition, value)}…";
-        try { await source.SetSetting(item.Definition.Key, value, p); }
-        finally { item.Status = null; }
-    });
+        await Act([], $"Moving the tools to {Shown(item.Definition, value)}", "", async p =>
+        {
+            item.Status = $"Moving docker, kind, kubectl and helm to {Shown(item.Definition, value)}…";
+            try { await source.SetSetting(item.Definition.Key, value, p); }
+            finally { item.Status = null; }
+        });
+        ShowSource();
+    }
 
     static string Shown(SettingDefinition definition, string value) =>
         definition is { Choices: { } choices, ChoiceTitles: { } titles } && choices.ToList().IndexOf(value) is var at and >= 0 ? titles[at] : value;
@@ -157,7 +174,11 @@ sealed class ToolsViewModel : Observable
         if (IsBusy) return;
         var now = new SetupRun(heading);
         Run = now;
-        foreach (var i in items) i.BusyText = busyText;
+        foreach (var i in items)
+        {
+            busy[i.Row.Id] = busyText;
+            i.BusyText = busyText;
+        }
         using var working = shell?.Activity.Working(heading);
         try
         {
@@ -167,11 +188,13 @@ sealed class ToolsViewModel : Observable
         catch (Exception ex) { now.Finish(ex.Message); }
         finally
         {
-            foreach (var i in items) i.BusyText = null;
+            foreach (var i in items) busy.Remove(i.Row.Id);
+            foreach (var i in Items.Where(i => items.Any(done => done.Row.Id == i.Row.Id))) i.BusyText = null;
             Raise(nameof(IsBusy));
             Refresh();
         }
         if (shell is not null) _ = shell.Tools.Refresh();
-        if (!now.IsFailed) await Load();
+        // Also after a failure: part of it may have happened, as one update of several.
+        await Load();
     }
 }

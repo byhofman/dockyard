@@ -20,7 +20,8 @@ sealed class RecordingSetup(bool installed = true) : ISetupSource
     public IReadOnlyList<SettingDefinition> SettingDefinitions => global::Dockyard.Setup.SettingDefinitions.All;
     public IReadOnlyList<ComponentRow>? Rows { get; set; }
     public IReadOnlyList<ComponentRow> Components() => Rows ?? PrototypeScreens.MacRows(Installed);
-    public Task<IReadOnlyList<ComponentRow>> ComponentsAsync(CancellationToken ct) => Task.FromResult(Components());
+    public int ComponentLoads { get; private set; }
+    public Task<IReadOnlyList<ComponentRow>> ComponentsAsync(CancellationToken ct) { ComponentLoads++; return Task.FromResult(Components()); }
 
     public string GetSetting(string key) => values.TryGetValue(key, out var v) ? v
         : SettingDefinitions.First(d => d.Key == key) switch
@@ -37,6 +38,14 @@ sealed class RecordingSetup(bool installed = true) : ISetupSource
         var done = hold;
         hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
         done.TrySetResult();
+    }
+
+    // Ends the run that waits with this error, as a failed update or a move that did not happen.
+    public void Fail(string message)
+    {
+        var done = hold;
+        hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        done.TrySetException(new InvalidOperationException(message));
     }
 
     async Task Run(string call, IProgress<SetupProgress> progress)
