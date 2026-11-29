@@ -66,6 +66,9 @@ static class AppFiles
 
     static string Root(string appDir) => Path.GetFullPath(appDir) + Path.DirectorySeparatorChar;
 
+    public static bool AllPresent(string appDir, string manifestName) =>
+        Listed(Path.Combine(appDir, manifestName)) is { Count: > 0 } files && files.All(f => File.Exists(Path.Combine(appDir, f)));
+
     static List<string> Listed(string manifest) => (File.Exists(manifest) ? File.ReadAllLines(manifest) : []).Where(f => f.Length > 0).ToList();
 
     static HashSet<string> OthersList(string appDir, string manifestName) =>

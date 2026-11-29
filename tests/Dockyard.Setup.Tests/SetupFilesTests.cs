@@ -24,6 +24,17 @@ public sealed class AppFilesTests : IDisposable
         return zip;
     }
 
+    [Fact]
+    public void An_app_is_in_place_only_while_every_file_it_brought_is_there()
+    {
+        Assert.False(AppFiles.AllPresent(dir, AppFiles.TrayManifest));
+        AppFiles.Extract(Zip("dockyard-tray.exe", "libSkiaSharp.dll"), dir, AppFiles.TrayManifest);
+        Assert.True(AppFiles.AllPresent(dir, AppFiles.TrayManifest));
+
+        File.Delete(Path.Combine(dir, "libSkiaSharp.dll"));
+        Assert.False(AppFiles.AllPresent(dir, AppFiles.TrayManifest));
+    }
+
     // The dashboard updates itself from a copy of its own installed exe, which Windows keeps locked while it runs: every file
     // the update replaces, that exe included, moves aside instead of being overwritten.
     [Fact]
