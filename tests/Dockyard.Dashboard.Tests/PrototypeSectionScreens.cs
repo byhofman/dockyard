@@ -184,7 +184,7 @@ public sealed partial class PrototypeScreens
 
     static void RenderSection(string screen, string file, double width, double height)
     {
-        var shell = new ShellViewModel(new FakeSetup(installed: true));
+        var shell = new ShellViewModel(new FakeSetup(installed: true), new ToolCheck(_ => Task.FromResult(true)));
         var engine = shell.Session;
         Set(engine, "client", new DockerClient(DockerEndpoint.Parse("unix:///nonexistent.sock"), Engine()));
         // The field, not the property: Builds answers a context change by asking this machine's docker for its history.
@@ -196,10 +196,6 @@ public sealed partial class PrototypeScreens
 
         // What this machine has installed must not show: every docker tool is there, and kind is unless the screen says not.
         Wait(shell.Tools.Refresh());
-        Set(shell.Tools, "hasDocker", true);
-        Set(shell.Tools, "hasCompose", true);
-        Set(shell.Tools, "hasBuildx", true);
-        Raise(shell.Tools, nameof(ToolCheck.Hint), nameof(ToolCheck.HasHint), nameof(ToolCheck.HasCompose), nameof(ToolCheck.HasBuildx));
 
         var kind = screen.Split('-')[0];
         // Without OnShown, which for Builds would ask this machine's docker for its build history.
