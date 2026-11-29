@@ -19,6 +19,7 @@ static class Pinned
     public static Release Buildx(string platform) => GitHub("docker/buildx", "BUILDX", $"buildx-{{tag}}.{platform}");
     public static Release CredentialHelper(string helper, string platform) =>
         GitHub("docker/docker-credential-helpers", "CREDENTIAL_HELPERS", $"docker-credential-{helper}-{{tag}}.{platform}");
+    public static Release Gvproxy(string asset) => GitHub("containers/gvisor-tap-vsock", "GVPROXY", asset);
     public static Release Kind(string asset) => GitHub("kubernetes-sigs/kind", "KIND", asset);
     // platform as dl.k8s.io names it: windows/amd64/kubectl.exe.
     public static Release Kubectl(string platform) => Make("KUBECTL", v => $"v{v}", v => $"https://dl.k8s.io/release/v{v}/bin/{platform}");

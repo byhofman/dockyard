@@ -85,4 +85,21 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(UdpFrame.decode(&stream))
         XCTAssertEqual(stream.count, 3)
     }
+
+    func testGvproxyGetsNoForwardsAndAStaticLease() {
+        let config = UserNetwork.config(socket: "/Users/me/.dockyard/run/net.sock", macAddress: "02:00:00:00:00:01", logFile: "/l/gvproxy.log")
+        XCTAssertTrue(config.contains("  vfkit: unixgram:///Users/me/.dockyard/run/net.sock\n"))
+        XCTAssertTrue(config.contains("    192.168.127.2: 02:00:00:00:00:01\n"))
+        XCTAssertFalse(config.contains("forwards"))
+        XCTAssertFalse(config.contains("dns:"))
+        XCTAssertFalse(UserNetwork.config(socket: "/s", macAddress: nil, logFile: "/l").contains("dhcpStaticLeases"))
+    }
+
+    func testGvproxyNextToTheHelperWinsOverSetupsCopy() {
+        let own = "/Applications/Dockyard.app/Contents/MacOS/gvproxy"
+        let setup = "/Users/me/.dockyard/bin/gvproxy"
+        XCTAssertEqual(UserNetwork.locate(helperDirectory: "/Applications/Dockyard.app/Contents/MacOS", home: "/Users/me", exists: { _ in true }), own)
+        XCTAssertEqual(UserNetwork.locate(helperDirectory: "/Applications/Dockyard.app/Contents/MacOS", home: "/Users/me", exists: { $0 == setup }), setup)
+        XCTAssertNil(UserNetwork.locate(helperDirectory: "/x", home: "/Users/me", exists: { _ in false }))
+    }
 }

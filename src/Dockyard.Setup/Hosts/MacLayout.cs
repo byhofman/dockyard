@@ -12,6 +12,8 @@ static class MacLayout
     public static Release Compose => Pinned.Compose("docker-compose-darwin-aarch64");
     public static Release Buildx => Pinned.Buildx("darwin-arm64");
     public static Release CredentialHelperRelease => Pinned.CredentialHelper("osxkeychain", "darwin-arm64");
+    // The VM's network; dockyard-host looks for it here when its own folder has none.
+    public static Release GvproxyRelease => Pinned.Gvproxy("gvproxy-darwin");
 
     public static string Home => Paths.UserProfile;
     public static string DataDir => Path.Combine(Home, ".dockyard");
@@ -31,12 +33,17 @@ static class MacLayout
     public static string EngineConfigFile => Path.Combine(DataDir, "engine", "daemon.json");
     public static string RootRelease => Path.Combine(DataDir, "root-release");
     public static string CredentialHelper => Path.Combine(BinDir, "docker-credential-osxkeychain");
+    public static string Gvproxy => Path.Combine(BinDir, "gvproxy");
     public const string SystemSocket = "/var/run/docker.sock";
     public static string LoginKeychain => Path.Combine(Home, "Library", "Keychains", "login.keychain-db");
     public const string DomainResolver = "/etc/resolver/dockyard.internal";
     public const int DomainDnsPort = 15353;
     public const string SocketDaemonLabel = "com.byhofman.dockyard.socket";
     public const string SocketDaemon = "/Library/LaunchDaemons/" + SocketDaemonLabel + ".plist";
+    public const string LoopbackDaemonLabel = "com.byhofman.dockyard.loopback";
+    public const string LoopbackDaemon = "/Library/LaunchDaemons/" + LoopbackDaemonLabel + ".plist";
+    // Where container domains resolve to on this Mac; dockyard-host relays its ports 80 and 443 into the VM.
+    public const string DomainAddress = "127.77.0.1";
     public static string UserSocketLink => Path.Combine(Home, ".docker", "run", "docker.sock");
     public static string TestcontainersFile => Path.Combine(Home, ".testcontainers.properties");
     public static string TestcontainersLine => $"docker.host=unix://{DockerSocket}";
@@ -227,6 +234,36 @@ static class MacLayout
         $"launchctl bootout system/{SocketDaemonLabel} 2>/dev/null; rm -f {SocketDaemon}; "
         + $"if [ \"$(readlink {SystemSocket})\" = {Shell.ShQuote(ourSocket)} ]; then rm -f {SystemSocket}; fi";
 
+    // Only 127.0.0.1 is on lo0 at boot, so the domain address needs adding again after every restart.
+    public static string LoopbackDaemonPlist => $"""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+            <key>Label</key>
+            <string>{LoopbackDaemonLabel}</string>
+            <key>ProgramArguments</key>
+            <array>
+                <string>/sbin/ifconfig</string>
+                <string>lo0</string>
+                <string>alias</string>
+                <string>{DomainAddress}</string>
+                <string>up</string>
+            </array>
+            <key>RunAtLoad</key>
+            <true/>
+        </dict>
+        </plist>
+
+        """.ReplaceLineEndings("\n");
+
+    public static string InstallLoopbackDaemon =>
+        $"printf '%s' {Shell.ShQuote(LoopbackDaemonPlist)} > {LoopbackDaemon} && chown root:wheel {LoopbackDaemon} && chmod 644 {LoopbackDaemon} && "
+        + $"(launchctl bootout system/{LoopbackDaemonLabel} 2>/dev/null; launchctl bootstrap system {LoopbackDaemon})";
+
+    public static string RemoveLoopbackDaemon =>
+        $"launchctl bootout system/{LoopbackDaemonLabel} 2>/dev/null; rm -f {LoopbackDaemon}; ifconfig lo0 -alias {DomainAddress} 2>/dev/null; true";
+
     public static string InstallDomainResolver =>
         $"mkdir -p /etc/resolver && printf 'nameserver 127.0.0.1\\nport {DomainDnsPort}\\n' > {DomainResolver}";
 
@@ -260,11 +297,12 @@ static class MacLayout
         SharedCommands.All(c => File.Exists(Path.Combine(sharedBinDir, c)) && File.ReadAllText(Path.Combine(sharedBinDir, c)) == Wrapper(uid, binDir, c, brewBin));
 
     // The CLI comes last: it is what finishes an uninstall that stopped halfway.
-    public static List<string> AdministratorUninstall(bool pathEntry, bool resolver, bool socketDaemon, bool cliLink, string ourSocket)
+    public static List<string> AdministratorUninstall(bool pathEntry, bool resolver, bool socketDaemon, bool cliLink, string ourSocket, bool loopbackDaemon = false)
     {
         List<string> steps = [];
         if (pathEntry) steps.Add(RemovePathsEntry);
         if (resolver) steps.Add($"rm -f {DomainResolver}");
+        if (loopbackDaemon) steps.Add(RemoveLoopbackDaemon);
         if (socketDaemon) steps.Add(RemoveSocketDaemon(ourSocket));
         if (cliLink) steps.Add(RemoveCliLink);
         return steps;

@@ -221,15 +221,12 @@ sealed class Services(Func<DockerClient> connect, DomainTable table, string root
         await docker.PullImageAsync(image, ct: ct);
     }
 
-    public static IReadOnlyList<DnsView> Views(AgentMode mode, IReadOnlyList<IPAddress> containerUpstreams, IPAddress? vmAddress)
-    {
-        List<DnsView> views = [new("containers", GuestAddresses.Dns, mode == AgentMode.Host ? GuestAddresses.ContainerDnsPort : 53, GuestAddresses.Dns, containerUpstreams, Recursive: true)];
-        if (mode is AgentMode.Wsl or AgentMode.Host)
-            views.Add(new("host", IPAddress.Loopback, GuestAddresses.RelayDnsPort, GuestAddresses.HostLoopback, [], Recursive: false));
-        else if (vmAddress is not null)
-            views.Add(new("host", IPAddress.Loopback, 53, vmAddress, [], Recursive: false));
-        return views;
-    }
+    // The Mac's relay asks on port 53 in the guest; Windows' and a Linux host's on a port of their own.
+    public static IReadOnlyList<DnsView> Views(AgentMode mode, IReadOnlyList<IPAddress> containerUpstreams) =>
+    [
+        new("containers", GuestAddresses.Dns, mode == AgentMode.Host ? GuestAddresses.ContainerDnsPort : 53, GuestAddresses.Dns, containerUpstreams, Recursive: true),
+        new("host", IPAddress.Loopback, mode is AgentMode.Wsl or AgentMode.Host ? GuestAddresses.RelayDnsPort : 53, GuestAddresses.HostLoopback, [], Recursive: false),
+    ];
 
     public static IReadOnlyList<ProxyEntryPoint> EntryPoints(AgentMode mode)
     {
@@ -238,7 +235,8 @@ sealed class Services(Func<DockerClient> connect, DomainTable table, string root
             new("web", $"{GuestAddresses.Dns}:{GuestAddresses.DomainHttpPort}", false),
             new("websecure", $"{GuestAddresses.Dns}:{GuestAddresses.DomainHttpsPort}", true),
         ];
-        if (mode == AgentMode.Wsl)
+        // dockyard-host relays 127.77.0.1 on Windows and on the Mac to these.
+        if (mode is AgentMode.Wsl or AgentMode.Vm or AgentMode.TcpTest)
         {
             points.Add(new("relay", $"127.0.0.1:{GuestAddresses.RelayHttpPort}", false));
             points.Add(new("relaysecure", $"127.0.0.1:{GuestAddresses.RelayHttpsPort}", true));

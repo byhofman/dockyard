@@ -444,6 +444,16 @@ public sealed class MacInstallTests : IDisposable
         Assert.Contains("port 15353", MacLayout.InstallDomainResolver.Replace("\\n", " "));
     }
 
+    [Fact]
+    public void Container_domains_get_their_loopback_address_at_every_boot_and_lose_it_on_uninstall()
+    {
+        Assert.Contains("<string>alias</string>", MacLayout.LoopbackDaemonPlist);
+        Assert.Contains("<string>127.77.0.1</string>", MacLayout.LoopbackDaemonPlist);
+        Assert.Contains("<key>RunAtLoad</key>", MacLayout.LoopbackDaemonPlist);
+        Assert.Contains("launchctl bootstrap system /Library/LaunchDaemons/com.byhofman.dockyard.loopback.plist", MacLayout.InstallLoopbackDaemon);
+        Assert.Contains("ifconfig lo0 -alias 127.77.0.1", MacLayout.RemoveLoopbackDaemon);
+    }
+
     sealed class FailingStream : MemoryStream
     {
         public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken) =>
@@ -453,8 +463,9 @@ public sealed class MacInstallTests : IDisposable
     [Fact]
     public void Uninstall_removes_the_CLI_last()
     {
-        var all = MacLayout.AdministratorUninstall(pathEntry: true, resolver: true, socketDaemon: true, cliLink: true, MacLayout.DockerSocket);
-        Assert.Equal(4, all.Count);
+        var all = MacLayout.AdministratorUninstall(pathEntry: true, resolver: true, socketDaemon: true, cliLink: true, MacLayout.DockerSocket, loopbackDaemon: true);
+        Assert.Equal(5, all.Count);
+        Assert.Contains(MacLayout.RemoveLoopbackDaemon, all);
         Assert.Equal(MacLayout.RemoveCliLink, all[^1]);
         Assert.Equal([MacLayout.RemovePathsEntry], MacLayout.AdministratorUninstall(pathEntry: true, resolver: false, socketDaemon: false, cliLink: false, MacLayout.DockerSocket));
         Assert.Equal([MacLayout.RemoveCliLink], MacLayout.AdministratorUninstall(pathEntry: false, resolver: false, socketDaemon: false, cliLink: true, MacLayout.DockerSocket));

@@ -371,11 +371,10 @@ public sealed class NetworkTests
     }
 
     [Fact]
-    public void Domains_on_the_VM_address_answer_the_Mac_alone()
+    public void Neither_containers_nor_the_VM_reach_the_Mac_s_loopback_through_gvproxy()
     {
-        var commands = NetworkRules.VmCommands(System.Net.IPAddress.Parse("192.168.64.1")).Select(c => string.Join(' ', c)).ToList();
+        var commands = NetworkRules.VmCommands().Select(c => string.Join(' ', c)).ToList();
 
-        Assert.Equal(2, commands.Count);
-        Assert.All(commands, c => Assert.Contains("-i eth0 -s 192.168.64.1 -p tcp", c));
+        Assert.Equal(["iptables -t raw -I PREROUTING -d 192.168.127.254 -j DROP", "iptables -t raw -I OUTPUT -d 192.168.127.254 -j DROP"], commands);
     }
 }

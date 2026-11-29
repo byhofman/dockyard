@@ -49,13 +49,14 @@ static class NetworkRules
         }
     }
 
-    // Only the VM: there the Mac reaches the engine's Linux at its own address, and published ports never come in that
-    // way (they go over vsock), so ports 80 and 443 on that interface are free to mean the proxy. Only from the Mac, the
-    // gateway: other VMs on the same virtual network are not for the domains to answer.
-    public static IEnumerable<string[]> VmCommands(IPAddress mac)
+    // Only the VM: gvproxy, its network on the Mac, maps this address to the Mac's 127.0.0.1. host.docker.internal stays
+    // the one way from a container to the Mac, since that one refuses Docker's and Dockyard's own ports.
+    public const string MacLoopbackNat = "192.168.127.254";
+
+    public static IEnumerable<string[]> VmCommands()
     {
-        foreach (var (from, to) in new[] { (80, GuestAddresses.DomainHttpPort), (443, GuestAddresses.DomainHttpsPort) })
-            yield return ["iptables", "-t", "nat", "-I", "PREROUTING", "-i", "eth0", "-s", mac.ToString(), "-p", "tcp", "--dport", from.ToString(), "-j", "DNAT", "--to-destination", $"{GuestAddresses.Dns}:{to}"];
+        yield return ["iptables", "-t", "raw", "-I", "PREROUTING", "-d", MacLoopbackNat, "-j", "DROP"];
+        yield return ["iptables", "-t", "raw", "-I", "OUTPUT", "-d", MacLoopbackNat, "-j", "DROP"];
     }
 
     // Mirrored WSL: Windows' 127.0.0.1 arrives on loopback0, not lo. Docker drops that in raw for ports published on
@@ -67,7 +68,7 @@ static class NetworkRules
         yield return ["iptables", "-t", "nat", "-I", "PREROUTING", "-i", "loopback0", "-d", "127.0.0.0/8", "-j", "RETURN"];
     }
 
-    public static async Task Apply(Func<string, string[], Task<int>> run, Action<string> log, IPAddress? vmHost = null, bool linuxHost = false, bool mirroredWsl = false)
+    public static async Task Apply(Func<string, string[], Task<int>> run, Action<string> log, bool vm = false, bool linuxHost = false, bool mirroredWsl = false)
     {
         foreach (var address in new[] { GuestAddresses.Dns, GuestAddresses.Host })
             await run("ip", ["addr", "replace", $"{address}/32", "dev", "lo"]);
@@ -78,11 +79,11 @@ static class NetworkRules
         await Iptables("-F", "DOCKYARD-INPUT");
         foreach (var iface in new[] { "lo", "docker+", "br-+" })
             await Iptables("-A", "DOCKYARD-INPUT", "-i", iface, "-j", "ACCEPT");
-        // What Dockyard's own rules sent here, such as the Mac's port 80 on the VM's address.
+        // What Dockyard's own rules sent here.
         await Iptables("-A", "DOCKYARD-INPUT", "-m", "conntrack", "--ctstate", "DNAT", "-j", "ACCEPT");
         await Iptables("-A", "DOCKYARD-INPUT", "-j", "DROP");
 
-        foreach (var command in Commands().Concat(vmHost is not null ? VmCommands(vmHost) : []).Concat(linuxHost ? HostCommands() : []).Concat(mirroredWsl ? MirroredWslCommands() : []))
+        foreach (var command in Commands().Concat(vm ? VmCommands() : []).Concat(linuxHost ? HostCommands() : []).Concat(mirroredWsl ? MirroredWslCommands() : []))
         {
             // -C is the same rule as -I at the same place; a restarted agent must not stack copies.
             if (await Iptables([.. command.Skip(1).Select(a => a == "-I" ? "-C" : a)]) == 0) continue;

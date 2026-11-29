@@ -3,7 +3,7 @@
 # and checks the docker proxy, port forwarding, the control channel, clean poweroff and data persistence.
 # Run in a container with /dev/kvm: test-vm.sh <dockyard-vm-*-x86_64.tar.gz>
 set -eu
-apk add -q qemu-system-x86_64 qemu-img docker-cli curl openssl >/dev/null
+apk add -q qemu-system-x86_64 qemu-img docker-cli curl openssl socat >/dev/null
 
 work=/tmp/vm; mkdir -p $work; cd $work
 tar -xzf "$1"
@@ -14,7 +14,7 @@ boot() {
     -kernel kernel -initrd initramfs \
     -append "console=ttyS0 root=/dev/vda rootfstype=ext4 modules=ext4,virtio_blk rw quiet dockyard.agent=tcp" \
     -drive file=root.img,if=virtio,format=raw -drive file=data.img,if=virtio,format=raw \
-    -netdev user,id=n0,hostfwd=tcp:127.0.0.1:12375-:2375,hostfwd=tcp:127.0.0.1:12376-:2376,hostfwd=tcp:127.0.0.1:12377-:2377,hostfwd=tcp:127.0.0.1:12379-:2379,hostfwd=tcp:127.0.0.1:12380-:80,hostfwd=tcp:127.0.0.1:12443-:443 \
+    -netdev user,id=n0,hostfwd=tcp:127.0.0.1:12375-:2375,hostfwd=tcp:127.0.0.1:12376-:2376,hostfwd=tcp:127.0.0.1:12377-:2377,hostfwd=tcp:127.0.0.1:12379-:2379 \
     -device virtio-net-pci,netdev=n0 -device virtio-balloon-pci \
     -serial file:$work/console.log -monitor none > /dev/null 2>&1 &
   qemu=$!
@@ -70,8 +70,12 @@ ports="$( (sleep 4) | nc -w 5 127.0.0.1 12377 | head -1)"
 echo "$ports" | grep -q '"port":8091' && echo "control reports the --network host port" || { echo "FAIL: control: $ports"; exit 1; }
 docker rm -f hostnet >/dev/null
 
-# A domain by Host header through the agent's proxy, as the Mac reaches it on the VM's own address; web publishes 8080,
-# and the proxy does not go through that.
+# A domain by Host header through the agent's proxy, as the Mac reaches it: dockyard-host relays 127.77.0.1:80 and :443
+# through the agent's forward port to the proxy's relay entry points. web publishes 8080, and the proxy does not go
+# through that.
+for relay in 12380:2382 12443:2383; do
+  socat "TCP-LISTEN:${relay%%:*},bind=127.0.0.1,fork,reuseaddr" SYSTEM:"{ echo tcp ${relay##*:}; cat; } | nc 127.0.0.1 12376" &
+done
 sleep 2
 reply="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -H 'Host: web.dockyard.internal' http://127.0.0.1:12380/)"
 [ "$reply" = 200 ] && echo "a container answers by domain" || { echo "FAIL: domain over HTTP: '$reply'"; exit 1; }
