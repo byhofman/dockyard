@@ -219,6 +219,10 @@ static partial class Updates
         return await DownloadReleaseAsset(release, assetPattern, targetDir);
     }
 
+    // The version DownloadComponentAsset would fetch for a component, with neither a tag nor --assets.
+    public static async Task<Version> VersionToDownload(string component) =>
+        await VersionOf(component) is { } pinned && pinned != Development ? pinned : (await LatestRequirementsMet(component)).Version;
+
     // The index holds one release per component, so the newest one that fits is the latest, or none.
     static async Task<ComponentEntry> LatestRequirementsMet(string component)
     {

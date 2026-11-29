@@ -103,6 +103,11 @@ static class MachineApps
     public static async Task InstallTray(Action<string> log, string? zip = null)
     {
         Directory.CreateDirectory(Paths.AppDir);
+        if (zip is null && Updates.LocalAsset(Updates.TrayZipPattern) is null && await TrayInPlace() is { } current)
+        {
+            log($"The Dockyard tray {current} is in place");
+            return;
+        }
         var download = Path.Combine(Paths.AppDir, $".download-{Guid.NewGuid():N}");
         try
         {
@@ -115,6 +120,14 @@ static class MachineApps
         {
             if (Directory.Exists(download)) Directory.Delete(download, recursive: true);
         }
+    }
+
+    // The installed tray, when it is the version a download would bring and every file it brought is still there.
+    static async Task<Version?> TrayInPlace()
+    {
+        if (await Updates.Installed(Component.Tray) is not { } installed || !AppFiles.AllPresent(Paths.AppDir, AppFiles.TrayManifest)) return null;
+        try { return await Updates.VersionToDownload(Updates.TrayComponent) == installed ? installed : null; }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException) { return null; }
     }
 
     public static void RemoveTray(Action<string> log)
