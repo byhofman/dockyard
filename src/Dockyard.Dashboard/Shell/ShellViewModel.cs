@@ -116,7 +116,7 @@ sealed class ShellViewModel : Observable
                 settings.Load();
                 if (settings.SelectedTab?.Content is Features.Setup.ToolsViewModel tools) _ = tools.Load();
             }
-            _ = Tools.Refresh();
+            _ = Tools.Current(TimeSpan.FromMinutes(1));
         }
     }
 

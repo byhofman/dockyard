@@ -63,7 +63,7 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
 
     public override async Task Reload()
     {
-        await Shell.Tools.Refresh();
+        await Shell.Tools.Current();
         if (Session.IsWindowsEngine || !Session.IsConnected || !Shell.Tools.HasBuildx)
         {
             all = [];

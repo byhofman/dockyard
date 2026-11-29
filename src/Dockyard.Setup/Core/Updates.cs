@@ -39,8 +39,8 @@ static partial class Updates
     public static async Task<Version?> Installed(Component c) => c switch
     {
         Component.DockyardCli => File.Exists(Paths.DockyardCliExe) ? ParseVersion(System.Diagnostics.FileVersionInfo.GetVersionInfo(Paths.DockyardCliExe).ProductVersion) : null,
-        Component.Engine => File.Exists(Paths.DockerdExe) ? ParseVersion(await Shell.Check(Paths.DockerdExe, "--version")) : null,
-        Component.DockerCli => File.Exists(Paths.DockerExe) ? ParseVersion((await Shell.Run(Paths.DockerExe, "--version")).Output) : null,
+        Component.Engine => File.Exists(Paths.DockerdExe) ? await ExeVersions.Of(Paths.DockerdExe, async () => await Shell.Check(Paths.DockerdExe, "--version")) : null,
+        Component.DockerCli => File.Exists(Paths.DockerExe) ? await ExeVersions.Of(Paths.DockerExe, async () => (await Shell.Run(Paths.DockerExe, "--version")).Output) : null,
         Component.Dashboard => File.Exists(Paths.DashboardExe) ? ParseVersion(System.Diagnostics.FileVersionInfo.GetVersionInfo(Paths.DashboardExe).ProductVersion) : null,
         Component.Compose => await PluginVersion("docker-compose.exe", "version", "--short"),
         Component.Buildx => await PluginVersion("docker-buildx.exe", "version"),
@@ -125,12 +125,12 @@ static partial class Updates
 
     [SupportedOSPlatform("windows")]
     static async Task<Version?> OwnToolVersion(CliTool tool) =>
-        File.Exists(Paths.ToolExe(tool)) ? ParseVersion((await Shell.Run(Paths.ToolExe(tool), tool.VersionArgs)).Output) : null;
+        File.Exists(Paths.ToolExe(tool)) ? await ExeVersions.Of(Paths.ToolExe(tool), async () => (await Shell.Run(Paths.ToolExe(tool), tool.VersionArgs)).Output) : null;
 
     static async Task<Version?> PluginVersion(string exe, params string[] args)
     {
         var path = Path.Combine(Paths.PluginDir, exe);
-        return File.Exists(path) ? ParseVersion((await Shell.Run(path, args)).Output) : null;
+        return File.Exists(path) ? await ExeVersions.Of(path, async () => (await Shell.Run(path, args)).Output) : null;
     }
 
     public static Task<string> DownloadTray(Release release) =>

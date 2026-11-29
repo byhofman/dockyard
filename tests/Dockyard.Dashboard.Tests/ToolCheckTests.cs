@@ -5,13 +5,20 @@ namespace Dockyard.Dashboard.Tests;
 public sealed class ToolCheckTests
 {
     [Fact]
-    public void The_hint_names_what_is_missing_and_where_to_add_it()
+    public async Task Showing_a_section_reuses_a_recent_answer_and_a_change_in_Tools_asks_again()
     {
-        Assert.Equal("", ToolCheck.Missing(docker: true, compose: true, buildx: true));
-        Assert.StartsWith("The docker command is not installed", ToolCheck.Missing(docker: false, compose: false, buildx: false), StringComparison.Ordinal);
-        Assert.StartsWith("Docker Compose and Docker Buildx", ToolCheck.Missing(docker: true, compose: false, buildx: false), StringComparison.Ordinal);
-        Assert.StartsWith("Docker Compose is not installed", ToolCheck.Missing(docker: true, compose: false, buildx: true), StringComparison.Ordinal);
-        Assert.StartsWith("Docker Buildx is not installed", ToolCheck.Missing(docker: true, compose: true, buildx: false), StringComparison.Ordinal);
-        Assert.All(new[] { ToolCheck.Missing(false, true, true), ToolCheck.Missing(true, false, true) }, h => Assert.EndsWith("in Tools.", h, StringComparison.Ordinal));
+        List<string> asked = [];
+        var tools = new ToolCheck(args => { lock (asked) asked.Add(string.Join(' ', args)); return Task.FromResult(args[0] != "buildx"); });
+
+        await tools.Current(TimeSpan.FromMinutes(1));
+        await tools.Current(TimeSpan.FromMinutes(1));
+        await tools.Current();
+        Assert.Equal(["--version", "buildx version", "compose version"], asked.Order());
+        Assert.False(tools.HasBuildx);
+
+        await tools.Refresh();
+        Assert.Equal(6, asked.Count);
+        await tools.Current(TimeSpan.Zero);
+        Assert.Equal(9, asked.Count);
     }
 }
