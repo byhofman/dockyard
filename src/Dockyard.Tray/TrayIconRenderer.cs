@@ -6,7 +6,7 @@ using Avalonia.Media.Imaging;
 
 namespace Dockyard.Tray;
 
-// The app icon's crane and container (branding/app-icon/icon.svg, 100x100 units) tinted by engine state, with a context badge, a green dot while running and a blue one for an update.
+// The app icon's crane and container (branding/app-icon/icon.svg, 100x100 units) tinted by engine state, with a context badge, a green dot while running and a down arrow for an update.
 static class TrayIconRenderer
 {
     const int Size = 64;
@@ -26,7 +26,13 @@ static class TrayIconRenderer
     public static WindowIcon Render(Color mark, string? badge, bool update = false, bool running = false)
     {
         if (Cache.TryGetValue((mark, badge ?? "", update, running), out var cached)) return cached;
+        var icon = new WindowIcon(Draw(mark, badge, update, running));
+        Cache[(mark, badge ?? "", update, running)] = icon;
+        return icon;
+    }
 
+    internal static RenderTargetBitmap Draw(Color mark, string? badge, bool update, bool running)
+    {
         var bitmap = new RenderTargetBitmap(new PixelSize(Size, Size), new Vector(96, 96));
         using (var ctx = bitmap.CreateDrawingContext())
         {
@@ -35,12 +41,13 @@ static class TrayIconRenderer
             var badgeRect = new Rect(Size - d, Size - d, d, d);
             var cutout = badgeRect.Inflate(Size / 16.0);
             var dot = Size * 0.36;
-            var dotRect = new Rect(Size - dot, 0, dot, dot);
+            var arrowSize = Size * 0.44;
+            var arrowRect = new Rect(Size - arrowSize, 0, arrowSize, arrowSize);
             var runningRect = new Rect(0, Size - dot, dot, dot);
 
             Geometry clip = new RectangleGeometry(bounds);
             if (badge is not null) clip = new CombinedGeometry(GeometryCombineMode.Exclude, clip, new EllipseGeometry(cutout));
-            if (update) clip = new CombinedGeometry(GeometryCombineMode.Exclude, clip, new EllipseGeometry(dotRect.Inflate(Size / 16.0)));
+            if (update) clip = new CombinedGeometry(GeometryCombineMode.Exclude, clip, DownArrow(arrowRect.Inflate(Size / 16.0)));
             if (running) clip = new CombinedGeometry(GeometryCombineMode.Exclude, clip, new EllipseGeometry(runningRect.Inflate(Size / 16.0)));
             using (ctx.PushGeometryClip(clip))
             using (ctx.PushTransform(MarkToIcon))
@@ -53,12 +60,29 @@ static class TrayIconRenderer
                     new Typeface("Segoe UI", FontStyle.Normal, FontWeight.Bold), d * 0.78, Brushes.White);
                 ctx.DrawText(text, new Point(badgeRect.Center.X - text.Width / 2, badgeRect.Center.Y - text.Height / 2));
             }
-            if (update) ctx.DrawEllipse(UpdateBrush, null, dotRect);
+            if (update) ctx.DrawGeometry(UpdateBrush, null, DownArrow(arrowRect));
             if (running) ctx.DrawEllipse(RunningBrush, null, runningRect);
         }
+        return bitmap;
+    }
 
-        var icon = new WindowIcon(bitmap);
-        Cache[(mark, badge ?? "", update, running)] = icon;
-        return icon;
+    // A shaft and a head pointing down, filling the box.
+    static Geometry DownArrow(Rect r)
+    {
+        var shaft = r.Width * 0.38;
+        var neck = r.Y + r.Height * 0.46;
+        var g = new StreamGeometry();
+        using (var c = g.Open())
+        {
+            c.BeginFigure(new Point(r.Center.X - shaft / 2, r.Y), true);
+            c.LineTo(new Point(r.Center.X + shaft / 2, r.Y));
+            c.LineTo(new Point(r.Center.X + shaft / 2, neck));
+            c.LineTo(new Point(r.Right, neck));
+            c.LineTo(new Point(r.Center.X, r.Bottom));
+            c.LineTo(new Point(r.X, neck));
+            c.LineTo(new Point(r.Center.X - shaft / 2, neck));
+            c.EndFigure(true);
+        }
+        return g;
     }
 }
