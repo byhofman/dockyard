@@ -21,7 +21,7 @@ public sealed class ToolsTests
         var window = new MainWindow { DataContext = shell, Width = 1240, Height = 760 };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        return (window, shell, (ToolsViewModel)shell.CurrentSection.Content);
+        return (window, shell, shell.ToolsPage);
     }
 
     [Fact]
@@ -38,10 +38,11 @@ public sealed class ToolsTests
             {
                 var data = setup.Components().Single(r => r.Title == row.Title);
                 if (data.RequiredBecause is not null) Assert.False(HasButton(row, "Remove"), $"{row.Title} is required but can be removed");
-                Assert.Equal(data.Id == setup.SelfId, HasButton(row, "Uninstall…"));
+                Assert.False(HasButton(row, "Uninstall…"), $"{row.Title} has an Uninstall button of its own");
             }
             Assert.True(HasButton(rows.Single(r => r.Title == "Docker Compose"), "Remove"));
             Assert.True(HasButton(rows.Single(r => r.Title == "Helm"), "Add"));
+            Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "Uninstall…" && b.IsEffectivelyVisible && b.FindAncestorOfType<ComponentRowView>() is null);
             window.Close();
         }, TestContext.Current.CancellationToken);
     }

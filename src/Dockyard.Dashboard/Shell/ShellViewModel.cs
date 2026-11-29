@@ -37,10 +37,12 @@ sealed class ShellViewModel : Observable
             new Section("Networks", new NetworksViewModel(this, Session), Section.Resource("IconNetworks")),
             new Section("Builds", new Features.Builds.BuildsViewModel(this, Session), Section.Resource("IconBuilds")),
             new Section("Disk", new DiskViewModel(this, Session), Section.Resource("IconDisk")),
-            new Section("Tools", new Features.Setup.ToolsViewModel(SetupSource, this), Section.Resource("IconTools")),
         ];
-        Settings = new Section("Settings", new Features.Setup.SettingsViewModel(SetupSource, this), Section.Resource("IconSettings"));
+        ToolsPage = new Features.Setup.ToolsViewModel(SetupSource, this);
+        SettingsPage = new Features.Setup.SettingsViewModel(SetupSource, this, ToolsPage);
+        Settings = new Section("Settings", SettingsPage, Section.Resource("IconSettings"));
         currentSection = Sections[0];
+        previousSection = currentSection;
         _ = Tools.Refresh();
 
         HasEngineSwitch = OperatingSystem.IsWindows() && DockerContext.Exists("linux") && DockerContext.Exists("win");
@@ -48,6 +50,7 @@ sealed class ShellViewModel : Observable
         SwitchWindowsCommand = new Command(() => { AskSwitch("win"); return Task.CompletedTask; });
         SettingsCommand = new Command(() => { ShowSection("Settings"); return Task.CompletedTask; });
         OpenToolsCommand = new Command(() => { ShowSection("Tools"); return Task.CompletedTask; });
+        CloseSettingsCommand = new Command(() => { CurrentSection = previousSection; return Task.CompletedTask; });
         StartEngineCommand = new Command(() => Session.EngineId is { } engine ? StartEngine(engine) : Task.CompletedTask);
         if (!SetupSource.IsInstalled) OpenSetup();
 
@@ -71,8 +74,12 @@ sealed class ShellViewModel : Observable
     public ContainersViewModel Containers { get; }
     public IReadOnlyList<Section> Sections { get; }
 
-    // Reached from the gear, not the sidebar.
+    // Reached from the gear, not the sidebar, and over the whole window: Tools is one of its tabs.
     public Section Settings { get; }
+    public Features.Setup.SettingsViewModel SettingsPage { get; }
+    public Features.Setup.ToolsViewModel ToolsPage { get; }
+    public bool IsSettingsOpen => currentSection == Settings;
+    Section previousSection;
     public ObservableCollection<Toast> Toasts { get; } = [];
 
     public void ShowSection(string title)
@@ -80,6 +87,12 @@ sealed class ShellViewModel : Observable
         if (title.Equals("setup", StringComparison.OrdinalIgnoreCase))
         {
             OpenSetup();
+            return;
+        }
+        if (title.Equals("tools", StringComparison.OrdinalIgnoreCase))
+        {
+            SettingsPage.ShowTools();
+            CurrentSection = Settings;
             return;
         }
         if (Sections.Append(Settings).FirstOrDefault(s => s.Title.Equals(title, StringComparison.OrdinalIgnoreCase)) is { } section) CurrentSection = section;
@@ -92,11 +105,17 @@ sealed class ShellViewModel : Observable
         get => currentSection;
         set
         {
+            var from = currentSection;
             if (value is null || !Set(ref currentSection, value)) return;
+            if (from != Settings) previousSection = from;
+            Raise(nameof(IsSettingsOpen));
             ApplySearch();
             (value.Content as SectionViewModel)?.OnShown();
-            if (value.Content is Features.Setup.ToolsViewModel tools) _ = tools.Load();
-            if (value.Content is Features.Setup.SettingsViewModel settings) settings.Load();
+            if (value.Content is Features.Setup.SettingsViewModel settings)
+            {
+                settings.Load();
+                if (settings.SelectedTab?.Content is Features.Setup.ToolsViewModel tools) _ = tools.Load();
+            }
             _ = Tools.Refresh();
         }
     }
@@ -165,6 +184,7 @@ sealed class ShellViewModel : Observable
     public Command SwitchWindowsCommand { get; }
     public Command SettingsCommand { get; }
     public Command OpenToolsCommand { get; }
+    public Command CloseSettingsCommand { get; }
     public Command StartEngineCommand { get; }
 
     public void Start()

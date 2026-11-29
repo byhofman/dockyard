@@ -25,7 +25,7 @@ sealed class ToolsViewModel : Observable
         AddCommand = new Command<ComponentItem>(item => Act(item, $"Adding {item.Row.Title}", "Adding…", p => source.Add(item.Row.Id, p)));
         UpdateCommand = new Command<ComponentItem>(item => Act(item, $"Updating {item.Row.Title}", "Updating…", p => source.Update([item.Row.Id], p)));
         RemoveCommand = new Command<ComponentItem>(AskRemove);
-        UninstallCommand = new Command<ComponentItem>(AskUninstall);
+        UninstallCommand = new Command(AskUninstall, () => !IsBusy);
         Show(source.Components());
     }
 
@@ -60,9 +60,12 @@ sealed class ToolsViewModel : Observable
     public Command<ComponentItem> AddCommand { get; }
     public Command<ComponentItem> UpdateCommand { get; }
     public Command<ComponentItem> RemoveCommand { get; }
-    public Command<ComponentItem> UninstallCommand { get; }
+    public Command UninstallCommand { get; }
 
-    public async Task Load()
+    public Task Load() => loading is { IsCompleted: false } ? loading : loading = LoadNow();
+    Task? loading;
+
+    async Task LoadNow()
     {
         IsLoading = true;
         try { Show(await source.ComponentsAsync(CancellationToken.None)); }
@@ -81,6 +84,7 @@ sealed class ToolsViewModel : Observable
         RefreshCommand.Refresh();
         UpdateAllCommand.Refresh();
         ImportCommand.Refresh();
+        UninstallCommand.Refresh();
     }
 
     Task UpdateAll()
@@ -116,11 +120,11 @@ sealed class ToolsViewModel : Observable
         return $"{row.Title} is taken off this computer{how}. {stays} You can add it again here later.";
     }
 
-    Task AskUninstall(ComponentItem item)
+    Task AskUninstall()
     {
         shell?.Open(new Dialog("Uninstall Dockyard?",
-            "Removes Dockyard, its engines, the tools it downloaded and the docker contexts. Tools your package manager installed stay, to remove with it.",
-            "Uninstall", d => Act(item, "Uninstalling Dockyard", "Uninstalling…", p => source.Uninstall(d.Option, p)), danger: true,
+            UninstallText,
+            "Uninstall", d => Act(Items.Where(i => i.IsSelf).ToList(), "Uninstalling Dockyard", "Uninstalling…", p => source.Uninstall(d.Option, p)), danger: true,
             optionText: "Also delete my images and containers"));
         return Task.CompletedTask;
     }
@@ -130,6 +134,8 @@ sealed class ToolsViewModel : Observable
         shell?.Open(new Dialog("Import from Docker Desktop?", ImportText, "Import", _ => Act([], "Importing from Docker Desktop", "", source.Import)));
         return Task.CompletedTask;
     }
+
+    public const string UninstallText = "Removes Dockyard, its engines, the tools it downloaded and the docker contexts. Tools your package manager installed stay, to remove with it.";
 
     public const string ImportText = "Copy your images, volumes and containers from Docker Desktop. It is started if it is not running, and keeps everything. Containers arrive stopped.";
 

@@ -20,7 +20,6 @@ sealed class ComponentRowView : Grid
     public static readonly StyledProperty<bool> CanAddProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(CanAdd));
     public static readonly StyledProperty<bool> CanRemoveProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(CanRemove));
     public static readonly StyledProperty<bool> CanUpdateProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(CanUpdate));
-    public static readonly StyledProperty<bool> CanUninstallProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(CanUninstall));
     public static readonly StyledProperty<string?> BusyTextProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(BusyText));
     public static readonly StyledProperty<bool> ShowsPickProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(ShowsPick));
     public static readonly StyledProperty<bool> IsPickedProperty =
@@ -28,7 +27,6 @@ sealed class ComponentRowView : Grid
     public static readonly StyledProperty<ICommand?> AddCommandProperty = AvaloniaProperty.Register<ComponentRowView, ICommand?>(nameof(AddCommand));
     public static readonly StyledProperty<ICommand?> RemoveCommandProperty = AvaloniaProperty.Register<ComponentRowView, ICommand?>(nameof(RemoveCommand));
     public static readonly StyledProperty<ICommand?> UpdateCommandProperty = AvaloniaProperty.Register<ComponentRowView, ICommand?>(nameof(UpdateCommand));
-    public static readonly StyledProperty<ICommand?> UninstallCommandProperty = AvaloniaProperty.Register<ComponentRowView, ICommand?>(nameof(UninstallCommand));
     public static readonly StyledProperty<object?> CommandParameterProperty = AvaloniaProperty.Register<ComponentRowView, object?>(nameof(CommandParameter));
 
     public string? Title { get => GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
@@ -40,14 +38,12 @@ sealed class ComponentRowView : Grid
     public bool CanAdd { get => GetValue(CanAddProperty); set => SetValue(CanAddProperty, value); }
     public bool CanRemove { get => GetValue(CanRemoveProperty); set => SetValue(CanRemoveProperty, value); }
     public bool CanUpdate { get => GetValue(CanUpdateProperty); set => SetValue(CanUpdateProperty, value); }
-    public bool CanUninstall { get => GetValue(CanUninstallProperty); set => SetValue(CanUninstallProperty, value); }
     public string? BusyText { get => GetValue(BusyTextProperty); set => SetValue(BusyTextProperty, value); }
     public bool ShowsPick { get => GetValue(ShowsPickProperty); set => SetValue(ShowsPickProperty, value); }
     public bool IsPicked { get => GetValue(IsPickedProperty); set => SetValue(IsPickedProperty, value); }
     public ICommand? AddCommand { get => GetValue(AddCommandProperty); set => SetValue(AddCommandProperty, value); }
     public ICommand? RemoveCommand { get => GetValue(RemoveCommandProperty); set => SetValue(RemoveCommandProperty, value); }
     public ICommand? UpdateCommand { get => GetValue(UpdateCommandProperty); set => SetValue(UpdateCommandProperty, value); }
-    public ICommand? UninstallCommand { get => GetValue(UninstallCommandProperty); set => SetValue(UninstallCommandProperty, value); }
     public object? CommandParameter { get => GetValue(CommandParameterProperty); set => SetValue(CommandParameterProperty, value); }
 
     protected override Type StyleKeyOverride => typeof(Grid);
@@ -64,7 +60,6 @@ sealed class ComponentRowView : Grid
     readonly Button add = Action("Add", null);
     // Quiet, and always there rather than on hover, so a keyboard and a touch screen reach it as well.
     readonly Button remove = Action("Remove", "ghost");
-    readonly Button uninstall = Action("Uninstall…", "ghost danger");
     readonly Button required = new() { Focusable = true };
     readonly StackPanel busy = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 0) };
     readonly TextBlock busyText = new() { VerticalAlignment = VerticalAlignment.Center };
@@ -110,7 +105,6 @@ sealed class ComponentRowView : Grid
         version.Children.Add(available);
         actions.Children.Add(add);
         actions.Children.Add(remove);
-        actions.Children.Add(uninstall);
         actions.Children.Add(required);
         busy.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 60, MinWidth = 60, VerticalAlignment = VerticalAlignment.Center });
         busy.Children.Add(busyText);
@@ -126,7 +120,6 @@ sealed class ComponentRowView : Grid
         update.Click += (_, _) => Run(UpdateCommand);
         add.Click += (_, _) => Run(AddCommand);
         remove.Click += (_, _) => Run(RemoveCommand);
-        uninstall.Click += (_, _) => Run(UninstallCommand);
         AttachedToVisualTree += (_, _) => { if (this.FindResource("IconLock") is Geometry g) lockIcon.Data = g; };
         Show();
     }
@@ -187,11 +180,10 @@ sealed class ComponentRowView : Grid
         actions.IsVisible = !ShowsPick;
         add.IsVisible = CanAdd;
         remove.IsVisible = CanRemove;
-        uninstall.IsVisible = CanUninstall;
-        required.IsVisible = isRequired && !CanUninstall;
+        required.IsVisible = isRequired;
         ToolTip.SetTip(required, isRequired ? $"Required: {RequiredBecause}" : null);
         Avalonia.Automation.AutomationProperties.SetName(required, isRequired ? $"Required: {RequiredBecause}" : null);
-        foreach (var (button, verb) in new[] { (update, "Update"), (add, "Add"), (remove, "Remove"), (uninstall, "Uninstall") })
+        foreach (var (button, verb) in new[] { (update, "Update"), (add, "Add"), (remove, "Remove") })
             Avalonia.Automation.AutomationProperties.SetName(button, $"{verb} {Title}");
     }
 }

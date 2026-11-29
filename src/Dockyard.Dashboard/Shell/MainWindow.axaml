@@ -294,8 +294,8 @@
 
       <Panel>
       <ContentControl Content="{Binding Setup}" IsVisible="{Binding ShowsSetup}" />
-      <Grid ColumnDefinitions="170,*" IsVisible="{Binding !ShowsSetup}">
-        <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+      <DockPanel IsVisible="{Binding !ShowsSetup}">
+        <Border DockPanel.Dock="Left" Width="170" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" IsVisible="{Binding !IsSettingsOpen}">
           <ListBox Classes="sidebar" Margin="0,10" ItemsSource="{Binding Sections}" SelectedItem="{Binding CurrentSection}">
             <!-- Otherwise an item is named after the record's ToString, so screen readers and UI Automation never find "Clusters". -->
             <ListBox.Styles>
@@ -313,8 +313,8 @@
             </ListBox.ItemTemplate>
           </ListBox>
         </Border>
-        <ContentControl Grid.Column="1" Content="{Binding CurrentSection.Content}" />
-      </Grid>
+        <ContentControl Content="{Binding CurrentSection.Content}" />
+      </DockPanel>
       </Panel>
     </DockPanel>
 
