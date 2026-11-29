@@ -163,7 +163,7 @@ static partial class Elevation
             var keepPid = int.Parse(Arg("--keep-pid"));
             if (args.Contains("--machine-uninstall"))
             {
-                MachineSetup.Uninstall(Log, keepPid).GetAwaiter().GetResult();
+                MachineSetup.Uninstall(Log, keepPid, Opt("--keep")?.Split(',') ?? []).GetAwaiter().GetResult();
                 return 0;
             }
             if (args.Contains("--machine-update"))

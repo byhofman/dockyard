@@ -113,40 +113,95 @@ static class MachineSetup
         }
     }
 
-    public static async Task Uninstall(Action<string> log, int keepPid)
+    public static async Task Uninstall(Action<string> log, int keepPid, IReadOnlyCollection<string> keep)
     {
+        bool Keeps(Component c) => keep.Contains(c.ToString());
         MachineApps.StopApps(keepPid);
         await UnrouteDomains();
         MachineTrust.UntrustCa(log);
-        await MachineEngine.RemoveService(log);
+        if (!Keeps(Component.Engine))
+        {
+            await MachineEngine.RemoveService(log);
+            await Shell.Run("powershell.exe", "-NoProfile", "-Command",
+                $"Remove-MpPreference -ControlledFolderAccessAllowedApplications {Shell.PsQuote(Paths.DockerdExe)}");
+        }
+        var kept = KeptFiles(keep);
+        var unexcluded = MachineApps.EverExcludedFromAsr.Where(f => !kept.Contains(f, StringComparer.OrdinalIgnoreCase)).ToList();
         await Shell.Run("powershell.exe", "-NoProfile", "-Command",
-            $"Remove-MpPreference -ControlledFolderAccessAllowedApplications {Shell.PsQuote(Paths.DockerdExe)}");
-        await Shell.Run("powershell.exe", "-NoProfile", "-Command",
-            $"Remove-MpPreference -AttackSurfaceReductionOnlyExclusions {string.Join(',', MachineApps.EverExcludedFromAsr.Select(Shell.PsQuote))}");
-        await Shell.Run("net.exe", "localgroup", "docker-users", "/delete");
-        MachineApps.RemoveFromMachinePath(Paths.DockerDir);
+            $"Remove-MpPreference -AttackSurfaceReductionOnlyExclusions {string.Join(',', unexcluded.Select(Shell.PsQuote))}");
+        if (!Keeps(Component.Engine) && !Keeps(Component.LinuxEngine)) await Shell.Run("net.exe", "localgroup", "docker-users", "/delete");
         MachineApps.RemoveFromMachinePath(Paths.CommandDir);
 
-        foreach (var dir in new[] { Paths.DockerDir, Paths.AppDir })
+        if (Directory.Exists(Paths.DockerDir))
         {
-            if (!Directory.Exists(dir)) continue;
-            log($"Removing {dir}");
-            foreach (var file in RemovalOrder(Directory.GetFiles(dir, "*", SearchOption.AllDirectories), Paths.Self))
+            log($"Removing Dockyard's files from {Paths.DockerDir}");
+            var files = Directory.GetFiles(Paths.DockerDir).Concat(Directory.Exists(Paths.PluginDir) ? Directory.GetFiles(Paths.PluginDir) : []);
+            foreach (var file in DockerFilesToRemove(Paths.DockerDir, files, keep))
+                try { InUseFiles.MoveAside(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"  in use, left behind: {file}"); }
+            if (Directory.Exists(Paths.PluginDir) && !Directory.EnumerateFileSystemEntries(Paths.PluginDir).Any()) Directory.Delete(Paths.PluginDir);
+            if (!Directory.EnumerateFileSystemEntries(Paths.DockerDir).Any())
+            {
+                Directory.Delete(Paths.DockerDir);
+                MachineApps.RemoveFromMachinePath(Paths.DockerDir);
+            }
+            else if (!kept.Any(f => f.StartsWith(Paths.DockerDir, StringComparison.OrdinalIgnoreCase))) MachineApps.RemoveFromMachinePath(Paths.DockerDir);
+        }
+
+        var keepsHost = Keeps(Component.LinuxEngine);
+        if (Directory.Exists(Paths.AppDir))
+        {
+            log($"Removing {Paths.AppDir}{(keepsHost ? $", but for {Path.GetFileName(Paths.HostExe)}, which keeps the Linux engine running" : "")}");
+            foreach (var file in RemovalOrder(Directory.GetFiles(Paths.AppDir, "*", SearchOption.AllDirectories), Paths.Self))
             {
                 if (string.Equals(file, Paths.Self, StringComparison.OrdinalIgnoreCase)) continue;
+                if (keepsHost && string.Equals(file, Paths.HostExe, StringComparison.OrdinalIgnoreCase)) continue;
                 try { File.Delete(file); } catch (IOException) { log($"  in use, left behind: {file}"); }
             }
+            if (keepsHost)
+                foreach (var dir in Directory.GetDirectories(Paths.AppDir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length))
+                    if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
         }
+        IReadOnlyList<string> dirs = keepsHost ? [] : [Paths.AppDir];
         // The app that runs this uninstall, either one, cannot delete itself, so a process of its own does once it has exited.
         if (Path.GetFullPath(Paths.Self).StartsWith(Path.TrimEndingDirectorySeparator(Paths.AppDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
         {
-            DeleteAfterExit(Paths.Self, [Paths.AppDir]);
+            DeleteAfterExit(Paths.Self, dirs);
             log($"{Paths.Self} goes once this app has finished");
         }
-        else
+        else if (!keepsHost)
             try { if (Directory.Exists(Paths.AppDir)) Directory.Delete(Paths.AppDir, recursive: true); }
             catch (IOException) { log($"  in use, left behind: {Paths.AppDir}"); }
         log($"Windows images and containers under {Path.GetDirectoryName(Paths.DaemonConfigDir)} were left in place");
+    }
+
+    // The files a kept component needs to keep working: Defender's exclusions for them stay too.
+    static IReadOnlyList<string> KeptFiles(IReadOnlyCollection<string> keep) =>
+    [
+        .. keep.Contains(nameof(Component.Engine)) ? [Paths.DockerdExe] : Array.Empty<string>(),
+        .. keep.Contains(nameof(Component.LinuxEngine)) ? [Paths.HostExe] : Array.Empty<string>(),
+        .. keep.Contains(nameof(Component.DockerCli)) ? [Paths.DockerExe, Paths.CredentialHelper] : Array.Empty<string>(),
+        .. MachineApps.Plugins.Where(p => keep.Contains(p.Component.ToString())).Select(p => Path.Combine(Paths.PluginDir, p.File)),
+        .. Tools.Standalone.Where(t => keep.Contains(t.Id)).SelectMany(t => Hosts.Winget.MachineFiles(t).Append(Paths.ToolExe(t))),
+    ];
+
+    // Only what Dockyard put in the Docker folder, by the component it belongs to: docker and its credential helpers, the
+    // compose and buildx plugins, kind, kubectl and helm, and every other file at the top for the Windows engine. Other
+    // plugins and folders, such as one Docker Desktop left, are not Dockyard's.
+    internal static IReadOnlyList<string> DockerFilesToRemove(string dockerDir, IEnumerable<string> files, IReadOnlyCollection<string> keep)
+    {
+        var pluginDir = Path.Combine(dockerDir, "cli-plugins");
+        string? Owner(string file)
+        {
+            var name = Path.GetFileName(file);
+            if (string.Equals(Path.GetDirectoryName(file), pluginDir, StringComparison.OrdinalIgnoreCase))
+                return MachineApps.Plugins.Where(p => p.File.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(p => p.Component.ToString()).FirstOrDefault();
+            if (!string.Equals(Path.GetDirectoryName(file), Path.TrimEndingDirectorySeparator(dockerDir), StringComparison.OrdinalIgnoreCase)) return null;
+            if (name.Equals("docker.exe", StringComparison.OrdinalIgnoreCase) || name.StartsWith("docker-credential", StringComparison.OrdinalIgnoreCase))
+                return nameof(Component.DockerCli);
+            if (Tools.Standalone.FirstOrDefault(t => name.Equals(t.Command + ".exe", StringComparison.OrdinalIgnoreCase)) is { } tool) return tool.Id;
+            return nameof(Component.Engine);
+        }
+        return files.Where(f => Owner(f) is { } owner && !keep.Contains(owner)).ToList();
     }
 
     static void DeleteAfterExit(string file, IEnumerable<string> dirs)

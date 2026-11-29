@@ -24,7 +24,7 @@ sealed class StubSetupSource : ISetupSource
     public Task Add(string id, IProgress<SetupProgress> progress) => throw new InvalidOperationException(NotYet);
     public Task Remove(string id, bool removeData, IProgress<SetupProgress> progress) => throw new InvalidOperationException(NotYet);
     public Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress) => throw new InvalidOperationException(NotYet);
-    public Task Uninstall(bool removeData, IProgress<SetupProgress> progress) => throw new InvalidOperationException(NotYet);
+    public Task Uninstall(bool removeData, IReadOnlyCollection<string> keep, IProgress<SetupProgress> progress) => throw new InvalidOperationException(NotYet);
     public Task Import(IProgress<SetupProgress> progress) => throw new InvalidOperationException(NotYet);
     public Task StartEngine(string id) => throw new InvalidOperationException(NotYet);
     public Task UseEngine(string id) => throw new InvalidOperationException(NotYet);

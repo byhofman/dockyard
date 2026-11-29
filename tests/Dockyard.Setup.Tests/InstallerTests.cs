@@ -109,4 +109,24 @@ public sealed class InstallerTests : IDisposable
         await Facade.For(host, settings).Uninstall(false, new ProgressLines(), silent: true);
         Assert.Equal(["uninstall data=False"], host.Calls);
     }
+
+    [Fact]
+    public async Task Uninstall_keeps_what_was_named_by_id_flag_or_required_flag_and_only_what_can_stay()
+    {
+        var host = new FakeHost
+        {
+            Installed = true,
+            Components = [new("DockyardCli", "Dockyard CLI"), new("DockerCli", "Docker CLI", RequiredFlag: "docker-cli"), new("LinuxEngine", "Linux engine", Flag: "linux-engine"),
+                new("Kind", "kind", Flag: "kind"), new("Tray", "Dockyard tray", Flag: "tray")],
+            KeepableOnUninstall = ["DockerCli", "LinuxEngine", "Kind"],
+        };
+        var setup = Facade.For(host, settings);
+
+        await setup.Uninstall(false, new ProgressLines(), silent: true, keep: ["docker-cli", "linux-engine", "Kind", "kind"]);
+        Assert.Equal(["uninstall data=False keep=DockerCli,LinuxEngine,Kind"], host.Calls);
+
+        var refused = await Assert.ThrowsAsync<ArgumentException>(() => setup.Uninstall(false, new ProgressLines(), silent: true, keep: ["tray"]));
+        Assert.Contains("docker-cli, linux-engine, kind", refused.Message);
+        Assert.Single(host.Calls);
+    }
 }

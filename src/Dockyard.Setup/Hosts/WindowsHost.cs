@@ -296,13 +296,16 @@ sealed class WindowsHost : IEngineHost
         ? "Restart Windows to finish. Dockyard carries on by itself after the restart."
         : File.Exists(Paths.AppExe) ? "Done. Dockyard runs in the tray." : "Done. Dockyard and the docker command are ready.";
 
-    public async Task Uninstall(Action<string> log, bool removeData, bool silent)
+    public IReadOnlyList<string> KeepableOnUninstall { get; } =
+        [nameof(Component.Engine), nameof(Component.LinuxEngine), nameof(Component.DockerCli), nameof(Component.Compose), nameof(Component.Buildx), .. Tools.Standalone.Select(t => t.Id)];
+
+    public async Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<string> keep)
     {
         ReleaseResources();
         // Before the user's folder with the certificate goes; the machine step also removes it by name, to leave none behind.
         await LocalCa.Remove(((IEngineHost)this).CaDirectory, CaKeys);
-        await UserSetup.Uninstall(log, removeData);
-        await WindowsSetup.MachineUninstall(log);
+        await UserSetup.Uninstall(log, removeData, keep);
+        await WindowsSetup.MachineUninstall(log, keep);
     }
 
     async Task UpdateLinuxEngineIfNewer(Action<string> log)

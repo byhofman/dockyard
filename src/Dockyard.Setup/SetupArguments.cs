@@ -107,10 +107,18 @@ public static class SetupArguments
             }
             default:
             {
-                var found = Unknown(rest.Where(a => a.StartsWith("--", StringComparison.Ordinal)), "--silent", "--remove-data");
-                found.AddRange(rest.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).Select(w => $"Unexpected argument {w}"));
+                // Uninstall's --keep <component> names what stays, repeated or comma separated.
+                var kept = new List<string>();
+                var others = new List<string>();
+                for (var i = 0; i < rest.Count; i++)
+                {
+                    if (rest[i] == "--keep" && i + 1 < rest.Count && !rest[i + 1].StartsWith("--", StringComparison.Ordinal)) kept.AddRange(Split(rest[++i]));
+                    else others.Add(rest[i]);
+                }
+                var found = Unknown(others.Where(a => a.StartsWith("--", StringComparison.Ordinal)), "--silent", "--remove-data");
+                found.AddRange(others.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).Select(w => $"Unexpected argument {w}"));
                 problems = found;
-                return new AppCommand(AppAction.Uninstall, none, [], rest.Contains("--remove-data"), silent);
+                return new AppCommand(AppAction.Uninstall, none, kept, rest.Contains("--remove-data"), silent);
             }
         }
     }
@@ -126,7 +134,7 @@ public static class SetupArguments
                                                       installs, or brings the install up to date, without a window
           dockyard-dashboard --update [component…]    updates these, or everything with an update
           dockyard-dashboard --component add|remove <component> [--remove-data]
-          dockyard-dashboard --uninstall [--remove-data]
+          dockyard-dashboard --uninstall [--remove-data] [--keep <component>…]
           dockyard-dashboard --help
 
         Setup's options, as dockyard setup takes them:

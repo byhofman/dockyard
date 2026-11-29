@@ -76,7 +76,8 @@ public sealed partial class PrototypeScreens
         public Task Add(string id, IProgress<SetupProgress> progress) => Play(progress);
         public Task Remove(string id, bool removeData, IProgress<SetupProgress> progress) => Play(progress);
         public Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress) => Play(progress);
-        public Task Uninstall(bool removeData, IProgress<SetupProgress> progress) => Play(progress);
+        public IReadOnlyList<string> KeepableOnUninstall => ["LinuxEngine", "DockerCli", "Compose", "Buildx", "Kind", "Kubectl", "Helm"];
+        public Task Uninstall(bool removeData, IReadOnlyCollection<string> keep, IProgress<SetupProgress> progress) => Play(progress);
         public Task Import(IProgress<SetupProgress> progress) => Play(progress);
         public Task StartEngine(string id) => Task.CompletedTask;
         public Task UseEngine(string id) => Task.CompletedTask;

@@ -47,7 +47,7 @@ public sealed class BackgroundDutiesTests : IDisposable
         public void StartApp() { }
         public string DoneMessage(bool reboot) => "";
         public Task<bool> SetDashboard(Action<string> log, bool installed) => Task.FromResult(false);
-        public Task Uninstall(Action<string> log, bool removeData, bool silent) => Task.CompletedTask;
+        public Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<string> keep) => Task.CompletedTask;
         public void ReleaseResources() { }
     }
 

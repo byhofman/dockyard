@@ -471,11 +471,22 @@ public sealed partial class DockyardSetup : IDisposable
     string FlagFor(string name) =>
         Catalog.FirstOrDefault(c => c.Flag is not null && string.Equals(c.Id, name, StringComparison.OrdinalIgnoreCase))?.Flag ?? name;
 
-    public async Task Uninstall(bool removeData, IProgress<SetupProgress> progress, bool silent = false)
+    // Components the host can leave working without Dockyard, such as its own copies of the tools and the engines.
+    public IReadOnlyList<string> KeepableOnUninstall => host.KeepableOnUninstall;
+
+    // keep: components, by id or flag, that stay installed and working; the rest of Dockyard goes.
+    public async Task Uninstall(bool removeData, IProgress<SetupProgress> progress, bool silent = false, IReadOnlyCollection<string>? keep = null)
     {
         var log = Log(progress);
-        foreach (var part in Enum.GetValues<ShellSetup.Part>()) shell.Apply(part, false, log);
-        await host.Uninstall(log, removeData, silent);
+        ComponentInfo Named(string name) => Catalog.FirstOrDefault(c => string.Equals(c.Id, name, StringComparison.OrdinalIgnoreCase)) ?? ComponentRules.ByFlag(Catalog, name)
+            ?? Catalog.FirstOrDefault(c => string.Equals(c.RequiredFlag, name, StringComparison.OrdinalIgnoreCase)) ?? Find(name);
+        var kept = (keep ?? []).Select(name => Named(name).Id).Distinct().ToList();
+        if (kept.FirstOrDefault(id => !host.KeepableOnUninstall.Contains(id)) is { } other)
+            throw new ArgumentException($"{Find(other).Title} cannot stay without Dockyard here. It can keep: {string.Join(", ", host.KeepableOnUninstall.Select(id => Find(id) is var c ? c.Flag ?? c.RequiredFlag ?? id : id))}");
+        foreach (var part in Enum.GetValues<ShellSetup.Part>().Where(p => !(p == ShellSetup.Part.Kubectl && kept.Contains(nameof(Component.Kubectl)))))
+            shell.Apply(part, false, log);
+        await host.Uninstall(log, removeData, silent, kept);
+        if (kept.Count > 0) log($"Kept {string.Join(", ", kept.Select(id => Find(id).Title))}");
         log(removeData ? "Dockyard was removed, with its images and containers." : "Dockyard was removed. Images and containers were kept.");
     }
 

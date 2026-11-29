@@ -122,12 +122,23 @@ sealed class ToolsViewModel : Observable
 
     Task AskUninstall()
     {
+        var keepable = Keepable;
+        var fields = keepable.Select(i => DialogField.Check(KeepLabel(i.Row))).ToList();
         shell?.Open(new Dialog("Uninstall Dockyard?",
-            UninstallText,
-            "Uninstall", d => Act(Items.Where(i => i.IsSelf).ToList(), "Uninstalling Dockyard", "Uninstalling…", p => source.Uninstall(d.Option, p)), danger: true,
-            optionText: "Also delete my images and containers"));
+            keepable.Count == 0 ? UninstallText : UninstallText + " What you tick below stays installed and keeps working without Dockyard; a kept engine keeps its images.",
+            "Uninstall", d =>
+            {
+                var keep = keepable.Where(i => d.Field(KeepLabel(i.Row)).IsChecked).Select(i => i.Row.Id).ToList();
+                return Act(Items.Where(i => i.IsSelf).ToList(), "Uninstalling Dockyard", "Uninstalling…", p => source.Uninstall(d.Option, keep, p));
+            }, danger: true, fields: fields, optionText: "Also delete my images and containers"));
         return Task.CompletedTask;
     }
+
+    // Installed by Dockyard and able to work without it: what the package manager brought stays anyway.
+    internal IReadOnlyList<ComponentItem> Keepable =>
+        Items.Where(i => source.KeepableOnUninstall.Contains(i.Row.Id) && i.Row.Installed is not null && i.Row.Source == SettingDefinitions.DockyardSource).ToList();
+
+    static string KeepLabel(ComponentRow row) => $"Keep {row.Title}";
 
     Task AskImport()
     {

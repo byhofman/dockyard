@@ -107,4 +107,27 @@ public sealed class ToolsTests
         Assert.Equal(SettingDefinitions.Source, new ToolsViewModel(setup).SourceSetting.Definition.Key);
         Assert.DoesNotContain(new SettingsViewModel(setup).Items, i => i.Definition.Key == SettingDefinitions.Source);
     }
+
+    [Fact]
+    public async Task Uninstall_offers_to_keep_what_Dockyard_installed_and_can_stay_and_keeps_what_is_ticked()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToolsTests).Assembly);
+        await session.Dispatch(() =>
+        {
+            // The Mac rows: the Linux engine is Dockyard's own, the docker command and kind are Homebrew's and stay anyway.
+            var setup = new RecordingSetup { KeepableOnUninstall = ["LinuxEngine", "DockerCli", "Kind"] };
+            var (window, shell, tools) = Open(setup);
+            tools.UninstallCommand.Execute(null);
+            var dialog = shell.Dialog!;
+            Assert.Equal(["Keep Docker Engine (Linux VM)"], dialog.Fields.Select(f => f.Label));
+
+            dialog.Field("Keep Docker Engine (Linux VM)").IsChecked = true;
+            dialog.ConfirmCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(["uninstall keep=LinuxEngine"], setup.Calls);
+            setup.Release();
+            Dispatcher.UIThread.RunJobs();
+            window.Close();
+        }, TestContext.Current.CancellationToken);
+    }
 }

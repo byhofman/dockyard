@@ -195,7 +195,10 @@ sealed class LinuxHost : IEngineHost
 
     public string DoneMessage(bool reboot) => "Done. Dockyard and the docker command are ready.";
 
-    public Task Uninstall(Action<string> log, bool removeData, bool silent) => setup.Uninstall(log, removeData, silent, this);
+    // Docker's packages, the engine and the docker command among them, stay on Linux anyway.
+    public IReadOnlyList<string> KeepableOnUninstall { get; } = [.. Tools.Standalone.Select(t => t.Id)];
+
+    public Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<string> keep) => setup.Uninstall(log, removeData, silent, this, keep);
 
     public void ReleaseResources() { }
 
