@@ -31,13 +31,22 @@ sealed class ToolCheck : Observable
 
     public Task Refresh() => running is { IsCompleted: false } ? running : running = Check();
 
+    // The last answer, or a new one when there is none yet or it is older than maxAge: each check starts three processes.
+    public Task Current(TimeSpan? maxAge = null) =>
+        running is not null && (maxAge is not { } age || DateTime.UtcNow - checkedAt < age) ? running : Refresh();
+
+    DateTime checkedAt;
+
     async Task Check()
     {
+        checkedAt = DateTime.UtcNow;
         LastError = "";
         var docker = await answers(["--version"]);
         HasDocker = docker;
-        HasCompose = docker && await answers(["compose", "version"]);
-        HasBuildx = docker && await answers(["buildx", "version"]);
+        var compose = docker ? answers(["compose", "version"]) : Task.FromResult(false);
+        var buildx = docker ? answers(["buildx", "version"]) : Task.FromResult(false);
+        HasCompose = await compose;
+        HasBuildx = await buildx;
         Raise(nameof(Hint));
     }
 
