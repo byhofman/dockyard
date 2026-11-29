@@ -139,6 +139,7 @@ sealed class EngineSession : Observable
         var ids = pending.ToList();
         pending.Clear();
         if (client is not { } c) return;
+        var missed = false;
         foreach (var id in ids)
         {
             try
@@ -153,6 +154,14 @@ sealed class EngineSession : Observable
             catch (DockerException)
             {
             }
+            catch (Exception e) when (e is HttpRequestException or IOException or TimeoutException or OperationCanceledException)
+            {
+                missed = true;
+            }
         }
+        // One that could not be read keeps its old state while the event stream goes on: the whole list is read again.
+        if (missed)
+            try { Containers.Reset(await c.ListContainersAsync(all: true)); }
+            catch (Exception e) when (e is DockerException or HttpRequestException or IOException or TimeoutException or OperationCanceledException) { }
     }
 }

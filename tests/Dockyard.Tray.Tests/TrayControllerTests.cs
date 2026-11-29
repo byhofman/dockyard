@@ -97,4 +97,42 @@ public sealed class TrayControllerTests : IDisposable
         Assert.Equal(1, changes);
         Assert.Equal(TrayLevel.Running, controller.Menu.Icon.Level);
     }
+
+    [Fact]
+    public async Task The_update_arrow_follows_what_any_app_found_and_updated()
+    {
+        var host = new FakeHost { Installed = true, Newest = new Version(2, 0, 0) };
+        var controller = Controller(host);
+        var elsewhere = Facade.For(host, settings);
+
+        await elsewhere.ComponentsAsync(TestContext.Current.CancellationToken);
+        await controller.Refresh();
+        Assert.True(controller.Menu.Icon.Update);
+
+        // The dashboard or the CLI updated everything meanwhile.
+        await elsewhere.Update([.. elsewhere.KnownUpdates()!], new Progress<SetupProgress>());
+        await controller.Refresh();
+        Assert.False(controller.Menu.Icon.Update);
+    }
+
+    [Fact]
+    public async Task A_duty_s_failure_while_the_engine_was_down_goes_once_it_runs()
+    {
+        var running = false;
+        var host = new FakeHost { Installed = true, Running = _ => Task.FromResult(running) };
+        var controller = Controller(host);
+        await controller.Refresh();
+
+        controller.Report(new SetupProgress("The engine did not start at logon", SetupProgressKind.Error));
+        await controller.Refresh();
+        Assert.Contains("did not start at logon", controller.Menu.Tooltip);
+
+        running = true;
+        await controller.Refresh();
+        Assert.DoesNotContain("did not start at logon", controller.Menu.Tooltip);
+
+        controller.Report(new SetupProgress("Could not check for updates", SetupProgressKind.Error));
+        await controller.Refresh();
+        Assert.Contains("Could not check for updates", controller.Menu.Tooltip);
+    }
 }

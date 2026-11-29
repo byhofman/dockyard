@@ -90,6 +90,13 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
 
     protected override object Key(BuildRecord row) => row.Ref;
     protected override IEnumerable<BuildRecord> All => all;
+
+    protected override void EngineGone()
+    {
+        all = [];
+        ApplyFilter();
+    }
+
     public override string Summary => all.Count(b => b.IsFailed) is > 0 and var failed
         ? $"{Count(all.Count, "build", "builds")}, {failed} failed" : Count(all.Count, "build", "builds");
     protected override string?[] Words(BuildRecord row) => [row.Name, row.Ref, row.StatusText];
@@ -140,12 +147,16 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
             "Only the record and its logs go; images it made stay.", "Remove",
             async d =>
             {
-                await d.ForEach(builds, "Removing", b => b.Name, async b =>
+                // Removing a record raises no event, so the list is read again also when one of them failed.
+                try
                 {
-                    var (exit, _, stderr) = await CliRunner.Output(BuildHistory.RemoveArgs(Context, b.Ref));
-                    if (exit != 0) throw new InvalidOperationException(stderr.Trim());
-                });
-                await Reload();
+                    await d.ForEach(builds, "Removing", b => b.Name, async b =>
+                    {
+                        var (exit, _, stderr) = await CliRunner.Output(BuildHistory.RemoveArgs(Context, b.Ref));
+                        if (exit != 0) throw new InvalidOperationException(stderr.Trim());
+                    });
+                }
+                finally { await Reload(); }
             });
     }
 }

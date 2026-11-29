@@ -21,7 +21,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         this.pushWants = pushWants ?? PushWants;
         CreateCommand = new Command(() => { AskCreate(); return Task.CompletedTask; }, () => !IsBusy && HasKind && !NeedsLinuxEngine);
         DeleteCommand = new Command(() => { AskDelete(Picked); return Task.CompletedTask; }, () => !IsBusy && HasKind && !NeedsLinuxEngine && SelectionCount > 0);
-        DeleteRowCommand = new Command<KindCluster>(c => { AskDelete([c]); return Task.CompletedTask; });
+        DeleteRowCommand = new Command<KindCluster>(c => { if (!IsBusy) AskDelete([c]); return Task.CompletedTask; });
 
         EditCommand = new Command(() => Selected is { } c ? AskEdit(c) : Task.CompletedTask, () => !IsBusy && HasKind && !NeedsLinuxEngine && Selected is { IsRunning: true });
         OpenHeadlampCommand = new Command(() =>
@@ -205,7 +205,14 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         }
         Dockyard.Engine.ClusterServicesStatus report;
         try { report = await agent.ClusterStatusAsync(); }
-        catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or InvalidOperationException or TimeoutException) { return; }
+        catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or InvalidOperationException or TimeoutException or System.Text.Json.JsonException)
+        {
+            // What the agent said last may no longer hold, and it is not there to say otherwise.
+            ServicesError = "";
+            forwardNotes = [];
+            Raise(nameof(ForwardsText), nameof(HasForwards));
+            return;
+        }
         var errors = LoadBalancers.ServiceErrors(report);
         if (errors != ServicesError && errors.Length > 0) Shell.Activity.Note(errors, ActivityKind.Error);
         ServicesError = errors;
@@ -370,10 +377,23 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
     {
         ClusterDefinitions.Save(name, definition);
         await pushWants();
-        var file = await actions.Create(name, onLine, storage: definition.Storage, addons: definition.AddonList, helm: helm, definition: definition.Yaml, publishNames: definition.LoadBalancer,
-            clusterCa: ClusterCa, image: KindImages.For(definition.KubernetesVersion));
+        string file;
+        try
+        {
+            file = await actions.Create(name, onLine, storage: definition.Storage, addons: definition.AddonList, helm: helm, definition: definition.Yaml, publishNames: definition.LoadBalancer,
+                clusterCa: ClusterCa, image: KindImages.For(definition.KubernetesVersion));
+        }
+        catch when (!HasNodes(name))
+        {
+            // Without nodes there is no cluster, and its definition would keep the agent's services up for it.
+            ClusterDefinitions.Remove(name);
+            await pushWants();
+            throw;
+        }
         Shell.ShowInfo($"kubectl now uses {KindKubeconfig.Key(name)}, from {file}");
     });
+
+    bool HasNodes(string cluster) => Session.Containers.Items.Any(i => i.Labels.TryGetValue(KindClusters.ClusterLabel, out var c) && c == cluster);
 
     static ClusterDefinition DefinitionOf(KindCluster cluster) => ClusterDefinitions.Load(cluster.Name) ?? ClusterDefinitions.Guess(cluster);
 
@@ -403,13 +423,33 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
     // it, with everything in it, and make it again from the definition.
     async Task Remake(Dialog dialog, KindActions actions, Action<string> onLine, KindCluster cluster, ClusterDefinition remade, string? helm)
     {
+        // The node image first: one that cannot be had, offline or with the registry down, must fail before anything is deleted.
+        var image = KindImages.For(remade.KubernetesVersion);
+        if (image is not null) await EnsureImage(dialog, image.Reference);
         dialog.Report($"Deleting {cluster.Name}");
         await actions.Delete(cluster.Name, onLine);
         await RemoveProxies(cluster.Name);
         ClusterDefinitions.Save(cluster.Name, remade);
         await pushWants();
-        await actions.Create(cluster.Name, onLine, storage: remade.Storage, addons: remade.AddonList, helm: helm, definition: remade.Yaml,
-            publishNames: remade.LoadBalancer, clusterCa: ClusterCa, image: KindImages.For(remade.KubernetesVersion));
+        try
+        {
+            await actions.Create(cluster.Name, onLine, storage: remade.Storage, addons: remade.AddonList, helm: helm, definition: remade.Yaml,
+                publishNames: remade.LoadBalancer, clusterCa: ClusterCa, image: image);
+        }
+        catch (Exception ex) when (!HasNodes(cluster.Name))
+        {
+            throw new InvalidOperationException($"{cluster.Name} was deleted, and making it again failed: {ex.Message} Make it again with Create, once the cause is fixed.", ex);
+        }
+    }
+
+    async Task EnsureImage(Dialog dialog, string reference)
+    {
+        if (Session.Client is not { } client) return;
+        var digest = reference.Split('@') is [_, var d] ? d : null;
+        var images = await client.ListImagesAsync();
+        if (images.Any(i => digest is not null ? i.RepoDigests?.Any(r => r.EndsWith("@" + digest, StringComparison.Ordinal)) == true : i.RepoTags?.Contains(reference) == true)) return;
+        dialog.Report($"Pulling {reference.Split('@')[0]}");
+        await client.PullImageAsync(reference);
     }
 
     // No upgrade in place (kind has none): the workloads and node-local volumes go, files on shared and NFS storage stay.
@@ -441,23 +481,31 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
             d.ForEach(clusters, "Deleting", c => c.Name, async c =>
             {
                 await actions.Delete(c.Name, onLine);
-                await RemoveProxies(c.Name);
-                ClusterDefinitions.Remove(c.Name);
-                await pushWants();
+                try { await RemoveProxies(c.Name); }
+                finally
+                {
+                    ClusterDefinitions.Remove(c.Name);
+                    await pushWants();
+                }
             })));
     }
 
-    // The cloud provider stops looking after a cluster that is gone, so its proxies would stay behind.
+    // The cloud provider stops looking after a cluster that is gone, so its proxies would stay behind. The agent may have
+    // removed one already.
     async Task RemoveProxies(string cluster)
     {
         if (Session.Client is not { } client) return;
         foreach (var proxy in Session.Containers.Items.Where(i => OwnedBy(i, cluster)).ToList())
-            await client.RemoveContainerAsync(proxy.Id, force: true);
+            try { await client.RemoveContainerAsync(proxy.Id, force: true); }
+            catch (Dockyard.Engine.NotFoundException) { }
     }
 
     async Task RunKind(Dialog dialog, Func<KindActions, Action<string>, Task> action)
     {
         if (kind is not { } exe) throw new InvalidOperationException("kind is not installed.");
+        // A hidden dialog still runs: until it ends no other cluster action starts, on this cluster or any.
+        Busy = dialog.Title;
+        RefreshCommands();
         try
         {
             // The dialog shows the step at hand and the footer's activity keeps every line, also once the dialog is hidden.
@@ -468,7 +516,11 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
                 else Shell.Activity.Note(line);
             }));
         }
-        finally { await Reload(); }
+        finally
+        {
+            Busy = null;
+            await Reload();
+        }
     }
 
     // What can change on a running cluster: its add-ons, through Helm. Storage and the kind config are the nodes' own and
