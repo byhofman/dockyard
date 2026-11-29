@@ -149,7 +149,7 @@ public sealed partial class DockyardSetup : IDisposable
         List<ComponentInfo> targets = [];
         foreach (var c in Catalog.Where(c => ids is null || ids.Contains(c.Id)))
             if (!skipStoppedEngines || c.CheckNeedsEngine is not { } needs || await host.IsRunning(needs)) targets.Add(c);
-        var checks = await Task.WhenAll(targets.Select(CheckOne));
+        var checks = await Task.WhenAll(targets.Select(c => Task.Run(() => CheckOne(c), ct)));
         foreach (var check in checks.Where(c => c.Error is null)) newest[check.Row.Id] = check.Latest;
         ct.ThrowIfCancellationRequested();
         if (ids is null) Duties.Checked(all: checks.All(c => c.Error is null));
