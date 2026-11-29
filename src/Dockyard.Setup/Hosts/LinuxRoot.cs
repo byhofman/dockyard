@@ -27,7 +27,7 @@ sealed class LinuxRoot(ICommandRunner runner)
         hasDisplay: LinuxLayout.HasDisplay(Environment.GetEnvironmentVariable("DISPLAY"), Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")),
         hasPkexec: OnPath("pkexec"),
         hasSudo: OnPath("sudo"),
-        hasTerminal: Terminal.IsAttached);
+        hasTerminal: Terminal.ElevationCanAsk);
 
     static bool OnPath(string file) => (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':').Any(dir => dir.Length > 0 && File.Exists(Path.Combine(dir, file)));
 
