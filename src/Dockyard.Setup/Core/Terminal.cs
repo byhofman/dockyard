@@ -12,14 +12,29 @@ static partial class Terminal
 
     public static void AttachParent()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        // Output that already goes to a file or a pipe, as a handed-over step's to its log, would go to the console instead.
+        if (!OperatingSystem.IsWindows() || WritesToFileOrPipe()) return;
         // The prompt the parent printed is on the line the output would otherwise start on.
         if (AttachConsole(ParentProcess)) Console.WriteLine();
     }
 
+    // Started from a console, an app without one of its own has no output handle at all, which Console.IsOutputRedirected
+    // takes for redirected too.
+    static bool WritesToFileOrPipe() => GetStdHandle(StandardOutput) is var handle && handle != 0 && handle != -1 && GetFileType(handle) is FileTypeDisk or FileTypePipe;
+
+    const int StandardOutput = -11;
+    const uint FileTypeDisk = 1;
+    const uint FileTypePipe = 3;
+
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool AttachConsole(int processId);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial nint GetStdHandle(int handle);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial uint GetFileType(nint handle);
 }
 
 // Windows and macOS have a desktop for any interactive session that is not over SSH; Linux has one when a display is set.

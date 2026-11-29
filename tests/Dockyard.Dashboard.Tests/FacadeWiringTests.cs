@@ -120,6 +120,24 @@ public sealed class FacadeWiringTests
     }
 
     [Fact]
+    public async Task A_dashboard_opened_again_after_a_step_it_handed_over_shows_what_that_step_did_once()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(FacadeWiringTests).Assembly);
+        await session.Dispatch(() =>
+        {
+            var setup = new RecordingSetup { HandedOver = new HandedOverResult(true, "Updated Dashboard", DateTimeOffset.UtcNow) };
+            var shell = new ShellViewModel(setup);
+            shell.ShowHandedOver();
+            shell.ShowHandedOver();
+            Assert.Equal([("Updated Dashboard", false)], shell.Toasts.Select(t => (t.Message, t.IsError)));
+
+            setup.HandedOver = new HandedOverResult(false, "The download failed", DateTimeOffset.UtcNow);
+            shell.ShowHandedOver();
+            Assert.Equal(("The download failed", true), (shell.Toasts[^1].Message, shell.Toasts[^1].IsError));
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public void Cluster_service_errors_are_said_once_and_not_under_each_cluster()
     {
         var report = new ClusterServicesStatus(

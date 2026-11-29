@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using Dockyard.Core;
@@ -106,6 +107,9 @@ public sealed partial class DockyardSetup : IDisposable
 
     // What the last check by any app found to have an update, less what was updated since; null before any check.
     public IReadOnlySet<string>? KnownUpdates() => UpdateState.Read(settings.Folder);
+
+    // What a step this app handed over and closed for ended with, once.
+    public HandedOverResult? TakeHandedOver() => HandedOver.Take(settings.Folder);
     public Task StartEngine(string id) => host.Start(Engine(id).Id);
     public Task StopEngine(string id) => host.Stop(Engine(id).Id);
 
@@ -230,7 +234,8 @@ public sealed partial class DockyardSetup : IDisposable
         progress.Report(new SetupProgress($"{(installed ? "Adding" : "Removing")} {component.Title}", Step: 1, Steps: 1));
         if (HandsOver(component.Id))
         {
-            HandOver(log, ["component", installed ? "add" : "remove", component.Flag ?? component.Id, .. removeData ? ["--remove-data"] : Array.Empty<string>()], [component.Id]);
+            HandOver(log, ["component", installed ? "add" : "remove", component.Flag ?? component.Id, .. removeData ? ["--remove-data"] : Array.Empty<string>()], [component.Id],
+                $"{(installed ? "Added" : "Removed")} {component.Title}");
             return;
         }
         // Another front end may have changed them since this one started.
@@ -274,43 +279,50 @@ public sealed partial class DockyardSetup : IDisposable
             UpdateState.Updated(settings.Folder, here.Select(i => i.Component));
             if (exits) ExitRequested?.Invoke();
         }
-        if (mine.Count > 0) HandOver(log, ["update", .. mine.Select(i => i.Component)], mine.Select(i => i.Component).ToList());
+        if (mine.Count > 0) HandOver(log, ["update", .. mine.Select(i => i.Component)], mine.Select(i => i.Component).ToList(),
+            $"Updated {string.Join(" and ", mine.Select(i => Find(i.Component).Title))}");
     }
 
     // Which of Dockyard's own apps this process is, null for a command-line run. An app does not change itself or replace
     // Dockyard: that step would stop or overwrite it halfway, so a command-line run of an installed app does it. Updating
     // the CLI goes there too, so that the CLI replaces itself.
     internal string? Caller { get; init; } = ThisApp.Caller(ThisApp.Current);
-    internal Action<string, IReadOnlyList<string>> HandOff { get; init; } = StartCommand;
+    internal Action<string, IReadOnlyList<string>, Reopen?> HandOff { get; init; } = StartCommand;
     internal Func<string, bool> AppExists { get; init; } = File.Exists;
 
     bool ReplacesDockyard(string id, bool update) => id == SelfId || update && id == nameof(Component.DockyardCli);
     bool HandsOver(string id, bool update = false) => Caller is not null && (id == Caller || ReplacesDockyard(id, update));
 
-    void HandOver(Action<string> log, IReadOnlyList<string> args, IReadOnlyList<string> ids)
+    // A dashboard that closes for the step is opened again when it is done, and shows the result; one the step removes is not.
+    void HandOver(Action<string> log, IReadOnlyList<string> args, IReadOnlyList<string> ids, string done)
     {
         var running = Caller == ComponentRules.DashboardId ? RunningApp.Dashboard : RunningApp.Tray;
         var removesRunning = args is ["component", "remove", ..] && ids.Contains(Caller);
         var (app, exe) = ThisApp.HandOffTarget(running, removesRunning, AppExists, Paths.DockyardCliExe, host.DashboardExe);
         var command = SetupArguments.ForApp(app, args);
-        HandOff(exe, command);
         var exits = ids.Any(id => id == Caller || ReplacesDockyard(id, update: true) && host.SelfUpdateStops(Caller!));
+        var reopen = exits && running == RunningApp.Dashboard && !removesRunning && host.DashboardExe is { } dashboard ? new Reopen(dashboard, done) : null;
+        HandOff(exe, command, reopen);
         var line = $"{(app == RunningApp.Cli ? "dockyard" : Paths.DashboardProcess)} {string.Join(' ', command)}";
         log(exits ? $"{line} finishes this, and this app closes so that it can" : $"{line} finishes this in the background");
         if (exits) ExitRequested?.Invoke();
     }
 
-    // Detached, and on macOS and Linux with its output in a log: the app that started it is gone before it is done.
-    static void StartCommand(string exe, IReadOnlyList<string> args)
+    // Detached, with its output in a log: the app that started it is gone before it is done.
+    static void StartCommand(string exe, IReadOnlyList<string> args, Reopen? reopen)
     {
-        if (OperatingSystem.IsWindows())
-        {
-            Shell.Spawn(exe, [.. args]).Dispose();
-            return;
-        }
         Directory.CreateDirectory(Paths.SettingsDir);
         var log = Path.Combine(Paths.SettingsDir, "handed-over.log");
-        Shell.Spawn("/bin/sh", ["-c", $"exec \"$0\" \"$@\" </dev/null >>{Shell.ShQuote(log)} 2>&1", exe, .. args]).Dispose();
+        var start = OperatingSystem.IsWindows()
+            ? new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe")
+            {
+                Arguments = $"/d /s /c \"{string.Join(' ', new[] { exe }.Concat(args).Select(a => $"\"{a}\""))} <NUL >>\"{log}\" 2>&1\"",
+            }
+            : new ProcessStartInfo("/bin/sh", ["-c", $"exec \"$0\" \"$@\" </dev/null >>{Shell.ShQuote(log)} 2>&1", exe, .. args]);
+        start.UseShellExecute = false;
+        start.CreateNoWindow = true;
+        if (reopen is not null) HandedOver.Pass(start, reopen);
+        (Process.Start(start) ?? throw new InvalidOperationException($"Could not start {exe}")).Dispose();
     }
 
     // Clusters

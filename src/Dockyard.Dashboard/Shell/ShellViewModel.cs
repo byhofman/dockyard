@@ -191,6 +191,15 @@ sealed class ShellViewModel : Observable
     {
         watcher = new ContextWatcher(Session.Start);
         Session.Start();
+        ShowHandedOver();
+    }
+
+    // Opened again by a step it handed over and closed for: what that step did.
+    internal void ShowHandedOver()
+    {
+        if (SetupSource.TakeHandedOver() is not { } result) return;
+        if (result.Ok) ShowInfo(result.Message);
+        else ShowError(result.Message);
     }
 
     public void Stop()
