@@ -68,7 +68,7 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
     async Task<Version?> VersionOf(string? command, CliTool tool)
     {
         if (command is null) return null;
-        try { return Updates.ParseVersion((await runner.Run(command, tool.VersionArgs)).Output); }
+        try { return await ExeVersions.Of(command, async () => (await runner.Run(command, tool.VersionArgs)).Output); }
         catch (System.ComponentModel.Win32Exception) { return null; }
     }
 
@@ -145,7 +145,7 @@ sealed class Homebrew(ICommandRunner runner, string? prefix = null) : IPackageMa
 
     public async Task<Version?> Installed(CliTool tool) =>
         prefix is not null && Directory.Exists(Path.Combine(prefix, "Cellar", tool.Brew)) && File.Exists(Bin(tool))
-            ? Updates.ParseVersion((await runner.Run(Bin(tool)!, tool.VersionArgs)).Output)
+            ? await ExeVersions.Of(Bin(tool)!, async () => (await runner.Run(Bin(tool)!, tool.VersionArgs)).Output)
             : null;
 
     public async Task<Version?> Available(CliTool tool)

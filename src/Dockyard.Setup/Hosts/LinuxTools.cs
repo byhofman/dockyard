@@ -58,7 +58,7 @@ sealed class LinuxDockyardSource(ICommandRunner runner, LinuxRoot root) : IDocky
     public static string Marker(CliTool tool) => $"/etc/dockyard/{tool.Command}";
 
     public async Task<Version?> Installed(CliTool tool) =>
-        File.Exists(Marker(tool)) && File.Exists(Bin(tool)) ? Updates.ParseVersion((await runner.Run(Bin(tool), tool.VersionArgs)).Output) : null;
+        File.Exists(Marker(tool)) && File.Exists(Bin(tool)) ? await ExeVersions.Of(Bin(tool), async () => (await runner.Run(Bin(tool), tool.VersionArgs)).Output) : null;
 
     public Release? Pinned(CliTool tool) => Tools.Pinned(tool);
 

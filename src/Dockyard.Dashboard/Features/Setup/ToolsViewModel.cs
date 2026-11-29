@@ -171,6 +171,7 @@ sealed class ToolsViewModel : Observable
             Raise(nameof(IsBusy));
             Refresh();
         }
+        if (shell is not null) _ = shell.Tools.Refresh();
         if (!now.IsFailed) await Load();
     }
 }

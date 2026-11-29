@@ -14,7 +14,7 @@ sealed class MacDockyardSource(ICommandRunner runner, MacComponents parts) : IDo
     // Dockyard's are plain files; a link in the plugin folder is another Docker app's.
     public async Task<Version?> Installed(CliTool tool) =>
         System.IO.File.Exists(File(tool)) && new FileInfo(File(tool)).LinkTarget is null
-            ? Updates.ParseVersion((await runner.Run(File(tool), tool.VersionArgs)).Output)
+            ? await ExeVersions.Of(File(tool), async () => (await runner.Run(File(tool), tool.VersionArgs)).Output)
             : null;
 
     public Release? Pinned(CliTool tool) => tool.Id switch
