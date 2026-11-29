@@ -210,6 +210,25 @@ public sealed class WindowsHostTests
     }
 
     [Fact]
+    public void Uninstall_takes_only_Dockyard_s_files_from_the_Docker_folder_and_leaves_what_is_kept()
+    {
+        var docker = @"C:\Program Files\Docker";
+        string At(params string[] parts) => Path.Combine([docker, .. parts]);
+        string[] files =
+        [
+            At("docker.exe"), At("docker-credential-wincred.exe"), At("dockerd.exe"), At("kind.exe"), At("kubectl.exe"), At("helm.exe"),
+            At("cli-plugins", "docker-compose.exe"), At("cli-plugins", "docker-buildx.exe"), At("cli-plugins", "docker-scout.exe"),
+            At("Docker.backup", "resources", "dockerd.exe"),
+        ];
+
+        Assert.Equal(files[..8], MachineSetup.DockerFilesToRemove(docker, files, []));
+        Assert.Equal([At("dockerd.exe"), At("helm.exe"), At("cli-plugins", "docker-buildx.exe")],
+            MachineSetup.DockerFilesToRemove(docker, files, ["DockerCli", "Kind", "Kubectl", "Compose"]));
+        Assert.Equal([At("docker.exe"), At("docker-credential-wincred.exe"), At("kind.exe"), At("kubectl.exe"), At("helm.exe"), At("cli-plugins", "docker-compose.exe"), At("cli-plugins", "docker-buildx.exe")],
+            MachineSetup.DockerFilesToRemove(docker, files, ["Engine"]));
+    }
+
+    [Fact]
     public void Testcontainers_is_pinned_to_the_Linux_engine_only_where_there_is_one()
     {
         var dir = Directory.CreateTempSubdirectory("dockyard-tc-").FullName;

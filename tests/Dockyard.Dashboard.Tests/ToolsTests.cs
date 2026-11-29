@@ -21,7 +21,7 @@ public sealed class ToolsTests
         var window = new MainWindow { DataContext = shell, Width = 1240, Height = 760 };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        return (window, shell, (ToolsViewModel)shell.CurrentSection.Content);
+        return (window, shell, shell.ToolsPage);
     }
 
     [Fact]
@@ -38,10 +38,11 @@ public sealed class ToolsTests
             {
                 var data = setup.Components().Single(r => r.Title == row.Title);
                 if (data.RequiredBecause is not null) Assert.False(HasButton(row, "Remove"), $"{row.Title} is required but can be removed");
-                Assert.Equal(data.Id == setup.SelfId, HasButton(row, "Uninstall…"));
+                Assert.False(HasButton(row, "Uninstall…"), $"{row.Title} has an Uninstall button of its own");
             }
             Assert.True(HasButton(rows.Single(r => r.Title == "Docker Compose"), "Remove"));
             Assert.True(HasButton(rows.Single(r => r.Title == "Helm"), "Add"));
+            Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "Uninstall…" && b.IsEffectivelyVisible && b.FindAncestorOfType<ComponentRowView>() is null);
             window.Close();
         }, TestContext.Current.CancellationToken);
     }
@@ -105,5 +106,28 @@ public sealed class ToolsTests
         var setup = new RecordingSetup();
         Assert.Equal(SettingDefinitions.Source, new ToolsViewModel(setup).SourceSetting.Definition.Key);
         Assert.DoesNotContain(new SettingsViewModel(setup).Items, i => i.Definition.Key == SettingDefinitions.Source);
+    }
+
+    [Fact]
+    public async Task Uninstall_offers_to_keep_what_Dockyard_installed_and_can_stay_and_keeps_what_is_ticked()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToolsTests).Assembly);
+        await session.Dispatch(() =>
+        {
+            // The Mac rows: the Linux engine is Dockyard's own, the docker command and kind are Homebrew's and stay anyway.
+            var setup = new RecordingSetup { KeepableOnUninstall = ["LinuxEngine", "DockerCli", "Kind"] };
+            var (window, shell, tools) = Open(setup);
+            tools.UninstallCommand.Execute(null);
+            var dialog = shell.Dialog!;
+            Assert.Equal(["Keep Docker Engine (Linux VM)"], dialog.Fields.Select(f => f.Label));
+
+            dialog.Field("Keep Docker Engine (Linux VM)").IsChecked = true;
+            dialog.ConfirmCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(["uninstall keep=LinuxEngine"], setup.Calls);
+            setup.Release();
+            Dispatcher.UIThread.RunJobs();
+            window.Close();
+        }, TestContext.Current.CancellationToken);
     }
 }

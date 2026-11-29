@@ -5,13 +5,14 @@ using Dockyard.Setup;
 namespace Dockyard.Dashboard.Features.Setup;
 
 // A row per setting definition but the download source, which is set in Tools, beside the tools it moves. A change applies
-// at once; an engine's daemon.json is edited in a dialog and applied there.
+// at once; an engine's daemon.json is edited in a dialog and applied there. A tab per group of settings, and Tools last.
 sealed class SettingsViewModel : Observable
 {
     readonly ISetupSource source;
     readonly ShellViewModel? shell;
+    SettingsTab? selectedTab;
 
-    public SettingsViewModel(ISetupSource source, ShellViewModel? shell = null)
+    public SettingsViewModel(ISetupSource source, ShellViewModel? shell = null, ToolsViewModel? tools = null)
     {
         this.source = source;
         this.shell = shell;
@@ -21,10 +22,30 @@ sealed class SettingsViewModel : Observable
             .ToList();
         // The facade's order keeps a group's settings together.
         Groups = Items.GroupBy(i => i.Definition.Group).Select(g => new SettingGroup(g.Key, g.ToList())).ToList();
+        Tools = tools;
+        Tabs = [.. Groups.Select(g => new SettingsTab(g.Title, g)), .. tools is null ? Array.Empty<SettingsTab>() : [new SettingsTab("Tools", tools)]];
+        selectedTab = Tabs.FirstOrDefault();
     }
 
     public IReadOnlyList<SettingItem> Items { get; }
     public IReadOnlyList<SettingGroup> Groups { get; }
+    public ToolsViewModel? Tools { get; }
+    public IReadOnlyList<SettingsTab> Tabs { get; }
+
+    public SettingsTab? SelectedTab
+    {
+        get => selectedTab;
+        set
+        {
+            if (value is null || !Set(ref selectedTab, value)) return;
+            if (value.Content is ToolsViewModel tools) _ = tools.Load();
+        }
+    }
+
+    public void ShowTools()
+    {
+        if (Tabs.FirstOrDefault(t => t.Content is ToolsViewModel) is { } tab) SelectedTab = tab;
+    }
 
     // A setting can change elsewhere meanwhile, from the command line or the tray; one that is applying keeps its value.
     public void Load()
@@ -91,3 +112,5 @@ sealed record SettingGroup(string Title, IReadOnlyList<SettingItem> Items)
 {
     public string Header => Title.ToUpperInvariant();
 }
+
+sealed record SettingsTab(string Title, object Content);

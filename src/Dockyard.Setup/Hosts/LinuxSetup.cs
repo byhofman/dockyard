@@ -77,7 +77,7 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
         log($"{Paths.AppName} autostarts {LinuxLayout.InstalledExe} at login");
     }
 
-    public async Task Uninstall(Action<string> log, bool removeData, bool silent, IEngineHost host)
+    public async Task Uninstall(Action<string> log, bool removeData, bool silent, IEngineHost host, IReadOnlyCollection<string> keep)
     {
         if (File.Exists(AutostartFile)) File.Delete(AutostartFile);
         await CredentialStore.Forget(Paths.CredentialStoreMarker, LinuxLayout.CredentialHelper, log);
@@ -86,7 +86,7 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
         if (removeData) log("Images and containers belong to the system's Docker and were kept; docker system prune removes them");
         // Both apps' packages in the script, then the tarballs' folders, the running app's last: it is what finishes an
         // uninstall that stopped halfway.
-        await UninstallWithConfig(log);
+        await UninstallWithConfig(log, keep);
         if (new FileInfo(LinuxLayout.HomeLink).LinkTarget is not null) File.Delete(LinuxLayout.HomeLink);
         foreach (var dir in LinuxLayout.HomeDirsToRemove(Paths.Self))
             if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
@@ -128,14 +128,14 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
         }
     }
 
-    async Task UninstallWithConfig(Action<string> log)
+    async Task UninstallWithConfig(Action<string> log, IReadOnlyCollection<string> keep)
     {
         var config = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}.json");
         try
         {
             var kept = File.Exists(AgentFiles.KeptDns) ? await File.ReadAllTextAsync(AgentFiles.KeptDns) : null;
             if (File.Exists(DaemonJson)) await File.WriteAllTextAsync(config, EngineConfig.WithoutDockyard(await File.ReadAllTextAsync(DaemonJson), kept));
-            await root.RunSetup(log, "uninstall", "", File.Exists(config) ? config : "");
+            await root.RunSetup(log, "uninstall", "", File.Exists(config) ? config : "", string.Join(',', Tools.Standalone.Where(t => keep.Contains(t.Id)).Select(t => t.Command)));
         }
         finally
         {

@@ -18,7 +18,9 @@ interface ISetupSource
     Task Add(string id, IProgress<SetupProgress> progress);
     Task Remove(string id, bool removeData, IProgress<SetupProgress> progress);
     Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress);
-    Task Uninstall(bool removeData, IProgress<SetupProgress> progress);
+    Task Uninstall(bool removeData, IReadOnlyCollection<string> keep, IProgress<SetupProgress> progress);
+    // What can stay installed and working when Dockyard goes.
+    IReadOnlyList<string> KeepableOnUninstall => [];
     Task Import(IProgress<SetupProgress> progress);
     Task StartEngine(string id);
     Task UseEngine(string id);

@@ -234,6 +234,10 @@ sealed class UninstallSettings : CommandSettings
     [CommandOption("--remove-data")]
     [Description("Remove the images and containers too; they stay otherwise")]
     public bool RemoveData { get; init; }
+
+    [CommandOption("--keep <name>")]
+    [Description("Leave this component installed and working, such as an engine, docker, compose, buildx, kind, kubectl or helm; repeat it or separate names with commas")]
+    public string[] Keep { get; init; } = [];
 }
 
 sealed class UninstallCommand(CliEnvironment env) : AsyncCommand<UninstallSettings>
@@ -241,7 +245,7 @@ sealed class UninstallCommand(CliEnvironment env) : AsyncCommand<UninstallSettin
     public override async Task<int> ExecuteAsync(CommandContext context, UninstallSettings s, CancellationToken cancellation)
     {
         using var setup = env.Setup();
-        await setup.Uninstall(s.RemoveData, new ProgressRenderer(env.Console, env.Error), silent: SetupArguments.Silent(s.Silent, env.HasTerminal));
+        await setup.Uninstall(s.RemoveData, new ProgressRenderer(env.Console, env.Error), SetupArguments.Silent(s.Silent, env.HasTerminal), [.. s.Keep.SelectMany(k => k.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))]);
         return 0;
     }
 }

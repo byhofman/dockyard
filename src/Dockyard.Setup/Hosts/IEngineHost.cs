@@ -75,7 +75,8 @@ interface IEngineHost
     // Removing an engine keeps its images unless removeData says otherwise.
     Task<bool> SetComponent(Action<string> log, string component, bool installed, bool removeData = false) =>
         component == Core.ComponentRules.DashboardId ? SetDashboard(log, installed) : throw new InvalidOperationException($"{component} cannot be changed here");
-    Task Uninstall(Action<string> log, bool removeData, bool silent);
+    Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<string> keep);
+    IReadOnlyList<string> KeepableOnUninstall => [];
 
     void ReleaseResources();
 }

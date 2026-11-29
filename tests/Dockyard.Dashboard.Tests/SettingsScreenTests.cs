@@ -25,10 +25,19 @@ public sealed class SettingsScreenTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
 
-            var rows = window.GetVisualDescendants().OfType<SettingRow>().ToList();
+            List<string> titles = [];
+            foreach (var tab in shell.SettingsPage.Tabs.Where(t => t.Content is SettingGroup))
+            {
+                shell.SettingsPage.SelectedTab = tab;
+                Dispatcher.UIThread.RunJobs();
+                titles.AddRange(window.GetVisualDescendants().OfType<SettingRow>().Select(r => r.Title!));
+            }
             var shown = setup.SettingDefinitions.Where(d => d.Key != SettingDefinitions.Source).Select(d => d.Title).ToList();
-            Assert.Equal(shown, rows.Select(r => r.Title));
+            Assert.Equal(shown, titles);
 
+            shell.SettingsPage.SelectedTab = shell.SettingsPage.Tabs[0];
+            Dispatcher.UIThread.RunJobs();
+            var rows = window.GetVisualDescendants().OfType<SettingRow>().ToList();
             var https = rows.Single(r => r.Title == setup.SettingDefinitions.Single(d => d.Key == SettingDefinitions.TrustedHttps).Title);
             https.GetVisualDescendants().OfType<ToggleSwitch>().Single().IsChecked = true;
             Dispatcher.UIThread.RunJobs();

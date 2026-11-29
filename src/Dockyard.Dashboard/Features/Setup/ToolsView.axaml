@@ -8,7 +8,6 @@
     <StackPanel Classes="page" Grid.IsSharedSizeScope="True">
       <Grid ColumnDefinitions="*,Auto,Auto">
         <StackPanel Classes="pagehead">
-          <TextBlock Classes="title" Text="Tools" />
           <TextBlock Classes="muted small" Text="{Binding Summary}" TextWrapping="Wrap" />
         </StackPanel>
         <Button Grid.Column="1" Command="{Binding RefreshCommand}" Margin="24,0,8,0" VerticalAlignment="Center"
@@ -60,12 +59,11 @@
                                              Title="{Binding Row.Title}" Needs="{Binding Row.Needs}" RequiredBecause="{Binding Row.RequiredBecause}"
                                              Installed="{Binding Row.Installed}" Newest="{Binding Row.Newest}" Source="{Binding Row.Source}"
                                              CanAdd="{Binding Row.CanAdd}" CanRemove="{Binding Row.CanRemove}" CanUpdate="{Binding Row.CanUpdate}"
-                                             CanUninstall="{Binding IsSelf}" BusyText="{Binding BusyText}"
+                                             BusyText="{Binding BusyText}"
                                              IsEnabled="{Binding !$parent[UserControl].((setup:ToolsViewModel)DataContext).IsBusy}"
                                              AddCommand="{Binding $parent[UserControl].((setup:ToolsViewModel)DataContext).AddCommand}"
                                              RemoveCommand="{Binding $parent[UserControl].((setup:ToolsViewModel)DataContext).RemoveCommand}"
-                                             UpdateCommand="{Binding $parent[UserControl].((setup:ToolsViewModel)DataContext).UpdateCommand}"
-                                             UninstallCommand="{Binding $parent[UserControl].((setup:ToolsViewModel)DataContext).UninstallCommand}" />
+                                             UpdateCommand="{Binding $parent[UserControl].((setup:ToolsViewModel)DataContext).UpdateCommand}" />
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -80,6 +78,15 @@
         <Border Classes="card" Padding="16,10">
           <dctl:SettingRow Title="Import from Docker Desktop" Description="{x:Static setup:ToolsViewModel.ImportText}">
             <Button Content="Import…" Command="{Binding ImportCommand}" />
+          </dctl:SettingRow>
+        </Border>
+      </StackPanel>
+
+      <StackPanel Spacing="6">
+        <TextBlock Classes="section" Text="UNINSTALL" Margin="2,0" />
+        <Border Classes="card" Padding="16,10">
+          <dctl:SettingRow Title="Uninstall Dockyard" Description="{x:Static setup:ToolsViewModel.UninstallText}">
+            <Button Classes="danger" Content="Uninstall…" Command="{Binding UninstallCommand}" AutomationProperties.Name="Uninstall Dockyard" />
           </dctl:SettingRow>
         </Border>
       </StackPanel>

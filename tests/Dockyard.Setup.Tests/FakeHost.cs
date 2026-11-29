@@ -101,9 +101,11 @@ sealed class FakeHost : IEngineHost
         return Task.FromResult(false);
     }
 
-    public Task Uninstall(Action<string> log, bool removeData, bool silent)
+    public IReadOnlyList<string> KeepableOnUninstall { get; set; } = [];
+
+    public Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<string> keep)
     {
-        Calls.Add($"uninstall data={removeData}");
+        Calls.Add(keep.Count == 0 ? $"uninstall data={removeData}" : $"uninstall data={removeData} keep={string.Join(',', keep)}");
         UninstalledSilently = silent;
         Installed = false;
         Dashboard = false;

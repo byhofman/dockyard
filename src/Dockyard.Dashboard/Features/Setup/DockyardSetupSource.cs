@@ -19,7 +19,8 @@ sealed class DockyardSetupSource(DockyardSetup setup) : ISetupSource
     public Task Add(string id, IProgress<SetupProgress> progress) => Task.Run(() => setup.Add(id, Ui(progress)));
     public Task Remove(string id, bool removeData, IProgress<SetupProgress> progress) => Task.Run(() => setup.Remove(id, removeData, Ui(progress)));
     public Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress) => Task.Run(() => setup.Update(ids, Ui(progress)));
-    public Task Uninstall(bool removeData, IProgress<SetupProgress> progress) => Task.Run(() => setup.Uninstall(removeData, Ui(progress)));
+    public Task Uninstall(bool removeData, IReadOnlyCollection<string> keep, IProgress<SetupProgress> progress) => Task.Run(() => setup.Uninstall(removeData, Ui(progress), keep: keep));
+    public IReadOnlyList<string> KeepableOnUninstall => setup.KeepableOnUninstall;
     public Task Import(IProgress<SetupProgress> progress) => Task.Run(() => setup.Import(Ui(progress)));
     public Task StartEngine(string id) => Task.Run(() => setup.StartEngine(id));
     public Task UseEngine(string id) => Task.Run(() => setup.UseEngine(id));
