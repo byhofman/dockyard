@@ -1,8 +1,10 @@
+using Avalonia.Threading;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Features.Setup;
 
-// The real facade, one for the whole dashboard.
+// The real facade, one for the whole dashboard. Its checks start processes and read files before their first await, so
+// they run on the thread pool, never on the UI thread.
 sealed class DockyardSetupSource(DockyardSetup setup) : ISetupSource
 {
     public bool IsInstalled => setup.IsInstalled;
@@ -10,17 +12,28 @@ sealed class DockyardSetupSource(DockyardSetup setup) : ISetupSource
     public IReadOnlyList<SettingDefinition> SettingDefinitions => setup.SettingDefinitions;
 
     public IReadOnlyList<ComponentRow> Components() => setup.Components();
-    public Task<IReadOnlyList<ComponentRow>> ComponentsAsync(CancellationToken ct) => setup.ComponentsAsync(ct);
+    public Task<IReadOnlyList<ComponentRow>> ComponentsAsync(CancellationToken ct) => Task.Run(() => setup.ComponentsAsync(ct), ct);
     public string GetSetting(string key) => setup.GetSetting(key);
-    public Task SetSetting(string key, string value, IProgress<SetupProgress> progress) => setup.SetSetting(key, value, progress);
-    public Task<int> Setup(SetupRequest request, IProgress<SetupProgress> progress, CancellationToken ct) => setup.Setup(request, progress, ct);
-    public Task Add(string id, IProgress<SetupProgress> progress) => setup.Add(id, progress);
-    public Task Remove(string id, bool removeData, IProgress<SetupProgress> progress) => setup.Remove(id, removeData, progress);
-    public Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress) => setup.Update(ids, progress);
-    public Task Uninstall(bool removeData, IProgress<SetupProgress> progress) => setup.Uninstall(removeData, progress);
-    public Task Import(IProgress<SetupProgress> progress) => setup.Import(progress);
-    public Task StartEngine(string id) => setup.StartEngine(id);
-    public Task UseEngine(string id) => setup.UseEngine(id);
-    public Task<string> ClusterCa(string cluster) => setup.ClusterCa(cluster);
-    public Task PushClusterWants() => setup.PushClusterWants();
+    public Task SetSetting(string key, string value, IProgress<SetupProgress> progress) => Task.Run(() => setup.SetSetting(key, value, Ui(progress)));
+    public Task<int> Setup(SetupRequest request, IProgress<SetupProgress> progress, CancellationToken ct) => Task.Run(() => setup.Setup(request, Ui(progress), ct), ct);
+    public Task Add(string id, IProgress<SetupProgress> progress) => Task.Run(() => setup.Add(id, Ui(progress)));
+    public Task Remove(string id, bool removeData, IProgress<SetupProgress> progress) => Task.Run(() => setup.Remove(id, removeData, Ui(progress)));
+    public Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress) => Task.Run(() => setup.Update(ids, Ui(progress)));
+    public Task Uninstall(bool removeData, IProgress<SetupProgress> progress) => Task.Run(() => setup.Uninstall(removeData, Ui(progress)));
+    public Task Import(IProgress<SetupProgress> progress) => Task.Run(() => setup.Import(Ui(progress)));
+    public Task StartEngine(string id) => Task.Run(() => setup.StartEngine(id));
+    public Task UseEngine(string id) => Task.Run(() => setup.UseEngine(id));
+    public Task<string> ClusterCa(string cluster) => Task.Run(() => setup.ClusterCa(cluster));
+    public Task PushClusterWants() => Task.Run(() => setup.PushClusterWants());
+
+    static IProgress<SetupProgress> Ui(IProgress<SetupProgress> progress) => new OnUiThread(progress);
+
+    sealed class OnUiThread(IProgress<SetupProgress> inner) : IProgress<SetupProgress>
+    {
+        public void Report(SetupProgress value)
+        {
+            if (Dispatcher.UIThread.CheckAccess()) inner.Report(value);
+            else Dispatcher.UIThread.Post(() => inner.Report(value));
+        }
+    }
 }
