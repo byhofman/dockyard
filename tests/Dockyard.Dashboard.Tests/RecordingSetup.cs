@@ -21,6 +21,8 @@ sealed class RecordingSetup(bool installed = true) : ISetupSource
     public IReadOnlyList<ComponentRow>? Rows { get; set; }
     public IReadOnlyList<ComponentRow> Components() => Rows ?? PrototypeScreens.MacRows(Installed);
     public int ComponentLoads { get; private set; }
+    public HandedOverResult? HandedOver { get; set; }
+    public HandedOverResult? TakeHandedOver() { var result = HandedOver; HandedOver = null; return result; }
     public Task<IReadOnlyList<ComponentRow>> ComponentsAsync(CancellationToken ct) { ComponentLoads++; return Task.FromResult(Components()); }
 
     public string GetSetting(string key) => values.TryGetValue(key, out var v) ? v

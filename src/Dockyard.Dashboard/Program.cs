@@ -32,7 +32,8 @@ static class Program
         if (command is not null)
         {
             launch.AttachConsole();
-            return Headless.Run(command, problems, launch);
+            var code = Headless.Run(command, problems, launch, out var error);
+            return global::Dockyard.Setup.HandedOver.Finish(code, error);
         }
         var section = Headless.Section(args, out problems);
         if (problems.Count == 0) return launch.Window(section);
