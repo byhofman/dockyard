@@ -101,7 +101,16 @@ public class ServiceConfigTests
     {
         Assert.Contains(Services.EntryPoints(AgentMode.Wsl), e => e.Address == "127.0.0.1:2382");
         Assert.Contains(Services.EntryPoints(AgentMode.Host), e => e.Address == "127.0.0.1:2380");
-        Assert.All(Services.EntryPoints(AgentMode.Vm), e => Assert.StartsWith("198.19.250.1:", e.Address));
+        Assert.Contains(Services.EntryPoints(AgentMode.Vm), e => e.Address == "127.0.0.1:2383" && e.Tls);
+        Assert.DoesNotContain(Services.EntryPoints(AgentMode.Vm), e => e.Address.EndsWith(":80", StringComparison.Ordinal));
         Assert.Contains("address: \"198.19.250.1:2380\"", ServiceConfig.TraefikStatic(Services.EntryPoints(AgentMode.Vm)));
+    }
+
+    [Fact]
+    public void The_Mac_gets_the_relay_address_on_port_53_and_Windows_on_a_port_of_its_own()
+    {
+        var mac = Services.Views(AgentMode.Vm, []).Single(v => v.Name == "host");
+        Assert.Equal((IPAddress.Loopback, 53, GuestAddresses.HostLoopback), (mac.Bind, mac.Port, mac.Answer));
+        Assert.Equal(GuestAddresses.RelayDnsPort, Services.Views(AgentMode.Wsl, []).Single(v => v.Name == "host").Port);
     }
 }

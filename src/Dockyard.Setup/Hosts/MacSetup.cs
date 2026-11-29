@@ -33,6 +33,7 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
         LinkUserSocket(log);
 
         log(InstallPhases.Start(InstallPhases.LinuxVm));
+        await InstallGvproxy(log);
         await vm.PrepareForInstall(log);
         await vm.WriteEngineConfig(log);
 
@@ -114,7 +115,8 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
             resolver: File.Exists(MacLayout.DomainResolver),
             socketDaemon: File.Exists(MacLayout.SocketDaemon) || SystemSocketUse() == MacLayout.SocketUse.Ours,
             cliLink: new FileInfo(MacLayout.CliLink).LinkTarget is not null,
-            MacLayout.DockerSocket);
+            MacLayout.DockerSocket,
+            loopbackDaemon: File.Exists(MacLayout.LoopbackDaemon));
         if (steps.Count == 0) return;
         var script = string.Join(" ; ", steps);
         if ((await runner.Run("sudo", "-n", "/bin/sh", "-c", script)).ExitCode != 0
@@ -225,6 +227,11 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
             steps.Add(MacLayout.InstallDomainResolver);
             what.Add("letting this Mac look up container domains");
         }
+        if (!File.Exists(MacLayout.LoopbackDaemon) || await File.ReadAllTextAsync(MacLayout.LoopbackDaemon) != MacLayout.LoopbackDaemonPlist)
+        {
+            steps.Add(MacLayout.InstallLoopbackDaemon);
+            what.Add($"giving container domains {MacLayout.DomainAddress} on this Mac");
+        }
         if (steps.Count == 0) return;
 
         var script = string.Join(" ; ", steps);
@@ -234,6 +241,30 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
             : await runner.Run("/usr/bin/osascript", MacLayout.AdminShell(script));
         if (r.ExitCode != 0)
             log($"Skipped ({(silent ? "no passwordless sudo" : "approval declined")}): {string.Join(", ", what)}. Running dockyard setup with an administrator's approval adds them; everything else works without them.");
+    }
+
+    // dockyard-host runs the VM on Apple's NAT without it, which keeps Cloudflare WARP and other DNS proxies from starting.
+    static async Task InstallGvproxy(Action<string> log)
+    {
+        try
+        {
+            if (IsPinnedCopy(MacLayout.Gvproxy, Pinned.Sha256Of(MacLayout.GvproxyRelease.DownloadUrl!))) return;
+            Directory.CreateDirectory(MacLayout.BinDir);
+            await Pinned.Download(MacLayout.GvproxyRelease, MacLayout.Gvproxy);
+            log($"The VM's network, gvproxy {MacLayout.GvproxyRelease.Tag}");
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException or IOException)
+        {
+            log($"gvproxy was not installed ({e.Message}), so the VM uses Apple's NAT and DNS proxies such as Cloudflare WARP cannot start next to it; running dockyard setup again retries it");
+        }
+    }
+
+    // A copy of an earlier pin is replaced, so a Dockyard release is what moves gvproxy's version.
+    static bool IsPinnedCopy(string file, string sha256)
+    {
+        if (!File.Exists(file)) return false;
+        try { Checksums.VerifyHash(file, sha256); return true; }
+        catch (InvalidOperationException) { return false; }
     }
 
     static async Task InstallCredentialHelper(Action<string> log)

@@ -76,6 +76,66 @@ final class HostDialListener: NSObject, VZVirtioSocketListenerDelegate {
     }
 }
 
+struct NetworkError: Error, CustomStringConvertible {
+    let description: String
+}
+
+/// gvproxy for this run of the VM: it takes one guest for its lifetime, so each boot starts its own, and one left behind
+/// by a helper that crashed is ended first.
+final class GuestNetwork {
+    let process: Process
+    let attachment: VZFileHandleNetworkDeviceAttachment
+    let sockets: [String]
+
+    init(gvproxy: String, settings: VMSettings) throws {
+        let run = (settings.controlSocket as NSString).deletingLastPathComponent
+        let gvSocket = run + "/net.sock"
+        let vmSocket = run + "/vm-net.sock"
+        let configFile = run + "/gvproxy.yaml"
+        let pidFile = run + "/gvproxy.pid"
+        GuestNetwork.endPrevious(pidFile: pidFile)
+        unlink(gvSocket)
+        let logFile = (settings.consoleLog as NSString).deletingLastPathComponent + "/gvproxy.log"
+        try (UserNetwork.config(socket: gvSocket, macAddress: settings.macAddress, logFile: logFile) + "pid-file: \(pidFile)\n")
+            .write(toFile: configFile, atomically: true, encoding: .utf8)
+
+        process = Process()
+        process.executableURL = URL(fileURLWithPath: gvproxy)
+        process.arguments = ["-config", configFile]
+        try process.run()
+        let until = Date().addingTimeInterval(10)
+        while !FileManager.default.fileExists(atPath: gvSocket) {
+            guard process.isRunning, Date() < until else {
+                if process.isRunning { process.terminate() }
+                throw NetworkError(description: "gvproxy did not open \(gvSocket) (see \(logFile))")
+            }
+            usleep(20_000)
+        }
+        let fd = try Sockets.connectUnixgram(local: vmSocket, remote: gvSocket)
+        guard UserNetwork.handshake.withUnsafeBytes({ send(fd, $0.baseAddress, $0.count, 0) }) == UserNetwork.handshake.count else {
+            let reason = String(cString: strerror(errno))
+            close(fd)
+            process.terminate()
+            throw NetworkError(description: "the handshake with gvproxy failed: \(reason)")
+        }
+        attachment = VZFileHandleNetworkDeviceAttachment(fileHandle: FileHandle(fileDescriptor: fd, closeOnDealloc: true))
+        sockets = [gvSocket, vmSocket]
+    }
+
+    func stop() {
+        if process.isRunning { process.terminate() }
+        sockets.forEach { unlink($0) }
+    }
+
+    static func endPrevious(pidFile: String) {
+        guard let text = try? String(contentsOfFile: pidFile, encoding: .utf8),
+              let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)), pid > 0 else { return }
+        var path = [CChar](repeating: 0, count: 4096)
+        guard proc_pidpath(pid, &path, UInt32(path.count)) > 0, String(cString: path).hasSuffix("/gvproxy") else { return }
+        kill(pid, SIGTERM)
+    }
+}
+
 final class Machine: NSObject, VZVirtualMachineDelegate {
     let settings: VMSettings
     let queue = DispatchQueue(label: "dockyard.vm")
@@ -88,11 +148,15 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
     var forwarder: PortForwarder!
     var control: ControlClient!
     var stopping = false
+    /// Non-zero when the VM stops because something it needs failed, so launchd starts it again.
+    var exitCode: Int32 = 0
     let hostDial = HostDialListener()
     let hostDialListener = VZVirtioSocketListener()
+    let network: GuestNetwork?
 
-    init(settings: VMSettings) throws {
+    init(settings: VMSettings, network: GuestNetwork?) throws {
         self.settings = settings
+        self.network = network
         currentMiB = settings.memoryMiB
         balloon = BalloonPolicy(maximumMiB: settings.memoryMiB)
 
@@ -115,10 +179,10 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
                 cachingMode: .automatic, synchronizationMode: .fsync)),
         ]
 
-        let network = VZVirtioNetworkDeviceConfiguration()
-        network.attachment = VZNATNetworkDeviceAttachment()
-        if let mac = settings.macAddress.flatMap(VZMACAddress.init(string:)) { network.macAddress = mac }
-        config.networkDevices = [network]
+        let device = VZVirtioNetworkDeviceConfiguration()
+        device.attachment = network?.attachment ?? VZNATNetworkDeviceAttachment()
+        if let mac = settings.macAddress.flatMap(VZMACAddress.init(string:)) { device.macAddress = mac }
+        config.networkDevices = [device]
 
         var directories: [String: VZSharedDirectory] = [:]
         for (tag, path) in settings.shares where FileManager.default.fileExists(atPath: path) {
@@ -197,6 +261,7 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
             self?.control.send(.clock(now: Date()))
         }
         do { try forwarder.serveDns(hostPort: 15353) } catch { log("container domains do not resolve on this Mac: \(error)") }
+        forwarder.serveDomainRelay()
         log("docker socket at \(settings.dockerSocket)")
     }
 
@@ -235,11 +300,12 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
         control?.send(.stop)
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
             log("guest did not stop in time; forcing")
-            self.queue.async { self.vm.stop { _ in DispatchQueue.main.async { self.finish(code: 0) } } }
+            self.queue.async { self.vm.stop { _ in DispatchQueue.main.async { self.finish(code: self.exitCode) } } }
         }
     }
 
     func finish(code: Int32) {
+        network?.stop()
         forwarder?.stopAll()
         control?.stop()
         dockerServer?.stop()
@@ -253,7 +319,7 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
 
     func guestDidStop(_ virtualMachine: VZVirtualMachine) {
         log("guest stopped")
-        DispatchQueue.main.async { self.finish(code: 0) }
+        DispatchQueue.main.async { self.finish(code: self.exitCode) }
     }
 
     func virtualMachine(_ virtualMachine: VZVirtualMachine, didStopWithError error: Error) {
@@ -279,8 +345,24 @@ case "run", nil:
     // kernel on the previous root image, with its previous agent.
     do { try refreshRootImage(assets: (settings.kernel as NSString).deletingLastPathComponent, rootImage: settings.rootImage) }
     catch { fail("cannot update the root image: \(error)") }
+    let helperPath = ((Bundle.main.executablePath ?? arguments[0]) as NSString).resolvingSymlinksInPath
+    var network: GuestNetwork?
+    if let gvproxy = UserNetwork.locate(helperDirectory: (helperPath as NSString).deletingLastPathComponent, home: home,
+                                        exists: FileManager.default.isExecutableFile(atPath:)) {
+        do { network = try GuestNetwork(gvproxy: gvproxy, settings: settings) } catch { fail("cannot start the VM's network: \(error)") }
+    } else {
+        log("no gvproxy, so the VM uses Apple's NAT, and DNS proxies such as Cloudflare WARP cannot start while it runs; running dockyard setup adds it")
+    }
     let machine: Machine
-    do { machine = try Machine(settings: settings) } catch { fail("invalid VM configuration: \(error)") }
+    do { machine = try Machine(settings: settings, network: network) } catch { network?.stop(); fail("invalid VM configuration: \(error)") }
+    network?.process.terminationHandler = { _ in
+        DispatchQueue.main.async {
+            guard !machine.stopping else { return }
+            log("gvproxy exited, so the VM has no network; stopping, for launchd to start it again")
+            machine.exitCode = 1
+            machine.stop()
+        }
+    }
 
     // Writing to a client that already hung up must fail with EPIPE, not kill the VM with every container in it.
     signal(SIGPIPE, SIG_IGN)

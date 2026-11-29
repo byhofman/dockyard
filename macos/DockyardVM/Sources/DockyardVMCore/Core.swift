@@ -23,7 +23,7 @@ public struct VMSettings: Codable, Equatable {
     public var shares: [String: String]
     public var rosetta: Bool
     public var commandLine: String
-    /// Kept so that vmnet's DHCP keeps giving the guest the same address: container domains resolve to it.
+    /// Kept so that the guest keeps its address: gvproxy gives this MAC address a static lease.
     public var macAddress: String?
 
     public static let gib: UInt64 = 1024 * 1024 * 1024
@@ -196,4 +196,51 @@ public enum UdpFrame {
         buffer.removeSubrange(start..<(start + 2 + length))
         return payload
     }
+}
+
+/// The guest's network: gvproxy, a user-space stack that opens the guest's connections as this user's own sockets and
+/// answers its DNS through macOS's resolver. Apple's NAT attachment would make macOS run its DNS proxy on port 53 for as
+/// long as the VM runs, and Cloudflare WARP and other DNS proxies cannot start next to that.
+public enum UserNetwork {
+    public static let subnet = "192.168.127.0/24"
+    public static let gateway = "192.168.127.1"
+    public static let guest = "192.168.127.2"
+    /// gvproxy maps this address to the Mac's 127.0.0.1; the agent blocks it, so host.docker.internal and its refused
+    /// ports stay the only way from a container to this Mac.
+    public static let macLoopback = "192.168.127.254"
+    /// The first datagram from a vfkit-style client, by which gvproxy learns where to send the guest's frames.
+    public static let handshake = Data("VFKT".utf8)
+
+    /// No forwards and no DNS zones of gvproxy's own: published ports go over vsock, and names are the agent's.
+    public static func config(socket: String, macAddress: String?, logFile: String) -> String {
+        var lines = [
+            "log-level: info",
+            "log-file: \(logFile)",
+            "interfaces:",
+            "  vfkit: unixgram://\(socket)",
+            "stack:",
+            "  mtu: 1500",
+            "  subnet: \(subnet)",
+            "  gatewayIP: \(gateway)",
+            "  deviceIP: \(guest)",
+            "  hostIP: \(macLoopback)",
+        ]
+        if let macAddress {
+            lines += ["  dhcpStaticLeases:", "    \(guest): \(macAddress)"]
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// Dockyard's own copy next to the helper wins over the one setup put in ~/.dockyard/bin.
+    public static func locate(helperDirectory: String, home: String, exists: (String) -> Bool) -> String? {
+        [helperDirectory + "/gvproxy", home + "/.dockyard/bin/gvproxy"].first(where: exists)
+    }
+}
+
+/// Container domains on this Mac: they resolve to 127.77.0.1, a loopback alias Dockyard's LaunchDaemon adds at boot,
+/// where ports 80 and 443 lead to the proxy's relay entry points in the guest. An address nothing else uses cannot clash
+/// with a server, or a published port, on 127.0.0.1:80.
+public enum DomainRelay {
+    public static let address = "127.77.0.1"
+    public static let ports: [(host: Int, guest: Int)] = [(80, 2382), (443, 2383)]
 }

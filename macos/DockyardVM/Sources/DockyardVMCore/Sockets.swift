@@ -71,6 +71,41 @@ public enum Sockets {
         return fd
     }
 
+    /// A datagram socket bound to `local` and connected to `remote`, as Virtualization's file handle attachment needs:
+    /// one Ethernet frame per datagram. The buffers are gvproxy's own sizes for the other end.
+    public static func connectUnixgram(local: String, remote: String) throws -> Int32 {
+        unlink(local)
+        let fd = try check(socket(AF_UNIX, datagramType, 0), "socket")
+        do {
+            try withUnixAddress(local) { try check(bind(fd, $0, $1), "bind \(local)") }
+            try withUnixAddress(remote) { try check(connect(fd, $0, $1), "connect \(remote)") }
+        } catch {
+            close(fd)
+            throw error
+        }
+        var send: Int32 = 1024 * 1024
+        var receive: Int32 = 4 * 1024 * 1024
+        setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &send, socklen_t(MemoryLayout<Int32>.size))
+        setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &receive, socklen_t(MemoryLayout<Int32>.size))
+        return fd
+    }
+
+    static func withUnixAddress(_ path: String, _ body: (UnsafePointer<sockaddr>, socklen_t) throws -> Void) throws {
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        let bytes = Array(path.utf8)
+        guard bytes.count < MemoryLayout.size(ofValue: address.sun_path) else {
+            throw SocketError(operation: "socket path too long", code: ENAMETOOLONG)
+        }
+        withUnsafeMutableBytes(of: &address.sun_path) { buffer in
+            buffer.copyBytes(from: bytes)
+            buffer[bytes.count] = 0
+        }
+        try withUnsafePointer(to: &address) {
+            try $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { try body($0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+    }
+
     /// An IPv6 host listens on IPv6 only, so it can sit next to the IPv4 listener for the same port.
     public static func listenInet(host: String, port: Int, datagram: Bool) throws -> Int32 {
         if host.contains(":") { return try listenInet6(host: host, port: port, datagram: datagram) }
@@ -331,6 +366,26 @@ public final class PortForwarder {
     public func serveDns(hostPort: Int) throws {
         let fd = try Sockets.listenInet(host: "127.0.0.1", port: hostPort, datagram: true)
         serveUdp(fd, PublishedPort(protocol: "udp", hostIp: "127.0.0.1", port: 53))
+    }
+
+    /// Ports 80 and 443 on the domain relay's loopback alias, to the proxy's relay entry points in the guest. The alias
+    /// comes from a LaunchDaemon that may run after this at login, or not at all when setup's administrator step was
+    /// declined, so a port that cannot bind yet is tried again.
+    public func serveDomainRelay(retry: TimeInterval = 15) {
+        for (host, guest) in DomainRelay.ports { serveDomainRelay(host: host, guest: guest, retry: retry, logged: false) }
+    }
+
+    func serveDomainRelay(host: Int, guest: Int, retry: TimeInterval, logged: Bool) {
+        do {
+            let fd = try Sockets.listenInet(host: DomainRelay.address, port: host, datagram: false)
+            serveTcp(fd, PublishedPort(protocol: "tcp", hostIp: DomainRelay.address, port: guest))
+            if logged { log("container domains on this Mac are on for port \(host)") }
+        } catch {
+            if !logged { log("container domains on this Mac are off for port \(host) until \(DomainRelay.address) is on lo0: \(error)") }
+            DispatchQueue.global().asyncAfter(deadline: .now() + retry) { [weak self] in
+                self?.serveDomainRelay(host: host, guest: guest, retry: retry, logged: true)
+            }
+        }
     }
 
     func serveTcp(_ listener: Int32, _ port: PublishedPort) {

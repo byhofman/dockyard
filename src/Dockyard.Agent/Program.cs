@@ -12,17 +12,13 @@ using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 AppDomain.CurrentDomain.ProcessExit += (_, _) => cts.Cancel();
 
-// dockyard-vm-init has eth0 up with its lease before the agent starts.
-var vmHost = options.Mode is AgentMode.Vm or AgentMode.TcpTest
-    ? WslHost.DefaultGateway(File.ReadAllText("/proc/net/route")) ?? throw new InvalidOperationException("the VM has no gateway to the Mac yet")
-    : null;
-await NetworkRules.Apply(Agent.Exit, log, vmHost, linuxHost: options.Mode == AgentMode.Host,
+await NetworkRules.Apply(Agent.Exit, log, vm: options.Mode == AgentMode.Vm, linuxHost: options.Mode == AgentMode.Host,
     mirroredWsl: options.Mode == AgentMode.Wsl && Directory.Exists("/sys/class/net/loopback0"));
 
 var table = new DomainTable(() => new DockerClient(DockerEndpoint.Parse("unix:///var/run/docker.sock")), "/var/lib/docker/dockyard/domain-ports.json", log);
 var proxy = new DomainProxy(table, log);
 var services = new Services(() => new DockerClient(DockerEndpoint.Parse("unix:///var/run/docker.sock")), table, "/var/lib/docker/dockyard/services",
-    () => Services.Views(options.Mode, ResolvConf.Upstreams(ContainerResolvConf(), GuestAddresses.Dns), options.Mode is AgentMode.Vm or AgentMode.TcpTest ? InterfaceAddress.Of("eth0") : null),
+    () => Services.Views(options.Mode, ResolvConf.Upstreams(ContainerResolvConf(), GuestAddresses.Dns)),
     Services.EntryPoints(options.Mode), log);
 var clusters = new ClusterServices(new DockerClusterEngine(() => new DockerClient(DockerEndpoint.Parse("unix:///var/run/docker.sock")), log), "/var/lib/docker/dockyard/cluster-wants.json", log);
 table.ContainersChanged += clusters.ContainersChanged;
@@ -59,7 +55,10 @@ switch (options.Mode)
         // QEMU's user networking puts the machine that started the VM at this address.
         dialer = options.Mode == AgentMode.Vm ? new VsockHostDialer() : new TcpHostDialer(IPAddress.Parse("10.0.2.2"));
         ITransport transport = options.Mode == AgentMode.Vm ? new VsockTransport() : new TcpTransport();
-        if (!contained) tasks.Add(Optional("domains on the Mac", () => new DnsServer(IPAddress.Loopback, HostView(() => InterfaceAddress.Of("eth0")), ReadResolvConf, log, ownedZone: DomainNames.InZone).Run(cts.Token)));
+        // dockyard-host relays the Mac's 127.0.0.1:15353 and 127.77.0.1 to these.
+        if (!contained) tasks.Add(Optional("domains on the Mac", () => new DnsServer(IPAddress.Loopback, HostView(() => GuestAddresses.HostLoopback), ReadResolvConf, log, ownedZone: DomainNames.InZone).Run(cts.Token)));
+        if (!contained) tasks.Add(Optional("HTTP on domains from the Mac", () => proxy.Serve(DomainProxy.Listen(IPAddress.Loopback, GuestAddresses.RelayHttpPort), tls: false, guarded: false, cts.Token)));
+        if (!contained) tasks.Add(Optional("HTTPS on domains from the Mac", () => proxy.Serve(DomainProxy.Listen(IPAddress.Loopback, GuestAddresses.RelayHttpsPort), tls: true, guarded: false, cts.Token)));
         tasks.Add(new Agent(transport, log, api).Run(cts.Token));
         break;
     case AgentMode.Wsl:

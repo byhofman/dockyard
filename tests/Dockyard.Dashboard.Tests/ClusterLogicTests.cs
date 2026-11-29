@@ -101,6 +101,17 @@ public sealed class ClusterLogicTests
     }
 
     [Fact]
+    public void Children_get_the_known_folders_in_front_of_the_path_once()
+    {
+        var sep = Path.PathSeparator;
+        var known = CliLocator.KnownDirs("/home/me").ToList();
+        Assert.Equal(string.Join(sep, known.Append("/usr/bin")), CliLocator.WithKnownDirs("/usr/bin", "/home/me"));
+        Assert.Equal(string.Join(sep, known.Skip(1).Append(known[0]).Append("/usr/bin")),
+            CliLocator.WithKnownDirs($"{known[0]}{sep}/usr/bin", "/home/me"));
+        Assert.Equal(string.Join(sep, known), CliLocator.WithKnownDirs(null, "/home/me"));
+    }
+
+    [Fact]
     public void Kind_is_Dockyard_s_own_first_then_one_on_the_path()
     {
         var own = KindCli.OwnPath("/home/me");
