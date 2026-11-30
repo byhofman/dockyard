@@ -1,27 +1,48 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Dockyard.Dashboard.Controls"
              xmlns:res="using:Dockyard.Dashboard.Features.Resources"
              x:Class="Dockyard.Dashboard.Features.Resources.DiskView"
              x:DataType="res:DiskViewModel">
+  <UserControl.Styles>
+    <Style Selector="ProgressBar.unused">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Series2}" />
+    </Style>
+    <Style Selector="Ellipse.inuse">
+      <Setter Property="Fill" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="Ellipse.unused">
+      <Setter Property="Fill" Value="{DynamicResource Series2}" />
+    </Style>
+    <Style Selector="Ellipse.inuse, Ellipse.unused">
+      <Setter Property="Width" Value="8" />
+      <Setter Property="Height" Value="8" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
   <ScrollViewer>
     <StackPanel Classes="page">
-      <Grid ColumnDefinitions="*,Auto,Auto">
+      <ctl:HeaderRow>
         <StackPanel Classes="pagehead">
           <TextBlock Classes="title" Text="Disk usage" />
           <TextBlock Classes="muted small">
-            <Run Text="{Binding TotalText}" /><Run Text=" used, " /><Run Text="{Binding ReclaimableText}" /><Run Text=" can be reclaimed" />
+            <Run Text="{Binding TotalText}" /><Run Text=" used, " /><Run Text="{Binding ReclaimableText}" /><Run Text=" of it unused" />
           </TextBlock>
         </StackPanel>
-        <Button Grid.Column="1" Command="{Binding RefreshCommand}" Margin="24,0,8,0" VerticalAlignment="Center" ToolTip.Tip="Ask the engine again">
-          <StackPanel Classes="label"><PathIcon Data="{StaticResource IconRefresh}" /><TextBlock Text="Refresh" /></StackPanel>
-        </Button>
-        <Button Grid.Column="2" Classes="danger" Command="{Binding CleanAllCommand}" VerticalAlignment="Center"
-                ToolTip.Tip="Prune every category below; what a container uses stays">
-          <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPrune}" /><TextBlock Text="Clean everything unused…" /></StackPanel>
-        </Button>
-      </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Command="{Binding RefreshCommand}" ToolTip.Tip="Ask the engine again">
+            <StackPanel Classes="label"><PathIcon Data="{StaticResource IconRefresh}" /><TextBlock Text="Refresh" /></StackPanel>
+          </Button>
+          <Button Classes="danger" Command="{Binding RemoveAllCommand}"
+                  ToolTip.Tip="Remove what is unused in every category below, and unused networks; what a running container uses stays">
+            <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPrune}" /><TextBlock Text="Remove all unused…" /></StackPanel>
+          </Button>
+        </StackPanel>
+      </ctl:HeaderRow>
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
       <TextBlock Classes="muted small" Text="{Binding Busy}" IsVisible="{Binding IsBusy}" />
+      <ctl:ProblemNotice Text="{Binding LoadError}" Command="{Binding RetryCommand}" IsVisible="{Binding HasLoadError}" />
 
       <ItemsControl ItemsSource="{Binding Categories}">
         <ItemsControl.ItemsPanel>
@@ -33,15 +54,24 @@
           <DataTemplate DataType="res:DiskCategory">
             <Border Classes="card" Padding="16,12">
               <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
-                <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
-                <TextBlock Grid.Column="1" Classes="mono" Text="{Binding TotalText}" />
-                <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8" Maximum="1" Value="{Binding Fraction}" />
-                <TextBlock Grid.Row="2" Classes="muted small" VerticalAlignment="Center">
-                  <Run Text="{Binding ReclaimableText}" /><Run Text=" reclaimable" />
-                </TextBlock>
-                <Button Grid.Row="2" Grid.Column="1" Classes="ghost" ToolTip.Tip="Prune what is unused here"
-                        Command="{Binding $parent[UserControl].((res:DiskViewModel)DataContext).PruneCommand}" CommandParameter="{Binding}">
-                  <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPrune}" /><TextBlock Text="Prune" /></StackPanel>
+                <TextBlock FontWeight="SemiBold" Text="{Binding Name}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes="mono" Text="{Binding TotalText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <Panel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8"
+                       ToolTip.Tip="Its size beside the largest category; the unused part, which can be removed, first">
+                  <ProgressBar Maximum="1" Value="{Binding Share}" />
+                  <ProgressBar Classes="unused" Maximum="1" Value="{Binding ReclaimableShare}" />
+                </Panel>
+                <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Ellipse Classes="unused" />
+                  <TextBlock Classes="muted small"><Run Text="{Binding ReclaimableText}" /><Run Text=" unused" /></TextBlock>
+                  <Ellipse Classes="inuse" Margin="10,0,0,0" />
+                  <TextBlock Classes="muted small"><Run Text="{Binding InUseText}" /><Run Text=" in use" /></TextBlock>
+                  <Button Classes="link" Content="{Binding ShowText}" ToolTip.Tip="{Binding ShowTip}" IsVisible="{Binding HasSection}" Margin="6,0,0,0"
+                          Command="{Binding $parent[UserControl].((res:DiskViewModel)DataContext).ShowCommand}" CommandParameter="{Binding}" />
+                </StackPanel>
+                <Button Grid.Row="2" Grid.Column="1" Classes="ghost" IsEnabled="{Binding CanRemove}" HorizontalAlignment="Right"
+                        Command="{Binding $parent[UserControl].((res:DiskViewModel)DataContext).RemoveCommand}" CommandParameter="{Binding}">
+                  <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPrune}" /><TextBlock Text="{Binding RemoveText}" /></StackPanel>
                 </Button>
               </Grid>
             </Border>

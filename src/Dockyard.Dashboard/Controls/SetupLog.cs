@@ -40,10 +40,9 @@ sealed class SetupLog : Border
     public SetupLog()
     {
         BorderThickness = new Thickness(1);
-        CornerRadius = new CornerRadius(6);
         ClipToBounds = true;
         list.Classes.Add("log");
-        this.Token(BackgroundProperty, "Bg").Token(BorderBrushProperty, "Line");
+        this.Token(BackgroundProperty, "Bg").Token(BorderBrushProperty, "Line").Token(CornerRadiusProperty, "RadiusS");
         Child = list;
     }
 

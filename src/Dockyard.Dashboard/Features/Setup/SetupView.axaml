@@ -36,7 +36,8 @@
           <Button Content="Close" Command="{Binding CloseCommand}" IsVisible="{Binding ShowsClose}" ToolTip.Tip="Back to the dashboard, with nothing changed" />
           <Button Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsRunning}" />
           <Button Content="Back" Command="{Binding BackCommand}" IsVisible="{Binding IsFailed}" ToolTip.Tip="Change what is installed" />
-          <Button Classes="primary" Content="Try again" Command="{Binding TryAgainCommand}" IsVisible="{Binding IsFailed}" />
+          <Button Classes.primary="{Binding !CanSkip}" Content="Try again" Command="{Binding TryAgainCommand}" IsVisible="{Binding IsFailed}" />
+          <Button Classes="primary" Content="{Binding SkipText}" Command="{Binding SkipCommand}" IsVisible="{Binding CanSkip}" />
           <Button Classes="primary" Content="Install" Command="{Binding InstallCommand}" IsVisible="{Binding ShowsChoices}" IsDefault="True" />
         </StackPanel>
       </Grid>
@@ -44,7 +45,7 @@
 
     <Panel>
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowsChoices}">
-        <StackPanel Margin="24,22" Spacing="14" MaxWidth="760">
+        <StackPanel Classes="page" MaxWidth="760">
           <StackPanel Classes="pagehead">
             <TextBlock Classes="title" Text="Set up Dockyard" />
             <TextBlock Classes="muted small" Text="{Binding Description}" TextWrapping="Wrap" />
@@ -95,11 +96,20 @@
       </ScrollViewer>
 
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowsRun}">
-        <StackPanel Margin="24,22" Spacing="14" MaxWidth="760" DataContext="{Binding Run}" x:DataType="setup:SetupRun">
+        <StackPanel Classes="page" MaxWidth="760" DataContext="{Binding Run}" x:DataType="setup:SetupRun">
           <StackPanel Classes="pagehead">
             <TextBlock Classes="title" Text="Setting up Dockyard" />
             <TextBlock Classes="muted small" Text="{Binding $parent[UserControl].((setup:SetupViewModel)DataContext).Description, FallbackValue={x:Null}}" TextWrapping="Wrap" />
           </StackPanel>
+
+          <Border Classes="notice bad" IsVisible="{Binding IsFailed, FallbackValue=False}">
+            <StackPanel Spacing="4">
+              <TextBlock FontWeight="SemiBold" TextWrapping="Wrap"
+                         Text="{Binding $parent[UserControl].((setup:SetupViewModel)DataContext).FailureTitle, FallbackValue={x:Null}}" />
+              <TextBlock TextWrapping="Wrap"
+                         Text="{Binding $parent[UserControl].((setup:SetupViewModel)DataContext).FailureAdvice, FallbackValue={x:Null}}" />
+            </StackPanel>
+          </Border>
 
           <Border Classes="card">
             <StackPanel>
@@ -113,7 +123,7 @@
               <ItemsControl Classes="hairlines" ItemsSource="{Binding Checklist, FallbackValue={x:Null}}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="setup:SetupStep">
-                    <Grid ColumnDefinitions="Auto,*" Margin="16,9" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding StateText}">
+                    <Grid ColumnDefinitions="Auto,*" Classes="cardrow" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding StateText}">
                       <Panel Width="16" Height="16" Margin="0,1,12,0" VerticalAlignment="Top">
                         <PathIcon Data="{StaticResource IconCheck}" Width="16" Height="16" Foreground="{DynamicResource Ok}" IsVisible="{Binding IsDone}" />
                         <Panel IsVisible="{Binding IsRunning}">
@@ -130,6 +140,8 @@
                           <TextBlock Grid.Column="1" Classes="muted small" Text="Running…" IsVisible="{Binding IsRunning}" Margin="12,0,0,0" />
                         </Grid>
                         <TextBlock Classes="muted small" Text="{Binding Latest}" TextTrimming="CharacterEllipsis" IsVisible="{Binding ShowsLatest}" Margin="0,-6,0,0" />
+                        <Button Classes="link" Content="{Binding ToggleText}" Command="{Binding ToggleCommand}" IsVisible="{Binding IsFailed}"
+                                HorizontalAlignment="Left" Margin="-4,-6,0,0" />
                         <dctl:SetupLog Follows="False" Lines="{Binding Lines}" IsVisible="{Binding IsExpanded}" />
                       </StackPanel>
                     </Grid>

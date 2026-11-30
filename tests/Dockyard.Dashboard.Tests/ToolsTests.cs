@@ -101,6 +101,52 @@ public sealed class ToolsTests
     }
 
     [Fact]
+    public void Tools_says_it_is_checking_until_the_first_check_and_shows_no_rows_before_it()
+    {
+        var tools = new ToolsViewModel(new RecordingSetup());
+        Assert.False(tools.HasLoaded);
+        Assert.False(tools.IsEmpty);
+        Assert.Equal("Checking what is installed…", tools.Summary);
+        _ = tools.Load();
+        Assert.True(tools.HasLoaded);
+        Assert.StartsWith("9 of 10 installed", tools.Summary);
+    }
+
+    [Fact]
+    public void The_run_panel_takes_a_share_of_a_short_page()
+    {
+        Assert.Equal(150, ToolsView.ProgressHeight(900));
+        Assert.Equal(90, ToolsView.ProgressHeight(250));
+    }
+
+    [Fact]
+    public async Task Deleting_images_is_scoped_to_the_engines_that_go_and_gone_when_every_engine_stays()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToolsTests).Assembly);
+        await session.Dispatch(() =>
+        {
+            var setup = new RecordingSetup
+            {
+                KeepableOnUninstall = ["Engine", "LinuxEngine"],
+                Rows = [.. PrototypeScreens.MacRows(installed: true),
+                    new ComponentRow("Engine", "Docker Engine (Windows)", "Docker", "29.0.2", "29.0.2", SettingDefinitions.DockyardSource, "it runs Windows containers.", null, null, CanAdd: false, CanRemove: false, CanUpdate: false)],
+            };
+            var (window, shell, tools) = Open(setup);
+            tools.UninstallCommand.Execute(null);
+            var dialog = shell.Dialog!;
+            Assert.Equal("Also delete my images and containers", dialog.OptionText);
+
+            dialog.Option = true;
+            dialog.Field("Keep Docker Engine (Windows)").IsChecked = true;
+            Assert.Equal("Also delete the images and containers of Docker Engine (Linux VM)", dialog.OptionText);
+            dialog.Field("Keep Docker Engine (Linux VM)").IsChecked = true;
+            Assert.False(dialog.HasOption);
+            Assert.False(dialog.Option);
+            window.Close();
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public void Download_source_is_set_in_Tools_and_not_in_Settings()
     {
         var setup = new RecordingSetup();

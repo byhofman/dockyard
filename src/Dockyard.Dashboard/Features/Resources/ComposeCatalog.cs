@@ -27,7 +27,11 @@ static class ComposeCatalog
 
         foreach (var recent in recents)
         {
-            var match = projects.Any(p => p.Name == recent.Project || p.ConfigFiles.Any(f => SamePath(f, recent.Path)));
+            var named = projects.FindIndex(p => p.Name == recent.Project);
+            // A project docker did not record the files of gets the one the user picked for it.
+            if (named >= 0 && projects[named].ConfigFiles.Count == 0 && File.Exists(recent.Path))
+                projects[named] = projects[named] with { ConfigFiles = [recent.Path], WorkingDir = projects[named].WorkingDir ?? Path.GetDirectoryName(recent.Path) };
+            var match = named >= 0 || projects.Any(p => p.ConfigFiles.Any(f => SamePath(f, recent.Path)));
             if (!match) projects.Add(new ComposeProject(recent.Project, Path.GetDirectoryName(recent.Path), [recent.Path], []));
         }
         return projects.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();

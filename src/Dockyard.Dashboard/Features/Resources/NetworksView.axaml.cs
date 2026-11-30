@@ -8,8 +8,7 @@ public partial class NetworksView : UserControl
     public NetworksView()
     {
         InitializeComponent();
-        var layout = new PanelLayout(Layout, Splitter, Panel, "networks.detail", 380, minimum: 300);
-        layout.Apply(false);
+        var layout = new PanelLayout(Layout, Splitter, Panel, "networks.detail");
         ListKeys.RemoveOnDelete(List, () => (DataContext as NetworksViewModel)?.RemoveCommand);
         DataContextChanged += (_, _) =>
         {

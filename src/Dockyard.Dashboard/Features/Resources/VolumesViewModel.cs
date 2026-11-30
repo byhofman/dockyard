@@ -16,17 +16,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
     {
         RemoveCommand = new Command(() => { AskRemove(Picked); return Task.CompletedTask; }, () => Picked.Any(v => v.CanRemove));
         RemoveRowCommand = new Command<VolumeRow>(v => { AskRemove([v]); return Task.CompletedTask; });
-        PruneCommand = new Command(() =>
-        {
-            var unused = all.Count(v => !v.InUse);
-            Ask("Prune unused volumes?", $"Removes {Count(unused, "volume", "volumes")} that no container uses, with their data.", "Prune", async d =>
-            {
-                d.Report("Pruning volumes…");
-                var r = await Client.PruneVolumesAsync();
-                Shell.ShowInfo($"Reclaimed {Format.Bytes(r.SpaceReclaimed)}");
-            });
-            return Task.CompletedTask;
-        });
+        RemoveUnusedCommand = new Command(() => { AskRemoveUnused(); return Task.CompletedTask; });
         OpenFilesCommand = new Command(() => { SelectedTab = FilesTab; return Task.CompletedTask; }, () => Selected is not null);
         OpenLocationCommand = new Command(() => { OpenLocation(); return Task.CompletedTask; }, () => Location?.Path is not null);
         session.Connected += () => _ = Reload();
@@ -37,7 +27,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
 
     public Command RemoveCommand { get; }
     public Command<VolumeRow> RemoveRowCommand { get; }
-    public Command PruneCommand { get; }
+    public Command RemoveUnusedCommand { get; }
     public Command OpenFilesCommand { get; }
     public Command OpenLocationCommand { get; }
     public Features.Files.FileBrowserViewModel? Files { get => files; private set { if (Set(ref files, value)) Raise(nameof(HasFiles)); } }
@@ -90,6 +80,26 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
             + (kept > 0 ? $" {Count(kept, "other volume is", "other volumes are")} in use by a container and stays." : "");
         Ask(title, message, "Remove", d => d.ForEach(removable, "Removing", v => v.DisplayName, v => Client.RemoveVolumeAsync(v.Name)));
     }
+
+    void AskRemoveUnused()
+    {
+        var unused = all.Where(v => !v.InUse).ToList();
+        if (unused.Count == 0)
+        {
+            Shell.ShowInfo("No unused volumes to remove: every volume is used by a container.");
+            return;
+        }
+        Ask("Remove unused volumes?", UnusedMessage(unused), "Remove", async d =>
+        {
+            d.Report("Removing unused volumes…");
+            var r = await Client.PruneVolumesAsync();
+            Shell.ShowInfo($"Freed {Format.Bytes(r.SpaceReclaimed)}");
+        });
+    }
+
+    internal static string UnusedMessage(IReadOnlyList<VolumeRow> unused) =>
+        $"Removes {Count(unused.Count, "volume", "volumes")} no container uses: {Names(unused.Select(v => v.DisplayName).ToList())}. "
+        + "Their data is deleted and cannot be recovered.";
 
     const string Mount = "/volume";
 

@@ -8,6 +8,8 @@ namespace Dockyard.Dashboard.Features.Files;
 
 public partial class FilesView : UserControl
 {
+    GridLength previewHeight = new(1, GridUnitType.Star);
+
     public FilesView()
     {
         InitializeComponent();
@@ -17,6 +19,11 @@ public partial class FilesView : UserControl
             vm.EnsureLoaded();
             // The deepest folder is the one that matters when the path is wider than the pane.
             vm.Crumbs.CollectionChanged += (_, _) => Dispatcher.UIThread.Post(() => CrumbScroll.ScrollToEnd(), DispatcherPriority.Loaded);
+            vm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(FileBrowserViewModel.HasOpenFile) && DataContext == vm) ShowPreviewRow(vm.HasOpenFile);
+            };
+            ShowPreviewRow(vm.HasOpenFile);
         };
         List.KeyDown += (_, e) =>
         {
@@ -24,6 +31,15 @@ public partial class FilesView : UserControl
             vm.UpCommand.Execute(null);
             e.Handled = true;
         };
+    }
+
+    void ShowPreviewRow(bool open)
+    {
+        var row = Root.RowDefinitions[5];
+        if (open == row.MinHeight > 0) return;
+        if (!open) previewHeight = row.Height;
+        row.Height = open ? previewHeight : new GridLength(0);
+        row.MinHeight = open ? 96 : 0;
     }
 
     async void DownloadClicked(object? sender, RoutedEventArgs e)

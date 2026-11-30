@@ -26,7 +26,7 @@ public sealed class SettingsScreenTests
             Dispatcher.UIThread.RunJobs();
 
             List<string> titles = [];
-            foreach (var tab in shell.SettingsPage.Tabs.Where(t => t.Content is SettingGroup))
+            foreach (var tab in shell.SettingsPage.Tabs.Where(t => t.Content is SettingGroup or DomainsPage))
             {
                 shell.SettingsPage.SelectedTab = tab;
                 Dispatcher.UIThread.RunJobs();

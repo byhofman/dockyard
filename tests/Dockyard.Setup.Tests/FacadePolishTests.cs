@@ -36,6 +36,26 @@ public sealed class FacadePolishTests : IDisposable
         Assert.Equal([SettingDefinitions.DomainsGroup, SettingDefinitions.EngineGroup, SettingDefinitions.ShellGroup], order.Where(g => g != SettingDefinitions.ToolsGroup));
     }
 
+    [Fact]
+    public void Uninstall_says_which_images_went_and_that_a_kept_engine_kept_its_own()
+    {
+        Assert.Equal("Dockyard was removed. Images and containers were kept.", DockyardSetup.Removed(false, ["Docker Engine (Linux)"], true));
+        Assert.Equal("Dockyard was removed, with its images and containers.", DockyardSetup.Removed(true, [], true));
+        Assert.Equal("Dockyard was removed. Docker Engine (Linux) kept its images and containers.", DockyardSetup.Removed(true, ["Docker Engine (Linux)"], false));
+        Assert.Equal("Dockyard was removed, with the images and containers of the engine that went. Docker Engine (Linux) kept its images and containers.",
+            DockyardSetup.Removed(true, ["Docker Engine (Linux)"], true));
+    }
+
+    [Fact]
+    public void The_shells_come_before_the_settings_that_apply_to_them_and_without_them_none_points_at_them()
+    {
+        var with = SettingDefinitions.For([Linux], [new ShellSetup.Target("bash", "Bash", true)]).Where(d => d.Group == SettingDefinitions.ShellGroup).ToList();
+        Assert.Equal([SettingDefinitions.Shells, SettingDefinitions.KubectlShell, SettingDefinitions.Dockctx], with.Select(d => d.Key));
+        Assert.All(with.Skip(1), d => Assert.EndsWith("ticked above.", d.Description));
+        var without = SettingDefinitions.For([Linux], []).Where(d => d.Group == SettingDefinitions.ShellGroup).ToList();
+        Assert.DoesNotContain(without, d => d.Description.Contains("above") || d.Description.Contains("Shells"));
+    }
+
     // About two lines in the dashboard's settings column; the details are in the documentation.
     [Fact]
     public void Every_setting_says_what_it_does_in_one_or_two_lines()

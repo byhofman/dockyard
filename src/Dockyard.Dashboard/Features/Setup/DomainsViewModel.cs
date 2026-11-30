@@ -8,7 +8,9 @@ namespace Dockyard.Dashboard.Features.Setup;
 // domain that exists there asks to be confirmed again before the system's approval is asked for.
 sealed class DomainsViewModel : Observable
 {
-    public const string Text = "A domain of your own, such as dev.example.com, that external-dns in your clusters publishes to and Dockyard answers for on this computer and in every container. Each gets a certificate authority valid for that domain alone, trusted once you approve it, and a ClusterIssuer in clusters with cert-manager.";
+    public const string Text = "Use a domain of your own, such as dev.example.com, for your clusters' apps, with HTTPS this computer trusts. Dockyard answers for it here and in every container.";
+
+    public const string Detail = "Clusters with external-dns publish their names under it; each domain gets a certificate authority valid for it alone, and a ClusterIssuer in clusters with cert-manager.";
 
     readonly ISetupSource source;
     readonly ShellViewModel? shell;
@@ -47,10 +49,10 @@ sealed class DomainsViewModel : Observable
         {
             if (!acknowledged || dialog is null) return;
             acknowledged = false;
-            dialog.ConfirmText = "Declare";
+            dialog.ConfirmText = "Add";
             dialog.IsDanger = false;
         };
-        dialog = new Dialog("Declare a domain", Text, "Declare", async d =>
+        dialog = new Dialog("Add a domain", Text, "Add", async d =>
         {
             var domain = field.Value;
             if (!acknowledged)
@@ -60,7 +62,7 @@ sealed class DomainsViewModel : Observable
                 if (check.Exists == true)
                 {
                     acknowledged = true;
-                    d.ConfirmText = "Declare anyway";
+                    d.ConfirmText = "Add anyway";
                     d.IsDanger = true;
                     throw new InvalidOperationException(check.Warning);
                 }

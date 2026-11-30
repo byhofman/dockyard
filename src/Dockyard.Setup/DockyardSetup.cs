@@ -545,9 +545,19 @@ public sealed partial class DockyardSetup : IDisposable
         var shells = Everywhere(shell.Available());
         foreach (var part in Enum.GetValues<ShellSetup.Part>().Where(p => !(p == ShellSetup.Part.Kubectl && kept.Contains(nameof(Component.Kubectl)))))
             shell.Apply(part, false, shells, log);
+        var engines = Catalog.Where(c => c.Id is nameof(Component.Engine) or nameof(Component.LinuxEngine) && IsPresent(c.Id)).ToList();
         await host.Uninstall(log, removeData, silent, kept);
         if (kept.Count > 0) log($"Kept {string.Join(", ", kept.Select(id => Find(id).Title))}");
-        log(removeData ? "Dockyard was removed, with its images and containers." : "Dockyard was removed. Images and containers were kept.");
+        log(Removed(removeData, [.. engines.Where(e => kept.Contains(e.Id)).Select(e => e.Title)], engines.Any(e => !kept.Contains(e.Id))));
+    }
+
+    // What became of the images and containers: a kept engine keeps its own whatever removeData says.
+    internal static string Removed(bool removeData, IReadOnlyList<string> keptEngines, bool anEngineWent)
+    {
+        if (!removeData) return "Dockyard was removed. Images and containers were kept.";
+        if (keptEngines.Count == 0) return "Dockyard was removed, with its images and containers.";
+        var kept = $"{string.Join(" and ", keptEngines)} kept {(keptEngines.Count == 1 ? "its" : "their")} images and containers";
+        return anEngineWent ? $"Dockyard was removed, with the images and containers of the engine that went. {kept}." : $"Dockyard was removed. {kept}.";
     }
 
     // Images, volumes and containers from Docker Desktop, or from the engine at from (unix://, npipe:// or tcp://).

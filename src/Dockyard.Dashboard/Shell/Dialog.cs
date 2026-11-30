@@ -104,7 +104,7 @@ sealed class Dialog : Observable
         this.confirmText = confirmText;
         isDanger = danger;
         Fields = fields ?? [];
-        OptionText = optionText;
+        this.optionText = optionText;
         this.action = action;
         this.canConfirm = canConfirm;
         ConfirmCommand = new Command(Confirm, () => !IsWorking && CanConfirm);
@@ -124,7 +124,18 @@ sealed class Dialog : Observable
     public bool IsPrimary => !IsDanger;
     public IReadOnlyList<DialogField> Fields { get; }
     public double Width => Fields.Any(f => f.IsCode) ? 720 : 460;
-    public string? OptionText { get; }
+    // It can change with the fields, or go when they leave it nothing to do; a hidden option is not taken.
+    public string? OptionText
+    {
+        get => optionText;
+        set
+        {
+            if (!Set(ref optionText, value)) return;
+            Raise(nameof(HasOption));
+            if (value is null) Option = false;
+        }
+    }
+    string? optionText;
     public bool HasOption => OptionText is not null;
     public Command ConfirmCommand { get; }
     public Command CancelCommand { get; }

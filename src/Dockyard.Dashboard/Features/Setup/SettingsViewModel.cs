@@ -6,7 +6,8 @@ namespace Dockyard.Dashboard.Features.Setup;
 
 // A row per setting definition but the download source and prereleases, which are set in Tools beside the tools and the
 // updates they change. A change applies at once; an engine's daemon.json is edited in a dialog and applied there. A tab
-// per group of settings, then the declared domains, the registries docker is logged in to, and Tools last.
+// per group of settings, the domains one with the user's own domains under dockyard.internal's, then the registries docker
+// is logged in to, and Tools last.
 sealed class SettingsViewModel : Observable
 {
     readonly ISetupSource source;
@@ -27,10 +28,10 @@ sealed class SettingsViewModel : Observable
         Tools = tools;
         Tabs =
         [
-            .. Groups.Select(g => new SettingsTab(g.Title, g)),
-            .. domains is null ? Array.Empty<SettingsTab>() : [new SettingsTab("Declared domains", domains)],
+            .. Groups.Select(g => g.Title == SettingDefinitions.DomainsGroup && domains is not null
+                ? new SettingsTab(g.Title, new DomainsPage(g, domains)) : new SettingsTab(g.Title, g)),
             .. registries is null ? Array.Empty<SettingsTab>() : [new SettingsTab("Registries", registries)],
-            .. tools is null ? Array.Empty<SettingsTab>() : [new SettingsTab("Tools", tools)],
+            .. tools is null ? Array.Empty<SettingsTab>() : [new SettingsTab(SettingDefinitions.ToolsGroup, tools)],
         ];
         selectedTab = Tabs.FirstOrDefault();
     }
@@ -48,7 +49,7 @@ sealed class SettingsViewModel : Observable
             if (value is null || !Set(ref selectedTab, value)) return;
             if (value.Content is ToolsViewModel tools) _ = tools.Load();
             if (value.Content is RegistriesViewModel registries) _ = registries.Load();
-            if (value.Content is DomainsViewModel domains) domains.Load();
+            if (value.Content is DomainsPage domains) domains.Own.Load();
         }
     }
 
@@ -129,3 +130,9 @@ sealed record SettingGroup(string Title, IReadOnlyList<SettingItem> Items)
 }
 
 sealed record SettingsTab(string Title, object Content);
+
+// dockyard.internal's settings and the user's own domains, on one tab.
+sealed record DomainsPage(SettingGroup BuiltIn, DomainsViewModel Own)
+{
+    public const string BuiltInText = "Names Dockyard gives your containers and clusters on this computer, so you open them by name instead of by port.";
+}

@@ -9,14 +9,16 @@ using Dockyard.Dashboard.Features.Containers;
 namespace Dockyard.Dashboard.Controls;
 
 // A log's rows that keep the newest in view while its log follows, for logs shown in a template. Either a container's
-// Logs, or, with FollowsItems, any ItemsSource that grows. A container's log also says where a person scrolled it to,
-// and goes to a moment it is asked for.
+// Logs, or, with FollowsItems, any ItemsSource that grows. Either stops following while a person reads further up and
+// follows again once they are back at the newest line. A container's log also says where a person scrolled it to, and
+// goes to a moment it is asked for.
 sealed class FollowingLogList : ListBox
 {
     public static readonly StyledProperty<LogsViewModel?> LogsProperty = AvaloniaProperty.Register<FollowingLogList, LogsViewModel?>(nameof(Logs));
     public static readonly StyledProperty<bool> FollowsItemsProperty = AvaloniaProperty.Register<FollowingLogList, bool>(nameof(FollowsItems));
 
     ScrollViewer? viewer;
+    bool itemsAtEnd = true;
     // Set while this list scrolls itself, so that only a person's scrolling is reported.
     bool scrollingItself;
 
@@ -40,6 +42,7 @@ sealed class FollowingLogList : ListBox
         {
             if (change.OldValue is INotifyCollectionChanged old) old.CollectionChanged -= ItemsGrew;
             if (change.NewValue is INotifyCollectionChanged grows) grows.CollectionChanged += ItemsGrew;
+            itemsAtEnd = true;
             if (FollowsItems) ScrollToEnd();
             return;
         }
@@ -55,20 +58,23 @@ sealed class FollowingLogList : ListBox
     void Subscribe(LogsViewModel logs)
     {
         Unsubscribe(logs);
-        logs.ScrollToEndRequested += ScrollToEnd;
+        logs.ScrollToEndRequested += PostScrollToEnd;
         logs.ScrollToTimeRequested += ScrollToTime;
     }
 
     void Unsubscribe(LogsViewModel logs)
     {
-        logs.ScrollToEndRequested -= ScrollToEnd;
+        logs.ScrollToEndRequested -= PostScrollToEnd;
         logs.ScrollToTimeRequested -= ScrollToTime;
     }
 
     void ItemsGrew(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (FollowsItems && e.Action == NotifyCollectionChangedAction.Add) Dispatcher.UIThread.Post(ScrollToEnd, DispatcherPriority.Background);
+        if (FollowsItems && itemsAtEnd && e.Action == NotifyCollectionChangedAction.Add) PostScrollToEnd();
     }
+
+    // After the layout, so a log that arrives at once, as a stopped container's does, opens at its last line.
+    void PostScrollToEnd() => Dispatcher.UIThread.Post(ScrollToEnd, DispatcherPriority.Background);
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -80,7 +86,7 @@ sealed class FollowingLogList : ListBox
     {
         base.OnAttachedToVisualTree(e);
         if (Logs is { } logs) Subscribe(logs);
-        if (FollowsItems) Dispatcher.UIThread.Post(ScrollToEnd, DispatcherPriority.Background);
+        if (FollowsItems ? itemsAtEnd : Logs?.Follow == true) PostScrollToEnd();
     }
 
     void ScrollToEnd()
@@ -111,8 +117,15 @@ sealed class FollowingLogList : ListBox
 
     void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
+        if (scrollingItself || viewer is null || e.OffsetDelta.Y == 0) return;
+        var atEnd = viewer.Offset.Y + viewer.Viewport.Height >= viewer.Extent.Height - 1;
+        if (FollowsItems)
+        {
+            itemsAtEnd = atEnd;
+            return;
+        }
         // Rows coming in or dropping out of a full buffer change the extent; only a person moves the offset without it.
-        if (scrollingItself || Logs is not { } logs || viewer is null || e.OffsetDelta.Y == 0 || e.ExtentDelta.Y != 0) return;
+        if (Logs is not { } logs || e.ExtentDelta.Y != 0) return;
         int top = int.MaxValue, bottom = -1;
         foreach (var row in GetRealizedContainers())
         {
@@ -122,7 +135,6 @@ sealed class FollowingLogList : ListBox
             top = Math.Min(top, index);
             bottom = Math.Max(bottom, index);
         }
-        var atEnd = viewer.Offset.Y + viewer.Viewport.Height >= viewer.Extent.Height - 1;
         logs.ReportScroll(bottom < 0 ? null : LogTimes.From(logs.Rows, top, bottom), atEnd);
     }
 }
