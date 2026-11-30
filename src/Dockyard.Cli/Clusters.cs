@@ -191,6 +191,17 @@ sealed class Clusters(Action<string> log)
         if (KindActions.PullPolicyNote(images) is { } note) log(note);
     }
 
+    public async Task<IReadOnlyList<ClusterVolume>> Volumes(string name)
+    {
+        await RequireCluster(name);
+        if ((await Docker(["--context", Context, "inspect", "-f", "{{.State.Running}}", name + "-control-plane"])).Trim() != "true")
+            throw new InvalidOperationException($"{name} is stopped: its storage is read from the cluster, so start it first");
+        return await ClusterVolumes.Read(Context, name);
+    }
+
+    public static string? HostFolder(ClusterVolume volume) =>
+        ClusterVolumes.HostFolder(volume, wslEngine: OperatingSystem.IsWindows(), linuxHost: OperatingSystem.IsLinux());
+
     public async Task Use(string name)
     {
         await RequireCluster(name);

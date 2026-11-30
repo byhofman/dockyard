@@ -33,6 +33,9 @@ public sealed class SharedStorageEngineTests
             await Task.Delay(2000);
             var files = await SharedStorage.Docker(["--context", context, "run", "--rm", "-v", SharedStorage.HostPath + ":/s", "alpine", "ls", $"/s/{ns}/data/files"]);
             Assert.Equal(["on-control-plane.txt", "on-worker.txt"], files.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Order());
+
+            var volume = (await ClusterVolumes.Read(context, name)).Single(v => v.Namespace == ns && v.Claim == "data");
+            Assert.Equal((VolumeProvider.SharedFolder, "Bound", $"{SharedStorage.HostPath}/{ns}/data/files"), (volume.Provider, volume.Status, volume.EnginePath));
         }
         finally
         {

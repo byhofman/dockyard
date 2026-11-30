@@ -136,6 +136,17 @@ public sealed partial class PrototypeScreens
         return engine;
     }
 
+    static readonly IReadOnlyList<ClusterVolume> ClusterVolumesFixture =
+    [
+        new("pvc-3b9e41d2-7c0a-4f43-9a51-0f2e8c6d1a77", "contoso", "pgdata", "nfs", "10Gi", ["ReadWriteOnce"], "Bound", VolumeProvider.Nfs,
+            "dockyard-nfs:/contoso/pgdata", "/var/lib/docker/volumes/dockyard-nfs/_data/contoso/pgdata"),
+        new("pvc-81f0c5aa-2d6e-4b1f-8e3c-5a9d7b2e4c10", "contoso", "uploads", "nfs", "2Gi", ["ReadWriteMany"], "Bound", VolumeProvider.Nfs,
+            "dockyard-nfs:/contoso/uploads", "/var/lib/docker/volumes/dockyard-nfs/_data/contoso/uploads"),
+        new("pvc-c47d2e19-90b3-4a6f-b8d5-3e1f6a0c9b82", "monitoring", "victoria-metrics", "standard", "8Gi", ["ReadWriteOnce"], "Released", VolumeProvider.NodeLocal,
+            "/var/local-path-provisioner/pvc-c47d2e19-90b3-4a6f-b8d5-3e1f6a0c9b82_monitoring_victoria-metrics on node dev-worker", null),
+        new(null, "fabrikam", "reports", "nfs", "1Gi", ["ReadWriteMany"], "Pending", VolumeProvider.Other, "Not provisioned yet", null),
+    ];
+
     static readonly List<BuildRecord> Builds =
     [
         new("q1w2e3", "contoso/web:2.4", When.AddMinutes(-12), When.AddMinutes(-11), "Completed", 14, 14, 9),
@@ -146,7 +157,7 @@ public sealed partial class PrototypeScreens
 
     public static TheoryData<string> SectionScreens => new()
     {
-        "containers", "containers-cluster", "containers-cluster-logs", "containers-compose-logs", "containers-no-kind", "containers-logs", "images", "volumes", "networks", "builds", "disk",
+        "containers", "containers-cluster", "containers-cluster-logs", "containers-cluster-storage", "containers-compose-logs", "containers-no-kind", "containers-logs", "images", "volumes", "networks", "builds", "disk",
     };
 
     [Theory]
@@ -246,6 +257,12 @@ public sealed partial class PrototypeScreens
                 var cluster = (ClusterDetail)shell.Containers.Detail!;
                 cluster.SelectedTab = ClusterDetail.LogsTab;
                 Lines(cluster.Logs, "dev-control-plane | I1130 kubelet started");
+                break;
+            case "containers" when screen == "containers-cluster-storage":
+                shell.Containers.SelectedRow = shell.Containers.Store.Rows.OfType<ClusterRow>().First();
+                var stored = (ClusterDetail)shell.Containers.Detail!;
+                stored.ReadVolumes = () => Task.FromResult(ClusterVolumesFixture);
+                stored.SelectedTab = ClusterDetail.StorageTab;
                 break;
             case "containers" when screen == "containers-compose-logs":
                 shell.Containers.SelectedRow = shell.Containers.Store.Rows.OfType<ProjectRow>().First();

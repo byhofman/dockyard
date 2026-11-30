@@ -86,12 +86,38 @@
         </ScrollViewer>
       </TabItem>
 
-      <TabItem Header="Storage">
+      <TabItem Header="Storage" DataContext="{Binding $parent[UserControl].((clu:ClusterDetail)DataContext)}" x:DataType="clu:ClusterDetail">
         <ScrollViewer>
           <StackPanel Margin="12,8" Spacing="10">
-            <TextBlock Classes="muted" Text="{Binding SharedStorageText}" TextWrapping="Wrap" />
-            <Button Content="Open the shared folder" Command="{Binding OpenSharedFolderCommand}" IsVisible="{Binding HasSharedFolder}"
-                    HorizontalAlignment="Left" ToolTip.Tip="{Binding SharedFolder}" />
+            <TextBlock Classes="muted" Text="{Binding Clusters.SharedStorageText}" TextWrapping="Wrap" />
+            <Button Content="Open the shared folder" Command="{Binding Clusters.OpenSharedFolderCommand}" IsVisible="{Binding Clusters.HasSharedFolder}"
+                    HorizontalAlignment="Left" ToolTip.Tip="{Binding Clusters.SharedFolder}" />
+            <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+              <TextBlock Classes="muted small" Text="Volumes and claims" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Classes="iconbtn" Command="{Binding RefreshStorageCommand}" ToolTip.Tip="Read them again"
+                      AutomationProperties.Name="Refresh the volumes">
+                <PathIcon Data="{StaticResource IconRefresh}" />
+              </Button>
+            </Grid>
+            <TextBlock Classes="muted small" Text="{Binding StorageNote}" TextWrapping="Wrap" IsVisible="{Binding HasStorageNote}" />
+            <ItemsControl ItemsSource="{Binding Volumes}" IsVisible="{Binding HasVolumes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="clu:ClusterVolumeRow">
+                  <StackPanel Margin="0,4,0,8" Spacing="2">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <SelectableTextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                      <TextBlock Grid.Column="1" Classes="small" Classes.muted="{Binding IsBound}" Text="{Binding Status}" Margin="8,0,0,0" />
+                    </Grid>
+                    <SelectableTextBlock Classes="muted small" Text="{Binding Summary}" TextWrapping="Wrap" />
+                    <SelectableTextBlock Classes="mono small" Text="{Binding Where}" TextWrapping="Wrap"
+                                         ToolTip.Tip="Where its files are, as the cluster sees them: the NFS export, the shared folder on the engine or a node's own disk" />
+                    <Button Classes="link" Content="{Binding HostFolder}" IsVisible="{Binding HasHostFolder}" HorizontalAlignment="Left"
+                            Command="{Binding $parent[UserControl].((clu:ClusterDetail)DataContext).OpenVolumeFolderCommand}" CommandParameter="{Binding}"
+                            ToolTip.Tip="Opens its files on this computer" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
         </ScrollViewer>
       </TabItem>

@@ -40,6 +40,7 @@ static class CliApp
                 b.AddCommand<ClusterDescribeCommand>("describe").WithDescription("Everything about it: nodes, storage, ports, add-ons and context.");
                 b.AddCommand<ClusterLoadCommand>("load").WithDescription("Copies images from the Linux engine into its nodes, so pods use them without a registry.")
                     .WithExample("cluster", "load", "dev", "myapp:1.0");
+                b.AddCommand<ClusterStorageCommand>("storage").WithDescription("What its storage provisioned: each volume with its claim, size and status and where its files are, and the claims still waiting.");
                 b.AddCommand<ClusterUseCommand>("use").WithDescription("Makes its context the current one.");
                 b.AddCommand<ClusterKubeconfigCommand>("kubeconfig").WithDescription("Prints its kubeconfig.");
                 b.AddCommand<ClusterDefinitionCommand>("definition").WithDescription("Prints the kind config it was made from.");
@@ -92,7 +93,7 @@ static class CliApp
     // For the help a usage error points to; a command missing here gets its group's help.
     internal static readonly Dictionary<string, string[]> Branches = new()
     {
-        ["cluster"] = ["ls", "list", "describe", "create", "recreate", "upgrade", "delete", "rm", "edit", "dashboard-token", "load", "use", "kubeconfig", "definition"],
+        ["cluster"] = ["ls", "list", "describe", "create", "recreate", "upgrade", "delete", "rm", "edit", "dashboard-token", "load", "storage", "use", "kubeconfig", "definition"],
         ["component"] = ["ls", "list", "describe", "add", "remove", "rm"],
         ["settings"] = ["ls", "list", "describe", "get", "set"],
         ["engine"] = ["ls", "list", "describe", "start", "stop", "use"],
@@ -341,6 +342,46 @@ sealed class ClusterLoadCommand : AsyncCommand<LoadSettings>
         await new Clusters(Console.WriteLine).Load(s.Name, s.Images);
         return 0;
     }
+}
+
+sealed class ClusterStorageSettings : ListSettings
+{
+    [CommandArgument(0, "<name>")]
+    [Description("The cluster: lower case letters, digits, . and -")]
+    public string Name { get; init; } = "";
+}
+
+sealed class ClusterStorageCommand : AsyncCommand<ClusterStorageSettings>
+{
+    public override async Task<int> ExecuteAsync(CommandContext context, ClusterStorageSettings s, CancellationToken cancellation)
+    {
+        var volumes = await new Clusters(Console.WriteLine).Volumes(Clusters.ValidName(s.Name));
+        if (volumes.Count == 0 && !s.Json && !s.Quiet)
+        {
+            Console.WriteLine("No volumes and no claims");
+            return 0;
+        }
+        var list = new CliList("CLAIM", "CLASS", "SIZE", "ACCESS", "STATUS", "FILES");
+        foreach (var v in volumes)
+            list.Add(v.Name ?? v.ClaimText, [v.ClaimText, v.StorageClass ?? "-", v.Size ?? "-", v.AccessText, v.Status, Clusters.HostFolder(v) ?? v.Where], Json(v));
+        list.Write(AnsiConsole.Console, s);
+        return 0;
+    }
+
+    internal static JsonObject Json(ClusterVolume v) => new()
+    {
+        ["volume"] = v.Name,
+        ["namespace"] = v.Namespace,
+        ["claim"] = v.Claim,
+        ["storageClass"] = v.StorageClass,
+        ["size"] = v.Size,
+        ["accessModes"] = CliList.Strings(v.AccessModes),
+        ["status"] = v.Status,
+        ["provider"] = v.Name is null ? null : v.Provider switch { VolumeProvider.Nfs => "nfs", VolumeProvider.SharedFolder => "host-folder", VolumeProvider.NodeLocal => "node", _ => "other" },
+        ["location"] = v.Name is null ? null : v.Where,
+        ["engineFolder"] = v.EnginePath,
+        ["hostFolder"] = Clusters.HostFolder(v),
+    };
 }
 
 sealed class ClusterUseCommand : AsyncCommand<NameSettings>

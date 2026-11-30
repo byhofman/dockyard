@@ -2,6 +2,25 @@
 
 Non-obvious choices, newest first.
 
+## 2026-11-30: A cluster is read with the kubectl in its control plane, and a volume's folder is worked out from its spec
+
+#208 (the storage part, formerly #217). The cluster's Storage tab and `dockyard cluster storage` list each persistent
+volume with its claim, class, size, access modes and status, and the claims still waiting for one.
+
+- **Read through `docker exec` into `<cluster>-control-plane`**, with kind's own `kubectl` and `/etc/kubernetes/admin.conf`,
+  as the shared storage class, NFS and Headlamp's token already were: the host needs no kubectl and no context for the
+  cluster, and a context taken out of the kubeconfig does not break it. `ClusterKubectl` runs one `get … -o json` per
+  read, and the pods, logs and Helm parts of #208 are meant to read the same way. A cluster that is stopped is not read;
+  the tab says to start it.
+- **Where the files are comes from the volume itself**, not from the cluster's definition, so volumes made by hand or by
+  another provisioner show too: the NFS driver's `server`, `share` and `subdir` (or an in-tree `nfs` volume), a host path
+  under the nodes' shared mount, or kind's node-local path with the node from its affinity. On `dockyard-nfs` the export's
+  root is its volume, so a claim's folder on the engine is `/var/lib/docker/volumes/dockyard-nfs/_data/<subdir>`.
+- **A folder is offered on this computer only where it really opens**, as for volumes (2026-11-17): on Windows with
+  Dockyard's WSL engine through `\\wsl.localhost\dockyard`, for both NFS and the shared folder; on a Linux host only the
+  shared folder (the NFS volume is under Docker's root-only folder); on macOS none. Only a path of plain names below
+  those folders gets a link, so a volume made by hand with `..` in its path gets none.
+
 ## 2026-11-29: The Mac's VM gets its network from gvproxy, not Apple's NAT
 
 #204. While a VM uses `VZNATNetworkDeviceAttachment`, macOS runs its DNS proxy in mDNSResponder on `*:53` for the vmnet

@@ -40,6 +40,11 @@ public sealed class NfsStorageEngineTests
                 files = await SharedStorage.Docker(["--context", context, "exec", NfsStorage.ContainerName, "ls", $"/export/{ns}/data"]);
             }
             Assert.Equal(["on-control-plane.txt", "on-worker.txt"], files.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Order());
+
+            var volume = (await ClusterVolumes.Read(context, name)).Single(v => v.Namespace == ns && v.Claim == "data");
+            Assert.Equal((VolumeProvider.Nfs, "Bound", $"{NfsStorage.ContainerName}:/{ns}/data"), (volume.Provider, volume.Status, volume.Where));
+            var mountpoint = await SharedStorage.Docker(["--context", context, "volume", "inspect", "-f", "{{.Mountpoint}}", Engine.KindNfsServer.VolumeName]);
+            Assert.Equal($"{mountpoint.Output.Trim()}/{ns}/data", volume.EnginePath);
         }
         finally
         {
