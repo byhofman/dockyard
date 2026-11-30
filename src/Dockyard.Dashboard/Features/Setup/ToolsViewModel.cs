@@ -163,7 +163,7 @@ sealed class ToolsViewModel : Observable
         return Task.CompletedTask;
     }
 
-    public const string UninstallText = "Removes Dockyard, its engines, the tools it downloaded and the docker contexts. Tools your package manager installed stay, to remove with it.";
+    public const string UninstallText = "Removes Dockyard, its engines, the tools it downloaded and the docker contexts. Tools your package manager installed stay; remove those with the package manager.";
 
     public const string ImportText = "Copy your images, volumes and containers from Docker Desktop. It is started if it is not running, and keeps everything. Containers arrive stopped.";
 
