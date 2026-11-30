@@ -42,6 +42,7 @@ sealed class ShellViewModel : Observable
         SettingsPage = new Features.Setup.SettingsViewModel(SetupSource, this, ToolsPage, new Features.Setup.RegistriesViewModel(registries ?? new Features.Setup.Registries(), this),
             new Features.Setup.DomainsViewModel(SetupSource, this));
         Settings = new Section("Settings", SettingsPage, Section.Resource("IconSettings"));
+        SettingsEntries = [Settings];
         currentSection = Sections[0];
         previousSection = currentSection;
         _ = Tools.Refresh();
@@ -57,7 +58,6 @@ sealed class ShellViewModel : Observable
         });
         OpenToolsCommand = new Command(() => { ShowSection("Tools"); return Task.CompletedTask; });
         OpenRegistriesCommand = new Command(() => { ShowSection("Registries"); return Task.CompletedTask; });
-        CloseSettingsCommand = new Command(() => { CurrentSection = previousSection; return Task.CompletedTask; });
         ReportIssueCommand = new Command(() => { OpenUrl(Dockyard.Setup.IssueReport.Url("Dashboard", Version.TrimStart('v'))); return Task.CompletedTask; });
         StartEngineCommand = new Command(() => Session.EngineId is { } engine ? StartEngine(engine) : Task.CompletedTask);
         ShowActivityCommand = new Command(() => { ShowActivity(); return Task.CompletedTask; });
@@ -75,20 +75,30 @@ sealed class ShellViewModel : Observable
     public bool ShowsEngineDown => Session.IsUnavailable && setup is null && Sections.Contains(currentSection);
 
     public static Avalonia.Input.KeyModifiers ShortcutModifier => OperatingSystem.IsMacOS() ? Avalonia.Input.KeyModifiers.Meta : Avalonia.Input.KeyModifiers.Control;
-    public string SearchHint => OperatingSystem.IsMacOS() ? "Search  (\u2318K)" : "Search  (Ctrl+K)";
+    public string SearchHint => OperatingSystem.IsMacOS() ? "Search containers, images…  (\u2318K)" : "Search containers, images…  (Ctrl+K)";
+    public const string SearchName = "Search containers, Compose projects, images, volumes, networks and clusters";
+
+    // Settings are not searched, so the box goes while they are open.
+    public bool ShowsSearch => setup is null && !IsSettingsOpen;
+    public bool ShowsEngineSwitch => HasEngineSwitch && setup is null;
 
     public EngineSession Session { get; } = new();
     public Features.Setup.ISetupSource SetupSource { get; }
 
     // Shown instead of the sections until Dockyard is installed.
-    public Features.Setup.SetupViewModel? Setup { get => setup; set { if (Set(ref setup, value)) Raise(nameof(ShowsSetup), nameof(ShowsEngineDown)); } }
+    public Features.Setup.SetupViewModel? Setup { get => setup; set { if (Set(ref setup, value)) Raise(nameof(ShowsSetup), nameof(ShowsEngineDown), nameof(ShowsSearch), nameof(ShowsEngineSwitch)); } }
     public bool ShowsSetup => setup is not null;
     Features.Setup.SetupViewModel? setup;
     public ContainersViewModel Containers { get; }
     public IReadOnlyList<Section> Sections { get; }
 
-    // Reached from the gear, not the sidebar, and over the whole window: Tools is one of its tabs.
+    // Kept apart from the sections, at the foot of the sidebar, and reached from the gear as well: Tools is one of its tabs.
     public Section Settings { get; }
+    public IReadOnlyList<Section> SettingsEntries { get; }
+
+    // What each of the sidebar's two lists shows selected: a section, or Settings.
+    public Section? SidebarSection { get => IsSettingsOpen ? null : currentSection; set { if (value is not null) CurrentSection = value; } }
+    public Section? SettingsEntry { get => IsSettingsOpen ? Settings : null; set { if (value is not null) CurrentSection = value; } }
     public Features.Setup.SettingsViewModel SettingsPage { get; }
     public Features.Setup.ToolsViewModel ToolsPage { get; }
     public bool IsSettingsOpen => currentSection == Settings;
@@ -127,7 +137,7 @@ sealed class ShellViewModel : Observable
             var from = currentSection;
             if (value is null || !Set(ref currentSection, value)) return;
             if (from != Settings) previousSection = from;
-            Raise(nameof(IsSettingsOpen), nameof(ShowsEngineDown));
+            Raise(nameof(IsSettingsOpen), nameof(ShowsEngineDown), nameof(ShowsSearch), nameof(SidebarSection), nameof(SettingsEntry));
             ApplySearch();
             (value.Content as SectionViewModel)?.OnShown();
             if (value.Content is Features.Setup.SettingsViewModel settings)
@@ -204,7 +214,6 @@ sealed class ShellViewModel : Observable
     public Command SettingsCommand { get; }
     public Command OpenToolsCommand { get; }
     public Command OpenRegistriesCommand { get; }
-    public Command CloseSettingsCommand { get; }
     public Command ReportIssueCommand { get; }
 
     internal Action<string> OpenUrl { get; init; } = url =>

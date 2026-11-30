@@ -2,6 +2,15 @@
 
 Non-obvious choices, newest first.
 
+## 2026-11-30: Settings keep the sidebar, as its last entry
+
+Audit findings styling-39, usability-13/21. This replaces #241's Settings that covered the whole window and closed back to
+where you were. **Settings** is an entry of its own at the foot of the sidebar, apart from the sections and not one of
+them; it shows selected while open, and choosing a section leaves it, so there is no close button. The gear in the title
+row stays as a shortcut that opens Settings and, pressed again, goes back to the section you came from. The search box
+goes while Settings are open, since it does not search them. Tools is the **Updates & components** tab, and the
+dockyard.internal settings and your own domains share one **Domains** tab.
+
 ## 2026-11-30: .NET's own error texts stay in the dashboard and the tray
 
 Audit finding usability-06. The dashboard and the tray were published with `UseSystemResourceKeys`, so a timeout reached

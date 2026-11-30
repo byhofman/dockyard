@@ -72,13 +72,13 @@ public sealed class FacadeWiringTests
             Assert.False(shell.IsSettingsOpen);
             shell.SettingsCommand.Execute(null);
             Assert.Equal("Settings", shell.CurrentSection.Title);
-            Assert.Contains("in Tools", ToolCheck.Missing(docker: true, compose: false, buildx: true));
+            Assert.Contains("in Settings › Updates & components", ToolCheck.Missing(docker: true, compose: false, buildx: true));
 
             // kind is a missing tool too: its hint names Tools, and its link opens it.
             typeof(ClustersViewModel).GetField("kind", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(shell.Clusters, null);
             Assert.True(shell.Clusters.MissingKind);
-            Assert.Equal("kind is not installed, so clusters cannot be made or shown. Add it in Tools.", shell.Clusters.Hint);
-            Assert.Equal("Open Tools", shell.Clusters.HintLink);
+            Assert.Equal("kind is not installed, so clusters cannot be made or shown. Add it in Settings › Updates & components.", shell.Clusters.Hint);
+            Assert.Equal("Open Updates & components", shell.Clusters.HintLink);
             shell.ShowSection("Images");
             shell.Clusters.HintCommand.Execute(null);
             Assert.Same(shell.Settings, shell.CurrentSection);
