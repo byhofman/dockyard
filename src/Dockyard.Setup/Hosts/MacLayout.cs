@@ -49,55 +49,71 @@ static class MacLayout
     public static string TestcontainersLine => $"docker.host=unix://{DockerSocket}";
     public static string UserApplications => Path.Combine(Home, "Applications");
 
-    // Where the app belongs: where it already is when that is an Applications folder, otherwise the bundle that is installed
+    // Each app with a window or an icon is a bundle of its own: Dockyard.app is the dashboard, with the engine's parts, and
+    // Dockyard Tray.app the tray. The CLI is a file of its own outside both, so any of them can go without the others.
+    public const string BundleName = "Dockyard.app";
+    public const string TrayBundleName = "Dockyard Tray.app";
+    public const string TrayExeName = "dockyard-tray";
+
+    // Where an app belongs: where it already is when that is an Applications folder, otherwise the bundle that is installed
     // (the dashboard's disk image puts it in /Applications), and ~/Applications only for a new one.
-    public static string InstallLocation(string baseDirectory, string userApplications, string? existing = null)
+    public static string InstallLocation(string baseDirectory, string userApplications, string? existing = null, string bundleName = BundleName)
     {
         var bundle = Bundle(baseDirectory);
-        var folder = bundle is null ? null : Path.GetDirectoryName(bundle);
-        return folder == "/Applications" || folder == userApplications ? bundle! : existing ?? Path.Combine(userApplications, "Dockyard.app");
+        var folder = bundle is null || Path.GetFileName(bundle) != bundleName ? null : Path.GetDirectoryName(bundle);
+        return folder == "/Applications" || folder == userApplications ? bundle! : existing ?? Path.Combine(userApplications, bundleName);
     }
 
-    // The login item's bundle, then /Applications, then ~/Applications.
-    public static string? ExistingBundle(string? launchAgentPlist, string userApplications, string systemApplications = "/Applications")
+    // The login item's bundle (the dashboard's in an install from before the tray had one), then /Applications, then
+    // ~/Applications.
+    public static string? ExistingBundle(string? launchAgentPlist, string userApplications, string systemApplications = "/Applications") =>
+        Existing(launchAgentPlist, userApplications, systemApplications, BundleName, BundleId);
+
+    public static string? ExistingTrayBundle(string? launchAgentPlist, string userApplications, string systemApplications = "/Applications") =>
+        Existing(launchAgentPlist, userApplications, systemApplications, TrayBundleName, TrayBundleId);
+
+    static string? Existing(string? launchAgentPlist, string userApplications, string systemApplications, string name, string id)
     {
         List<string> candidates = [];
         if (LoginItemBundle(launchAgentPlist) is { } login) candidates.Add(login);
-        candidates.Add(Path.Combine(systemApplications, "Dockyard.app"));
-        candidates.Add(Path.Combine(userApplications, "Dockyard.app"));
-        return candidates.FirstOrDefault(IsDockyardBundle);
+        candidates.Add(Path.Combine(systemApplications, name));
+        candidates.Add(Path.Combine(userApplications, name));
+        return candidates.FirstOrDefault(b => IsBundleOf(b, id));
     }
 
     static string? LoginItemBundle(string? launchAgentPlist) =>
-        launchAgentPlist is not null && Regex.Match(launchAgentPlist, @"<string>([^<]+\.app)/Contents/MacOS/Dockyard</string>") is { Success: true } login
+        launchAgentPlist is not null && Regex.Match(launchAgentPlist, @"<string>([^<]+\.app)/Contents/MacOS/[^</]+</string>") is { Success: true } login
             ? login.Groups[1].Value : null;
 
-    static string? ExistingBundleHere() =>
-        ExistingBundle(File.Exists(LaunchAgent) ? File.ReadAllText(LaunchAgent) : null, UserApplications);
+    static string? LoginItemHere() => File.Exists(LaunchAgent) ? File.ReadAllText(LaunchAgent) : null;
+    static string? ExistingBundleHere() => ExistingBundle(LoginItemHere(), UserApplications);
 
-    // The bundle the batch updates: one for the tray and the dashboard together, and none without a release for it.
+    // The dashboard's bundle is updated as a whole; the tray's is a component of its own.
     public static Release? BundleUpdate(IEnumerable<(string Component, Release? Release)> batch) =>
-        batch.Where(c => c.Component is ComponentRules.DashboardId or ComponentRules.TrayId).Select(c => c.Release).FirstOrDefault(r => r is not null);
+        batch.Where(c => c.Component == ComponentRules.DashboardId).Select(c => c.Release).FirstOrDefault(r => r is not null);
 
     public static string BundleLocation => InstallLocation(AppContext.BaseDirectory, UserApplications, ExistingBundleHere());
+    public static string TrayBundle => InstallLocation(AppContext.BaseDirectory, UserApplications, ExistingTrayBundle(LoginItemHere(), UserApplications), TrayBundleName);
 
-    // The files of the app that is or will be installed. The bare dockyard-macos-arm64 a one-liner downloads is no bundle,
-    // and it installs into ~/Applications like any other run.
+    // The files of the dashboard's bundle that is or will be installed. The bare dockyard-macos-arm64 a one-liner downloads
+    // is no bundle, and it installs into ~/Applications like any other run.
     public static string AppBase => AppBaseFor(AppContext.BaseDirectory, UserApplications, ExistingBundleHere());
     public static string AppBaseFor(string baseDirectory, string userApplications, string? existing = null) =>
         Path.Combine(InstallLocation(baseDirectory, userApplications, existing), "Contents", "MacOS");
 
-    // The bundle's own executable is the tray. The bundle holds the tray, the dashboard and the engine's parts; the CLI is
-    // an app of its own outside it, so either can go without the other.
-    public static string InstalledExe => Path.Combine(AppBase, "Dockyard");
+    public static string TrayBase => Path.Combine(TrayBundle, "Contents", "MacOS");
+    public static string InstalledExe => Path.Combine(TrayBase, TrayExeName);
     public static string CliDir => Path.Combine(DataDir, "cli");
     public static string CliExe => Path.Combine(CliDir, "dockyard");
     public static bool IsInstalled(Func<string, bool> exists) =>
         exists(VmConfig) && exists(Docker) && ThisApp.EitherInstalled(exists, CliExe, Path.Combine(AppBase, DashboardName));
 
-    // Without the tray and the dashboard there is no bundle, and the engine's parts are the CLI's: dockyard-host and the VM
-    // files in ~/.dockyard. With a bundle its own come first.
-    public static bool WantsBundle(bool dashboard, bool tray) => dashboard || tray;
+    // Before the tray had a bundle of its own it was the dashboard's executable, named Dockyard; such a bundle is replaced
+    // whole, which also stops that tray.
+    public static bool EmbedsTray(Func<string, bool> exists, string appBase) => exists(Path.Combine(appBase, "Dockyard"));
+
+    // Without the dashboard there is no Dockyard.app, and the engine's parts are the CLI's: dockyard-host and the VM files
+    // in ~/.dockyard. With the dashboard's bundle its own come first.
     public static string OwnHostDir => Path.Combine(DataDir, "host");
     public static string OwnHelper => Path.Combine(OwnHostDir, "dockyard-host");
     public static string OwnAssets => Path.Combine(DataDir, "vm");
@@ -114,9 +130,10 @@ static class MacLayout
     public static string Assets => AssetsWhere(Directory.Exists, AppBase);
     public static bool HasBundleHelper => File.Exists(Path.Combine(AppBase, "dockyard-host"));
 
-    // Each from the release of the component that owns it: the bundle is the dashboard's, the command and dockyard-host
-    // the CLI's, and the VM files the engine's.
+    // Each from the release of the component that owns it: Dockyard.app the dashboard's, Dockyard Tray.app the tray's, the
+    // command and dockyard-host the CLI's, and the VM files the engine's.
     public const string BundleZip = @"^Dockyard-[\d.]+-macos\.zip$";
+    public const string TrayZip = @"^Dockyard-Tray-[\d.]+-macos\.zip$";
     public const string CliAsset = @"^dockyard-macos-arm64$";
     public const string HostAsset = @"^dockyard-host-macos-arm64$";
 
@@ -310,11 +327,6 @@ static class MacLayout
 
     public const string RemovePathsEntry = "rm -f /etc/paths.d/dockyard; rm -rf /usr/local/dockyard";
 
-    // Only the dashboard's own file: the bundle's executable is the tray, which links the same Avalonia and Skia dylibs, so
-    // they stay when the dashboard goes.
-    public static IEnumerable<string> DashboardFiles(string macosDir) =>
-        !Directory.Exists(macosDir) ? [] : Directory.GetFiles(macosDir).Where(f => Path.GetFileName(f) == DashboardName);
-
     public const string DashboardName = "Dockyard Dashboard";
     public static bool HasDashboardIn(string macosDir) => File.Exists(Path.Combine(macosDir, DashboardName));
 
@@ -345,22 +357,25 @@ static class MacLayout
     }
 
     public const string BundleId = "com.byhofman.dockyard";
+    public const string TrayBundleId = "com.byhofman.dockyard.tray";
 
-    // Everything that is a Dockyard app bundle: where the login item points, either Applications folder, and what an
-    // interrupted install or update left next to them. A setup run from a download only knows its own default otherwise.
+    // Everything that is a Dockyard app bundle, the dashboard's and the tray's: where the login item points, either
+    // Applications folder, and what an interrupted install or update left next to them. A setup run from a download only
+    // knows its own default otherwise.
     public static IReadOnlyList<string> InstalledBundles(string? launchAgentPlist, string userApplications, string systemApplications = "/Applications")
     {
         List<string> candidates = [];
         foreach (var folder in new[] { userApplications, systemApplications })
-            candidates.AddRange(new[] { "Dockyard.app", "Dockyard.app.new", "Dockyard.app.old" }.Select(name => Path.Combine(folder, name)));
+            foreach (var bundle in new[] { BundleName, TrayBundleName })
+                candidates.AddRange(new[] { bundle, bundle + ".new", bundle + ".old" }.Select(name => Path.Combine(folder, name)));
         if (LoginItemBundle(launchAgentPlist) is { } login) candidates.Add(login);
-        return candidates.Distinct().Where(IsDockyardBundle).ToList();
+        return candidates.Distinct().Where(b => IsBundleOf(b, BundleId) || IsBundleOf(b, TrayBundleId)).ToList();
     }
 
-    static bool IsDockyardBundle(string bundle)
+    static bool IsBundleOf(string bundle, string id)
     {
         var plist = Path.Combine(bundle, "Contents", "Info.plist");
-        return File.Exists(plist) && File.ReadAllText(plist).Contains($"<string>{BundleId}</string>", StringComparison.Ordinal);
+        return File.Exists(plist) && File.ReadAllText(plist).Contains($"<string>{id}</string>", StringComparison.Ordinal);
     }
 
     public static string ContextToRestore(string? saved) => string.IsNullOrWhiteSpace(saved) ? "default" : saved.Trim();

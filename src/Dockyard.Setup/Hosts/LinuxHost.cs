@@ -47,7 +47,7 @@ sealed class LinuxHost : IEngineHost
         Core.Tools.Kubectl.Component,
         Core.Tools.Helm.Component,
         new(ComponentRules.TrayId, "Dockyard tray", Flag: "tray", Note: "Optional. Keeps the engine in the system tray and starts at login.", Default: desktop),
-        new(ComponentRules.DashboardId, "Dashboard", Flag: "dashboard", Note: "Optional. A package of its own, with its own tray, so the dockyard command can go without it.", Default: desktop),
+        new(ComponentRules.DashboardId, "Dashboard", Flag: "dashboard", Note: "Optional. A package of its own, so the dockyard command can go without it.", Default: desktop),
     ];
 
     public bool IsInstalled => LinuxLayout.IsInstalled(File.Exists);
@@ -127,12 +127,12 @@ sealed class LinuxHost : IEngineHost
         if (component == nameof(Component.DockyardCli))
         {
             await components.SetCli(log, installed);
-            await setup.FollowTray(log);
             return false;
         }
         if (component == ComponentRules.TrayId)
         {
             await setup.SetTray(log, installed);
+            if (installed) StartApp();
             return false;
         }
         if (Tool(component) is { } tool)
@@ -153,18 +153,28 @@ sealed class LinuxHost : IEngineHost
             if (Tool(component) is { } tool) await tools.Install(log, tool);
         var apps = AppUpdates(components);
         if (apps.Count == 0) return false;
-        await this.components.StopApps();
         foreach (var (component, tag) in apps)
-            if (component == ComponentRules.DashboardId) await this.components.UpdateDashboard(log, tag);
-            else await this.components.UpdateCli(log, tag);
-        await setup.FollowTray(log);
-        StartApp();
+            switch (component)
+            {
+                case ComponentRules.DashboardId:
+                    await this.components.StopDashboard();
+                    await this.components.UpdateDashboard(log, tag);
+                    break;
+                case ComponentRules.TrayId:
+                    await this.components.StopTray();
+                    await this.components.UpdateTray(log, tag);
+                    StartApp();
+                    break;
+                default:
+                    await this.components.UpdateCli(log, tag);
+                    break;
+            }
         return apps.Any(a => a.Component == ((IEngineHost)this).SelfComponent);
     }
 
     // Each app is a package or tarball of its own, from its own release.
     internal static IReadOnlyList<(string Component, string Tag)> AppUpdates(IReadOnlyList<(string Component, Release? Release)> components) =>
-        [.. components.Where(c => c.Component is nameof(Component.DockyardCli) or ComponentRules.DashboardId && c.Release is not null).Select(c => (c.Component, c.Release!.Tag))];
+        [.. components.Where(c => c.Component is nameof(Component.DockyardCli) or ComponentRules.DashboardId or ComponentRules.TrayId && c.Release is not null).Select(c => (c.Component, c.Release!.Tag))];
 
     public bool RunsFromInstallLocation => LinuxComponents.RunsFromInstallLocation;
 
@@ -174,7 +184,6 @@ sealed class LinuxHost : IEngineHost
     public async Task<bool> SetDashboard(Action<string> log, bool installed)
     {
         await components.SetDashboard(log, installed);
-        await setup.FollowTray(log);
         return false;
     }
 
@@ -188,7 +197,7 @@ sealed class LinuxHost : IEngineHost
 
     public void StartApp()
     {
-        if (!File.Exists(LinuxSetup.AutostartFile)) return;
+        if (!File.Exists(LinuxSetup.AutostartFile) || !LinuxComponents.HasTray) return;
         if (!LinuxLayout.HasDisplay(Environment.GetEnvironmentVariable("DISPLAY"), Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"))) return;
         Shell.Spawn(LinuxLayout.InstalledExe).Dispose();
     }

@@ -21,9 +21,9 @@ public sealed class MacHostTests
     [Fact]
     public void Launch_agent_starts_the_tray_at_login()
     {
-        var plist = MacLayout.LaunchAgentPlist("/Applications/Dockyard.app/Contents/MacOS/Dockyard");
+        var plist = MacLayout.LaunchAgentPlist("/Applications/Dockyard Tray.app/Contents/MacOS/dockyard-tray");
         Assert.Contains("<string>com.byhofman.dockyard</string>", plist);
-        Assert.Contains("<key>ProgramArguments</key>\n    <array>\n        <string>/Applications/Dockyard.app/Contents/MacOS/Dockyard</string>\n    </array>", plist);
+        Assert.Contains("<key>ProgramArguments</key>\n    <array>\n        <string>/Applications/Dockyard Tray.app/Contents/MacOS/dockyard-tray</string>\n    </array>", plist);
         Assert.Contains("<key>RunAtLoad</key>\n    <true/>", plist);
     }
 
@@ -110,14 +110,16 @@ public sealed class MacUpdateTests
     }
 
     [Theory]
-    [InlineData("Dockyard-1.2.0-macos.zip", true, false, false, false)]
-    [InlineData("Dockyard-1.2.0-macos-engine-only.zip", false, false, false, false)]
-    [InlineData("dockyard-macos-arm64", false, true, false, false)]
-    [InlineData("dockyard-host-macos-arm64", false, false, true, false)]
-    [InlineData("dockyard-vm-1.2.0-aarch64.tar.gz", false, false, false, true)]
-    public void Each_part_has_an_asset_of_its_own(string asset, bool bundle, bool cli, bool host, bool vm)
+    [InlineData("Dockyard-1.2.0-macos.zip", true, false, false, false, false)]
+    [InlineData("Dockyard-Tray-1.2.0-macos.zip", false, true, false, false, false)]
+    [InlineData("Dockyard-1.2.0-macos-engine-only.zip", false, false, false, false, false)]
+    [InlineData("dockyard-macos-arm64", false, false, true, false, false)]
+    [InlineData("dockyard-host-macos-arm64", false, false, false, true, false)]
+    [InlineData("dockyard-vm-1.2.0-aarch64.tar.gz", false, false, false, false, true)]
+    public void Each_part_has_an_asset_of_its_own(string asset, bool bundle, bool tray, bool cli, bool host, bool vm)
     {
         Assert.Equal(bundle, System.Text.RegularExpressions.Regex.IsMatch(asset, MacLayout.BundleZip));
+        Assert.Equal(tray, System.Text.RegularExpressions.Regex.IsMatch(asset, MacLayout.TrayZip));
         Assert.Equal(cli, System.Text.RegularExpressions.Regex.IsMatch(asset, MacLayout.CliAsset));
         Assert.Equal(host, System.Text.RegularExpressions.Regex.IsMatch(asset, MacLayout.HostAsset));
         Assert.Equal(vm, System.Text.RegularExpressions.Regex.IsMatch(asset, Updates.VmAsset));
@@ -317,11 +319,12 @@ public sealed class MacInstallTests : IDisposable
     }
 
     [Fact]
-    public void The_bundle_is_updated_once_whichever_of_its_parts_is_in_the_batch_and_only_with_a_release()
+    public void The_dashboards_bundle_is_updated_for_the_dashboard_alone_and_only_with_a_release()
     {
         var release = new Release(new Version(2, 0, 0), "dashboard/2.0.0", null);
-        Assert.Same(release, MacLayout.BundleUpdate([(ComponentRules.TrayId, release), (ComponentRules.DashboardId, release)]));
-        Assert.Same(release, MacLayout.BundleUpdate([("Compose", null), (ComponentRules.TrayId, release)]));
+        var tray = new Release(new Version(2, 1, 0), "tray/v2.1.0", null);
+        Assert.Same(release, MacLayout.BundleUpdate([(ComponentRules.TrayId, tray), (ComponentRules.DashboardId, release)]));
+        Assert.Null(MacLayout.BundleUpdate([("Compose", null), (ComponentRules.TrayId, tray)]));
         Assert.Null(MacLayout.BundleUpdate([(ComponentRules.DashboardId, null), (nameof(Component.DockyardCli), release)]));
         Assert.Null(MacLayout.BundleUpdate([]));
     }
@@ -335,13 +338,52 @@ public sealed class MacInstallTests : IDisposable
     }
 
     [Fact]
-    public void Dashboard_files_leave_the_libraries_the_tray_links()
+    public void A_dashboard_bundle_from_before_the_tray_had_its_own_is_one_to_replace()
     {
-        var dir = Directory.CreateTempSubdirectory().FullName;
-        foreach (var name in new[] { "Dockyard", "dockyard-host", "Dockyard Dashboard", "libSkiaSharp.dylib" }) File.WriteAllText(Path.Combine(dir, name), "");
-        Assert.Equal(["Dockyard Dashboard"], MacLayout.DashboardFiles(dir).Select(Path.GetFileName));
-        Directory.Delete(dir, recursive: true);
-        Assert.Empty(MacLayout.DashboardFiles(dir));
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix paths");
+        Assert.True(MacLayout.EmbedsTray(new HashSet<string>([BundleBase + "/Dockyard", BundleBase + "/Dockyard Dashboard"]).Contains, BundleBase));
+        Assert.False(MacLayout.EmbedsTray(new HashSet<string>([BundleBase + "/Dockyard Dashboard", BundleBase + "/dockyard-host"]).Contains, BundleBase));
+    }
+
+    [Theory]
+    [InlineData("/Applications/Dockyard Tray.app/Contents/MacOS/", "/Applications/Dockyard Tray.app")]
+    [InlineData("/Applications/Dockyard.app/Contents/MacOS/", "/Users/a/Applications/Dockyard Tray.app")]
+    [InlineData("/Users/a/Downloads/", "/Users/a/Applications/Dockyard Tray.app")]
+    public void The_tray_has_a_bundle_of_its_own_next_to_the_dashboards(string baseDirectory, string expected)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix paths");
+        Assert.Equal(expected, MacLayout.InstallLocation(baseDirectory, "/Users/a/Applications", bundleName: MacLayout.TrayBundleName));
+        Assert.Equal("/Users/a/Applications/Dockyard.app/Contents/MacOS", MacLayout.AppBaseFor("/Applications/Dockyard Tray.app/Contents/MacOS/", "/Users/a/Applications"));
+    }
+
+    [Fact]
+    public void The_tray_bundle_is_found_by_the_login_item_and_never_taken_for_the_dashboards()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix paths");
+        var root = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            string Make(string folder, string name, string id)
+            {
+                var bundle = Path.Combine(root, folder, name);
+                Directory.CreateDirectory(Path.Combine(bundle, "Contents"));
+                File.WriteAllText(Path.Combine(bundle, "Contents", "Info.plist"), $"<string>{id}</string>");
+                return bundle;
+            }
+            var user = Path.Combine(root, "user");
+            var system = Path.Combine(root, "system");
+            var tray = Make("elsewhere", MacLayout.TrayBundleName, MacLayout.TrayBundleId);
+            var loginItem = MacLayout.LaunchAgentPlist(Path.Combine(tray, "Contents", "MacOS", MacLayout.TrayExeName));
+            Assert.Equal(tray, MacLayout.ExistingTrayBundle(loginItem, user, system));
+            Assert.Null(MacLayout.ExistingBundle(loginItem, user, system));
+
+            var dashboard = Make("user", MacLayout.BundleName, MacLayout.BundleId);
+            Assert.Equal(dashboard, MacLayout.ExistingBundle(loginItem, user, system));
+            Assert.Equal(tray, MacLayout.ExistingTrayBundle(loginItem, user, system));
+            Assert.Contains(tray, MacLayout.InstalledBundles(loginItem, user, system));
+            Assert.Contains(dashboard, MacLayout.InstalledBundles(loginItem, user, system));
+        }
+        finally { Directory.Delete(root, recursive: true); }
     }
 
     [Theory]
@@ -478,7 +520,6 @@ public sealed class MacInstallTests : IDisposable
     public void A_CLI_only_install_needs_no_bundle_and_runs_the_engine_from_its_own_folder()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix paths");
-        Assert.False(MacLayout.WantsBundle(dashboard: false, tray: false));
         Assert.Equal(MacLayout.OwnHelper, MacLayout.HelperWhere(_ => false, BundleBase));
         Assert.Equal(MacLayout.OwnAssets, MacLayout.AssetsWhere(_ => false, BundleBase));
         Assert.StartsWith(MacLayout.DataDir + "/", MacLayout.OwnHelper);
@@ -492,8 +533,6 @@ public sealed class MacInstallTests : IDisposable
     public void A_dashboard_install_is_the_bundle_and_its_engine_parts_come_first()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix paths");
-        Assert.True(MacLayout.WantsBundle(dashboard: true, tray: false));
-        Assert.True(MacLayout.WantsBundle(dashboard: false, tray: true));
         var helper = BundleBase + "/dockyard-host";
         var vm = Bundle + "/Contents/Resources/vm";
         Assert.Equal(helper, MacLayout.HelperWhere(new HashSet<string>([helper, MacLayout.OwnHelper]).Contains, BundleBase));
@@ -516,7 +555,7 @@ public sealed class MacInstallTests : IDisposable
     [InlineData(true)]
     public void Uninstall_removes_both_apps_and_the_engine_parts_and_the_running_app_last(bool runsFromBundle)
     {
-        string[] bundles = [Bundle, "/Applications/Dockyard.app"];
+        string[] bundles = [Bundle, "/Applications/Dockyard.app", "/Users/me/Applications/Dockyard Tray.app"];
         var running = runsFromBundle ? BundleBase + "/Dockyard Dashboard" : MacLayout.CliExe;
         var order = MacLayout.AppFilesToRemove(bundles, running);
         string[] everything = [MacLayout.BinDir, MacLayout.CliDir, MacLayout.OwnHostDir, MacLayout.OwnAssets, .. bundles];
@@ -547,7 +586,7 @@ public sealed class MacInstallTests : IDisposable
         Assert.Contains("readlink /usr/local/bin/dockyard", MacLayout.RemoveCliLink);
         Assert.Contains("*/.dockyard/cli/dockyard)", MacLayout.RemoveCliLink);
         Assert.Equal("dockyard", Path.GetFileName(MacLayout.CliExe));
-        Assert.Equal("Dockyard", Path.GetFileName(MacLayout.InstalledExe));
+        Assert.Equal("dockyard-tray", Path.GetFileName(MacLayout.InstalledExe));
         Assert.DoesNotContain("dockyard", MacLayout.SharedCommands);
     }
 }

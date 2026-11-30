@@ -3,21 +3,21 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>Dockyard</string>
+    <string>@NAME@</string>
     <key>CFBundleDisplayName</key>
-    <string>Dockyard</string>
+    <string>@NAME@</string>
     <key>CFBundleIdentifier</key>
-    <string>com.byhofman.dockyard</string>
+    <string>@IDENTIFIER@</string>
     <key>CFBundleExecutable</key>
-    <string>Dockyard</string>
+    <string>@EXECUTABLE@</string>
     <key>CFBundleIconFile</key>
     <string>Dockyard</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>VERSION</string>
+    <string>@VERSION@</string>
     <key>CFBundleVersion</key>
-    <string>VERSION</string>
+    <string>@VERSION@</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>

@@ -9,13 +9,14 @@ namespace Dockyard.Hosts;
 sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm, ToolComponents tools)
 {
     public static bool RunsFromBundle => Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory) == Path.TrimEndingDirectorySeparator(MacLayout.AppBase);
-    public static bool RunsFromInstallLocation => RunsFromBundle || Paths.Self == MacLayout.CliExe;
+    static bool RunsFromTrayBundle => Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory) == MacLayout.TrayBase;
+    public static bool RunsFromInstallLocation => RunsFromBundle || RunsFromTrayBundle || Paths.Self == MacLayout.CliExe;
 
     public async Task Install(Action<string> log, InstallRequest request, IEngineHost host)
     {
         log(InstallPhases.Start(InstallPhases.Dockyard));
         var cli = !request.Without.Contains(nameof(Component.DockyardCli));
-        await PlaceApps(log, request.Dashboard, request.Tray, cli);
+        var helperMoved = await PlaceApps(log, request.Dashboard, request.Tray, cli);
 
         log(InstallPhases.Start(InstallPhases.MacTools));
         if (tools.Packages is null) log("The tools come from Dockyard, in " + MacLayout.BinDir);
@@ -35,7 +36,9 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
         log(InstallPhases.Start(InstallPhases.LinuxVm));
         await InstallGvproxy(log);
         await vm.PrepareForInstall(log);
-        await vm.WriteEngineConfig(log);
+        // An engine running on a helper that moved runs from files that are gone, so it starts again on the new one.
+        if (helperMoved) await vm.ApplyEngineConfiguration(log);
+        else await vm.WriteEngineConfig(log);
 
         var dockerHost = "unix://" + MacLayout.DockerSocket;
         var exists = (await runner.Run(MacLayout.Docker, "context", "inspect", MacLayout.Context)).ExitCode == 0;
@@ -91,7 +94,7 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
         await runner.Run("/bin/sh", "-c", MacLayout.RemoveHost);
         var own = MacLayout.Bundle(AppContext.BaseDirectory);
         foreach (var bundle in bundles.Where(b => b != own))
-            await runner.Run("/usr/bin/pkill", "-f", Path.Combine(bundle, "Contents", "MacOS", "Dockyard"));
+            await runner.Run("/usr/bin/pkill", "-f", Path.Combine(bundle, "Contents", "MacOS") + "/");
         if (File.Exists(MacLayout.LaunchAgent)) File.Delete(MacLayout.LaunchAgent);
         if (File.Exists(MacLayout.Docker))
         {
@@ -155,25 +158,30 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
             : $"{MacLayout.CliLink} still points at the removed command; the next setup or the uninstall takes it back");
     }
 
-    // The bundle when the dashboard or the tray is wanted and none is there yet, or when an app runs from one somewhere else
-    // (a disk image or a translocated copy); an installed bundle is otherwise the dashboard's to update. The CLI goes in
-    // ~/.dockyard/cli, and without a bundle the engine's parts go in ~/.dockyard too.
-    async Task PlaceApps(Action<string> log, bool dashboard, bool tray, bool cli)
+    // Dockyard.app when the dashboard is wanted and is not there yet, or when setup runs from one somewhere else (a disk
+    // image or a translocated copy); an installed one is otherwise the dashboard's to update. Dockyard Tray.app when the
+    // tray is wanted and is not there yet. An app left out goes. The CLI goes in ~/.dockyard/cli, and without the
+    // dashboard the engine's parts go in ~/.dockyard too. Returns whether the engine's helper moved.
+    async Task<bool> PlaceApps(Action<string> log, bool dashboard, bool tray, bool cli)
     {
+        var helper = MacLayout.Helper;
         var running = MacLayout.Bundle(AppContext.BaseDirectory);
-        if (running is not null && !RunsFromBundle) await components.PlaceBundle(log, running);
-        else if (!MacComponents.HasBundle && MacLayout.WantsBundle(dashboard, tray)) await components.PlaceBundle(log, fromBundle: null);
-        if (MacComponents.HasBundle)
+        if (dashboard)
         {
-            if (MacComponents.HasDashboard && !dashboard) await components.RemoveDashboard(log);
-            else if (!MacComponents.HasDashboard && dashboard) await components.AddDashboard(log);
+            if (running is not null && Path.GetFileName(running) == MacLayout.BundleName && !RunsFromBundle) await components.PlaceBundle(log, running);
+            else if (!MacComponents.HasDashboard || MacComponents.EmbedsTray) await components.PlaceBundle(log, fromBundle: null);
         }
+        else await components.RemoveDashboard(log);
+
+        if (tray && !MacComponents.HasTray) await components.PlaceTray(log);
+        else if (!tray) await components.RemoveTray(log);
 
         if (cli) await components.PlaceCli(log);
         else MacComponents.RemoveCli(log);
 
         if (MacLayout.HasBundleHelper) MacComponents.RemoveEngineParts(log);
         else await components.PlaceEngineParts(log);
+        return MacLayout.Helper != helper;
     }
 
     static MacLayout.SocketUse SystemSocketUse()

@@ -7,6 +7,7 @@ public sealed class LinuxInstalled() : InstallFixture(InstallOs.Linux)
 {
     public const string AppDir = "/usr/lib/dockyard";
     public const string DashboardDir = "/usr/lib/dockyard-dashboard";
+    public const string TrayDir = "/usr/lib/dockyard-tray";
     public const string Marker = "/etc/dockyard/installed";
     static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     public static readonly string CaFolder = Path.Combine(Home, ".config", "Dockyard", "ca");
@@ -56,13 +57,13 @@ public sealed class LinuxInstallTests(LinuxInstalled linux) : IClassFixture<Linu
     [InstallFact(InstallOs.Linux)]
     public async Task Installs_without_the_dashboard_and_a_rerun_keeps_the_choice()
     {
-        Assert.True(File.Exists($"{LinuxInstalled.AppDir}/dockyard-tray"));
+        Assert.True(File.Exists($"{LinuxInstalled.TrayDir}/dockyard-tray"));
         Assert.True(File.Exists($"{LinuxInstalled.AppDir}/dockyard-cli"));
         Assert.False(File.Exists($"{LinuxInstalled.DashboardDir}/dockyard-dashboard"));
         Assert.True(File.Exists(LinuxInstalled.Marker), "setup ran");
         Assert.True(File.Exists("/usr/bin/dockyard"), "dockyard is on the PATH");
         var autostart = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "autostart", "dockyard.desktop");
-        Assert.Contains($"Exec=\"{LinuxInstalled.AppDir}/dockyard-tray\"", await File.ReadAllTextAsync(autostart));
+        Assert.Contains($"Exec=\"{LinuxInstalled.TrayDir}/dockyard-tray\"", await File.ReadAllTextAsync(autostart));
         await LinuxInstalled.DockerOk("volume", "create", "dockyard-e2e");
 
         await linux.SetupOk("--no-start");
@@ -83,8 +84,23 @@ public sealed class LinuxComponentTests(LinuxInstalled linux) : IClassFixture<Li
         Assert.True(File.Exists($"{LinuxInstalled.DashboardDir}/dockyard-dashboard"), "a rerun keeps it");
         await linux.Ok("sudo", linux.Cli, "component", "remove", "dashboard");
         Assert.False(File.Exists($"{LinuxInstalled.DashboardDir}/dockyard-dashboard"));
-        Assert.True(File.Exists($"{LinuxInstalled.AppDir}/dockyard-tray"));
-        Assert.True(File.Exists($"{LinuxInstalled.AppDir}/libSkiaSharp.so"), "and the libraries it links");
+        Assert.True(File.Exists($"{LinuxInstalled.TrayDir}/dockyard-tray"));
+        Assert.True(File.Exists($"{LinuxInstalled.TrayDir}/libSkiaSharp.so"), "and the libraries it links");
+    }
+
+    [InstallFact(InstallOs.Linux)]
+    public async Task The_tray_is_a_package_of_its_own_that_comes_and_goes_alone()
+    {
+        async Task<bool> TrayPackaged() => (await Sh.Run("dpkg", "-s", "dockyard-tray")).Output.Contains("Status: install ok");
+        Assert.True(await TrayPackaged());
+        Assert.False(File.Exists($"{LinuxInstalled.AppDir}/dockyard-tray"), "not inside the command's package");
+        await linux.Ok("sudo", linux.Cli, "component", "remove", "tray");
+        Assert.False(await TrayPackaged());
+        Assert.True(File.Exists($"{LinuxInstalled.AppDir}/dockyard-cli"), "the command stays");
+        await linux.SetupOk("--no-start");
+        Assert.False(await TrayPackaged(), "it stays gone on a rerun");
+        await linux.Ok("sudo", linux.Cli, "component", "add", "tray");
+        Assert.True(await TrayPackaged());
     }
 
     [InstallFact(InstallOs.Linux)]
@@ -113,7 +129,7 @@ public sealed class LinuxComponentTests(LinuxInstalled linux) : IClassFixture<Li
             await Sh.Ok("tar", "-xzf", tarball, "-C", unpack);
             await Sh.Ok("sudo", Path.Combine(unpack, "dockyard-dashboard", "dockyard-dashboard"), "--setup", "--silent", "--no-start", "--without", "cli");
             Assert.True(File.Exists($"{LinuxInstalled.DashboardDir}/dockyard-dashboard"));
-            Assert.True(File.Exists($"{LinuxInstalled.DashboardDir}/dockyard-tray"), "with its own tray");
+            Assert.False(File.Exists($"{LinuxInstalled.DashboardDir}/dockyard-tray"), "the tray is a package of its own");
             Assert.False(File.Exists("/usr/bin/dockyard"), "no dockyard command");
             Assert.True(File.Exists(LinuxInstalled.Marker), "setup ran");
         }
@@ -216,7 +232,7 @@ public sealed class LinuxUninstallTests(LinuxInstalled linux) : IClassFixture<Li
     {
         await LinuxInstalled.DockerOk("volume", "create", "dockyard-e2e");
         await linux.Ok("sudo", linux.Cli, "uninstall");
-        Assert.False(File.Exists($"{LinuxInstalled.AppDir}/dockyard-tray"));
+        Assert.False(File.Exists($"{LinuxInstalled.TrayDir}/dockyard-tray"));
         Assert.False(File.Exists($"{LinuxInstalled.AppDir}/dockyard-cli"));
         Assert.False(File.Exists(LinuxInstalled.Marker), "setup undone");
         foreach (var path in new[]

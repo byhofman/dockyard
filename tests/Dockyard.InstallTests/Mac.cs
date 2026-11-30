@@ -14,6 +14,10 @@ public sealed class MacInstalled() : InstallFixture(InstallOs.MacOS)
     public string Home { get; } = Path.Combine("/tmp", "dy." + Guid.NewGuid().ToString("N")[..6]);
     public string App => Path.Combine(Home, "Applications", "Dockyard.app");
     public string MacOs => Path.Combine(App, "Contents", "MacOS");
+    public string TrayApp => Path.Combine(Home, "Applications", "Dockyard Tray.app");
+    public string Tray => Path.Combine(TrayApp, "Contents", "MacOS", "dockyard-tray");
+    public string OwnHost => Path.Combine(Home, ".dockyard", "host", "dockyard-host");
+    public string Host => File.Exists(Path.Combine(MacOs, "dockyard-host")) ? Path.Combine(MacOs, "dockyard-host") : OwnHost;
     public string Bin => Path.Combine(Home, ".dockyard", "bin");
     public string Docker => Path.Combine(Bin, "docker");
     public string InstalledCli => Path.Combine(Home, ".dockyard", "cli", "dockyard");
@@ -47,7 +51,7 @@ public sealed class MacInstalled() : InstallFixture(InstallOs.MacOS)
 
     public async Task StartEngine()
     {
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(MacOs, "dockyard-host"), ["run", "--config", Path.Combine(Home, ".dockyard", "vm.json")]) { UseShellExecute = false, Environment = { ["HOME"] = Home } });
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Host, ["run", "--config", Path.Combine(Home, ".dockyard", "vm.json")]) { UseShellExecute = false, Environment = { ["HOME"] = Home } });
         await Sh.Until(async () => (await Sh.Run(Docker, ["version"], ChildEnv, null, 30)).Exit == 0, "the engine to start");
     }
 
@@ -73,18 +77,19 @@ public sealed class MacInstallTests(MacInstalled mac) : IClassFixture<MacInstall
     [InstallFact(InstallOs.MacOS)]
     public async Task Installs_without_the_dashboard_and_a_rerun_keeps_the_choices_and_the_data()
     {
-        Assert.True(File.Exists(Path.Combine(mac.MacOs, "Dockyard")), "the tray is the app's executable");
-        Assert.NotEmpty(Directory.GetFiles(mac.MacOs, "*.dylib"));
-        Assert.True(File.Exists(mac.InstalledCli), "the command is an app of its own, not in the bundle");
-        Assert.True(File.Exists(Path.Combine(mac.MacOs, "dockyard-host")));
-        Assert.False(File.Exists(Path.Combine(mac.MacOs, "Dockyard Dashboard")));
+        Assert.True(File.Exists(mac.Tray), "the tray is an app of its own");
+        Assert.NotEmpty(Directory.GetFiles(Path.GetDirectoryName(mac.Tray)!, "*.dylib"));
+        Assert.False(Directory.Exists(mac.App), "no dashboard, so no Dockyard.app");
+        Assert.True(File.Exists(mac.InstalledCli), "the command is an app of its own, not in a bundle");
+        Assert.True(File.Exists(mac.OwnHost), "the engine's parts are the command's");
         Assert.True(File.Exists(mac.Docker));
         var vm = await File.ReadAllTextAsync(Path.Combine(mac.Home, ".dockyard", "vm.json"));
-        Assert.Contains(mac.App + "/Contents/Resources/vm/kernel", vm.Replace("\\/", "/"));
-        Assert.Contains(Path.Combine(mac.MacOs, "Dockyard"), await File.ReadAllTextAsync(Path.Combine(mac.Home, "Library", "LaunchAgents", "com.byhofman.dockyard.plist")));
+        Assert.Contains(Path.Combine(mac.Home, ".dockyard", "vm", "kernel"), vm.Replace("\\/", "/"));
+        Assert.Contains(mac.Tray, await File.ReadAllTextAsync(Path.Combine(mac.Home, "Library", "LaunchAgents", "com.byhofman.dockyard.plist")));
         Assert.Equal("dockyard", (await mac.Ok(mac.Docker, "context", "show")).Output);
-        Assert.Contains("com.apple.security.virtualization", (await Sh.Run("codesign", "-d", "--entitlements", "-", Path.Combine(mac.MacOs, "dockyard-host"))).Output);
-        await mac.Ok(Path.Combine(mac.MacOs, "Dockyard"), "--version");
+        Assert.Contains("com.apple.security.virtualization", (await Sh.Run("codesign", "-d", "--entitlements", "-", mac.OwnHost)).Output);
+        await mac.Ok("codesign", "--verify", "--strict", mac.TrayApp);
+        await mac.Ok(mac.Tray, "--version");
         await mac.Ok(mac.InstalledCli, "--version");
 
         var marker = Path.Combine(mac.Home, ".dockyard", "marker");
@@ -106,12 +111,26 @@ public sealed class MacComponentTests(MacInstalled mac) : IClassFixture<MacInsta
         var dashboard = Path.Combine(mac.MacOs, "Dockyard Dashboard");
         await mac.Ok(mac.InstalledCli, "component", "add", "dashboard");
         Assert.True(File.Exists(dashboard));
-        await mac.Ok("codesign", "--verify", dashboard);
+        await mac.Ok("codesign", "--verify", "--strict", mac.App);
         await mac.Ok(dashboard, "--version");
+        Assert.False(File.Exists(mac.OwnHost), "the engine runs from Dockyard.app");
         await mac.Ok(mac.InstalledCli, "component", "remove", "dashboard");
-        Assert.False(File.Exists(dashboard));
-        Assert.True(File.Exists(Path.Combine(mac.MacOs, "Dockyard")));
-        Assert.NotEmpty(Directory.GetFiles(mac.MacOs, "*.dylib"));
+        Assert.False(Directory.Exists(mac.App));
+        Assert.True(File.Exists(mac.OwnHost), "the engine's parts are the command's again");
+        Assert.True(File.Exists(mac.Tray));
+    }
+
+    [InstallFact(InstallOs.MacOS)]
+    public async Task The_tray_is_added_and_removed_on_its_own()
+    {
+        var loginItem = Path.Combine(mac.Home, "Library", "LaunchAgents", "com.byhofman.dockyard.plist");
+        await mac.Ok(mac.InstalledCli, "component", "remove", "tray");
+        Assert.False(Directory.Exists(mac.TrayApp));
+        Assert.False(File.Exists(loginItem));
+        Assert.True(File.Exists(mac.InstalledCli), "the command stays");
+        await mac.Ok(mac.InstalledCli, "component", "add", "tray");
+        Assert.True(File.Exists(mac.Tray));
+        Assert.Contains(mac.Tray, await File.ReadAllTextAsync(loginItem));
     }
 
     [InstallFact(InstallOs.MacOS)]
@@ -192,6 +211,7 @@ public sealed class MacUninstallTests(MacInstalled mac) : IClassFixture<MacInsta
     {
         await mac.Ok(mac.Cli, "uninstall");
         Assert.False(Directory.Exists(mac.App));
+        Assert.False(Directory.Exists(mac.TrayApp));
         Assert.False(File.Exists(Path.Combine(mac.Home, "Library", "LaunchAgents", "com.byhofman.dockyard.plist")));
         Assert.True(File.Exists(Path.Combine(mac.Home, ".dockyard", "data.img")), "data kept");
         Assert.False(File.Exists(Path.Combine(mac.Home, ".docker", "run", "docker.sock")));

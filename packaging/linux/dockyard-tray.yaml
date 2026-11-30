@@ -1,0 +1,22 @@
+name: dockyard-tray
+arch: amd64
+platform: linux
+version: ${VERSION}
+section: admin
+priority: optional
+maintainer: Thomas Hofman <noreply@github.com>
+description: |
+  Dockyard tray: the engine's state, Start and Stop, the containers and the Kubernetes contexts in the system tray. The
+  dockyard command or the dockyard-dashboard package installs it and starts it at login.
+homepage: https://github.com/byhofman/dockyard
+license: MIT
+contents:
+  - src: dist/linux/tray/dockyard-tray
+    dst: /usr/lib/dockyard-tray/dockyard-tray
+    file_info: { mode: 0755 }
+  - src: dist/linux/tray/libSkiaSharp.so
+    dst: /usr/lib/dockyard-tray/libSkiaSharp.so
+  - src: dist/linux/tray/libHarfBuzzSharp.so
+    dst: /usr/lib/dockyard-tray/libHarfBuzzSharp.so
+  - src: packaging/linux/dockyard-tray.desktop
+    dst: /usr/share/applications/dockyard-tray.desktop

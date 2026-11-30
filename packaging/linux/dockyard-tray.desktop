@@ -2,7 +2,7 @@
 Type=Application
 Name=Dockyard
 Comment=Docker engine tray
-Exec=/usr/lib/dockyard/dockyard-tray
+Exec=/usr/lib/dockyard-tray/dockyard-tray
 Icon=dockyard
 Terminal=false
 Categories=Development;System;

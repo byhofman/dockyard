@@ -95,6 +95,35 @@ changes the user's `.wslconfig`, so `autoMemoryReclaim` is not an option; the en
 - **Rejected:** counting bytes through the proxy as use (an idle events stream is silent, but
   the tray's polling is not); a timer in the tray or the dashboard (neither has to run, 2026-11-25).
 
+## 2026-11-30: The tray is its own download on every OS
+
+#144, owner 2026-11-27 ("a seperate tray would make it easier to understand because each os has the same approach"). On
+macOS the tray was `Dockyard.app`'s executable and came with the dashboard's release (a CLI-only install got a tray-only
+bundle), and on Linux both the `dockyard` and the `dockyard-dashboard` package carried a copy, the autostart picking the
+dashboard's. So the tray was locked to the version of the app it came in, Linux needed a rule for which copy runs, and
+removing the app whose tray ran left that tray running from deleted files. Supersedes the macOS and Linux parts of
+"Releases" in the 2026-11-26 entry on components.
+
+- **One copy per machine, from the tray's own release (`tray/v…`):** `Dockyard.Tray.zip` on Windows as before,
+  `Dockyard-Tray-<version>-macos.zip` (`Dockyard Tray.app`, bundle id `com.byhofman.dockyard.tray`, executable
+  `dockyard-tray` with its Avalonia and Skia dylibs) on macOS, and the `dockyard-tray` deb and rpm (`/usr/lib/dockyard-tray`,
+  or `~/.local/lib/dockyard-tray` from `dockyard-tray-<version>-linux-x64.tar.gz` without apt or dnf) on Linux. Neither
+  the CLI's nor the dashboard's package carries a tray any more, so no rule picks one, and a tray fix ships as a tray
+  release alone. A CLI release still builds the tray (and the dashboard), for the install tests, as on Windows.
+- **Adding and removing the tray works the same on all three OSes:** add downloads and places the tray's own artifact,
+  sets its start at login (Run key, login item, autostart entry) and starts it; remove stops it, takes the start at login
+  away and deletes it. Its installed version is its own file's, and its update comes from its own entry in
+  `components.json`.
+- **`Dockyard.app` is now the dashboard's alone:** its executable is `Dockyard Dashboard`, next to `dockyard-host` and the
+  VM files. Removing the dashboard removes the whole bundle, after putting the engine's parts in `~/.dockyard` as for a
+  CLI-only install, and restarts a running engine on that helper; adding it does the reverse. Nothing re-signs a bundle
+  on the user's Mac any more (`SealBundle` is gone), which suits a Developer-ID-signed bundle (#244).
+- **An install from before is not migrated, but nothing keeps running from deleted files:** setup stops a tray still
+  running from an app's own folder (Linux: `/usr/lib/dockyard`, `/usr/lib/dockyard-dashboard` and their `~/.local/lib`
+  twins; macOS: `Dockyard.app/Contents/MacOS/Dockyard`) before the new packages replace it, a tarball's folder loses
+  the files its new tarball no longer has, and a `Dockyard.app` that still holds a tray is replaced whole. The tray of
+  such an install shows as not installed until setup runs again or it is added.
+
 ## 2026-11-29: The Mac's VM gets its network from gvproxy, not Apple's NAT
 
 #204. While a VM uses `VZNATNetworkDeviceAttachment`, macOS runs its DNS proxy in mDNSResponder on `*:53` for the vmnet

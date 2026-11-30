@@ -1,33 +1,21 @@
 #!/bin/sh
-# build-app.sh <version> <dist> <out>: Dockyard.app from the published files in <dist> (dockyard-tray and the Avalonia
-# and Skia dylibs, dockyard-dashboard, dockyard-host, vm/), ad-hoc signed (no certificate needed), as
-# Dockyard-<version>-macos.zip and Dockyard-<version>-macos.dmg. They are assets of the dashboard's release; the CLI
-# is not inside: it is its own asset, and dockyard setup puts it in ~/.dockyard/cli.
+# build-app.sh <app> <version> <dist> <out>: an app bundle from the published files in <dist>, ad-hoc signed (no
+# certificate needed).
+#   dashboard: Dockyard.app (dockyard-dashboard and the Avalonia and Skia dylibs, dockyard-host, vm/) as
+#              Dockyard-<version>-macos.zip and Dockyard-<version>-macos.dmg, assets of the dashboard's release.
+#   tray:      Dockyard Tray.app (dockyard-tray and the same dylibs) as Dockyard-Tray-<version>-macos.zip, the tray's.
+# The CLI is in neither: it is its own asset, and dockyard setup puts it in ~/.dockyard/cli.
 set -eu
-version="$1"; dist="$2"; out="$3"
+app_kind="$1"; version="$2"; dist="$3"; out="$4"
 here="$(cd "$(dirname "$0")" && pwd)"; root="$here/../.."
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-bundle() {
-  app="$1/Dockyard.app"
-  mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-  sed "s/VERSION/$version/g" "$here/Info.plist" > "$app/Contents/Info.plist"
-  # Inside the bundle the tray and the dashboard keep the app's name.
-  cp "$dist/dockyard-tray" "$app/Contents/MacOS/Dockyard"
-  cp "$dist/dockyard-host" "$dist"/*.dylib "$app/Contents/MacOS/"
-  cp "$dist/dockyard-dashboard" "$app/Contents/MacOS/Dockyard Dashboard"
-  cp -R "$dist/vm" "$app/Contents/Resources/vm"
-  cp "$work/Dockyard.icns" "$app/Contents/Resources/Dockyard.icns"
-
-  for f in "$app"/Contents/MacOS/*; do
-    [ "$(basename "$f")" = dockyard-host ] && continue
-    codesign --force --sign - "$f"
-  done
-  codesign --force --sign - --entitlements "$root/macos/DockyardVM/dockyard-host.entitlements" "$app/Contents/MacOS/dockyard-host"
-  codesign --force --sign - "$app"
-  codesign --verify --strict "$app"
-}
+case "$app_kind" in
+  dashboard) name=Dockyard; id=com.byhofman.dockyard; exe="Dockyard Dashboard"; published=dockyard-dashboard; zip="Dockyard-$version-macos.zip" ;;
+  tray) name="Dockyard Tray"; id=com.byhofman.dockyard.tray; exe=dockyard-tray; published=dockyard-tray; zip="Dockyard-Tray-$version-macos.zip" ;;
+  *) echo "build-app.sh: the app is dashboard or tray, not $app_kind" >&2; exit 2 ;;
+esac
 
 iconset="$work/Dockyard.iconset"; mkdir -p "$iconset"
 for size in 16 32 128 256 512; do
@@ -36,19 +24,42 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$iconset" -o "$work/Dockyard.icns"
 
-mkdir -p "$out" "$work/full"
-bundle "$work/full"
-ditto -c -k --keepParent "$work/full/Dockyard.app" "$out/Dockyard-$version-macos.zip"
+app="$work/bundle/$name.app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+sed -e "s/@VERSION@/$version/g" -e "s/@NAME@/$name/g" -e "s/@IDENTIFIER@/$id/g" -e "s/@EXECUTABLE@/$exe/g" \
+  "$here/Info.plist" > "$app/Contents/Info.plist"
+cp "$dist/$published" "$app/Contents/MacOS/$exe"
+cp "$dist"/*.dylib "$app/Contents/MacOS/"
+cp "$work/Dockyard.icns" "$app/Contents/Resources/Dockyard.icns"
+if [ "$app_kind" = dashboard ]; then
+  cp "$dist/dockyard-host" "$app/Contents/MacOS/"
+  cp -R "$dist/vm" "$app/Contents/Resources/vm"
+fi
 
-# Disk image for manual download: Dockyard.app next to an Applications link.
-mkdir -p "$work/dmg"
-cp -R "$work/full/Dockyard.app" "$work/dmg/"
-ln -s /Applications "$work/dmg/Applications"
-# hdiutil fails intermittently on CI runners ("Resource busy"), so it gets a few attempts.
-for attempt in 1 2 3 4 5; do
-  if hdiutil create -volname Dockyard -srcfolder "$work/dmg" -format UDZO -ov "$out/Dockyard-$version-macos.dmg"; then break; fi
-  [ "$attempt" -eq 5 ] && exit 1
-  sleep 5
+for f in "$app"/Contents/MacOS/*; do
+  [ "$(basename "$f")" = dockyard-host ] && continue
+  codesign --force --sign - "$f"
 done
-codesign -d --entitlements - "$work/full/Dockyard.app/Contents/MacOS/dockyard-host" | grep -q com.apple.security.virtualization
+if [ "$app_kind" = dashboard ]; then
+  codesign --force --sign - --entitlements "$root/macos/DockyardVM/dockyard-host.entitlements" "$app/Contents/MacOS/dockyard-host"
+fi
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+
+mkdir -p "$out"
+ditto -c -k --keepParent "$app" "$out/$zip"
+
+if [ "$app_kind" = dashboard ]; then
+  codesign -d --entitlements - "$app/Contents/MacOS/dockyard-host" | grep -q com.apple.security.virtualization
+  # Disk image for manual download: Dockyard.app next to an Applications link.
+  mkdir -p "$work/dmg"
+  cp -R "$app" "$work/dmg/"
+  ln -s /Applications "$work/dmg/Applications"
+  # hdiutil fails intermittently on CI runners ("Resource busy"), so it gets a few attempts.
+  for attempt in 1 2 3 4 5; do
+    if hdiutil create -volname Dockyard -srcfolder "$work/dmg" -format UDZO -ov "$out/Dockyard-$version-macos.dmg"; then break; fi
+    [ "$attempt" -eq 5 ] && exit 1
+    sleep 5
+  done
+fi
 ls -la "$out"
