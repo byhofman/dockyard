@@ -124,6 +124,38 @@ removing the app whose tray ran left that tray running from deleted files. Super
   the files its new tarball no longer has, and a `Dockyard.app` that still holds a tray is replaced whole. The tray of
   such an install shows as not installed until setup runs again or it is added.
 
+## 2026-11-30: Windows resolves container domains in dockyard-host, from the agent's names, without the tray
+
+#216 (DOK-58). Windows' NRPT rule already sent `.dockyard.internal` to dockyard-host on 127.77.0.1:53, but dockyard-host
+only passed each query over TCP to 127.0.0.1:2353 in WSL, where `dockyard-dns` (or the agent, when its image could not
+be had) answered. So every lookup from Windows needed WSL's loopback sharing, a DNS server in the engine's Linux and a
+port of its own there, and a name went unanswered whenever any of them was not up.
+
+- **dockyard-host answers itself,** on UDP and TCP 53 at 127.77.0.1, authoritatively: an address, no address of that
+  kind (an empty answer, so a client asking AAAA and A keeps the A), or no such name. A name outside Dockyard's zones is
+  refused, never forwarded, so the server can never be used to resolve anything else.
+- **The names come from the agent's API** (`host-names`), through this user's agent pipe and the token, as the
+  dashboard's calls go: the zones the agent answers for and every name with the address that works from the host,
+  computed by the same code that writes `dockyard-dns`'s zone file, so the two cannot drift. A known name is answered
+  from a copy at most 5 s old; an unknown one fetches again first (at most every 250 ms), so a container that just
+  started resolves on the first try. Without the agent a lookup gets SERVFAIL at once instead of a timeout.
+- **Negative answers carry the zone's SOA with a 5 s minimum.** Without one Windows keeps "no such name" as long as it
+  likes, and a name asked before its container was up would stay dead.
+- **The agent in WSL has no host view any more:** `dockyard-dns` and the fallback no longer listen on 2353 there. The
+  Mac (relay to port 53 in the VM) and a Linux host (systemd-resolved to 2353) keep theirs.
+- **Ports 80 and 443 were already dockyard-host's,** not the tray's (the 2026-11-06 table predates dockyard-host), but
+  only after a `domains on` from the tray or the dashboard: an install with neither (`dockyard setup --without tray`,
+  no dashboard) never got names or the relay. Domains are now on in dockyard-host unless setup said off (`domains.off`
+  next to its log, written when the Linux engine is removed), so NRPT, DNS and 80/443 work from the first logon without
+  either. The relay passes bytes as they are, so HTTPS still ends in the agent's proxy with its wildcard certificate,
+  and the CA's key stays where it was; nothing on Windows needed it.
+- **More than one zone:** the reply lists zones and the lookup is per zone, and setup's NRPT rules are one per zone,
+  with the comment `Dockyard`, so declared domains (#214) only add a zone. A zone goes into the PowerShell command only
+  as a plain lowercase DNS name.
+- **Rejected:** a DNS server in the Windows service of its own copy of the container list (it would have to follow the
+  engine's events and clusters' external-dns records, which the agent already does), and pointing NRPT at the engine's
+  address (with NAT networking it changes at every WSL start, and with mirrored networking there is none).
+
 ## 2026-11-29: The Mac's VM gets its network from gvproxy, not Apple's NAT
 
 #204. While a VM uses `VZNATNetworkDeviceAttachment`, macOS runs its DNS proxy in mDNSResponder on `*:53` for the vmnet
@@ -505,7 +537,7 @@ What Task Manager's Details tab, Activity Monitor and `ps` show comes from the f
 |---|---|---|
 | A container | 198.19.250.1 | Ports 80 and 443 there redirect to the proxy |
 | The Mac | 127.77.0.1, through `/etc/resolver` and a DNS relay on 127.0.0.1:15353, then a relay in dockyard-host | Was the VM's own address until 2026-11-29, when the VM left Apple's NAT for gvproxy (see that entry) |
-| Windows | 127.77.0.1, through an NRPT rule, then a relay in the tray to WSL's loopback | Only loopback is shared with WSL. All of 127/8 is loopback on Windows, so this cannot clash with `127.0.0.1:80` |
+| Windows | 127.77.0.1, through an NRPT rule, then a relay in the tray to WSL's loopback (in dockyard-host since 2026-11-25, and the name answered there since 2026-11-30) | Only loopback is shared with WSL. All of 127/8 is loopback on Windows, so this cannot clash with `127.0.0.1:80` |
 | A Linux host | 127.77.0.1, through a systemd-resolved routing domain to port 2353 | iptables redirects 80 and 443 on that address: binding them would make every later `-p 80:80` fail, since Linux refuses a wildcard bind next to a specific one |
 
 - **Names are flat, `project-service.dockyard.test`, not `service.project.dockyard.test`.** A wildcard certificate covers one label, so deeper names would need a certificate per project and the CA key online.

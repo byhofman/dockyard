@@ -8,7 +8,7 @@ using Dockyard.Shared;
 namespace Dockyard.Host;
 
 // The Linux engine in WSL as Windows needs it: the process that keeps the distro up, the pipes the docker CLI reaches it
-// by, the relay for container domains on 127.77.0.1, and published ports on Windows' loopback. Dockyard.Setup sets the
+// by, the DNS server and relay for container domains on 127.77.0.1, and published ports on Windows' loopback. Dockyard.Setup sets the
 // engine up and asks for it to start or stop; this keeps it running whether the tray or the dashboard is open or not.
 [SupportedOSPlatform("windows")]
 sealed class WslEngineHost(Action<string> log) : IDisposable
@@ -17,6 +17,7 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
     Process? keepAlive;
     WslEngineRelay? relay;
     DomainRelay? domains;
+    DomainResolver? names;
     CancellationTokenSource? ports;
     bool asleep;
     static readonly TimeSpan IdleCheck = TimeSpan.FromSeconds(30);
@@ -121,29 +122,33 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
         return HostPipe.Ok;
     }
 
-    // Kept on disk: a dockyard-host started again (an update, a crash, the next logon) relays at once, without waiting for
-    // Dockyard.Setup to say so again, which it may have said to the one that was replaced.
-    public static readonly string DomainsMarker = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dockyard", "domains.on");
-
     string StartDomains()
     {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(DomainsMarker)!);
-            File.WriteAllText(DomainsMarker, "");
-        }
+        try { DomainsSwitch.Set(on: true, DomainsSwitch.OffMarker); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"Cannot keep container domains on: {e.Message}"); }
         if (domains is not null) return HostPipe.Ok;
         domains = new DomainRelay(log);
         domains.Start();
+        names = new DomainResolver(Names, log);
+        names.Start(DomainRelay.Address);
         return HostPipe.Ok;
     }
 
+    // Through this user's own agent pipe, which only answers while the engine is attached.
+    async Task<HostNames?> Names(CancellationToken ct) =>
+        relay is null ? null : await new AgentClient(DockerEndpoint.Parse("npipe:////./pipe/" + WslPaths.LinuxAgentPipeName)).HostNamesAsync(ct);
+
     string StopDomains(bool forget = false)
     {
-        if (forget) File.Delete(DomainsMarker);
+        if (forget)
+        {
+            try { DomainsSwitch.Set(on: false, DomainsSwitch.OffMarker); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"Cannot keep container domains off: {e.Message}"); }
+        }
         domains?.Dispose();
         domains = null;
+        names?.Dispose();
+        names = null;
         return HostPipe.Ok;
     }
 

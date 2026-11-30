@@ -266,18 +266,15 @@ static class MachineSetup
         else MachineApps.RemoveDashboard(log);
     }
 
-    const string DomainNamespace = ".dockyard.internal";
+    static readonly string[] DomainZones = [LocalCa.Zone];
 
-    // A rule for one name space only: everything else keeps using the DNS servers Windows was using.
     static async Task RouteDomains(Action<string> log)
     {
-        var r = await Shell.Run("powershell.exe", "-NoProfile", "-Command",
-            $"if (-not (Get-DnsClientNrptRule | Where-Object {{ $_.Namespace -contains '{DomainNamespace}' }})) {{ Add-DnsClientNrptRule -Namespace '{DomainNamespace}' -NameServers '{DomainRelay.Address}' }}");
-        log(r.ExitCode == 0 ? $"Windows asks Dockyard about names under {DomainNamespace}" : $"Container domains were not set up ({r.Error.Trim()})");
+        var r = await Shell.Run("powershell.exe", "-NoProfile", "-Command", NrptRules.Set(DomainZones, DomainRelay.Address));
+        log(r.ExitCode == 0 ? $"Windows asks Dockyard about names under {string.Join(", ", DomainZones)}" : $"Container domains were not set up ({r.Error.Trim()})");
     }
 
-    static async Task UnrouteDomains() => await Shell.Run("powershell.exe", "-NoProfile", "-Command",
-        $"Get-DnsClientNrptRule | Where-Object {{ $_.Namespace -contains '{DomainNamespace}' }} | Remove-DnsClientNrptRule -Force");
+    static async Task UnrouteDomains() => await Shell.Run("powershell.exe", "-NoProfile", "-Command", NrptRules.Remove(DomainZones));
 
     // Returns true when a reboot has to finish the WSL install.
     static async Task<bool> InstallWsl(Action<string> log)

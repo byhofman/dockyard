@@ -68,8 +68,7 @@ switch (options.Mode)
         break;
     case AgentMode.Wsl:
         dialer = new TcpHostDialer(WslHost.Address(Directory.Exists("/sys/class/net/loopback0"), File.ReadAllText("/proc/net/route")), GuestAddresses.RefusedOnHost);
-        // The tray on Windows relays to these: only loopback is shared with it, also in mirrored networking.
-        fallback.Add(() => Optional("domains on this machine", () => new DnsServer(IPAddress.Loopback, HostView(() => GuestAddresses.HostLoopback), ReadResolvConf, log, GuestAddresses.RelayDnsPort, DomainNames.InZone).Run(cts.Token)));
+        // dockyard-host on Windows relays to these: only loopback is shared with it, also in mirrored networking.
         fallback.Add(() => Optional("HTTP on domains from Windows", () => proxy.Serve(DomainProxy.Listen(IPAddress.Loopback, GuestAddresses.RelayHttpPort), tls: false, guarded: false, cts.Token)));
         fallback.Add(() => Optional("HTTPS on domains from Windows", () => proxy.Serve(DomainProxy.Listen(IPAddress.Loopback, GuestAddresses.RelayHttpsPort), tls: true, guarded: false, cts.Token)));
         tasks.Add(ServeWindows());
