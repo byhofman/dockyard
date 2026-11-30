@@ -9,4 +9,5 @@ sealed class AgentReply
     public bool Https { get; set; }
     public List<ClusterStatus>? Clusters { get; set; }
     public List<string>? ClusterErrors { get; set; }
+    public long? IdleSeconds { get; set; }
 }

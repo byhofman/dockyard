@@ -1,4 +1,9 @@
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#else
+import Glibc
+#endif
 
 public enum VsockPort {
     public static let docker: UInt32 = 2375
@@ -136,13 +141,24 @@ public struct ControlMessage: Codable, Equatable {
     public var totalKb: UInt64?
     public var availableKb: UInt64?
     public var unixNs: Int64?
+    /// To the agent: free memory after this long idle, 0 for never.
+    public var freeAfterSeconds: Int64?
+    /// From the agent, with memory: how long the engine has been idle, nil while it is in use.
+    public var idleSeconds: Int64?
 
-    public init(type: String, ports: [PublishedPort]? = nil, totalKb: UInt64? = nil, availableKb: UInt64? = nil, unixNs: Int64? = nil) {
+    public init(type: String, ports: [PublishedPort]? = nil, totalKb: UInt64? = nil, availableKb: UInt64? = nil, unixNs: Int64? = nil,
+                freeAfterSeconds: Int64? = nil, idleSeconds: Int64? = nil) {
         self.type = type
         self.ports = ports
         self.totalKb = totalKb
         self.availableKb = availableKb
         self.unixNs = unixNs
+        self.freeAfterSeconds = freeAfterSeconds
+        self.idleSeconds = idleSeconds
+    }
+
+    public static func saver(_ settings: IdleSettings) -> ControlMessage {
+        ControlMessage(type: "saver", freeAfterSeconds: settings.freeAfterSeconds ?? 0)
     }
 
     public static func clock(now: Date) -> ControlMessage {
@@ -157,6 +173,105 @@ public struct ControlMessage: Codable, Equatable {
         var data = (try? encoder.encode(self)) ?? Data()
         data.append(0x0A)
         return data
+    }
+}
+
+/// The resource saver's settings, from Dockyard's settings file, which the .NET apps keep in ApplicationData
+/// (~/.config on macOS). Read at every memory report, so a change applies within seconds. Nil is never.
+public struct IdleSettings: Equatable {
+    public var freeAfterSeconds: Int64?
+    public var stopAfterSeconds: Int64?
+
+    public static let defaultFreeMinutes: Int64 = 5
+
+    public init(freeAfterSeconds: Int64?, stopAfterSeconds: Int64?) {
+        self.freeAfterSeconds = freeAfterSeconds
+        self.stopAfterSeconds = stopAfterSeconds
+    }
+
+    public static func path(home: String, environment: [String: String]) -> String {
+        let config = environment["XDG_CONFIG_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? home + "/.config"
+        return config + "/Dockyard/settings.json"
+    }
+
+    public static func read(path: String) -> IdleSettings {
+        let object = (try? Data(contentsOf: URL(fileURLWithPath: path)))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        func seconds(_ key: String, _ fallback: Int64) -> Int64? {
+            let minutes = (object[key] as? NSNumber)?.int64Value ?? fallback
+            return minutes > 0 ? minutes * 60 : nil
+        }
+        return IdleSettings(freeAfterSeconds: seconds("FreeMemoryAfterMinutes", defaultFreeMinutes), stopAfterSeconds: seconds("StopEngineAfterMinutes", 0))
+    }
+
+    public func stopDue(idleSeconds: Int64?) -> Bool {
+        guard let idle = idleSeconds, let after = stopAfterSeconds else { return false }
+        return idle >= after
+    }
+}
+
+/// The first request on a connection to the docker socket, read before it is passed on: Dockyard's own apps say who they
+/// are in User-Agent, and they poll the engine whether anyone uses it or not.
+public enum RequestHead {
+    /// Up to and including the blank line after the headers, or what came before the client stopped sending.
+    public static func read(_ fd: Int32) -> Data {
+        var head = Data()
+        var byte: UInt8 = 0
+        while head.count < 64 * 1024, Glue.read(fd, &byte, 1) == 1 {
+            head.append(byte)
+            if head.count >= 4, head.suffix(4) == Data([0x0D, 0x0A, 0x0D, 0x0A]) { break }
+        }
+        return head
+    }
+
+    public static func fromDockyard(_ head: Data) -> Bool {
+        for line in String(decoding: head, as: UTF8.self).components(separatedBy: "\r\n") {
+            guard line.lowercased().hasPrefix("user-agent:") else { continue }
+            return line.dropFirst("user-agent:".count).trimmingCharacters(in: .whitespaces).hasPrefix("Dockyard")
+        }
+        return false
+    }
+
+    public static func stopped(_ message: String) -> Data {
+        let body = (try? JSONSerialization.data(withJSONObject: ["message": message])) ?? Data()
+        var reply = Data("HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n".utf8)
+        reply.append(body)
+        return reply
+    }
+}
+
+/// The engine stopped for being idle, or not running yet: a docker command starts it and goes on once it runs, and
+/// Dockyard's own apps are told it is stopped.
+public final class WakeGate {
+    public static let stoppedMessage = "The Linux engine stopped after being idle. The next docker command starts it again."
+    let lock = NSLock()
+    var closed: Bool
+    let wake: (@escaping (String?) -> Void) -> Void
+
+    /// wake starts the engine and calls back once it answers, with nil, or with why it did not start.
+    public init(asleep: Bool, wake: @escaping (@escaping (String?) -> Void) -> Void) {
+        closed = asleep
+        self.wake = wake
+    }
+
+    public var asleep: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return closed }
+        set { lock.lock(); closed = newValue; lock.unlock() }
+    }
+
+    /// On the client's own thread. Calls proceed with the head to send first, or answers the client and closes it.
+    func admit(_ client: Int32, proceed: @escaping (Data) -> Void) {
+        let head = RequestHead.read(client)
+        guard !head.isEmpty else { close(client); return }
+        guard !RequestHead.fromDockyard(head) else { refuse(client, WakeGate.stoppedMessage); return }
+        wake { problem in
+            if let problem { self.refuse(client, problem) } else { proceed(head) }
+        }
+    }
+
+    func refuse(_ client: Int32, _ message: String) {
+        _ = Sockets.writeAll(client, RequestHead.stopped(message))
+        close(client)
     }
 }
 

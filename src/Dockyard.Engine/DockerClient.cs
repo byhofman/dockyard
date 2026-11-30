@@ -19,6 +19,7 @@ public sealed partial class DockerClient : IDisposable
     {
         Endpoint = endpoint;
         http = new HttpClient(handler) { BaseAddress = new Uri("http://docker/"), Timeout = Timeout.InfiniteTimeSpan };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd(RequestHead.UserAgent);
     }
 
     public static DockerClient FromActiveContext()

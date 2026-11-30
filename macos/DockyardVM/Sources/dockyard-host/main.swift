@@ -136,23 +136,25 @@ final class GuestNetwork {
     }
 }
 
+/// One boot of the VM, with the network it got for it.
 final class Machine: NSObject, VZVirtualMachineDelegate {
     let settings: VMSettings
     let queue = DispatchQueue(label: "dockyard.vm")
     let vm: VZVirtualMachine
     let balloon: BalloonPolicy
     var currentMiB: UInt64
-    var dockerServer: DockerSocketServer?
-    var agentServer: DockerSocketServer?
-    var controlServer: ControlServer?
-    var forwarder: PortForwarder!
     var control: ControlClient!
     var stopping = false
+    var finished = false
     /// Non-zero when the VM stops because something it needs failed, so launchd starts it again.
     var exitCode: Int32 = 0
     let hostDial = HostDialListener()
     let hostDialListener = VZVirtioSocketListener()
     let network: GuestNetwork?
+    var onPorts: ([PublishedPort]) -> Void = { _ in }
+    var onIdle: (Int64?) -> Void = { _ in }
+    /// Once, on the main queue, when the VM is gone.
+    var onStop: (Int32) -> Void = { exit($0) }
 
     init(settings: VMSettings, network: GuestNetwork?) throws {
         self.settings = settings
@@ -232,56 +234,39 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
         }
     }
 
-    func start() {
+    func start(started: @escaping () -> Void) {
         queue.async {
             self.vm.start { result in
                 if case .failure(let error) = result { fail("start failed: \(error.localizedDescription)") }
                 log("VM started (\(self.settings.cpus) CPUs, \(self.settings.memoryMiB) MiB)")
                 self.hostDialListener.delegate = self.hostDial
                 (self.vm.socketDevices.first as? VZVirtioSocketDevice)?.setSocketListener(self.hostDialListener, forPort: VsockPort.hostDial)
-                DispatchQueue.main.async { self.attach() }
+                DispatchQueue.main.async {
+                    self.control = ControlClient(connector: self.connector) { [weak self] message in self?.handle(message) }
+                    self.control.start()
+                    started()
+                }
             }
         }
     }
 
-    func attach() {
-        forwarder = PortForwarder(connector: connector, log: log)
-        control = ControlClient(connector: connector) { [weak self] message in self?.handle(message) }
-        control.start()
-        do {
-            dockerServer = try DockerSocketServer(path: settings.dockerSocket, connector: connector)
-            agentServer = try DockerSocketServer(path: (settings.controlSocket as NSString).deletingLastPathComponent + "/agent.sock",
-                                                 guestPort: VsockPort.api, connector: connector)
-            controlServer = try ControlServer(path: settings.controlSocket, status: { [weak self] in self?.status() ?? "stopped" },
-                                              stop: { [weak self] in DispatchQueue.main.async { self?.stop() } })
-        } catch {
-            fail("cannot listen: \(error)")
-        }
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.control.send(.clock(now: Date()))
-        }
-        do { try forwarder.serveDns(hostPort: 15353) } catch { log("container domains do not resolve on this Mac: \(error)") }
-        forwarder.serveDomainRelay()
-        log("docker socket at \(settings.dockerSocket)")
-    }
-
-    func status() -> String {
-        let state: String
+    var state: String {
         switch vm.state {
-        case .running: state = "running"
-        case .starting: state = "starting"
-        case .stopping: state = "stopping"
-        case .stopped: state = "stopped"
-        default: state = "\(vm.state.rawValue)"
+        case .running: return "running"
+        case .starting: return "starting"
+        case .stopping: return "stopping"
+        case .stopped: return "stopped"
+        default: return "\(vm.state.rawValue)"
         }
-        return "{\"state\":\"\(state)\",\"memoryMiB\":\(currentMiB),\"ports\":\(forwarder?.open.count ?? 0)}"
     }
 
     func handle(_ message: ControlMessage) {
         switch message.type {
         case "ports":
-            forwarder.apply(message.ports ?? [])
+            onPorts(message.ports ?? [])
+            control.send(.clock(now: Date()))
         case "memory":
+            onIdle(message.idleSeconds)
             guard let available = message.availableKb, let target = balloon.target(currentMiB: currentMiB, availableKb: available) else { return }
             currentMiB = target
             queue.async {
@@ -290,7 +275,6 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
         default:
             break
         }
-        if message.type == "ports" { control.send(.clock(now: Date())) }
     }
 
     func stop() {
@@ -299,22 +283,20 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
         log("stopping")
         control?.send(.stop)
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+            guard !self.finished else { return }
             log("guest did not stop in time; forcing")
             self.queue.async { self.vm.stop { _ in DispatchQueue.main.async { self.finish(code: self.exitCode) } } }
         }
     }
 
     func finish(code: Int32) {
+        guard !finished else { return }
+        finished = true
+        stopping = true
+        network?.process.terminationHandler = nil
         network?.stop()
-        forwarder?.stopAll()
         control?.stop()
-        dockerServer?.stop()
-        agentServer?.stop()
-        unlink((settings.controlSocket as NSString).deletingLastPathComponent + "/agent.sock")
-        controlServer?.stop()
-        unlink(settings.dockerSocket)
-        unlink(settings.controlSocket)
-        exit(code)
+        onStop(code)
     }
 
     func guestDidStop(_ virtualMachine: VZVirtualMachine) {
@@ -325,6 +307,167 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
     func virtualMachine(_ virtualMachine: VZVirtualMachine, didStopWithError error: Error) {
         log("VM stopped with error: \(error.localizedDescription)")
         DispatchQueue.main.async { self.finish(code: 1) }
+    }
+}
+
+/// What lives as long as the process: the sockets on this Mac, and the VM behind them. After being idle for as long as
+/// Dockyard's settings say the VM stops while the sockets stay, and the next docker command boots it again. All of it
+/// on the main queue.
+final class Helper {
+    let settings: VMSettings
+    let gvproxy: String?
+    let idleSettingsPath: String
+    var machine: Machine?
+    /// The agent in the VM answers on the docker port.
+    var ready = false
+    /// Stopped for being idle: the process stays for the next docker command.
+    var sleeping = false
+    var waiting: [(String?) -> Void] = []
+    var forwarder: PortForwarder!
+    var dockerServer: DockerSocketServer?
+    var agentServer: DockerSocketServer?
+    var controlServer: ControlServer?
+    lazy var gate = WakeGate(asleep: true) { [unowned self] done in DispatchQueue.main.async { self.wake(done) } }
+
+    init(settings: VMSettings, gvproxy: String?, idleSettingsPath: String) {
+        self.settings = settings
+        self.gvproxy = gvproxy
+        self.idleSettingsPath = idleSettingsPath
+    }
+
+    var agentSocket: String { (settings.controlSocket as NSString).deletingLastPathComponent + "/agent.sock" }
+
+    /// Through whichever VM runs now; nothing while none answers.
+    lazy var connector: GuestConnector = { [unowned self] port, completion in
+        DispatchQueue.main.async {
+            guard self.ready, let machine = self.machine else { completion(nil); return }
+            machine.connector(port, completion)
+        }
+    }
+
+    func run() {
+        forwarder = PortForwarder(connector: connector, log: log)
+        do {
+            dockerServer = try DockerSocketServer(path: settings.dockerSocket, gate: gate, connector: connector)
+            agentServer = try DockerSocketServer(path: agentSocket, guestPort: VsockPort.api, connector: connector)
+            controlServer = try ControlServer(path: settings.controlSocket,
+                                              status: { [unowned self] in DispatchQueue.main.sync { self.status() } },
+                                              stop: { [unowned self] in DispatchQueue.main.async { self.stop() } },
+                                              start: { [unowned self] in DispatchQueue.main.async { self.wake { _ in } } })
+        } catch {
+            fail("cannot listen: \(error)")
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.machine?.control?.send(.clock(now: Date()))
+        }
+        do { try forwarder.serveDns(hostPort: 15353) } catch { log("container domains do not resolve on this Mac: \(error)") }
+        forwarder.serveDomainRelay()
+        log("docker socket at \(settings.dockerSocket)")
+        boot()
+    }
+
+    func boot() {
+        var network: GuestNetwork?
+        if let gvproxy {
+            do { network = try GuestNetwork(gvproxy: gvproxy, settings: settings) } catch { fail("cannot start the VM's network: \(error)") }
+        }
+        let machine: Machine
+        do { machine = try Machine(settings: settings, network: network) } catch { network?.stop(); fail("invalid VM configuration: \(error)") }
+        network?.process.terminationHandler = { [weak machine] _ in
+            DispatchQueue.main.async {
+                guard let machine, !machine.stopping else { return }
+                log("gvproxy exited, so the VM has no network; stopping, for launchd to start it again")
+                machine.exitCode = 1
+                machine.stop()
+            }
+        }
+        machine.onPorts = { [weak self] ports in self?.forwarder.apply(ports) }
+        machine.onIdle = { [weak self] idle in DispatchQueue.main.async { self?.idle(idle) } }
+        machine.onStop = { [unowned self] code in self.stopped(code) }
+        self.machine = machine
+        machine.start { [unowned self] in self.waitForEngine(machine, until: Date().addingTimeInterval(90)) }
+    }
+
+    /// The agent takes docker connections once it listens; one before that would only be closed.
+    func waitForEngine(_ machine: Machine, until: Date) {
+        machine.connector(VsockPort.docker) { fd in
+            DispatchQueue.main.async {
+                if let fd { close(fd) }
+                guard self.machine === machine, !machine.stopping else { return }
+                if fd != nil {
+                    self.ready = true
+                    self.gate.asleep = false
+                    self.release(nil)
+                } else if Date() < until {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.waitForEngine(machine, until: until) }
+                } else {
+                    self.release("The Linux engine did not answer within 90 seconds")
+                }
+            }
+        }
+    }
+
+    func release(_ problem: String?) {
+        let done = waiting
+        waiting = []
+        done.forEach { $0(problem) }
+    }
+
+    func wake(_ done: @escaping (String?) -> Void) {
+        if ready, machine != nil { done(nil); return }
+        waiting.append(done)
+        // Booting already, or stopping, after which stopped() boots it again for these.
+        guard machine == nil else { return }
+        log("a docker command starts the engine again")
+        sleeping = false
+        boot()
+    }
+
+    func idle(_ seconds: Int64?) {
+        guard let machine, ready, !machine.stopping else { return }
+        let wanted = IdleSettings.read(path: idleSettingsPath)
+        machine.control.send(.saver(wanted))
+        guard wanted.stopDue(idleSeconds: seconds), let seconds else { return }
+        log("idle for \(seconds / 60) minutes: stopping the engine until the next docker command")
+        sleeping = true
+        ready = false
+        gate.asleep = true
+        machine.stop()
+    }
+
+    func status() -> String {
+        let state = machine.map { ready ? $0.state : ($0.stopping ? "stopping" : "starting") } ?? "stopped"
+        return "{\"state\":\"\(state)\",\"idle\":\(sleeping),\"memoryMiB\":\(machine?.currentMiB ?? 0),\"ports\":\(forwarder?.open.count ?? 0)}"
+    }
+
+    func stop() {
+        sleeping = false
+        if let machine { machine.stop() } else { finish(code: 0) }
+    }
+
+    func stopped(_ code: Int32) {
+        machine = nil
+        ready = false
+        gate.asleep = true
+        forwarder.apply([])
+        guard sleeping, code == 0 else { finish(code: code); return }
+        log("the engine stopped after being idle; the next docker command starts it again")
+        if !waiting.isEmpty {
+            sleeping = false
+            boot()
+        }
+    }
+
+    func finish(code: Int32) {
+        release("The Linux engine stopped")
+        forwarder?.stopAll()
+        dockerServer?.stop()
+        agentServer?.stop()
+        unlink(agentSocket)
+        controlServer?.stop()
+        unlink(settings.dockerSocket)
+        unlink(settings.controlSocket)
+        exit(code)
     }
 }
 
@@ -346,23 +489,13 @@ case "run", nil:
     do { try refreshRootImage(assets: (settings.kernel as NSString).deletingLastPathComponent, rootImage: settings.rootImage) }
     catch { fail("cannot update the root image: \(error)") }
     let helperPath = ((Bundle.main.executablePath ?? arguments[0]) as NSString).resolvingSymlinksInPath
-    var network: GuestNetwork?
-    if let gvproxy = UserNetwork.locate(helperDirectory: (helperPath as NSString).deletingLastPathComponent, home: home,
-                                        exists: FileManager.default.isExecutableFile(atPath:)) {
-        do { network = try GuestNetwork(gvproxy: gvproxy, settings: settings) } catch { fail("cannot start the VM's network: \(error)") }
-    } else {
+    let gvproxy = UserNetwork.locate(helperDirectory: (helperPath as NSString).deletingLastPathComponent, home: home,
+                                     exists: FileManager.default.isExecutableFile(atPath:))
+    if gvproxy == nil {
         log("no gvproxy, so the VM uses Apple's NAT, and DNS proxies such as Cloudflare WARP cannot start while it runs; running dockyard setup adds it")
     }
-    let machine: Machine
-    do { machine = try Machine(settings: settings, network: network) } catch { network?.stop(); fail("invalid VM configuration: \(error)") }
-    network?.process.terminationHandler = { _ in
-        DispatchQueue.main.async {
-            guard !machine.stopping else { return }
-            log("gvproxy exited, so the VM has no network; stopping, for launchd to start it again")
-            machine.exitCode = 1
-            machine.stop()
-        }
-    }
+    let helper = Helper(settings: settings, gvproxy: gvproxy,
+                        idleSettingsPath: IdleSettings.path(home: home, environment: ProcessInfo.processInfo.environment))
 
     // Writing to a client that already hung up must fail with EPIPE, not kill the VM with every container in it.
     signal(SIGPIPE, SIG_IGN)
@@ -371,12 +504,12 @@ case "run", nil:
     var signalSources: [DispatchSourceSignal] = []
     for sig in [SIGTERM, SIGINT] {
         let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
-        source.setEventHandler { machine.stop() }
+        source.setEventHandler { helper.stop() }
         source.resume()
         signalSources.append(source)
     }
-    machine.start()
-    withExtendedLifetime((machine, signalSources)) { RunLoop.main.run() }
+    helper.run()
+    withExtendedLifetime((helper, signalSources)) { RunLoop.main.run() }
 default:
     fail("usage: dockyard-host prepare --assets <dir> | run [--config <path>]")
 }

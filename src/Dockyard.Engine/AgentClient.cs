@@ -53,6 +53,12 @@ public sealed class AgentClient(DockerEndpoint endpoint) : IClusterAgent
     public Task SetNamesAsync(bool on, CancellationToken ct = default) =>
         Ask(new AgentMessage { Op = "names", On = on }, ct);
 
+    // The engine's memory is freed once it has been idle for freeAfter (null: never). Returns how long it has been idle,
+    // or null while it is in use.
+    public async Task<TimeSpan?> IdleAsync(TimeSpan? freeAfter, CancellationToken ct = default) =>
+        (await Ask(new AgentMessage { Op = "idle", FreeAfter = (int)(freeAfter?.TotalSeconds ?? 0) }, ct)).IdleSeconds is { } seconds
+            ? TimeSpan.FromSeconds(seconds) : null;
+
     public Task SetClusterWantsAsync(IReadOnlyList<ClusterWant> wants, CancellationToken ct = default) =>
         Ask(new AgentMessage { Op = "cluster-wants", Wants = [.. wants] }, ct);
 

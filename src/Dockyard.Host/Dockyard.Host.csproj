@@ -33,7 +33,9 @@
     <Compile Include="..\Shared\WslPaths.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\HostPipe.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\LocalPipe.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\IdleSettings.cs" LinkBase="Shared" />
     <Compile Include="..\Dockyard.Setup\Core\WslEngineRelay.cs" LinkBase="Relays" />
+    <Compile Include="..\Dockyard.Setup\Core\EngineWake.cs" LinkBase="Relays" />
     <Compile Include="..\Dockyard.Setup\Core\AcceptLoop.cs" LinkBase="Relays" />
     <Compile Include="..\Dockyard.Setup\Core\WslEngineGate.cs" LinkBase="Relays" />
     <Compile Include="..\Dockyard.Setup\Core\TcpRelay.cs" LinkBase="Relays" />

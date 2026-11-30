@@ -69,6 +69,46 @@ final class SocketTests: XCTestCase {
         close(client)
     }
 
+    func testADockerCommandWakesTheEngineAndItsRequestArrivesWhole() throws {
+        let path = NSTemporaryDirectory() + "dy-\(UUID().uuidString.prefix(8)).sock"
+        let woken = expectation(description: "woken")
+        var gate: WakeGate!
+        gate = WakeGate(asleep: true) { done in
+            woken.fulfill()
+            gate.asleep = false
+            done(nil)
+        }
+        let server = try DockerSocketServer(path: path, gate: gate, connector: FakeGuest { _, fd in echo(fd) }.connector)
+        defer { server.stop(); unlink(path) }
+
+        let request = "HEAD /_ping HTTP/1.1\r\nUser-Agent: Docker-Client/28.5.1 (darwin)\r\n\r\nbody"
+        let client = try Sockets.connectUnix(path: path)
+        XCTAssertTrue(Sockets.writeAll(client, Data(request.utf8)))
+        shutdown(client, Int32(SHUT_WR))
+        XCTAssertEqual(String(decoding: readAll(client), as: UTF8.self), request)
+        close(client)
+        wait(for: [woken], timeout: 5)
+        XCTAssertFalse(gate.asleep)
+    }
+
+    func testDockyardsOwnAppsAreToldTheEngineIsStoppedWithoutWakingIt() throws {
+        let path = NSTemporaryDirectory() + "dy-\(UUID().uuidString.prefix(8)).sock"
+        let gate = WakeGate(asleep: true) { _ in XCTFail("woken by Dockyard's own app") }
+        let server = try DockerSocketServer(path: path, gate: gate, connector: FakeGuest { _, fd in
+            XCTFail("reached the guest")
+            close(fd)
+        }.connector)
+        defer { server.stop(); unlink(path) }
+
+        let client = try Sockets.connectUnix(path: path)
+        XCTAssertTrue(Sockets.writeAll(client, Data("GET /_ping HTTP/1.0\r\nUser-Agent: Dockyard\r\n\r\n".utf8)))
+        let reply = String(decoding: readAll(client), as: UTF8.self)
+        close(client)
+        XCTAssertTrue(reply.hasPrefix("HTTP/1.1 503 "))
+        XCTAssertTrue(reply.contains("stopped after being idle"))
+        XCTAssertTrue(gate.asleep)
+    }
+
     func testTcpPortIsForwardedWithHeader() throws {
         let headers = Headers()
         let forwarder = PortForwarder(connector: FakeGuest { port, fd in

@@ -37,7 +37,7 @@ static class WindowsEngine
         }
     }
 
-    public static async Task Serve(Socket listener, Func<IPAddress, bool> isWindows, Func<string?> token, string dockerSocket, AgentApi api, CancellationToken ct)
+    public static async Task Serve(Socket listener, Func<IPAddress, bool> isWindows, Func<string?> token, string dockerSocket, AgentApi api, CancellationToken ct, ResourceSaver? saver = null)
     {
         using (listener)
         {
@@ -59,7 +59,7 @@ static class WindowsEngine
                         {
                             switch (Admit(await ReadHeader(connection.Stream, ct), token()))
                             {
-                                case EngineService: await Agent.ProxyDocker(connection, dockerSocket, ct, windowsPaths: true); break;
+                                case EngineService: await Agent.ProxyDocker(connection, dockerSocket, ct, windowsPaths: true, saver); break;
                                 case ApiService: await api.Handle(connection.Stream, ct); break;
                             }
                         }
