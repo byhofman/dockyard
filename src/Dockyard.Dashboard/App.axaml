@@ -505,6 +505,12 @@
     <Style Selector="Border.pill.warn > TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource Warn}" />
     </Style>
+    <Style Selector="Border.pill.bad">
+      <Setter Property="Background" Value="{DynamicResource BadBg}" />
+    </Style>
+    <Style Selector="Border.pill.bad > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Bad}" />
+    </Style>
 
     <Style Selector="Border.pill.brand">
       <Setter Property="Background" Value="{DynamicResource AccentBg}" />

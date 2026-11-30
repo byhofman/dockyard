@@ -17,13 +17,13 @@ sealed class Clusters(Action<string> log)
 
     // kind runs only on the Linux engine: the Windows engine has no clusters, and kind's own error for an engine that is
     // not there says little.
-    static async Task RequireLinuxEngine()
+    internal static async Task RequireLinuxEngine(string what = "kind runs")
     {
         var (exit, output, _) = await SharedStorage.Docker(["--context", Context, "version", "--format", "{{.Server.Os}}"]);
         if (exit == 0 && output.Trim() == "linux") return;
         throw new InvalidOperationException(OperatingSystem.IsWindows()
-            ? "kind runs on the Linux engine, which is not running: dockyard engine start linux"
-            : "kind runs on the Linux engine, which is not running: dockyard engine start");
+            ? $"{what} on the Linux engine, which is not running: dockyard engine start linux"
+            : $"{what} on the Linux engine, which is not running: dockyard engine start");
     }
 
     public static string ValidName(string? name) => name is not null && KindNames.IsValid(name)

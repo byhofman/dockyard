@@ -28,6 +28,10 @@ public sealed class CliTests
     [InlineData("engine", "start")]
     [InlineData("cluster", "load", "dev")]
     [InlineData("cluster", "load", "Not_A_Name", "myapp:1.0")]
+    [InlineData("image", "scan")]
+    [InlineData("image", "scan", "myapp:1.0", "--fail-on", "bad")]
+    [InlineData("image", "scan", "myapp:1.0", "--severity", "3")]
+    [InlineData("image", "scan", "myapp:1.0", "--format", "yaml")]
     public void Wrong_arguments_are_refused_before_anything_runs(params string[] args) =>
         Assert.ThrowsAny<CommandAppException>(() => Run(args));
 
@@ -85,6 +89,37 @@ public sealed class CliTests
         Assert.Throws<UsageException>(() => Clusters.Ports("80,eighty"));
         Assert.Throws<UsageException>(() => Clusters.Addons("metrics-server,istio"));
         Assert.Equal(["metrics-server"], Clusters.Addons("metrics-server").Select(a => a.Release));
+    }
+
+    static readonly Engine.ScanReport Report = new("myapp:1.0",
+    [
+        new("CVE-2026-1", Engine.Severity.High, "musl", "apk", "1.2.5-r3", "1.2.5-r4", "https://nvd.nist.gov/vuln/detail/CVE-2026-1"),
+        new("CVE-2026-2", Engine.Severity.Low, "zlib", "apk", "1.3", null, null),
+    ]);
+
+    [Fact]
+    public void A_scan_prints_the_counts_and_the_vulnerabilities_down_to_the_severity_asked_for()
+    {
+        Assert.Equal(
+        [
+            "myapp:1.0: 1 high, 1 low",
+            "",
+            "SEVERITY  ID          PACKAGE  INSTALLED  FIXED     LINK",
+            "high      CVE-2026-1  musl     1.2.5-r3   1.2.5-r4  https://nvd.nist.gov/vuln/detail/CVE-2026-1",
+            "low       CVE-2026-2  zlib     1.3        no fix    -",
+        ], ImageScanCommand.Lines(Report, Engine.Severity.Unknown, null));
+        Assert.Equal(4, ImageScanCommand.Lines(Report, Engine.Severity.Medium, null).Count);
+        Assert.Single(ImageScanCommand.Lines(Report, Engine.Severity.Critical, null));
+    }
+
+    [Fact]
+    public void A_scans_json_has_every_count_and_nulls_for_what_is_not_known()
+    {
+        var json = ImageScanCommand.Json(Report);
+        Assert.Equal(1, (int)json["counts"]!["high"]!);
+        Assert.Equal(0, (int)json["counts"]!["critical"]!);
+        Assert.Null(json["vulnerabilities"]![1]!["fixed"]);
+        Assert.Equal("low", (string)json["vulnerabilities"]![1]!["severity"]!);
     }
 
     [Fact]

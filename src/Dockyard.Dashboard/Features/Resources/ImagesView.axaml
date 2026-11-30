@@ -85,7 +85,58 @@
         </Grid>
         <files:FilesView DataContext="{Binding Files}" />
       </DockPanel>
-      <ScrollViewer IsVisible="{Binding !HasFiles}">
+      <Panel IsVisible="{Binding HasScan}">
+      <DockPanel DataContext="{Binding Scan}" x:DataType="res:ImageScanViewModel">
+        <StackPanel DockPanel.Dock="Top" Margin="16,14,16,8" Spacing="8">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock Classes="title" Text="Vulnerabilities" />
+              <TextBlock Classes="muted small" Text="{Binding Image, FallbackValue=''}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="iconbtn" Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).CloseScanCommand}"
+                    ToolTip.Tip="Close the scan" VerticalAlignment="Top">
+              <PathIcon Data="{StaticResource IconClose}" />
+            </Button>
+          </Grid>
+          <StackPanel Spacing="4" IsVisible="{Binding IsScanning, FallbackValue=False}">
+            <ProgressBar IsIndeterminate="True" />
+            <TextBlock Classes="muted small" Text="{Binding Status, FallbackValue=''}" TextWrapping="Wrap" />
+          </StackPanel>
+          <SelectableTextBlock Foreground="{DynamicResource Bad}" Text="{Binding Error, FallbackValue=''}" TextWrapping="Wrap" IsVisible="{Binding HasError, FallbackValue=False}" />
+          <TextBlock Text="{Binding Summary, FallbackValue=''}" TextWrapping="Wrap" IsVisible="{Binding HasReport, FallbackValue=False}" />
+          <Border Classes="filter" BorderThickness="1" CornerRadius="7" Padding="3" HorizontalAlignment="Left"
+                  Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}" IsVisible="{Binding !IsClean, FallbackValue=False}">
+            <ItemsControl ItemsSource="{Binding Filters, FallbackValue={x:Null}}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel ItemSpacing="2" LineSpacing="2" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="res:SeverityFilter">
+                  <Button Classes="segment" Classes.selected="{Binding IsSelected}" Content="{Binding Text}" Command="{Binding Pick}" CommandParameter="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+        </StackPanel>
+        <ListBox Classes="rows" ItemsSource="{Binding Rows, FallbackValue={x:Null}}" Padding="0,4" IsVisible="{Binding HasReport, FallbackValue=False}">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="res:VulnerabilityRow">
+              <StackPanel Spacing="2">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border Classes="pill" Classes.bad="{Binding IsSevere}" Classes.warn="{Binding IsMedium}"><TextBlock Text="{Binding SeverityText}" /></Border>
+                  <Button Classes="link" Content="{Binding Item.Id}" IsVisible="{Binding HasLink}" ToolTip.Tip="{Binding Item.Url}"
+                          Command="{Binding $parent[ListBox].((res:ImageScanViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
+                  <TextBlock Classes="mono" Text="{Binding Item.Id}" IsVisible="{Binding !HasLink}" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Text="{Binding Item.Package}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted mono" Text="{Binding Versions}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+      </Panel>
+      <ScrollViewer IsVisible="{Binding !HasPanel}">
         <StackPanel Margin="16,14" Spacing="10" DataContext="{Binding Selected}" x:DataType="res:ImageRow">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="title" Text="{Binding Reference}" TextWrapping="Wrap" VerticalAlignment="Center" />
@@ -101,6 +152,8 @@
                     ToolTip.Tip="A shell in a new container of this image, removed when the terminal closes">
               <StackPanel Classes="label"><PathIcon Data="{StaticResource IconTerminal}" /><TextBlock Text="Terminal" /></StackPanel>
             </Button>
+            <Button Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).ScanCommand}"
+                    ToolTip.Tip="Look for known vulnerabilities in its packages, with Grype in a container on the Linux engine" Content="Scan" />
             <Button Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).LoadCommand}"
                     IsVisible="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).CanLoadIntoCluster}"
                     ToolTip.Tip="Copy it into a running kind cluster's nodes, so pods use it without a registry">

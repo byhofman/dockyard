@@ -80,6 +80,12 @@ static class CliApp
                 b.AddCommand<ConfigApplyCommand>("apply").WithDescription("Checks it, restarts the engine if it runs, and puts the previous one back if it will not start.");
                 b.AddCommand<ConfigEditCommand>("edit").WithDescription("Opens it in your editor (VISUAL or EDITOR) and applies it.");
             });
+            c.AddBranch("image", b =>
+            {
+                b.SetDescription("Images on the Linux engine.");
+                b.AddCommand<ImageScanCommand>("scan").WithDescription("Lists its known vulnerabilities, found by Grype in a container; --fail-on exits with 3 for CI.")
+                    .WithExample("image", "scan", "myapp:1.0", "--fail-on", "high");
+            });
             c.AddCommand<HttpsCommand>("https").WithDescription("Shortcut for settings set trusted-https.").IsHidden();
             c.AddCommand<ImportCommand>("import").WithDescription("Copies images, volumes and containers from Docker Desktop, which keeps them.");
             c.AddCommand<CtxCommand>("ctx").WithDescription("Opens a shell on one kube context, with a kubeconfig of its own that goes when the shell closes; your current context stays as it is.")
@@ -98,6 +104,7 @@ static class CliApp
         ["settings"] = ["ls", "list", "describe", "get", "set"],
         ["engine"] = ["ls", "list", "describe", "start", "stop", "use"],
         ["config"] = ["show", "validate", "apply", "edit"],
+        ["image"] = ["scan"],
     };
 
     internal static readonly string[] TopCommands = ["setup", "update", "uninstall", "https", "import", "ctx", "issue", "version"];
