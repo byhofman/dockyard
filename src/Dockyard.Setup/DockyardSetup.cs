@@ -17,6 +17,9 @@ internal sealed record ShellProfiles(Action<ShellSetup.Part, bool, Action<string
 
 public sealed record UpdateStatus(ComponentRow Row, string? Error);
 
+// Version, Platform and the counts are null when the engine does not run, or did not say.
+public sealed record EngineStatus(bool Running, string? Version, string? Platform, int? Containers, int? RunningContainers);
+
 // Everything a front end can do with Dockyard's install, its components, its settings and its engines. A front end parses its
 // input, calls this and shows the progress; what to install, in which order and what a setting does is decided here.
 // An argument that names nothing here throws ArgumentException; a request this machine refuses, InvalidOperationException.
@@ -105,6 +108,25 @@ public sealed partial class DockyardSetup : IDisposable
     }
     public string ActiveEngine() => host.ActiveEngine();
 
+    // Its version and containers as the engine itself reports them, when it answers.
+    public async Task<EngineStatus> Status(string id)
+    {
+        var engine = Engine(id);
+        if (!await IsAnswering(engine.Id)) return new(false, null, null, null, null);
+        try
+        {
+            using var client = new Dockyard.Engine.DockerClient(Dockyard.Engine.Transport.DockerEndpoint.Parse(engine.Endpoint));
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var version = await client.VersionAsync(timeout.Token);
+            var containers = await client.ListContainersAsync(all: true, timeout.Token);
+            return new(true, version.Version, $"{version.Os}/{version.Arch}", containers.Count, containers.Count(c => c.State == "running"));
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or TimeoutException or Dockyard.Engine.EngineUnavailableException)
+        {
+            return new(true, null, null, null, null);
+        }
+    }
+
     // What the last check by any app found to have an update, less what was updated since; null before any check.
     public IReadOnlySet<string>? KnownUpdates() => UpdateState.Read(settings.Folder);
 
@@ -138,8 +160,11 @@ public sealed partial class DockyardSetup : IDisposable
         (await Check(null, skipStoppedEngines: false, ct)).Select(c => c.Row).ToList();
 
     // Whether each component has an update, and why a check failed.
-    public async Task<IReadOnlyList<UpdateStatus>> CheckUpdates(CancellationToken ct) =>
-        (await Check(null, skipStoppedEngines: false, ct)).Select(c => new UpdateStatus(c.Row, c.Error)).ToList();
+    public Task<IReadOnlyList<UpdateStatus>> CheckUpdates(CancellationToken ct) => CheckUpdates(null, ct);
+
+    // names: components by id or flag, null for all of them.
+    public async Task<IReadOnlyList<UpdateStatus>> CheckUpdates(IReadOnlyList<string>? names, CancellationToken ct) =>
+        (await Check(names?.Select(n => Find(n).Id).ToHashSet(), skipStoppedEngines: false, ct)).Select(c => new UpdateStatus(c.Row, c.Error)).ToList();
 
     public Task UpdateAvailable(IReadOnlyList<UpdateStatus> checks, IProgress<SetupProgress> progress)
     {
@@ -202,7 +227,7 @@ public sealed partial class DockyardSetup : IDisposable
         // Dockyard itself goes by Uninstall, which takes everything else along.
         CanRemove: host.IsInstalled && c.IsOptional && present && c.Id != SelfId && WhyNotRemovable(c.Id) is null,
         CanUpdate: installed is not null && latest is not null && latest.Version > installed)
-    { HasData = c.IsEngine, Default = host.IsInstalled ? present : c.Default };
+    { HasData = c.IsEngine, Default = host.IsInstalled ? present : c.Default, Name = Name(c) };
 
     string? WhyNotRemovable(string id) =>
         ComponentRules.WhyNotRemovable(Catalog, id, Catalog.Where(c => IsPresent(c.Id)).Select(c => c.Id).ToHashSet());
@@ -211,7 +236,10 @@ public sealed partial class DockyardSetup : IDisposable
     ComponentInfo Find(string name) =>
         Catalog.FirstOrDefault(c => string.Equals(c.Id, name, StringComparison.OrdinalIgnoreCase))
         ?? ComponentRules.ByFlag(Catalog, name)
-        ?? throw new ArgumentException($"There is no {name} here. Components: {string.Join(", ", Catalog.Select(c => c.Flag ?? c.Id))}");
+        ?? Catalog.FirstOrDefault(c => string.Equals(c.RequiredFlag, name, StringComparison.OrdinalIgnoreCase))
+        ?? throw new ArgumentException($"There is no {name} here. Components: {string.Join(", ", Catalog.Select(Name))}");
+
+    static string Name(ComponentInfo c) => c.Flag ?? c.RequiredFlag ?? c.Id;
 
     public Task Add(string id, IProgress<SetupProgress> progress)
     {

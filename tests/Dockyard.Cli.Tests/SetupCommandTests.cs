@@ -203,7 +203,7 @@ public sealed class SetupCommandTests
 
         Assert.Contains(SettingDefinitions.PackageManager, Assert.Single(h.Output.Split('\n'), line => line.StartsWith("kind ")));
         Assert.Contains("Dockyard tray", h.Output);
-        Assert.Matches("^FLAG +COMPONENT +INSTALLED +NEWEST +SOURCE +NOTE", h.Output);
+        Assert.Matches("^NAME +COMPONENT +INSTALLED +NEWEST +SOURCE +NOTE", h.Output);
     }
 
     [Fact]
@@ -300,9 +300,36 @@ public sealed class SetupCommandTests
         Assert.Equal(0, h.Run("update", "--check"));
 
         var lines = h.Output.ReplaceLineEndings("\n").Split('\n');
-        Assert.Matches("^COMPONENT +INSTALLED +NEWEST +SOURCE +STATUS$", lines[0]);
-        Assert.Matches("^kind +[0-9.]+ +2\\.0\\.0 +.+ +update available$", Assert.Single(lines, l => l.StartsWith("kind")));
+        Assert.Matches("^NAME +COMPONENT +INSTALLED +NEWEST +SOURCE +STATUS$", lines[0]);
+        Assert.Matches("^kind +kind +[0-9.]+ +2\\.0\\.0 +.+ +update available$", Assert.Single(lines, l => l.StartsWith("kind")));
         Assert.DoesNotContain(h.Host.Calls, c => c.StartsWith("update"));
+    }
+
+    [Fact]
+    public void Update_check_with_names_lists_only_those_and_says_how_to_update_them()
+    {
+        using var h = new CliHarness(Catalog);
+        h.Host.Installed = true;
+        h.Host.Newest = new Version(2, 0, 0);
+
+        Assert.Equal(0, h.Run("update", "kind", "--check"));
+
+        var rows = h.Output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1).ToList();
+        Assert.StartsWith("kind ", Assert.Single(rows));
+        Assert.Contains("dockyard update kind brings it up to date", h.Error);
+        Assert.Equal(2, h.Run("update", "nothing", "--check"));
+        Assert.DoesNotContain(h.Host.Calls, c => c.StartsWith("update"));
+    }
+
+    [Fact]
+    public void A_component_that_has_to_stay_has_a_name_too()
+    {
+        using var h = new CliHarness(Catalog);
+        h.Host.Installed = true;
+
+        Assert.Equal(0, h.Run("component", "ls"));
+
+        Assert.StartsWith("DockyardCli ", Assert.Single(h.Output.ReplaceLineEndings("\n").Split('\n'), l => l.Contains("Dockyard CLI")));
     }
 
     [Fact]
