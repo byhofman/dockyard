@@ -3,18 +3,19 @@ using Dockyard.Core;
 
 namespace Dockyard.Hosts;
 
-// What Dockyard installs on a Linux host: its two apps, each as a package or, where there is no apt or dnf, as a tarball,
-// and the Docker packages it keeps up to date and their plugins.
+// What Dockyard installs on a Linux host: its three apps (the command, the tray and the dashboard), each as a package or,
+// where there is no apt or dnf, as a tarball, and the Docker packages it keeps up to date and their plugins.
 [SupportedOSPlatform("linux")]
 sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
 {
     static readonly string[] Packages = ["docker-ce", "docker-ce-cli", "containerd.io", "docker-buildx-plugin", "docker-compose-plugin"];
 
     public static bool RunsFromInstallLocation =>
-        new[] { LinuxLayout.CliDir, LinuxLayout.DashboardDir }.Contains(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), StringComparer.Ordinal);
+        new[] { LinuxLayout.CliDir, LinuxLayout.DashboardDir, LinuxLayout.TrayDir }.Contains(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), StringComparer.Ordinal);
 
     public static bool HasDashboard => File.Exists(LinuxLayout.Dashboard);
     public static bool HasCli => File.Exists(LinuxLayout.CliExe);
+    public static bool HasTray => File.Exists(LinuxLayout.InstalledExe);
 
     public async Task<SemVer?> Installed(string component) => component switch
     {
@@ -22,21 +23,32 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
         "Compose" => Updates.ParseVersion((await runner.Run("docker", "compose", "version", "--short")).Output),
         "Buildx" => Updates.ParseVersion((await runner.Run("docker", "buildx", "version")).Output),
         nameof(Component.DockyardCli) => HasCli ? await AppVersion(App.Cli) : null,
-        // The tray came with an app, and is as new as the app whose tray the autostart runs.
-        ComponentRules.TrayId => File.Exists(LinuxSetup.AutostartFile) && File.Exists(LinuxLayout.InstalledExe)
-            ? await AppVersion(LinuxLayout.InstalledExe.StartsWith(LinuxLayout.DashboardDir + "/", StringComparison.Ordinal) ? App.Dashboard : App.Cli)
-            : null,
+        ComponentRules.TrayId => HasTray ? await AppVersion(App.Tray) : null,
         ComponentRules.DashboardId => HasDashboard ? Updates.ParseOwnVersion((await runner.Run(LinuxLayout.Dashboard, "--version")).Output) : null,
         _ => null,
     };
 
-    enum App { Cli, Dashboard }
+    enum App { Cli, Dashboard, Tray }
 
-    static string Dir(App app) => app == App.Cli ? LinuxLayout.CliDir : LinuxLayout.DashboardDir;
-    static bool IsPackaged(App app) => Dir(app) == (app == App.Cli ? LinuxLayout.PackageDir : LinuxLayout.DashboardPackageDir);
-    static string PackageName(App app) => app == App.Cli ? "dockyard" : "dockyard-dashboard";
+    static string Dir(App app) => app switch { App.Cli => LinuxLayout.CliDir, App.Dashboard => LinuxLayout.DashboardDir, _ => LinuxLayout.TrayDir };
+    static string HomeDir(App app) => app switch { App.Cli => LinuxLayout.HomeDir, App.Dashboard => LinuxLayout.DashboardHomeDir, _ => LinuxLayout.TrayHomeDir };
+    static bool IsPackaged(App app) => Dir(app) == app switch { App.Cli => LinuxLayout.PackageDir, App.Dashboard => LinuxLayout.DashboardPackageDir, _ => LinuxLayout.TrayPackageDir };
+    static string PackageName(App app) => app switch { App.Cli => "dockyard", App.Dashboard => "dockyard-dashboard", _ => "dockyard-tray" };
+    static string ReleaseOf(App app) => app switch { App.Cli => Updates.CliComponent, App.Dashboard => Updates.DashboardComponent, _ => Updates.TrayComponent };
+    static string PackagePattern(App app, string? packageManager) => app switch
+    {
+        App.Cli => LinuxLayout.AppPackage(packageManager),
+        App.Dashboard => LinuxLayout.DashboardPackage(packageManager),
+        _ => LinuxLayout.TrayPackage(packageManager),
+    };
+    static string TarballPattern(App app) => app switch { App.Cli => LinuxLayout.Tarball, App.Dashboard => LinuxLayout.DashboardTarball, _ => LinuxLayout.TrayTarball };
 
-    public static bool IsPackagedApp(string component) => IsPackaged(component == ComponentRules.DashboardId ? App.Dashboard : App.Cli);
+    public static bool IsPackagedApp(string component) => IsPackaged(component switch
+    {
+        ComponentRules.DashboardId => App.Dashboard,
+        ComponentRules.TrayId => App.Tray,
+        _ => App.Cli,
+    });
 
     // Setup runs from a download and can be newer than what is installed.
     async Task<SemVer?> AppVersion(App app)
@@ -59,6 +71,7 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
         "Buildx" => Updates.LinuxBuildx,
         nameof(Component.DockyardCli) => await Updates.LatestComponentAsset(Updates.CliComponent, LinuxLayout.AppPackage("apt")),
         ComponentRules.DashboardId => await Updates.LatestComponentAsset(Updates.DashboardComponent, LinuxLayout.DashboardPackage("apt")),
+        ComponentRules.TrayId => await Updates.LatestComponentAsset(Updates.TrayComponent, LinuxLayout.TrayPackage("apt")),
         _ => null,
     };
 
@@ -111,16 +124,12 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
     }
 
     public Task StopDashboard() => runner.StopMatching("/dockyard-dashboard$");
-
-    // Each app's package or tarball holds a tray, so the running ones go before one is replaced.
-    public async Task StopApps()
-    {
-        await runner.StopMatching("/dockyard-tray$");
-        await StopDashboard();
-    }
+    public Task StopTray() => runner.StopMatching("/dockyard-tray$");
+    public Task StopEmbeddedTrays() => runner.StopMatching(LinuxLayout.EmbeddedTrays);
 
     public Task UpdateCli(Action<string> log, string? tag) => Place(log, App.Cli, tag);
     public Task UpdateDashboard(Action<string> log, string? tag) => Place(log, App.Dashboard, tag);
+    public Task UpdateTray(Action<string> log, string? tag) => Place(log, App.Tray, tag);
 
     public async Task SetCli(Action<string> log, bool installed)
     {
@@ -135,12 +144,23 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
         else await Remove(log, App.Dashboard);
     }
 
-    // Puts the apps chosen in place and takes the others away; one running from where it is installed stays as it is.
-    public async Task InstallApps(Action<string> log, bool cli, bool dashboard)
+    public async Task SetTray(Action<string> log, bool installed)
     {
-        var change = LinuxLayout.AppsToChange(ThisApp.Current, RunsFromInstallLocation, cli, HasCli, dashboard, HasDashboard);
+        await StopTray();
+        if (installed) await Place(log, App.Tray, tag: null);
+        else if (HasTray) await Remove(log, App.Tray);
+    }
+
+    // Puts the apps chosen in place and takes the others away; one running from where it is installed stays as it is.
+    public async Task InstallApps(Action<string> log, bool cli, bool dashboard, bool tray)
+    {
+        await StopEmbeddedTrays();
+        var change = LinuxLayout.AppsToChange(ThisApp.Current, RunsFromInstallLocation, new(cli, HasCli), new(dashboard, HasDashboard), new(tray, HasTray));
+        if (change.PlaceTray || change.RemoveTray) await StopTray();
         if (change.PlaceCli) await Place(log, App.Cli, tag: null);
         if (change.PlaceDashboard) await Place(log, App.Dashboard, tag: null);
+        if (change.PlaceTray) await Place(log, App.Tray, tag: null);
+        if (change.RemoveTray) await Remove(log, App.Tray);
         if (change.RemoveDashboard) await Remove(log, App.Dashboard);
         if (change.RemoveCli) await Remove(log, App.Cli);
     }
@@ -166,11 +186,11 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
         }
         else
         {
-            var dir = app == App.Cli ? LinuxLayout.HomeDir : LinuxLayout.DashboardHomeDir;
+            var dir = HomeDir(app);
             if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
             if (app == App.Cli && new FileInfo(LinuxLayout.HomeLink).LinkTarget is not null) File.Delete(LinuxLayout.HomeLink);
         }
-        log(app == App.Cli ? "Removed the dockyard command" : "Removed the dashboard");
+        log(app switch { App.Cli => "Removed the dockyard command", App.Dashboard => "Removed the dashboard", _ => "Removed the tray" });
     }
 
     async Task InstallPackage(Action<string> log, string? packageManager, App app, string? tag)
@@ -179,9 +199,7 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
         try
         {
             log($"Downloading {PackageName(app)}");
-            var package = app == App.Cli
-                ? await Updates.DownloadComponentAsset(Updates.CliComponent, LinuxLayout.AppPackage(packageManager), dir, tag)
-                : await Updates.DownloadComponentAsset(Updates.DashboardComponent, LinuxLayout.DashboardPackage(packageManager), dir, tag);
+            var package = await Updates.DownloadComponentAsset(ReleaseOf(app), PackagePattern(app, packageManager), dir, tag);
             // apt hands local packages to its unprivileged _apt user.
             File.SetUnixFileMode(dir, (UnixFileMode)0b111_101_101);
             File.SetUnixFileMode(package, (UnixFileMode)0b110_100_100);
@@ -203,18 +221,17 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
     async Task InstallFromTarball(Action<string> log, App app, string? tag)
     {
         var dir = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}");
-        var home = app == App.Cli ? LinuxLayout.HomeDir : LinuxLayout.DashboardHomeDir;
+        var home = HomeDir(app);
         try
         {
             log($"Downloading {PackageName(app)}");
-            var tarball = app == App.Cli
-                ? await Updates.DownloadComponentAsset(Updates.CliComponent, LinuxLayout.Tarball, dir, tag)
-                : await Updates.DownloadComponentAsset(Updates.DashboardComponent, LinuxLayout.DashboardTarball, dir, tag);
+            var tarball = await Updates.DownloadComponentAsset(ReleaseOf(app), TarballPattern(app), dir, tag);
             var extracted = Path.Combine(dir, "extracted");
             Directory.CreateDirectory(extracted);
             await runner.Check("tar", "-xzf", tarball, "-C", extracted);
             var folder = Directory.GetDirectories(extracted).Single();
             Directory.CreateDirectory(home);
+            foreach (var stale in LinuxLayout.FilesNotIn(Directory.GetFiles(home), Directory.GetFiles(folder))) File.Delete(stale);
             foreach (var file in Directory.GetFiles(folder)) File.Move(file, Path.Combine(home, Path.GetFileName(file)), overwrite: true);
             await File.WriteAllTextAsync(LinuxLayout.VersionFileIn(home), Updates.ParseOwnVersion(Path.GetFileName(tarball))?.ToString() ?? "");
             if (app == App.Cli)

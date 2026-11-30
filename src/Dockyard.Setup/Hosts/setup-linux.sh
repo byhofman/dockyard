@@ -465,12 +465,12 @@ case "$action" in
     # apt fails on a package it no longer knows, as a removed dashboard is once the local .deb is gone.
     case "$family" in
       apt)
-        for package in dockyard-dashboard dockyard; do
+        for package in dockyard-tray dockyard-dashboard dockyard; do
           if dpkg -s "$package" >/dev/null 2>&1; then DEBIAN_FRONTEND=noninteractive apt-get remove -y -qq "$package" >/dev/null; fi
         done
         ;;
       dnf)
-        for package in dockyard-dashboard dockyard; do
+        for package in dockyard-tray dockyard-dashboard dockyard; do
           if rpm -q "$package" >/dev/null 2>&1; then dnf -y -q remove "$package"; fi
         done
         ;;

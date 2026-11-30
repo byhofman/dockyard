@@ -83,6 +83,10 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
                     }
                     restart = true;
                     break;
+                case ComponentRules.TrayId:
+                    await parts.PlaceTray(log, release?.Tag);
+                    StartApp();
+                    break;
             }
         }
         if (MacLayout.BundleUpdate(components) is { } bundle)
@@ -94,7 +98,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
         return restart;
     }
 
-    // The dockyard command is a file of its own in ~/.dockyard/cli, outside Dockyard.app with the tray and the dashboard.
+    // The dockyard command is a file of its own in ~/.dockyard/cli, outside the tray's and the dashboard's bundles.
     public bool SelfUpdateStops(string app) => false;
 
     public bool RunsFromInstallLocation => MacSetup.RunsFromInstallLocation;
@@ -102,22 +106,17 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
     public bool HasDashboard => MacComponents.HasDashboard;
     public string? DashboardExe => Path.Combine(MacLayout.AppBase, MacLayout.DashboardName);
 
+    // The dashboard's bundle brings the engine's parts, so the helper the host's launch agent names moves with it either way.
     public async Task<bool> SetDashboard(Action<string> log, bool installed)
     {
-        if (!installed)
+        if (installed) await parts.AddDashboard(log);
+        else
         {
+            await parts.PlaceEngineParts(log);
             await parts.RemoveDashboard(log);
-            return false;
         }
-        var hadBundle = MacComponents.HasBundle;
-        await parts.AddDashboard(log);
-        if (!hadBundle)
-        {
-            // The bundle's helper replaces the one in ~/.dockyard, which the host's launch agent still names.
-            await vm.PrepareForInstall(log);
-            await vm.ApplyEngineConfiguration(log);
-            await MacSetup.AddLoginItem(log);
-        }
+        await vm.PrepareForInstall(log);
+        await vm.ApplyEngineConfiguration(log);
         return false;
     }
 
@@ -133,8 +132,17 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
         }
         if (component == ComponentRules.TrayId)
         {
-            if (installed) await MacSetup.AddLoginItem(log);
-            else MacSetup.RemoveLoginItem(log);
+            if (installed)
+            {
+                await parts.PlaceTray(log);
+                await MacSetup.AddLoginItem(log);
+                StartApp();
+            }
+            else
+            {
+                MacSetup.RemoveLoginItem(log);
+                await parts.RemoveTray(log);
+            }
             return false;
         }
         if (Core.Tools.Find(component) is not { } tool) throw new InvalidOperationException($"{component} cannot be changed here");
@@ -154,9 +162,8 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
 
     public void StartApp()
     {
-        if (!File.Exists(MacLayout.LaunchAgent)) return;
-        if (MacLayout.Bundle(MacLayout.AppBase + Path.DirectorySeparatorChar) is { } bundle) Shell.Spawn("/usr/bin/open", bundle).Dispose();
-        else Shell.Spawn(MacLayout.InstalledExe).Dispose();
+        if (!File.Exists(MacLayout.LaunchAgent) || !MacComponents.HasTray) return;
+        Shell.Spawn("/usr/bin/open", MacLayout.TrayBundle).Dispose();
     }
 
     public string DoneMessage(bool reboot) => File.Exists(MacLayout.LaunchAgent) ? "Done. Dockyard runs in the menu bar." : "Done. Dockyard and the docker command are ready.";
