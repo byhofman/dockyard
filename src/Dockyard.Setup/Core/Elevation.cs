@@ -169,18 +169,18 @@ static partial class Elevation
             if (args.Contains("--machine-update"))
             {
                 foreach (var name in Arg("--machine-update").Split(','))
-                    MachineSetup.Update(Log, Enum.Parse<Component>(name), Opt("--app-file"), keepPid, source).GetAwaiter().GetResult();
+                    MachineSetup.Update(Log, Enum.Parse<Component>(name), Opt("--tag"), keepPid, source).GetAwaiter().GetResult();
                 return 0;
             }
             if (Opt("--machine-component") is { } component)
             {
                 var change = args.SkipWhile(a => a != "--machine-component").Skip(2).First();
-                MachineSetup.SetComponent(Log, Enum.Parse<Component>(component), change == "add", Arg("--user-sid"), Arg("--user-name"), source, Opt("--app-file"), keepPid).GetAwaiter().GetResult();
+                MachineSetup.SetComponent(Log, Enum.Parse<Component>(component), change == "add", Arg("--user-sid"), Arg("--user-name"), source, keepPid).GetAwaiter().GetResult();
                 return 0;
             }
             if (Opt("--machine-dashboard") == "update")
             {
-                MachineSetup.UpdateDashboard(Log, Arg("--source-dir"), keepPid).GetAwaiter().GetResult();
+                MachineSetup.UpdateDashboard(Log, Opt("--tag"), keepPid).GetAwaiter().GetResult();
                 return 0;
             }
             if (Opt("--machine-trust-ca") is { } certificate)

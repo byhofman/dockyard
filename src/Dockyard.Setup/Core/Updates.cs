@@ -133,9 +133,6 @@ static partial class Updates
         return File.Exists(path) ? await ExeVersions.Of(path, async () => (await Shell.Run(path, args)).Output) : null;
     }
 
-    public static Task<string> DownloadTray(Release release) =>
-        DownloadComponentAsset(TrayComponent, TrayZipPattern, Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}"), release.Tag);
-
     public static Task<string> DownloadImage(string targetDir) => DownloadComponentAsset(EngineComponent, ImageAsset, targetDir);
 
     // Components are released on their own, tagged <component>/<version>; components.json on the release tagged index
