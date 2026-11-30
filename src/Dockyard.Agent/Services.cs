@@ -152,17 +152,13 @@ sealed class Services(Func<DockerClient> connect, DomainTable table, string root
         var views = currentViews();
         var names = table.Names();
         var clusters = table.Clusters();
-        // A published name that points at a cluster's ingress goes through the proxy, which every place can reach; any
-        // other address is answered as it is.
-        ClusterIngress? IngressOf(ExternalRecord r) => clusters.FirstOrDefault(c => c.Cluster == r.Cluster && (r.Address.Equals(c.Http) || r.Address.Equals(c.Https)));
-        // A cluster that is stopped or gone has no one to answer for its names.
-        var current = published.Where(r => clusters.Any(c => c.Cluster == r.Cluster)).ToList();
-        var proxied = current.Where(r => IngressOf(r) is not null).Select(r => (r.Name, IngressOf(r)!)).ToList();
+        var current = Published(clusters);
+        var proxied = current.Where(r => r.Ingress is not null).Select(r => (r.Record.Name, r.Ingress!)).ToList();
         Write(Path.Combine(DnsDir, "Corefile"), ServiceConfig.Corefile(views));
         foreach (var view in views)
         {
             var zone = Path.Combine(DnsDir, ServiceConfig.ZoneFileName(view));
-            var extra = current.Select(r => (r.Name, IngressOf(r) is null ? r.Address : view.Answer)).ToList();
+            var extra = Answers(current, view.Answer);
             var records = ServiceConfig.Zone(view.Answer, names, clusters.Select(c => c.Cluster), 0, extra);
             if (records != zoneRecords.GetValueOrDefault(view.Name))
             {
@@ -173,6 +169,24 @@ sealed class Services(Func<DockerClient> connect, DomainTable table, string root
         }
         Write(Path.Combine(ProxyDir, "traefik.yml"), ServiceConfig.TraefikStatic(entryPoints));
         Write(Path.Combine(ProxyDir, "dynamic", "dockyard.yml"), ServiceConfig.TraefikDynamic(entryPoints, table.Routes(), clusters, ExplainUrl, tls, proxied));
+    }
+
+    // A cluster that is stopped or gone has no one to answer for its names.
+    List<(ExternalRecord Record, ClusterIngress? Ingress)> Published(List<ClusterIngress> clusters) => published
+        .Where(r => clusters.Any(c => c.Cluster == r.Cluster))
+        .Select(r => (r, clusters.FirstOrDefault(c => c.Cluster == r.Cluster && (r.Address.Equals(c.Http) || r.Address.Equals(c.Https)))))
+        .ToList();
+
+    // A published name that points at a cluster's ingress goes through the proxy, which every place can reach; any other
+    // address is answered as it is.
+    static List<(string Name, IPAddress Address)> Answers(List<(ExternalRecord Record, ClusterIngress? Ingress)> current, IPAddress proxy) =>
+        current.Select(r => (r.Record.Name, r.Ingress is null ? r.Record.Address : proxy)).ToList();
+
+    // What the host asks for itself, as dockyard-host on Windows does, instead of through dockyard-dns.
+    public List<(string Name, IPAddress Address)> HostRecords(IPAddress answer)
+    {
+        var clusters = table.Clusters();
+        return ServiceConfig.Records(answer, table.Names(), clusters.Select(c => c.Cluster), Answers(Published(clusters), answer));
     }
 
     // Replaced whole, so a reader never sees half a file; left alone when nothing changed, so nothing reloads for nothing.
@@ -221,12 +235,15 @@ sealed class Services(Func<DockerClient> connect, DomainTable table, string root
         await docker.PullImageAsync(image, ct: ct);
     }
 
-    // The Mac's relay asks on port 53 in the guest; Windows' and a Linux host's on a port of their own.
-    public static IReadOnlyList<DnsView> Views(AgentMode mode, IReadOnlyList<IPAddress> containerUpstreams) =>
-    [
-        new("containers", GuestAddresses.Dns, mode == AgentMode.Host ? GuestAddresses.ContainerDnsPort : 53, GuestAddresses.Dns, containerUpstreams, Recursive: true),
-        new("host", IPAddress.Loopback, mode is AgentMode.Wsl or AgentMode.Host ? GuestAddresses.RelayDnsPort : 53, GuestAddresses.HostLoopback, [], Recursive: false),
-    ];
+    // The Mac's relay asks on port 53 in the guest and a Linux host on a port of its own. Windows answers by itself, from
+    // host-names.
+    public static IReadOnlyList<DnsView> Views(AgentMode mode, IReadOnlyList<IPAddress> containerUpstreams)
+    {
+        List<DnsView> views = [new("containers", GuestAddresses.Dns, mode == AgentMode.Host ? GuestAddresses.ContainerDnsPort : 53, GuestAddresses.Dns, containerUpstreams, Recursive: true)];
+        if (mode != AgentMode.Wsl)
+            views.Add(new("host", IPAddress.Loopback, mode == AgentMode.Host ? GuestAddresses.RelayDnsPort : 53, GuestAddresses.HostLoopback, [], Recursive: false));
+        return views;
+    }
 
     public static IReadOnlyList<ProxyEntryPoint> EntryPoints(AgentMode mode)
     {

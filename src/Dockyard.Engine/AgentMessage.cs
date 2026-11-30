@@ -16,4 +16,6 @@ sealed class AgentMessage
     public List<string>? ClusterErrors { get; set; }
     public int? FreeAfter { get; set; }
     public long? IdleSeconds { get; set; }
+    public List<string>? Zones { get; set; }
+    public List<NameRecord>? Records { get; set; }
 }

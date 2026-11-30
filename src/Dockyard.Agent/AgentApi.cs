@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Dockyard.Engine;
 
 namespace Dockyard.Agent;
 
@@ -32,6 +33,14 @@ sealed class AgentApi(DomainTable table, DomainProxy proxy, Services? services =
                     proxy.SetCertificate(cert, key);
                     services?.SetCertificate(cert, key);
                     return new AgentReply();
+                case "host-names":
+                    var records = services?.HostRecords(GuestAddresses.HostLoopback)
+                        ?? ServiceConfig.Records(GuestAddresses.HostLoopback, table.Names(), table.Clusters().Select(c => c.Cluster));
+                    return new AgentReply
+                    {
+                        Zones = [DomainNames.Zone],
+                        Records = [.. records.Select(r => new NameRecord { Name = r.Name, Address = r.Address.ToString() })],
+                    };
                 case "cluster-wants" when request is { Wants: { } wants } && clusters is not null:
                     clusters.SetWants(wants);
                     return new AgentReply();
