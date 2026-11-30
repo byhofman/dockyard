@@ -80,6 +80,7 @@ static class CliApp
             c.AddCommand<ImportCommand>("import").WithDescription("Copies images, volumes and containers from Docker Desktop, which keeps them.");
             c.AddCommand<CtxCommand>("ctx").WithDescription("Opens a shell on one kube context, with a kubeconfig of its own that goes when the shell closes; your current context stays as it is.")
                 .WithExample("ctx", "dev");
+            c.AddCommand<IssueCommand>("issue").WithDescription("Reports an issue: opens a new GitHub issue with this version and OS filled in.");
             c.AddCommand<VersionCommand>("version").WithDescription("Dockyard's version and each engine's; --version prints only the first.");
         });
         return app;
@@ -95,7 +96,7 @@ static class CliApp
         ["config"] = ["show", "validate", "apply", "edit"],
     };
 
-    internal static readonly string[] TopCommands = ["setup", "update", "uninstall", "https", "import", "ctx", "version"];
+    internal static readonly string[] TopCommands = ["setup", "update", "uninstall", "https", "import", "ctx", "issue", "version"];
 }
 
 sealed class NameSettings : CommandSettings
@@ -364,6 +365,18 @@ sealed class VersionCommand(CliEnvironment env) : AsyncCommand<DescribeSettings>
         foreach (var (id, status) in engines)
             details.AddText($"Engine {id}", status.Running ? $"{status.Version ?? "version unknown"}, {status.Platform ?? "-"}, running" : "stopped");
         details.Write(env.Console, s);
+        return 0;
+    }
+}
+
+// The issue form on GitHub with this version and OS filled in, in the browser where there is one; the address either way.
+sealed class IssueCommand(CliEnvironment env) : Command
+{
+    public override int Execute(CommandContext context, CancellationToken cancellation)
+    {
+        var url = IssueReport.Url("CLI", Commands.Version);
+        var opened = env.HasDesktop && env.Browser(url);
+        env.Console.WriteLine(opened ? $"Opened in your browser: {url}" : url);
         return 0;
     }
 }

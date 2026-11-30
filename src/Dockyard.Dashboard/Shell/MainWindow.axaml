@@ -217,8 +217,11 @@
             <TextBlock Classes="muted small" Classes.activityerror="{Binding Activity.CurrentIsError}" Text="{Binding Activity.Current}" TextTrimming="CharacterEllipsis" />
           </Button>
 
-          <TextBlock Grid.Column="3" Classes="muted small" Text="{x:Static shell:ShellViewModel.Version}" VerticalAlignment="Center" Margin="12,0,0,0"
-                     ToolTip.Tip="Dockyard's version" />
+          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
+            <Button x:Name="ReportIssue" Classes="link" Content="Report an issue" Command="{Binding ReportIssueCommand}" VerticalAlignment="Center"
+                    ToolTip.Tip="Opens a new issue on GitHub with this version and your OS filled in" />
+            <TextBlock Classes="muted small" Text="{x:Static shell:ShellViewModel.Version}" VerticalAlignment="Center" ToolTip.Tip="Dockyard's version" />
+          </StackPanel>
         </Grid>
       </Border>
 

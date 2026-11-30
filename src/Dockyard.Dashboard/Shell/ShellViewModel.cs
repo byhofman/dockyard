@@ -51,6 +51,7 @@ sealed class ShellViewModel : Observable
         SettingsCommand = new Command(() => { ShowSection("Settings"); return Task.CompletedTask; });
         OpenToolsCommand = new Command(() => { ShowSection("Tools"); return Task.CompletedTask; });
         CloseSettingsCommand = new Command(() => { CurrentSection = previousSection; return Task.CompletedTask; });
+        ReportIssueCommand = new Command(() => { OpenUrl(Dockyard.Setup.IssueReport.Url("Dashboard", Version.TrimStart('v'))); return Task.CompletedTask; });
         StartEngineCommand = new Command(() => Session.EngineId is { } engine ? StartEngine(engine) : Task.CompletedTask);
         if (!SetupSource.IsInstalled) OpenSetup();
 
@@ -185,6 +186,13 @@ sealed class ShellViewModel : Observable
     public Command SettingsCommand { get; }
     public Command OpenToolsCommand { get; }
     public Command CloseSettingsCommand { get; }
+    public Command ReportIssueCommand { get; }
+
+    internal Action<string> OpenUrl { get; init; } = url =>
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception) { }
+    };
     public Command StartEngineCommand { get; }
 
     public void Start()

@@ -1,0 +1,53 @@
+name: Report an issue
+description: Something in Dockyard does not work as it should.
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Error messages as they appeared.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: |
+        1. dockyard cluster create dev
+        2. ...
+    validations:
+      required: false
+  - type: dropdown
+    id: app
+    attributes:
+      label: Where
+      options:
+        - Dashboard
+        - CLI
+        - Tray
+        - Setup or uninstall
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Dockyard version
+      description: dockyard version prints it; the dashboard and the CLI fill it in when you report from there.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11 24H2, macOS 15.2, Ubuntu 24.04
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Anything from the dashboard's activity log or the command's output that shows the problem.
+      render: text
+    validations:
+      required: false
