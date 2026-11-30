@@ -101,9 +101,12 @@ public sealed partial class DockyardSetup : IDisposable
     {
         var engine = Engine(id);
         if (await host.IsRunning(engine.Id)) return true;
+        var endpoint = DockerEndpoint.Parse(engine.Endpoint);
+        // A pipe nobody serves makes the connect wait out its whole timeout.
+        if (endpoint.Kind == EndpointKind.NamedPipe && !Dockyard.Shared.LocalPipe.Exists(endpoint.Address)) return false;
         try
         {
-            using var client = new Dockyard.Engine.DockerClient(Dockyard.Engine.Transport.DockerEndpoint.Parse(engine.Endpoint));
+            using var client = new Dockyard.Engine.DockerClient(endpoint);
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
             await client.PingAsync(timeout.Token);
             return true;

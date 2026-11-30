@@ -48,7 +48,10 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
     bool Answers()
     {
         if (relay is not { } active || asleep) return false;
-        if (active.EngineAnswers(300)) return true;
+        // A busy engine can miss the quick check; only one that stays silent loses its pipes, which nothing gives back
+        // until the next attach.
+        if (active.EngineAnswers(300) || active.EngineAnswers(3000)) return true;
+        log("The Linux engine stopped answering: its pipes are closed until it runs again");
         Release();
         return false;
     }
