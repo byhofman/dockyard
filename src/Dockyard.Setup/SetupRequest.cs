@@ -19,6 +19,8 @@ public sealed record SetupRequest(IReadOnlyList<string> With, IReadOnlyList<stri
     public bool OpenDashboard { get; init; }
     // Dockyard's own release files come from this folder instead of a download; the app sets DockyardSetup.LocalAssets from it.
     public string? Assets { get; init; }
+    // The shells that get kubectl's setup and dockctx, by id; null keeps the choice there is.
+    public IReadOnlyList<string>? Shells { get; init; }
 
     // What a front end's setup screen asks for, from its components and the values of its setting rows, keyed as
     // SettingDefinitions names them. A source it does not show keeps what an earlier install chose.
@@ -29,5 +31,8 @@ public sealed record SetupRequest(IReadOnlyList<string> With, IReadOnlyList<stri
         TrustHttps: values.GetValueOrDefault(SettingDefinitions.TrustedHttps) == SettingDefinitions.On,
         KubectlShell: values.GetValueOrDefault(SettingDefinitions.KubectlShell) == SettingDefinitions.On,
         Silent: false,
-        Resume: false);
+        Resume: false)
+    {
+        Shells = values.GetValueOrDefault(SettingDefinitions.Shells) is { } shells ? shells.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : null,
+    };
 }

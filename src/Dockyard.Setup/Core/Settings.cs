@@ -18,6 +18,8 @@ sealed class Settings
     public bool KubectlShell { get; set; }
     // dockctx in the shell's profile while the dockyard command is installed.
     public bool Dockctx { get; set; } = true;
+    // The shells that get those blocks, by ShellSetup's ids; null until the user chooses.
+    public List<string>? Shells { get; set; }
     // Updates offer Dockyard's own prereleases too, when they are newer than its newest release.
     public bool IncludePrereleases { get; set; }
 
@@ -68,6 +70,7 @@ sealed class Settings
         Source = current.Source;
         KubectlShell = current.KubectlShell;
         Dockctx = current.Dockctx;
+        Shells = current.Shells;
         IncludePrereleases = current.IncludePrereleases;
         loaded = current.loaded;
     }
