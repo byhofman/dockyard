@@ -93,7 +93,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
     public Command DuplicateCommand { get; }
     public Command RecreateCommand { get; }
     public Command UpgradeCommand { get; }
-    public bool CanUpgrade => Selected is { } c && KindImages.NewerThan(c.KubernetesVersion).Count > 0;
+    public bool CanUpgrade => Selected is { } c && (KindImages.NewerThan(c.KubernetesVersion).Count > 0 || ClusterBackup.Pending(c.Name) is not null);
     public Command ToggleCommand { get; }
     public Command<KindCluster> ToggleRowCommand { get; }
     public Command<PublishedPort> OpenUrlCommand { get; }
@@ -366,7 +366,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         storage.Changed += Regenerate;
         Shell.Open(new Dialog(lost ? $"Make {fromName} again" : fromName is null ? "Create a kind cluster" : $"Duplicate {fromName}", message, "Create",
             d => Create(d, name.Value, new ClusterDefinition(definition.Text, StorageOf(storage.Value), Addons(metrics, traefik, certManager, victoria, headlamp, helm).Select(a => a.Release).ToList(),
-                balancer.IsChecked, ClusterDefinitions.ParsePorts(ports.Text) ?? ClusterDefinition.DefaultPorts, version.Value), helm),
+                balancer.IsChecked, ClusterDefinitions.ParsePorts(ports.Text) ?? ClusterDefinition.DefaultPorts, version.Value), helm, lost),
             fields: fields,
             canConfirm: _ => KindClusters.IsValidName(name.Value) && all.All(c => c.Name != name.Value) && definition.Problem is null && (!balancer.IsChecked || ports.Problem is null)));
     }
@@ -379,7 +379,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
             .. headlamp.IsChecked ? [Headlamp.Addon] : Array.Empty<ClusterAddon>(),
         ];
 
-    Task Create(Dialog dialog, string name, ClusterDefinition definition, string? helm) => RunKind(dialog, async (actions, onLine) =>
+    Task Create(Dialog dialog, string name, ClusterDefinition definition, string? helm, bool lost = false) => RunKind(dialog, async (actions, onLine) =>
     {
         ClusterDefinitions.Save(name, definition);
         await pushWants();
@@ -398,7 +398,20 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         }
         ClusterDefinitions.Remove(name, LostFolder);
         Shell.ShowInfo($"kubectl now uses {KindKubeconfig.Key(name)}, from {file}");
+        if (lost && ClusterBackup.Pending(name) is not null) await PutBack(dialog, name, onLine);
     });
+
+    string DockerContext => Session.ContextName.Length > 0 ? Session.ContextName : "default";
+
+    // What an upgrade saved goes back in; kept on disk while anything did not apply, so upgrading again tries once more.
+    async Task PutBack(Dialog dialog, string name, Action<string> onLine)
+    {
+        dialog.Report($"Putting back what ran in {name}");
+        var result = await new ClusterBackup(DockerContext, name, onLine).Restore();
+        foreach (var line in result.Lines(name)) Shell.Activity.Note(line, result.NotApplied.Count > 0 ? ActivityKind.Error : ActivityKind.Info);
+        if (result.NotApplied.Count == 0) Shell.ShowInfo($"What ran in {name} is back");
+        else Shell.ShowError($"{result.NotApplied.Count} of what ran in {name} did not apply: the activity log lists them, and Upgrade… tries them again");
+    }
 
     bool HasNodes(string cluster) => Session.Containers.Items.Any(i => i.Labels.TryGetValue(KindClusters.ClusterLabel, out var c) && c == cluster);
 
@@ -428,11 +441,12 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
 
     // kind changes nothing in a cluster that exists: Recreate, a change to or from the host folder and Upgrade all delete
     // it, with everything in it, and make it again from the definition.
-    async Task Remake(Dialog dialog, KindActions actions, Action<string> onLine, KindCluster cluster, ClusterDefinition remade, string? helm)
+    async Task Remake(Dialog dialog, KindActions actions, Action<string> onLine, KindCluster cluster, ClusterDefinition remade, string? helm, Func<Task>? save = null)
     {
         // The node image first: one that cannot be had, offline or with the registry down, must fail before anything is deleted.
         var image = KindImages.For(remade.KubernetesVersion);
         if (image is not null) await EnsureImage(dialog, image.Reference);
+        if (save is not null) await save();
         dialog.Report($"Deleting {cluster.Name}");
         await actions.Delete(cluster.Name, onLine);
         await RemoveProxies(cluster.Name);
@@ -496,23 +510,40 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         await client.PullImageAsync(reference);
     }
 
-    // No upgrade in place (kind has none): the workloads and node-local volumes go, files on shared and NFS storage stay.
+    // No upgrade in place (kind has none): what runs in the cluster is saved, the cluster is made again from its definition
+    // and it goes back in. Files on shared and NFS storage are outside the nodes and stay where they are.
     void AskUpgrade(KindCluster cluster)
     {
-        var newer = KindImages.NewerThan(cluster.KubernetesVersion);
-        if (newer.Count == 0) return;
-        var version = new DialogField("Kubernetes version", choices: newer.Select(i => i.Version).ToList()) { Choice = newer[0].Version };
+        var pending = ClusterBackup.Pending(cluster.Name);
+        IReadOnlyList<NodeImage> targets;
+        try { targets = pending is not null ? [KindImages.Choose(pending.To)] : KindImages.UpgradeTargets(cluster.KubernetesVersion); }
+        catch (InvalidOperationException e)
+        {
+            Shell.ShowError(e.Message);
+            return;
+        }
+        var version = new DialogField("Kubernetes version", choices: targets.Select(i => i.Version).ToList()) { Choice = targets[0].Version };
         var current = DefinitionOf(cluster);
         var addons = current.AddonList;
-        var message = $"kind cannot upgrade a cluster in place. Upgrade deletes {cluster.Name} on Kubernetes {cluster.KubernetesVersion ?? "(unknown)"}, with every workload in it and the data on its node-local volumes, "
-            + "and makes it again on the version chosen, from its definition"
-            + (addons.Count > 0 ? $", with {string.Join(" and ", addons.Select(a => a.Title))}" : "")
-            + ". Files on shared and NFS storage stay.";
+        var message = pending is not null
+            ? $"An upgrade of {cluster.Name} to Kubernetes {pending.To} did not finish. Upgrade goes on from what was saved in {pending.Folder}"
+                + (cluster.KubernetesVersion == pending.To ? ", and puts back what is not in the cluster yet." : $": it deletes {cluster.Name}, makes it again and puts back what was saved.")
+            : $"kind cannot upgrade a cluster in place, and Kubernetes goes one minor version at a time. Upgrade saves what runs in {cluster.Name} on Kubernetes {cluster.KubernetesVersion}: "
+                + "its objects outside the system namespaces, its Helm releases and the files on its node-local volumes. Then it deletes the cluster, makes it again on the version chosen from its definition"
+                + (addons.Count > 0 ? $", with {string.Join(" and ", addons.Select(a => a.Title))}" : "")
+                + ", and puts them back. What does not apply is listed. Files on shared and NFS storage are outside the nodes and stay.";
         Shell.Open(new Dialog($"Upgrade {cluster.Name}", message, "Upgrade", d => RunKind(d, async (actions, onLine) =>
         {
             var helm = CliLocator.Locate("helm");
-            await Remake(d, actions, onLine, cluster, current with { KubernetesVersion = version.Value, Addons = helm is null ? [] : current.Addons }, helm);
+            if (pending is null || cluster.KubernetesVersion != pending.To)
+            {
+                Func<Task>? save = pending is null
+                    ? async () => { d.Report($"Saving what runs in {cluster.Name}"); await new ClusterBackup(DockerContext, cluster.Name, onLine).Save(cluster.KubernetesVersion!, version.Value); }
+                    : null;
+                await Remake(d, actions, onLine, cluster, current with { KubernetesVersion = version.Value, Addons = helm is null ? [] : current.Addons }, helm, save);
+            }
             Shell.ShowInfo($"{cluster.Name} runs Kubernetes {version.Value}");
+            await PutBack(d, cluster.Name, onLine);
         }), danger: true, fields: [version]));
     }
 
