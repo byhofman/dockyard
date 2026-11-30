@@ -60,14 +60,19 @@ sealed class ShellViewModel : Observable
         CloseSettingsCommand = new Command(() => { CurrentSection = previousSection; return Task.CompletedTask; });
         ReportIssueCommand = new Command(() => { OpenUrl(Dockyard.Setup.IssueReport.Url("Dashboard", Version.TrimStart('v'))); return Task.CompletedTask; });
         StartEngineCommand = new Command(() => Session.EngineId is { } engine ? StartEngine(engine) : Task.CompletedTask);
+        ShowActivityCommand = new Command(() => { ShowActivity(); return Task.CompletedTask; });
         if (!SetupSource.IsInstalled) OpenSetup();
 
         Session.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(EngineSession.ContextName)) Raise(nameof(IsLinuxActive), nameof(IsWindowsActive));
             if (e.PropertyName == nameof(EngineSession.EngineId)) Raise(nameof(CanStartEngine));
+            if (e.PropertyName == nameof(EngineSession.State)) Raise(nameof(ShowsEngineDown));
         };
     }
+
+    // Every section is the engine's, so with it gone each says so and offers to start it, instead of looking empty.
+    public bool ShowsEngineDown => Session.IsUnavailable && setup is null && Sections.Contains(currentSection);
 
     public static Avalonia.Input.KeyModifiers ShortcutModifier => OperatingSystem.IsMacOS() ? Avalonia.Input.KeyModifiers.Meta : Avalonia.Input.KeyModifiers.Control;
     public string SearchHint => OperatingSystem.IsMacOS() ? "Search  (\u2318K)" : "Search  (Ctrl+K)";
@@ -76,7 +81,7 @@ sealed class ShellViewModel : Observable
     public Features.Setup.ISetupSource SetupSource { get; }
 
     // Shown instead of the sections until Dockyard is installed.
-    public Features.Setup.SetupViewModel? Setup { get => setup; set { if (Set(ref setup, value)) Raise(nameof(ShowsSetup)); } }
+    public Features.Setup.SetupViewModel? Setup { get => setup; set { if (Set(ref setup, value)) Raise(nameof(ShowsSetup), nameof(ShowsEngineDown)); } }
     public bool ShowsSetup => setup is not null;
     Features.Setup.SetupViewModel? setup;
     public ContainersViewModel Containers { get; }
@@ -122,7 +127,7 @@ sealed class ShellViewModel : Observable
             var from = currentSection;
             if (value is null || !Set(ref currentSection, value)) return;
             if (from != Settings) previousSection = from;
-            Raise(nameof(IsSettingsOpen));
+            Raise(nameof(IsSettingsOpen), nameof(ShowsEngineDown));
             ApplySearch();
             (value.Content as SectionViewModel)?.OnShown();
             if (value.Content is Features.Setup.SettingsViewModel settings)
@@ -208,6 +213,13 @@ sealed class ShellViewModel : Observable
         catch (System.ComponentModel.Win32Exception) { }
     };
     public Command StartEngineCommand { get; }
+    public Command ShowActivityCommand { get; }
+
+    public void ShowActivity()
+    {
+        Logs.Selected = Logs.Tabs[0];
+        Activity.IsOpen = true;
+    }
 
     public void Start()
     {
@@ -332,12 +344,17 @@ sealed class ShellViewModel : Observable
 
     public void ShowInfo(string message) => Show(new Toast(message, IsError: false));
 
+    // A failure stays until it is dismissed, the oldest giving way when more pile up; news goes by itself.
     void Show(Toast toast)
     {
         Activity.Note(toast.Message, toast.IsError ? ActivityKind.Error : ActivityKind.Info);
         Toasts.Add(toast);
-        DispatcherTimer.RunOnce(() => Toasts.Remove(toast), TimeSpan.FromSeconds(6));
+        if (!toast.IsError) DispatcherTimer.RunOnce(() => Toasts.Remove(toast), TimeSpan.FromSeconds(6));
+        else if (Toasts.Where(t => t.IsError).Skip(MaxErrorToasts).FirstOrDefault() is not null)
+            Toasts.Remove(Toasts.First(t => t.IsError));
     }
+
+    const int MaxErrorToasts = 3;
 
     public void DismissToast(Toast toast) => Toasts.Remove(toast);
 

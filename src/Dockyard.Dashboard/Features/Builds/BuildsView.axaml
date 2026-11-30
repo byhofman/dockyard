@@ -70,7 +70,7 @@
               <TextBlock Grid.Column="3" Classes="muted small" Text="{Binding StartedText}" Margin="8,0,0,0" VerticalAlignment="Center" />
               <TextBlock Grid.Column="4" Classes="muted small" Text="{Binding DurationText}" TextAlignment="Right" Margin="8,0,0,0" VerticalAlignment="Center" />
               <StackPanel Grid.Column="5" Classes="rowactions" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                <Button Classes="iconbtn danger" ToolTip.Tip="Remove from the history (Del)"
+                <Button Classes="iconbtn danger" ToolTip.Tip="Remove from the history (Del)" AutomationProperties.Name="Remove"
                         Command="{Binding $parent[UserControl].((bld:BuildsViewModel)DataContext).RemoveRowCommand}" CommandParameter="{Binding}">
                   <PathIcon Data="{StaticResource IconDelete}" />
                 </Button>
@@ -92,7 +92,7 @@
               <PathIcon Classes="bad" Data="{StaticResource IconError}" IsVisible="{Binding Selected.IsFailed, FallbackValue=False}" Width="18" Height="18" />
             </Panel>
             <TextBlock Grid.Column="1" Classes="title" Text="{Binding Selected.Name, FallbackValue=''}" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <Button Grid.Column="2" Classes="iconbtn" Command="{Binding ClearSelectionCommand}" ToolTip.Tip="Close">
+            <Button Grid.Column="2" Classes="iconbtn" Command="{Binding ClearSelectionCommand}" ToolTip.Tip="Close" AutomationProperties.Name="Close">
               <PathIcon Data="{StaticResource IconClose}" />
             </Button>
           </Grid>
@@ -106,8 +106,8 @@
             <TextBlock Grid.Row="3" Classes="muted small" Text="From" Margin="0,0,16,4" IsVisible="{Binding HasLocation}" />
             <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="small" Text="{Binding Location}" TextWrapping="Wrap" IsVisible="{Binding HasLocation}" />
           </Grid>
-          <Border Background="{DynamicResource BadBg}" CornerRadius="{StaticResource RadiusS}" Padding="10,8" IsVisible="{Binding HasError}">
-            <SelectableTextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource Bad}" />
+          <Border Classes="notice bad" IsVisible="{Binding HasError}">
+            <SelectableTextBlock Text="{Binding Error}" TextWrapping="Wrap" />
           </Border>
 
           <TextBlock Classes="section" Text="STEPS" Margin="0,8,0,0" />

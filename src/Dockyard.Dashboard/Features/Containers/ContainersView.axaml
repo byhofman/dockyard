@@ -213,11 +213,6 @@
                         Text="No containers yet. Start a compose project from its file, or make a Kubernetes cluster. Containers started with docker run show up here too."
                         ActionText="Open compose file…" Command="{Binding OpenComposeFileCommand}"
                         SecondActionText="New cluster" SecondCommand="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.CreateCommand, FallbackValue={x:Null}}" />
-
-        <ctl:EmptyState IsVisible="{Binding Session.IsUnavailable}" Icon="IconContainers" Title="The Docker engine is not running" Text="{Binding Session.Error}"
-                        ActionText="Start engine"
-                        Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).StartEngineCommand, FallbackValue={x:Null}}"
-                        CanAct="{Binding $parent[Window].((shell:ShellViewModel)DataContext).CanStartEngine, FallbackValue=False}" />
       </Panel>
     </DockPanel>
 
