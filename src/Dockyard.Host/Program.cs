@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using Dockyard.Core;
 using Dockyard.Shared;
 
 namespace Dockyard.Host;
@@ -17,8 +18,7 @@ static class Program
         using var stop = new CancellationTokenSource();
         Log("Started");
         await host.Attach();
-        if (args.Contains("--domains") || File.Exists(WslEngineHost.DomainsMarker)) await host.Handle("domains on");
-        _ = host.WatchIdle(stop.Token);
+        if (DomainsSwitch.On(DomainsSwitch.OffMarker)) await host.Handle("domains on");
         _ = host.WatchIdle(stop.Token);
         try { await HostPipe.Serve(host.Handle, stop.Token); }
         catch (OperationCanceledException) { }

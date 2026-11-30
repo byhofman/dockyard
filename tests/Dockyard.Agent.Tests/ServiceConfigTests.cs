@@ -107,10 +107,40 @@ public class ServiceConfigTests
     }
 
     [Fact]
-    public void The_Mac_gets_the_relay_address_on_port_53_and_Windows_on_a_port_of_its_own()
+    public void The_Mac_gets_the_relay_address_on_port_53_a_Linux_host_on_a_port_of_its_own_and_Windows_none()
     {
         var mac = Services.Views(AgentMode.Vm, []).Single(v => v.Name == "host");
         Assert.Equal((IPAddress.Loopback, 53, GuestAddresses.HostLoopback), (mac.Bind, mac.Port, mac.Answer));
-        Assert.Equal(GuestAddresses.RelayDnsPort, Services.Views(AgentMode.Wsl, []).Single(v => v.Name == "host").Port);
+        Assert.Equal(GuestAddresses.RelayDnsPort, Services.Views(AgentMode.Host, []).Single(v => v.Name == "host").Port);
+        Assert.DoesNotContain(Services.Views(AgentMode.Wsl, []), v => v.Name == "host");
+    }
+
+    [Fact]
+    public void Records_are_what_the_zone_file_holds_with_full_names()
+    {
+        var records = ServiceConfig.Records(IPAddress.Parse("127.77.0.1"), ["web.dockyard.internal", "web.dockyard.internal"], ["dev"],
+            [("app.example.dockyard.internal", IPAddress.Parse("172.18.0.9")), ("web.dockyard.internal", IPAddress.Parse("172.18.0.10"))]);
+
+        Assert.Equal([
+            ("web.dockyard.internal", IPAddress.Parse("127.77.0.1")),
+            ("*.dev.dockyard.internal", IPAddress.Parse("127.77.0.1")),
+            ("app.example.dockyard.internal", IPAddress.Parse("172.18.0.9")),
+        ], records);
+    }
+
+    [Fact]
+    public void The_agent_tells_the_host_its_zones_and_names()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var table = new DomainTable(() => throw new InvalidOperationException(), Path.Combine(folder, "ports.json"), _ => { });
+        var api = new AgentApi(table, new DomainProxy(table, _ => { }));
+
+        var reply = api.Reply("{\"op\":\"host-names\"}");
+
+        Assert.Null(reply.Error);
+        Assert.Equal(["dockyard.internal"], reply.Zones!);
+        Assert.Empty(reply.Records!);
+        var json = System.Text.Json.JsonSerializer.Serialize(reply, AgentApiJson.Default.AgentReply);
+        Assert.Contains("\"zones\":[\"dockyard.internal\"]", json);
     }
 }

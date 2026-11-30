@@ -43,15 +43,27 @@ static class ServiceConfig
     {
         var origin = DomainNames.Zone;
         var text = new StringBuilder($"$ORIGIN {origin}.\n@ 5 IN SOA ns.{origin}. hostmaster.{origin}. {serial} 60 60 60 5\n@ 5 IN NS ns.{origin}.\nns 5 IN A {address}\n");
-        foreach (var name in names.Where(n => n.EndsWith("." + origin, StringComparison.Ordinal)).Select(n => n[..^(origin.Length + 1)]).Distinct().OrderBy(n => n, StringComparer.Ordinal))
-            text.Append($"{name} 5 IN A {address}\n");
+        foreach (var (name, recordAddress) in Records(address, names, clusters, records))
+            text.Append($"{name[..^(origin.Length + 1)]} 5 IN A {recordAddress}\n");
+        return text.ToString();
+    }
+
+    // Every name in the zone with its address: the containers', a wildcard per cluster, then what clusters published
+    // under names no container has.
+    public static List<(string Name, IPAddress Address)> Records(IPAddress address, IEnumerable<string> names, IEnumerable<string> clusters,
+        IEnumerable<(string Name, IPAddress Address)>? records = null)
+    {
+        var origin = DomainNames.Zone;
+        List<(string, IPAddress)> all = [];
+        foreach (var name in names.Where(n => n.EndsWith("." + origin, StringComparison.Ordinal)).Distinct().OrderBy(n => n, StringComparer.Ordinal))
+            all.Add((name, address));
         foreach (var cluster in clusters.Distinct().OrderBy(c => c, StringComparer.Ordinal))
-            text.Append($"*.{cluster} 5 IN A {address}\n");
+            all.Add(($"*.{cluster}.{origin}", address));
         var taken = names.ToHashSet();
         foreach (var (name, recordAddress) in (records ?? []).Where(r => !taken.Contains(r.Name) && r.Name.EndsWith("." + origin, StringComparison.Ordinal))
                      .DistinctBy(r => r.Name).OrderBy(r => r.Name, StringComparer.Ordinal))
-            text.Append($"{name[..^(origin.Length + 1)]} 5 IN A {recordAddress}\n");
-        return text.ToString();
+            all.Add((name, recordAddress));
+        return all;
     }
 
     public static string Hosts(IPAddress address, IEnumerable<string> names)

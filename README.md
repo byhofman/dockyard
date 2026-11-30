@@ -225,7 +225,7 @@ flowchart LR
 - **The `dockyard` command** is the one required component. It installs, updates and removes every component, holds the settings, and does what needs an administrator: the DNS rule that sends `dockyard.internal` to Dockyard, and trusting Dockyard's certificate authority. On Windows the installed command is also the elevated worker the others hand those steps to. The tray and the dashboard do the same things through the same library, `Dockyard.Setup`, so a rule exists once.
 - **The tray** is an icon and its menu, with no window: the engine's state and Start/Stop, switching engines, the containers, and links into the dashboard. While it runs it checks for updates and keeps the certificate current; without it, the dashboard does. It listens on no port and holds no engine: quitting it changes nothing that runs.
 - **The dashboard** is the only Dockyard window: containers, images, volumes, networks, builds and clusters, and **Setup**, **Tools** and **Settings**.
-- **dockyard-host** is the small OS-native part that has to run while the engine does. On Windows it keeps the WSL distro running, serves the engine's named pipe and relays `127.77.0.1` and published ports into it; on macOS it runs the VM, under a LaunchAgent of its own; on Linux, where the engine is the machine's own Docker, it is a systemd unit next to it.
+- **dockyard-host** is the small OS-native part that has to run while the engine does. On Windows it keeps the WSL distro running, serves the engine's named pipe, answers container domains on `127.77.0.1` and relays requests there and published ports into it; on macOS it runs the VM, under a LaunchAgent of its own; on Linux, where the engine is the machine's own Docker, it is a systemd unit next to it.
 - **The dashboard and the `dockyard` command** talk to the engine over the docker API, as any docker client does.
 - **The agent**, inside the engine, watches the containers and kind clusters and runs Dockyard's service containers. It writes what they serve; they do the serving.
 - **Everything else is containers too:** kind's cloud provider gives LoadBalancer services an address, `dockyard-nfs` serves NFS storage to the clusters that use it, and in each cluster external-dns, cert-manager and the NFS CSI driver are ordinary pods that talk to Dockyard's containers. The dashboard shows Dockyard's own in the **Dockyard** group.
@@ -321,20 +321,20 @@ Names are served by containers in the Dockyard group, pinned by digest: `dockyar
 
 ### How names and requests get there
 
-Container domains are container native: the names, the proxy and what clusters publish are ordinary containers on the engine, configured by the agent. On Windows a request for a name goes like this; macOS goes the same way with a resolver file in place of the rule, and on Linux the machine reaches the engine directly.
+Container domains are container native: the names, the proxy and what clusters publish are ordinary containers on the engine, configured by the agent. On Windows a request for a name goes like this: dockyard-host answers the name itself, from the agent's list of names, and only the request goes into the engine. macOS asks `dockyard-dns` in the engine with a resolver file in place of the rule, and on Linux the machine reaches the engine directly.
 
 ```mermaid
 sequenceDiagram
   participant B as Browser
   participant W as Windows DNS
   participant H as dockyard-host (127.77.0.1)
-  participant D as dockyard-dns
+  participant A as dockyard-agent
   participant P as dockyard-proxy
   participant C as Container or cluster ingress
   B->>W: web.dockyard.internal?
   W->>H: asks Dockyard, by the rule for dockyard.internal
-  H->>D: relayed into the engine
-  D-->>B: 127.77.0.1
+  H->>A: the agent's names, fetched again for a name it does not know yet
+  H-->>B: 127.77.0.1
   B->>H: http or https to web.dockyard.internal
   H->>P: relayed into the engine
   P->>C: by Host header, or TLS passed through by SNI to a cluster

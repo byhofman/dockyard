@@ -59,6 +59,12 @@ public sealed class AgentClient(DockerEndpoint endpoint) : IClusterAgent
         (await Ask(new AgentMessage { Op = "idle", FreeAfter = (int)(freeAfter?.TotalSeconds ?? 0) }, ct)).IdleSeconds is { } seconds
             ? TimeSpan.FromSeconds(seconds) : null;
 
+    public async Task<HostNames> HostNamesAsync(CancellationToken ct = default)
+    {
+        var reply = await Ask(new AgentMessage { Op = "host-names" }, ct);
+        return new HostNames(reply.Zones ?? [], reply.Records ?? []);
+    }
+
     public Task SetClusterWantsAsync(IReadOnlyList<ClusterWant> wants, CancellationToken ct = default) =>
         Ask(new AgentMessage { Op = "cluster-wants", Wants = [.. wants] }, ct);
 
