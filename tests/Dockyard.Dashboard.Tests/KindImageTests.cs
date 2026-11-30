@@ -17,10 +17,18 @@ public sealed class KindImageTests
     }
 
     [Fact]
-    public void An_upgrade_goes_to_the_newest_unless_a_newer_one_is_asked_for()
+    public void An_upgrade_goes_one_minor_version_at_a_time()
     {
-        Assert.Equal("v1.37.0", KindImages.UpgradeTarget("v1.35.8", null).Version);
-        Assert.Equal("v1.36.4", KindImages.UpgradeTarget("v1.35.8", "1.36.4").Version);
+        Assert.Equal(["v1.36.4"], KindImages.UpgradeTargets("v1.35.8").Select(i => i.Version));
+        Assert.Equal(["v1.37.0", "v1.36.4"], KindImages.UpgradeTargets("v1.36.1").Select(i => i.Version));
+        Assert.Equal(["v1.34.11"], KindImages.UpgradeTargets("v1.33.7").Select(i => i.Version));
+        Assert.Contains("no 1.33 to go to from v1.32.2", Assert.Throws<InvalidOperationException>(() => KindImages.UpgradeTargets("v1.32.2")).Message);
+        Assert.Contains("not known", Assert.Throws<InvalidOperationException>(() => KindImages.UpgradeTargets(null)).Message);
+
+        Assert.Equal("v1.36.4", KindImages.UpgradeTarget("v1.35.8", null).Version);
+        Assert.Equal("v1.37.0", KindImages.UpgradeTarget("v1.36.1", null).Version);
+        Assert.Equal("v1.36.4", KindImages.UpgradeTarget("v1.36.1", "1.36.4").Version);
+        Assert.Contains("upgrade to v1.36.4 first, then to v1.37.0", Assert.Throws<InvalidOperationException>(() => KindImages.UpgradeTarget("v1.35.8", "v1.37.0")).Message);
         Assert.Contains("not newer", Assert.Throws<InvalidOperationException>(() => KindImages.UpgradeTarget("v1.36.4", "v1.35.8")).Message);
         Assert.Contains("the newest", Assert.Throws<InvalidOperationException>(() => KindImages.UpgradeTarget("v1.37.0", null)).Message);
         Assert.Contains("v1.37.0, v1.36.4", Assert.Throws<InvalidOperationException>(() => KindImages.Choose("v1.20.0")).Message);

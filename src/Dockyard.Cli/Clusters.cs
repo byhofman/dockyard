@@ -127,16 +127,35 @@ sealed class Clusters(Action<string> log)
         log($"{name} is made again from its definition");
     }
 
-    // kind has no upgrade in place: the cluster is made again on the newer image, and its workloads and node-local volumes go.
-    public async Task Upgrade(string name, string? kubernetes)
+    // kind has no upgrade in place: what runs in the cluster is saved, the cluster is made again on the newer image and it
+    // goes back in. An upgrade that did not finish goes on from what was saved.
+    public async Task<bool> Upgrade(string name, string? kubernetes)
     {
         await RequireLinuxEngine();
         var saved = ClusterDefinitions.Load(name) ?? throw new InvalidOperationException($"Dockyard has no definition of {name}: the dashboard puts one together from its nodes, under Definition");
-        var running = await SharedStorage.Docker(["--context", Context.Length > 0 ? Context : "default", "inspect", "-f", "{{.Config.Image}}", name + "-control-plane"]);
-        var current = running.ExitCode == 0 ? KindImages.VersionOf(running.Output.Trim()) : saved.KubernetesVersion;
-        var image = KindImages.UpgradeTarget(current, kubernetes);
-        await Remake(name, saved with { KubernetesVersion = image.Version });
-        log($"{name} runs Kubernetes {image.Version}");
+        var running = await SharedStorage.Docker(["--context", Context, "inspect", "-f", "{{.Config.Image}}", name + "-control-plane"]);
+        var current = running.ExitCode == 0 ? KindImages.VersionOf(running.Output.Trim()) : null;
+        var backup = new ClusterBackup(Context, name, log);
+        var pending = ClusterBackup.Pending(name);
+        string target;
+        if (pending is null)
+        {
+            if (current is null) throw new UsageException($"There is no cluster {name} to upgrade: dockyard cluster recreate {name} makes it again from its definition");
+            target = KindImages.UpgradeTarget(current, kubernetes).Version;
+            await backup.Save(current, target);
+        }
+        else
+        {
+            target = pending.To;
+            if (kubernetes is not null && KindImages.Choose(kubernetes).Version != target)
+                throw new UsageException($"An upgrade of {name} to {target} did not finish: upgrade it to {target} first. What was saved is in {pending.Folder}");
+            log($"An upgrade of {name} to {target} did not finish; it goes on from what was saved in {pending.Folder}");
+        }
+        if (current != target) await Remake(name, saved with { KubernetesVersion = target });
+        var result = await backup.Restore();
+        foreach (var line in result.Lines(name)) log(line);
+        log($"{name} runs Kubernetes {target}");
+        return result.NotApplied.Count == 0;
     }
 
     async Task Remake(string name, ClusterDefinition wanted)
