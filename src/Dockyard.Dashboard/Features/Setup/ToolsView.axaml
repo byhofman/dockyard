@@ -39,6 +39,14 @@
         </dctl:SettingRow>
       </Border>
 
+      <Border Classes="card" Padding="16,10">
+        <dctl:SettingRow DataContext="{Binding PrereleaseSetting}" x:DataType="setup:SettingItem" Title="{Binding Definition.Title}"
+                         Description="{Binding Definition.Description}" Status="{Binding Status}" Error="{Binding Error}">
+          <dctl:SettingEditor Kind="{Binding Definition.Kind}" Value="{Binding Value}"
+                              Label="{Binding Definition.Title}" IsEnabled="{Binding !$parent[UserControl].((setup:ToolsViewModel)DataContext).IsBusy}" />
+        </dctl:SettingRow>
+      </Border>
+
       <dctl:EmptyState Icon="IconSettings" Text="No components found. Check for updates to look again." IsVisible="{Binding IsEmpty}" Margin="0,24" />
 
       <ItemsControl ItemsSource="{Binding Groups}">

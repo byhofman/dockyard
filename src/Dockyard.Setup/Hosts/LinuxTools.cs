@@ -16,7 +16,7 @@ sealed class LinuxPackages(LinuxRoot root) : IPackageManager
 
     public Task<bool> IsAvailable() => Task.FromResult(Family is "apt" or "dnf");
 
-    public async Task<Version?> Installed(CliTool tool)
+    public async Task<SemVer?> Installed(CliTool tool)
     {
         if (Family == "apt")
         {
@@ -27,14 +27,14 @@ sealed class LinuxPackages(LinuxRoot root) : IPackageManager
         return rpm is { ExitCode: 0 } ? Updates.ParseVersion(rpm.Output) : null;
     }
 
-    public async Task<Version?> Available(CliTool tool)
+    public async Task<SemVer?> Available(CliTool tool)
     {
         if (Family == "apt")
             return CandidateVersion((await root.TryRun("env", "LANG=C", "apt-cache", "policy", tool.Command))?.Output ?? "");
         return Updates.ParseVersion((await root.TryRun("dnf", "-q", "repoquery", "--latest-limit=1", "--qf", "%{version}\n", tool.Command))?.Output);
     }
 
-    internal static Version? CandidateVersion(string policy) =>
+    internal static SemVer? CandidateVersion(string policy) =>
         policy.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("Candidate:", StringComparison.Ordinal)) is { } line
             ? Updates.ParseVersion(line)
             : null;
@@ -57,7 +57,7 @@ sealed class LinuxDockyardSource(ICommandRunner runner, LinuxRoot root) : IDocky
     public static string Bin(CliTool tool) => $"/usr/local/bin/{tool.Command}";
     public static string Marker(CliTool tool) => $"/etc/dockyard/{tool.Command}";
 
-    public async Task<Version?> Installed(CliTool tool) =>
+    public async Task<SemVer?> Installed(CliTool tool) =>
         File.Exists(Marker(tool)) && File.Exists(Bin(tool)) ? await ExeVersions.Of(Bin(tool), async () => (await runner.Run(Bin(tool), tool.VersionArgs)).Output) : null;
 
     public Release? Pinned(CliTool tool) => Tools.Pinned(tool);

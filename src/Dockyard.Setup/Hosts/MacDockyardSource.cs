@@ -12,7 +12,7 @@ sealed class MacDockyardSource(ICommandRunner runner, MacComponents parts) : IDo
     static string File(CliTool tool) => Plugin(tool) ?? Path.Combine(MacLayout.BinDir, tool.Command);
 
     // Dockyard's are plain files; a link in the plugin folder is another Docker app's.
-    public async Task<Version?> Installed(CliTool tool) =>
+    public async Task<SemVer?> Installed(CliTool tool) =>
         System.IO.File.Exists(File(tool)) && new FileInfo(File(tool)).LinkTarget is null
             ? await ExeVersions.Of(File(tool), async () => (await runner.Run(File(tool), tool.VersionArgs)).Output)
             : null;

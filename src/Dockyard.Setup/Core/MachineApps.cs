@@ -123,7 +123,7 @@ static class MachineApps
     }
 
     // The installed tray, when it is the version a download would bring and every file it brought is still there.
-    static async Task<Version?> TrayInPlace()
+    static async Task<SemVer?> TrayInPlace()
     {
         if (await Updates.Installed(Component.Tray) is not { } installed || !AppFiles.AllPresent(Paths.AppDir, AppFiles.TrayManifest)) return null;
         try { return await Updates.VersionToDownload(Updates.TrayComponent) == installed ? installed : null; }

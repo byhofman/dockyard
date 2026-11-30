@@ -16,7 +16,7 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
     public static bool HasDashboard => File.Exists(LinuxLayout.Dashboard);
     public static bool HasCli => File.Exists(LinuxLayout.CliExe);
 
-    public async Task<Version?> Installed(string component) => component switch
+    public async Task<SemVer?> Installed(string component) => component switch
     {
         "Engine" => Updates.ParseVersion((await runner.Run("dockerd", "--version")).Output),
         "Compose" => Updates.ParseVersion((await runner.Run("docker", "compose", "version", "--short")).Output),
@@ -26,7 +26,7 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
         ComponentRules.TrayId => File.Exists(LinuxSetup.AutostartFile) && File.Exists(LinuxLayout.InstalledExe)
             ? await AppVersion(LinuxLayout.InstalledExe.StartsWith(LinuxLayout.DashboardDir + "/", StringComparison.Ordinal) ? App.Dashboard : App.Cli)
             : null,
-        ComponentRules.DashboardId => HasDashboard ? Updates.ParseVersion((await runner.Run(LinuxLayout.Dashboard, "--version")).Output) : null,
+        ComponentRules.DashboardId => HasDashboard ? Updates.ParseOwnVersion((await runner.Run(LinuxLayout.Dashboard, "--version")).Output) : null,
         _ => null,
     };
 
@@ -39,15 +39,17 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
     public static bool IsPackagedApp(string component) => IsPackaged(component == ComponentRules.DashboardId ? App.Dashboard : App.Cli);
 
     // Setup runs from a download and can be newer than what is installed.
-    async Task<Version?> AppVersion(App app)
+    async Task<SemVer?> AppVersion(App app)
     {
         if (!IsPackaged(app))
         {
             var file = LinuxLayout.VersionFileIn(Dir(app));
-            return File.Exists(file) ? Updates.ParseVersion(await File.ReadAllTextAsync(file)) : null;
+            return File.Exists(file) ? Updates.ParseOwnVersion(await File.ReadAllTextAsync(file)) : null;
         }
         var dpkg = await root.TryRun("dpkg-query", "-W", "-f", "${Version}", PackageName(app));
-        return Updates.ParseVersion(dpkg is { ExitCode: 0 } ? dpkg.Output : (await root.TryRun("rpm", "-q", "--qf", "%{VERSION}", PackageName(app)))?.Output);
+        var version = dpkg is { ExitCode: 0 } ? dpkg.Output : (await root.TryRun("rpm", "-q", "--qf", "%{VERSION}", PackageName(app)))?.Output;
+        // Packages write a prerelease as 0.13.0~beta.1, so that it sorts before 0.13.0 as semver does.
+        return Updates.ParseOwnVersion(version?.Replace('~', '-'));
     }
 
     public static async Task<Release?> Latest(string component) => component switch
@@ -214,7 +216,7 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
             var folder = Directory.GetDirectories(extracted).Single();
             Directory.CreateDirectory(home);
             foreach (var file in Directory.GetFiles(folder)) File.Move(file, Path.Combine(home, Path.GetFileName(file)), overwrite: true);
-            await File.WriteAllTextAsync(LinuxLayout.VersionFileIn(home), Updates.ParseVersion(Path.GetFileName(tarball))?.ToString() ?? "");
+            await File.WriteAllTextAsync(LinuxLayout.VersionFileIn(home), Updates.ParseOwnVersion(Path.GetFileName(tarball))?.ToString() ?? "");
             if (app == App.Cli)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(LinuxLayout.HomeLink)!);

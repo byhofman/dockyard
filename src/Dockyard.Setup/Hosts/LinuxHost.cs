@@ -118,7 +118,7 @@ sealed class LinuxHost : IEngineHost
             : LinuxComponents.IsPackagedApp(component) ? family : "Dockyard";
     }
 
-    public Task<Version?> Installed(string component) => Tool(component) is { } tool ? tools.Installed(tool) : components.Installed(component);
+    public Task<SemVer?> Installed(string component) => Tool(component) is { } tool ? tools.Installed(tool) : components.Installed(component);
     public Task<Release?> Latest(string component) => Tool(component) is { } tool ? tools.Latest(tool) : LinuxComponents.Latest(component);
 
     public async Task<bool> SetComponent(Action<string> log, string component, bool installed, bool removeData = false)

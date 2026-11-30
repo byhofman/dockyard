@@ -13,6 +13,7 @@ public static class SettingDefinitions
     public const string KubectlShell = "kubectl-shell";
     public const string Dockctx = "dockctx";
     public const string Source = "source";
+    public const string IncludePrereleases = "include-prereleases";
     public const string EngineFilePrefix = "engine-file:";
     public const string On = "on";
     public const string Off = "off";
@@ -66,6 +67,9 @@ public static class SettingDefinitions
         all.Add(new(Source, "Download source", "Where docker, kind, kubectl and helm come from. Changing it moves them at once.",
             SettingKind.Choice, [ToolSource.PackageManager.Argument(), ToolSource.Dockyard.Argument()], LinuxEngineOnly: false, NeedsAdmin: false, ToolsGroup,
             ChoiceTitles: [PackageManager, DockyardSource]));
+        all.Add(new(IncludePrereleases, "Include prereleases",
+            "Updates also offer betas and release candidates of Dockyard's own parts. Off keeps what is installed until a release is newer.",
+            SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ToolsGroup));
         return all;
     }
 

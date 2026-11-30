@@ -40,7 +40,7 @@ sealed class WslDistro(ICommandRunner runner, string name = WslDistro.DefaultNam
     public Task<ShellResult> StopEngine() => runner.Run("wsl.exe", "-d", Name, "-u", "root", "--", "sh", "-c",
         "pid=$(pidof dockerd) || exit 0; kill -TERM $pid; i=0; while pidof dockerd >/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done; ! pidof dockerd >/dev/null");
 
-    public async Task<Version?> DockerVersion()
+    public async Task<SemVer?> DockerVersion()
     {
         var r = await runner.Run("wsl.exe", "-d", Name, "-u", "root", "--", "cat", "/etc/dockyard-release");
         if (r.ExitCode != 0) return null;

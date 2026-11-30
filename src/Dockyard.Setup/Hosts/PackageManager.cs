@@ -10,9 +10,9 @@ interface IPackageManager
     Task<bool> IsAvailable();
     bool Carries(CliTool tool) => true;
     // The version this package manager put in place, or null when it did not install the tool.
-    Task<Version?> Installed(CliTool tool);
+    Task<SemVer?> Installed(CliTool tool);
     // The version it would install or upgrade to.
-    Task<Version?> Available(CliTool tool);
+    Task<SemVer?> Available(CliTool tool);
     // Installs the tool, or upgrades it when it is there.
     Task Install(Action<string> log, CliTool tool);
     Task Remove(Action<string> log, CliTool tool);
@@ -63,16 +63,16 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
         catch (System.ComponentModel.Win32Exception) { return false; }
     }
 
-    public Task<Version?> Installed(CliTool tool) => VersionOf(Command(tool), tool);
+    public Task<SemVer?> Installed(CliTool tool) => VersionOf(Command(tool), tool);
 
-    async Task<Version?> VersionOf(string? command, CliTool tool)
+    async Task<SemVer?> VersionOf(string? command, CliTool tool)
     {
         if (command is null) return null;
         try { return await ExeVersions.Of(command, async () => (await runner.Run(command, tool.VersionArgs)).Output); }
         catch (System.ComponentModel.Win32Exception) { return null; }
     }
 
-    public async Task<Version?> Available(CliTool tool) =>
+    public async Task<SemVer?> Available(CliTool tool) =>
         VersionAfterId((await runner.Run(Exe, "search", "--id", tool.Winget, "--exact", "--source", "winget", "--accept-source-agreements", "--disable-interactivity")).Output, tool.Winget);
 
     public async Task Install(Action<string> log, CliTool tool)
@@ -112,7 +112,7 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
     }
 
     // winget's tables are in the display language, so the version is taken from what follows the id on its row.
-    internal static Version? VersionAfterId(string output, string id)
+    internal static SemVer? VersionAfterId(string output, string id)
     {
         foreach (var line in output.Split('\n', '\r'))
         {
@@ -143,12 +143,12 @@ sealed class Homebrew(ICommandRunner runner, string? prefix = null) : IPackageMa
 
     public Task<bool> IsAvailable() => Task.FromResult(prefix is not null);
 
-    public async Task<Version?> Installed(CliTool tool) =>
+    public async Task<SemVer?> Installed(CliTool tool) =>
         prefix is not null && Directory.Exists(Path.Combine(prefix, "Cellar", tool.Brew)) && File.Exists(Bin(tool))
             ? await ExeVersions.Of(Bin(tool)!, async () => (await runner.Run(Bin(tool)!, tool.VersionArgs)).Output)
             : null;
 
-    public async Task<Version?> Available(CliTool tool)
+    public async Task<SemVer?> Available(CliTool tool)
     {
         var r = await runner.Run(Brew, "info", "--json=v2", tool.Brew);
         return r.ExitCode == 0 ? StableVersion(r.Output) : null;
@@ -170,7 +170,7 @@ sealed class Homebrew(ICommandRunner runner, string? prefix = null) : IPackageMa
         log($"Removed {tool.Title} (brew {tool.Brew})");
     }
 
-    internal static Version? StableVersion(string json)
+    internal static SemVer? StableVersion(string json)
     {
         try
         {

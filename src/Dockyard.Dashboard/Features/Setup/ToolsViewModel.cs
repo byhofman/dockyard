@@ -20,6 +20,8 @@ sealed class ToolsViewModel : Observable
         this.shell = shell;
         var definition = source.SettingDefinitions.First(d => d.Key == SettingDefinitions.Source);
         SourceSetting = new SettingItem(definition, source.GetSetting(definition.Key), ChangeSource);
+        var prereleases = source.SettingDefinitions.First(d => d.Key == SettingDefinitions.IncludePrereleases);
+        PrereleaseSetting = new SettingItem(prereleases, source.GetSetting(prereleases.Key), ChangePrereleases);
         RefreshCommand = new Command(Load, () => !IsBusy);
         UpdateAllCommand = new Command(UpdateAll, () => !IsBusy && HasUpdates);
         ImportCommand = new Command(AskImport, () => !IsBusy);
@@ -32,6 +34,7 @@ sealed class ToolsViewModel : Observable
     }
 
     public SettingItem SourceSetting { get; }
+    public SettingItem PrereleaseSetting { get; }
     public IReadOnlyList<ComponentGroup> Groups { get => groups; private set { if (Set(ref groups, value)) Raise(nameof(HasUpdates), nameof(Summary), nameof(IsEmpty)); } }
     public bool IsEmpty => groups.Count == 0 && !isLoading;
     public bool IsLoading { get => isLoading; private set { if (Set(ref isLoading, value)) Raise(nameof(IsEmpty)); } }
@@ -87,9 +90,9 @@ sealed class ToolsViewModel : Observable
     // What is set, which a move that did not happen or a change from the command line makes differ from what the picker shows.
     void ShowSource()
     {
-        if (SourceSetting.IsWorking) return;
-        try { SourceSetting.Show(source.GetSetting(SettingDefinitions.Source)); }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException) { }
+        foreach (var item in new[] { SourceSetting, PrereleaseSetting }.Where(i => !i.IsWorking))
+            try { item.Show(source.GetSetting(item.Definition.Key)); }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException) { }
     }
 
     void Refresh()
@@ -116,6 +119,20 @@ sealed class ToolsViewModel : Observable
             finally { item.Status = null; }
         });
         ShowSource();
+    }
+
+    // What has an update depends on it, so the components are checked again.
+    async Task ChangePrereleases(SettingItem item, string value)
+    {
+        item.Error = null;
+        try { await source.SetSetting(item.Definition.Key, value, new Progress<SetupProgress>()); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
+        {
+            item.Error = ex.Message;
+            ShowSource();
+            return;
+        }
+        await Load();
     }
 
     static string Shown(SettingDefinition definition, string value) =>

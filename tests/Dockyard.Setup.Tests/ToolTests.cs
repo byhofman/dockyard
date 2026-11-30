@@ -13,14 +13,14 @@ public sealed class ToolTests : IDisposable
 
     public void Dispose() => Directory.Delete(dir, recursive: true);
 
-    sealed class FakePackages(bool available = true, Version? installed = null, Version? newest = null, bool fails = false) : IPackageManager
+    sealed class FakePackages(bool available = true, SemVer? installed = null, SemVer? newest = null, bool fails = false) : IPackageManager
     {
-        public Version? InstalledVersion = installed;
+        public SemVer? InstalledVersion = installed;
         public List<string> Calls { get; } = [];
         public string Name => "fake";
         public Task<bool> IsAvailable() => Task.FromResult(available);
-        public Task<Version?> Installed(CliTool tool) => Task.FromResult(InstalledVersion);
-        public Task<Version?> Available(CliTool tool) => Task.FromResult(newest);
+        public Task<SemVer?> Installed(CliTool tool) => Task.FromResult(InstalledVersion);
+        public Task<SemVer?> Available(CliTool tool) => Task.FromResult(newest);
 
         public Task Install(Action<string> log, CliTool tool)
         {
@@ -38,12 +38,12 @@ public sealed class ToolTests : IDisposable
         }
     }
 
-    sealed class FakeDockyardSource(Version? installed = null) : IDockyardSource
+    sealed class FakeDockyardSource(SemVer? installed = null) : IDockyardSource
     {
-        public Version? InstalledVersion = installed;
+        public SemVer? InstalledVersion = installed;
         public static readonly Release Pin = new(new Version(0, 33, 0), "v0.33.0", "https://example.com/kind");
         public List<string> Calls { get; } = [];
-        public Task<Version?> Installed(CliTool tool) => Task.FromResult(InstalledVersion);
+        public Task<SemVer?> Installed(CliTool tool) => Task.FromResult(InstalledVersion);
         public Release? Pinned(CliTool tool) => Pin;
 
         public Task Install(Action<string> log, CliTool tool)

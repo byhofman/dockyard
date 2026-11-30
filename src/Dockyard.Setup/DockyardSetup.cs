@@ -42,17 +42,18 @@ public sealed partial class DockyardSetup : IDisposable
         this.settings = settings;
         this.shell = shell ?? ShellProfiles.User;
         Updates.InstalledComponent = InstalledComponent(host);
+        Updates.IncludePrereleases = () => settings.OnDisk().IncludePrereleases;
         Duties = new BackgroundDuties(this, host, settings);
         ClusterAgent = () => AgentClient.For(DockerEndpoint.Parse(host.Engines[0].Endpoint));
     }
 
     // The engine's release version is not what its installed version is (Docker's), so it goes by its latest.
-    internal static Func<string, Task<Version?>> InstalledComponent(IEngineHost host) => component => component switch
+    internal static Func<string, Task<SemVer?>> InstalledComponent(IEngineHost host) => component => component switch
     {
         Updates.CliComponent => host.Installed(nameof(Component.DockyardCli)),
         Updates.DashboardComponent => host.Installed(ComponentRules.DashboardId),
         Updates.TrayComponent => host.Installed(ComponentRules.TrayId),
-        _ => Task.FromResult<Version?>(null),
+        _ => Task.FromResult<SemVer?>(null),
     };
 
     public static DockyardSetup ForThisMachine() => new(HostFactory.Create(), Settings.Load());
@@ -191,7 +192,7 @@ public sealed partial class DockyardSetup : IDisposable
 
     async Task<ComponentCheck> CheckOne(ComponentInfo c)
     {
-        Version? installed = null;
+        SemVer? installed = null;
         string? source = null;
         var present = false;
         try
@@ -213,7 +214,7 @@ public sealed partial class DockyardSetup : IDisposable
 
     internal string? Flag(string id) => Catalog.FirstOrDefault(c => c.Id == id)?.Flag;
 
-    ComponentRow Row(ComponentInfo c, bool present, Version? installed, Release? latest, string? source) => new(
+    ComponentRow Row(ComponentInfo c, bool present, SemVer? installed, Release? latest, string? source) => new(
         c.Id,
         c.Title,
         c.Id is nameof(Component.DockyardCli) or ComponentRules.TrayId or ComponentRules.DashboardId ? "Dockyard" : Tools.Standalone.Any(t => t.Id == c.Id) ? "Kubernetes" : "Docker",

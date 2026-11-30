@@ -24,6 +24,7 @@ public sealed partial class DockyardSetup
             StopOtherEngineOnSwitch => Toggle(settings.StopOtherOnSwitch),
             KubectlShell => Toggle(settings.KubectlShell),
             Dockctx => Toggle(settings.Dockctx),
+            IncludePrereleases => Toggle(settings.IncludePrereleases),
             Source => settings.Source.Argument(),
             _ => Task.Run(() => host.ReadEngineSettings(EngineOf(key))).GetAwaiter().GetResult()
                 ?? throw new InvalidOperationException($"The {EngineOf(key)} engine's settings are not Dockyard's to show"),
@@ -85,6 +86,10 @@ public sealed partial class DockyardSetup
                 if (!host.IsInstalled) return;
                 ApplyShell(log);
                 if (settings.Dockctx) log("dockctx is set up in your shell: open a new terminal for it");
+                break;
+            case IncludePrereleases:
+                settings.IncludePrereleases = on;
+                settings.Save();
                 break;
             case Source:
                 var source = ToolSourceArgument.Parse(value.ToLowerInvariant())!.Value;

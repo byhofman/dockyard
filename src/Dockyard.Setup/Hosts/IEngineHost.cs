@@ -1,3 +1,5 @@
+using Dockyard.Core;
+
 namespace Dockyard.Hosts;
 
 interface IEngineHost
@@ -12,7 +14,7 @@ interface IEngineHost
     string ActiveEngine();
     Task UseContext(string engine);
 
-    Task<Version?> Installed(string component);
+    Task<SemVer?> Installed(string component);
     Task<Release?> Latest(string component);
 
     // Returns true when Dockyard itself is being replaced and should exit.

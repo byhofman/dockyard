@@ -4,8 +4,9 @@ using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Features.Setup;
 
-// A row per setting definition but the download source, which is set in Tools, beside the tools it moves. A change applies
-// at once; an engine's daemon.json is edited in a dialog and applied there. A tab per group of settings, and Tools last.
+// A row per setting definition but the download source and prereleases, which are set in Tools beside the tools and the
+// updates they change. A change applies at once; an engine's daemon.json is edited in a dialog and applied there. A tab
+// per group of settings, and Tools last.
 sealed class SettingsViewModel : Observable
 {
     readonly ISetupSource source;
@@ -17,7 +18,7 @@ sealed class SettingsViewModel : Observable
         this.source = source;
         this.shell = shell;
         Items = source.SettingDefinitions
-            .Where(d => d.Key != SettingDefinitions.Source)
+            .Where(d => d.Key is not (SettingDefinitions.Source or SettingDefinitions.IncludePrereleases))
             .Select(d => new SettingItem(d, d.Kind == SettingKind.EngineFile ? "" : source.GetSetting(d.Key), Change, Edit))
             .ToList();
         // The facade's order keeps a group's settings together.

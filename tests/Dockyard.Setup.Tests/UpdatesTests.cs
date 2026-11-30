@@ -22,13 +22,13 @@ public sealed class UpdatesTests : IDisposable
     public UpdatesTests()
     {
         Updates.Http = new HttpClient(github);
-        Updates.InstalledComponent = _ => Task.FromResult<Version?>(null);
+        Updates.InstalledComponent = _ => Task.FromResult<SemVer?>(null);
     }
 
     public void Dispose()
     {
         Updates.Http = original;
-        Updates.InstalledComponent = _ => Task.FromResult<Version?>(null);
+        Updates.InstalledComponent = _ => Task.FromResult<SemVer?>(null);
         Updates.LocalAssets = null;
         Directory.Delete(dir, recursive: true);
     }
@@ -98,7 +98,7 @@ public sealed class UpdatesTests : IDisposable
     {
         github.Serve($"{Base}/download/index/components.json", """{ "cli": { "version": "3.0.0", "tag": "cli/3.0.0" }, "dashboard": { "version": "3.0.0", "tag": "dashboard/3.0.0" } }""");
         ServeRelease("dashboard/v1.1.0", "Dockyard.Dashboard.zip", "installed dashboard");
-        Updates.InstalledComponent = c => Task.FromResult<Version?>(c == Updates.DashboardComponent ? new Version(1, 1, 0) : new Version(2, 0, 0));
+        Updates.InstalledComponent = c => Task.FromResult<SemVer?>(c == Updates.DashboardComponent ? new Version(1, 1, 0) : new Version(2, 0, 0));
 
         var file = await Updates.DownloadComponentAsset(Updates.DashboardComponent, Updates.DashboardZipPattern, dir);
 
@@ -111,7 +111,7 @@ public sealed class UpdatesTests : IDisposable
     {
         github.Serve($"{Base}/download/index/components.json", """{ "cli": { "version": "2.0.0", "tag": "cli/2.0.0" }, "engine": { "version": "1.4.0", "tag": "engine/1.4.0" } }""");
         ServeRelease("engine/1.4.0", "dockyard-vm-1.4.0-aarch64.tar.gz", "vm");
-        Updates.InstalledComponent = c => Task.FromResult<Version?>(c == Updates.CliComponent ? new Version(2, 0, 0) : null);
+        Updates.InstalledComponent = c => Task.FromResult<SemVer?>(c == Updates.CliComponent ? new Version(2, 0, 0) : null);
 
         var file = await Updates.DownloadComponentAsset(Updates.EngineComponent, Updates.VmAsset, dir);
 
@@ -123,7 +123,7 @@ public sealed class UpdatesTests : IDisposable
     {
         github.Serve($"{Base}/download/index/components.json", """{ "cli": { "version": "2.0.0", "tag": "cli/2.0.0" }, "engine": { "version": "1.4.0", "tag": "engine/1.4.0", "requires": { "cli": "3.0.0" } } }""");
         ServeRelease("engine/1.4.0", "dockyard-vm-1.4.0-aarch64.tar.gz", "vm");
-        Updates.InstalledComponent = c => Task.FromResult<Version?>(c == Updates.CliComponent ? new Version(2, 0, 0) : null);
+        Updates.InstalledComponent = c => Task.FromResult<SemVer?>(c == Updates.CliComponent ? new Version(2, 0, 0) : null);
 
         var e = await Assert.ThrowsAsync<InvalidOperationException>(() => Updates.DownloadComponentAsset(Updates.EngineComponent, Updates.VmAsset, dir));
 
@@ -138,7 +138,7 @@ public sealed class UpdatesTests : IDisposable
         File.WriteAllText(Path.Combine(dir, "dockyard-vm-1.4.0-aarch64.tar.gz"), "local");
         var target = Directory.CreateTempSubdirectory().FullName;
         Updates.LocalAssets = dir;
-        Updates.InstalledComponent = c => Task.FromResult<Version?>(c == Updates.CliComponent ? new Version(2, 0, 0) : null);
+        Updates.InstalledComponent = c => Task.FromResult<SemVer?>(c == Updates.CliComponent ? new Version(2, 0, 0) : null);
         try { Assert.Equal("local", File.ReadAllText(await Updates.DownloadComponentAsset(Updates.EngineComponent, Updates.VmAsset, target))); }
         finally { Directory.Delete(target, recursive: true); }
     }
@@ -150,7 +150,7 @@ public sealed class UpdatesTests : IDisposable
         File.WriteAllText(Path.Combine(dir, "Dockyard.Tray.zip"), "local");
         var target = Directory.CreateTempSubdirectory().FullName;
         Updates.LocalAssets = dir;
-        Updates.InstalledComponent = _ => Task.FromResult<Version?>(new Version(1, 0, 0));
+        Updates.InstalledComponent = _ => Task.FromResult<SemVer?>(new Version(1, 0, 0));
         try
         {
             Assert.Equal("named", File.ReadAllText(await Updates.DownloadComponentAsset(Updates.TrayComponent, Updates.TrayZipPattern, target, tag: "tray/1.3.0")));
@@ -166,7 +166,7 @@ public sealed class UpdatesTests : IDisposable
             """{ "dashboard": { "version": "2.0.0", "tag": "dashboard/2.0.0", "requires": { "cli": "2.0.0", "tray": "1.5.0" } } }""");
         ServeRelease("dashboard/2.0.0", "Dockyard.Dashboard.zip", "dashboard");
         Dictionary<string, Version> installed = new() { [Updates.CliComponent] = new(2, 0, 0), [Updates.TrayComponent] = new(1, 4, 0) };
-        Updates.InstalledComponent = c => Task.FromResult<Version?>(installed.GetValueOrDefault(c));
+        Updates.InstalledComponent = c => Task.FromResult<SemVer?>(installed.GetValueOrDefault(c));
 
         Assert.Null(await Updates.LatestComponentAsset(Updates.DashboardComponent, Updates.DashboardZipPattern));
         installed[Updates.TrayComponent] = new(1, 5, 0);
