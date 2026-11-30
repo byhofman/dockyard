@@ -183,6 +183,14 @@ sealed class Clusters(Action<string> log)
         log($"Deleted {name}");
     }
 
+    public async Task Load(string name, IReadOnlyList<string> images)
+    {
+        await RequireCluster(name);
+        await Actions().Load(name, images, log);
+        log($"Loaded {string.Join(", ", images)} into {name}");
+        if (KindActions.PullPolicyNote(images) is { } note) log(note);
+    }
+
     public async Task Use(string name)
     {
         await RequireCluster(name);
