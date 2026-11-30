@@ -79,6 +79,10 @@ sealed class LogPanel : Observable
     // The page above keeps its header and a few rows, however small the window.
     public static double MaxHeightFor(double room) => Math.Max(MinHeight, room - 240);
 
+    public static double Fit(double height, double room) => Math.Clamp(height, MinHeight, MaxHeightFor(room));
+
+    public const double KeyStep = 16;
+
     public double Height
     {
         get => height;

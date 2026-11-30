@@ -75,7 +75,7 @@
                    ScrollViewer.HorizontalScrollBarVisibility="Auto">
             <ListBox.ItemTemplate>
               <DataTemplate DataType="cont:LogRow">
-                <ctl:AnsiTextBlock Classes="mono" Classes.err="{Binding IsError}" Line="{Binding Line}" />
+                <ctl:AnsiTextBlock Classes="mono" Classes.stderr="{Binding IsError}" Line="{Binding Line}" />
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
