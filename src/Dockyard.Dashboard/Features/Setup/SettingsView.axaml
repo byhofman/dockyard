@@ -16,6 +16,9 @@
     <DataTemplate DataType="setup:ToolsViewModel">
       <setup:ToolsView />
     </DataTemplate>
+    <DataTemplate DataType="setup:RegistriesViewModel">
+      <setup:RegistriesView />
+    </DataTemplate>
     <DataTemplate DataType="setup:SettingGroup">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Classes="page">

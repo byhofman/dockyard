@@ -22,7 +22,7 @@ sealed class ShellViewModel : Observable
     int hitIndex = -1;
     Dialog? dialog;
 
-    public ShellViewModel(Features.Setup.ISetupSource? setup = null, ToolCheck? tools = null)
+    public ShellViewModel(Features.Setup.ISetupSource? setup = null, ToolCheck? tools = null, Features.Setup.IRegistries? registries = null)
     {
         Tools = tools ?? new ToolCheck();
         SetupSource = setup ?? new Features.Setup.StubSetupSource();
@@ -39,7 +39,7 @@ sealed class ShellViewModel : Observable
             new Section("Disk", new DiskViewModel(this, Session), Section.Resource("IconDisk")),
         ];
         ToolsPage = new Features.Setup.ToolsViewModel(SetupSource, this);
-        SettingsPage = new Features.Setup.SettingsViewModel(SetupSource, this, ToolsPage);
+        SettingsPage = new Features.Setup.SettingsViewModel(SetupSource, this, ToolsPage, new Features.Setup.RegistriesViewModel(registries ?? new Features.Setup.Registries(), this));
         Settings = new Section("Settings", SettingsPage, Section.Resource("IconSettings"));
         currentSection = Sections[0];
         previousSection = currentSection;

@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:setup="using:Dockyard.Dashboard.Features.Setup"
+             xmlns:dctl="using:Dockyard.Dashboard.Controls"
+             x:Class="Dockyard.Dashboard.Features.Setup.RegistriesView"
+             x:DataType="setup:RegistriesViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Classes="page">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Classes="pagehead">
+          <TextBlock Classes="muted small" Text="{x:Static setup:RegistriesViewModel.Text}" TextWrapping="Wrap" />
+        </StackPanel>
+        <Button Grid.Column="1" Classes="primary" Content="Log in…" Command="{Binding LoginCommand}" Margin="24,0,0,0"
+                VerticalAlignment="Center" AutomationProperties.Name="Log in to a registry" />
+      </Grid>
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
+      <TextBlock Foreground="{DynamicResource Bad}" TextWrapping="Wrap" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+      <Border Classes="card" Padding="16,10" IsVisible="{Binding IsEmpty}">
+        <TextBlock Classes="muted" Text="docker is not logged in to any registry. Public images pull without a login." TextWrapping="Wrap" />
+      </Border>
+      <Border Classes="card" IsVisible="{Binding !IsEmpty}">
+        <ItemsControl Classes="hairlines" ItemsSource="{Binding Items}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="setup:RegistryItem">
+              <dctl:SettingRow Classes="cardrow" Title="{Binding Title}" Description="{Binding Detail}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="Log in again…" Command="{Binding LoginAgainCommand}" AutomationProperties.Name="{Binding Title, StringFormat='Log in to {0} again'}" />
+                  <Button Content="Log out…" Command="{Binding LogoutCommand}" AutomationProperties.Name="{Binding Title, StringFormat='Log out of {0}'}" />
+                </StackPanel>
+              </dctl:SettingRow>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
