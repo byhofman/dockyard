@@ -2,6 +2,22 @@
 
 Non-obvious choices, newest first.
 
+## 2026-11-30: .NET's own error texts stay in the dashboard and the tray
+
+Audit finding usability-06. The dashboard and the tray were published with `UseSystemResourceKeys`, so a timeout reached
+the screen as `net_http_connect_timedout`. The 2026-11-07 entry already turned it off for the app and the wizard for this
+reason; it is now off for their successors too, and the size the texts cost is accepted. The engine's own failure (it
+is not running, did not answer in time, or the account may not use it) is said in words by
+`EngineUnavailableException` whatever the transport threw. The guest agent keeps the setting: nothing it says reaches
+the user directly.
+
+## 2026-11-30: Remove unused means the same everywhere, and its confirm names what goes
+
+Audit findings usability-02/16. "Prune" is gone from the dashboard. **Remove unused…** on Images' card in Disk takes
+every image no container uses, tagged ones too, while Images' own button is **Remove untagged…** and keeps tagged
+images; Containers' card is **Remove stopped…** and Disk's all-in **Remove all unused…**. Every one of these confirms
+says how many go and their first names, and for volumes that their data cannot be recovered.
+
 ## 2026-11-30: A container that exited 130, 137 or 143 was stopped, not failed
 
 Audit findings usability-35, styling-33. Containers marks a stopped container that ended with an error apart from one

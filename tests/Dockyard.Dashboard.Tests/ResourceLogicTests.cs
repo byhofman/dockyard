@@ -167,4 +167,49 @@ public sealed class ResourceLogicTests
 
         Assert.Equal([(140L, 40L), (12L, 7L), (320L, 20L), (1000L, 900L)], summary.Select(c => (c.Total, c.Reclaimable)));
     }
+
+    // The bars compare the categories' sizes, so the largest fills its bar and the others a share of it.
+    [Fact]
+    public void Disk_summary_names_what_is_unused_and_measures_every_bar_against_the_largest()
+    {
+        var anonymous = new string('c', 64);
+        var df = new SystemDf
+        {
+            Images = [new ImageSummary { Id = "sha256:" + new string('a', 64), RepoTags = ["<none>:<none>"], Size = 50 }, new ImageSummary { Id = "used", Size = 50 },
+                new ImageSummary { Id = "tagged", RepoTags = ["contoso/web:2.4"], Size = 100 }],
+            Containers = [new DfContainer { Id = "1", Names = ["/web"], State = "running" }, new DfContainer { Id = "2", Names = ["/old"], State = "exited" },
+                new DfContainer { Id = "3", Names = ["/paused"], State = "paused" }],
+            Volumes = [new Volume { Name = "db", UsageData = new VolumeUsage { Size = 400, RefCount = 0 } }, new Volume { Name = anonymous, UsageData = new VolumeUsage { Size = 0, RefCount = 0 } }],
+        };
+
+        var summary = DiskSummary.From(df, [Item("1", "web", imageId: "used")]).ToDictionary(c => c.Name);
+
+        Assert.Equal(["aaaaaaaaaaaa", "contoso/web:2.4"], summary["Images"].Unused);
+        Assert.Equal(["old"], summary["Containers"].Unused);
+        Assert.Equal(["db", "cccccccccccc…"], summary["Volumes"].Unused);
+        Assert.Equal(1.0, summary["Volumes"].Share);
+        Assert.Equal(0.5, summary["Images"].Share);
+        Assert.Equal(0.375, summary["Images"].ReclaimableShare);
+        Assert.False(summary["Build cache"].CanRemove);
+    }
+
+    [Fact]
+    public void Every_remove_unused_confirm_says_what_goes_and_whether_it_comes_back()
+    {
+        var images = new DiskCategory("Images", 300, 150, 3, ["contoso/web:2.4", "fabrikam/api:1.0"]);
+        var volumes = new DiskCategory("Volumes", 400, 400, 1, ["db"]);
+        var (imagesTitle, imagesText) = DiskViewModel.Confirm(images);
+        var (_, volumesText) = DiskViewModel.Confirm(volumes);
+
+        Assert.Equal("Remove all unused images?", imagesTitle);
+        Assert.Contains("2 images no container uses, tagged ones too: contoso/web:2.4, fabrikam/api:1.0.", imagesText);
+        Assert.Contains("1 volume no container uses: db. Their data is deleted and cannot be recovered.", volumesText);
+        Assert.Contains("cannot be recovered", DiskViewModel.ConfirmAll([images, volumes]));
+
+        Assert.Equal("a, b, c, d, e and 2 more", SectionViewModel.Names(["a", "b", "c", "d", "e", "f", "g"]));
+        var untagged = ImagesViewModel.UntaggedMessage([new ImageRow("sha256:" + new string('b', 64), "<none>", 1024, DateTimeOffset.UnixEpoch, [], [])]);
+        Assert.Equal("Removes 1 image without a tag that no container uses (bbbbbbbbbbbb), 1 KB. Tagged images stay.", untagged);
+        Assert.Equal("Removes 1 network no container uses: shop_default. Docker's own networks stay.",
+            NetworksViewModel.UnusedMessage([new NetworkRow("n1", "shop_default", "bridge", "", 0)]));
+    }
 }

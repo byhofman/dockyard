@@ -14,14 +14,15 @@
             <StackPanel Classes="pagehead"><TextBlock Classes="title" Text="Networks" /><TextBlock Classes="muted small" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" /></StackPanel>
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Classes="primary" Command="{Binding CreateCommand}">
+            <Button Command="{Binding CreateCommand}">
               <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPlus}" /><TextBlock Text="Create network…" /></StackPanel>
             </Button>
-            <Button Command="{Binding PruneCommand}" ToolTip.Tip="Remove the networks no container uses">
-              <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPrune}" /><TextBlock Text="Prune unused…" /></StackPanel>
+            <Button Command="{Binding RemoveUnusedCommand}" ToolTip.Tip="Remove the networks no container uses; Docker's own networks stay">
+              <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPrune}" /><TextBlock Text="Remove unused…" /></StackPanel>
             </Button>
           </StackPanel>
         </ctl:HeaderRow>
+        <ctl:ProblemNotice Text="{Binding LoadError}" Command="{Binding RetryCommand}" IsVisible="{Binding HasLoadError}" />
         <Border Classes="selectionbar" IsVisible="{Binding HasMany}">
           <Grid ColumnDefinitions="*,Auto,Auto">
             <TextBlock Classes="count" Text="{Binding SelectionText}" />
@@ -71,7 +72,7 @@
         <StackPanel Margin="16,14" Spacing="10">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="title" Text="{Binding Selected.Name, FallbackValue=''}" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="iconbtn" Command="{Binding ClearSelectionCommand}" ToolTip.Tip="Close">
+            <Button Grid.Column="1" Classes="iconbtn" Command="{Binding ClearSelectionCommand}" ToolTip.Tip="Close" AutomationProperties.Name="Close">
               <PathIcon Data="{StaticResource IconClose}" />
             </Button>
           </Grid>

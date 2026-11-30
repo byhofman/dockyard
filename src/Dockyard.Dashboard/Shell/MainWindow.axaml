@@ -139,10 +139,12 @@
     <Style Selector="Border.toast">
       <Setter Property="Background" Value="{DynamicResource OkBg}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Ok}" />
+      <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
     </Style>
     <Style Selector="Border.toast.error">
       <Setter Property="Background" Value="{DynamicResource BadBg}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Bad}" />
+      <Setter Property="AutomationProperties.LiveSetting" Value="Assertive" />
     </Style>
   </Window.Styles>
 
@@ -313,7 +315,7 @@
               <Button Grid.Column="4" Classes="link" Content="Copy" Click="CopyActivity" ToolTip.Tip="Copy what this tab shows" IsVisible="{Binding Logs.ShowsOne}" />
               <Button Grid.Column="5" Classes="link" Content="Clear" Command="{Binding Activity.ClearCommand}" IsVisible="{Binding Logs.SelectedIsActivity}"
                       IsEnabled="{Binding Activity.HasLines}" Margin="10,0,6,0" />
-              <Button Grid.Column="6" Classes="iconbtn" Command="{Binding Activity.ToggleCommand}" ToolTip.Tip="Close" Margin="6,0,0,0">
+              <Button Grid.Column="6" Classes="iconbtn" Command="{Binding Activity.ToggleCommand}" ToolTip.Tip="Close" AutomationProperties.Name="Close the log panel" Margin="6,0,0,0">
                 <PathIcon Data="{StaticResource IconClose}" Width="12" Height="12" />
               </Button>
             </Grid>
@@ -347,6 +349,10 @@
         <Panel>
           <ContentControl Content="{Binding Setup}" IsVisible="{Binding ShowsSetup}" />
           <ContentControl Content="{Binding CurrentSection.Content}" IsVisible="{Binding !ShowsSetup}" />
+          <Border Background="{DynamicResource Bg}" IsVisible="{Binding ShowsEngineDown}">
+            <dctl:EmptyState Icon="IconContainers" Title="The Docker engine is not running" Text="{Binding Session.Error}"
+                             ActionText="Start engine" Command="{Binding StartEngineCommand}" CanAct="{Binding CanStartEngine}" />
+          </Border>
         </Panel>
       </DockPanel>
     </DockPanel>
@@ -359,12 +365,17 @@
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate DataType="shell:Toast">
-          <Border Classes="toast" Classes.error="{Binding IsError}" BorderThickness="1" CornerRadius="{StaticResource RadiusM}" Padding="12,8">
-            <Grid ColumnDefinitions="*,Auto">
+          <Border Classes="toast" Classes.error="{Binding IsError}" BorderThickness="1" CornerRadius="{StaticResource RadiusM}" Padding="12,8"
+                  AutomationProperties.Name="{Binding Message}">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
               <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" />
-              <Button Grid.Column="1" Classes="iconbtn" VerticalAlignment="Top" Margin="8,-4,-6,0" Click="DismissToast">
+              <Button Grid.Column="1" Classes="iconbtn" VerticalAlignment="Top" Margin="8,-4,-6,0" Click="DismissToast"
+                      ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss">
                 <PathIcon Data="{StaticResource IconClose}" Width="11" Height="11" />
               </Button>
+              <Button Grid.Row="1" Classes="link" Content="Show in Activity" HorizontalAlignment="Left" Margin="0,4,0,0" IsVisible="{Binding IsError}"
+                      Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).ShowActivityCommand, FallbackValue={x:Null}}"
+                      ToolTip.Tip="The activity log, with what Dockyard did before this" />
             </Grid>
           </Border>
         </DataTemplate>
@@ -386,7 +397,7 @@
             <Button Classes="primary" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}" IsDefault="True" IsVisible="{Binding IsPrimary}" />
             <Button Classes="dangerfill" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}" IsVisible="{Binding IsDanger}" />
           </StackPanel>
-          <Border DockPanel.Dock="Bottom" Background="{DynamicResource BadBg}" CornerRadius="{StaticResource RadiusS}" Padding="10,8" Margin="0,12,0,0" IsVisible="{Binding HasError}">
+          <Border DockPanel.Dock="Bottom" Classes="notice bad" Margin="0,12,0,0" IsVisible="{Binding HasError}">
             <ScrollViewer MaxHeight="160">
               <SelectableTextBlock Text="{Binding Error}" TextWrapping="Wrap" />
             </ScrollViewer>

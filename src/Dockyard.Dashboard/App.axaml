@@ -458,6 +458,14 @@
       <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
     </Style>
 
+    <Style Selector=":is(Border).filter">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="2" />
+      <Setter Property="CornerRadius" Value="{StaticResource RadiusM}" />
+      <Setter Property="Background" Value="{DynamicResource Bg}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
     <!-- A list's own filter is a selection, so a wash and weight, not the accent fill of the engine switch. -->
     <Style Selector=":is(Border).filter Button.segment.selected">
       <Setter Property="Background" Value="{DynamicResource AccentBg}" />
@@ -470,6 +478,12 @@
     <Style Selector="Border.notice">
       <Setter Property="CornerRadius" Value="{StaticResource RadiusS}" />
       <Setter Property="Padding" Value="12,7" />
+    </Style>
+    <Style Selector="Border.notice.bad">
+      <Setter Property="Background" Value="{DynamicResource BadBg}" />
+    </Style>
+    <Style Selector="Border.notice.bad SelectableTextBlock, Border.notice.bad TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Bad}" />
     </Style>
     <Style Selector="Border.notice.bar">
       <Setter Property="CornerRadius" Value="0" />

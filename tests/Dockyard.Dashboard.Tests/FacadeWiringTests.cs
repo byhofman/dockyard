@@ -151,3 +151,41 @@ public sealed class FacadeWiringTests
         Assert.Equal("Load balancers for kind: the cloud provider is not running", LoadBalancers.ServiceErrors(new ClusterServicesStatus([], ["the cloud provider is not running"])));
     }
 }
+
+public sealed class ToastAndEngineDownTests
+{
+    [Fact]
+    public async Task Failures_stay_until_dismissed_with_the_oldest_giving_way_and_point_to_the_activity()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToastAndEngineDownTests).Assembly);
+        await session.Dispatch(() =>
+        {
+            var shell = new ShellViewModel(new RecordingSetup());
+            foreach (var n in Enumerable.Range(1, 4)) shell.ShowError($"failure {n}");
+            Assert.Equal(["failure 2", "failure 3", "failure 4"], shell.Toasts.Select(t => t.Message));
+
+            shell.ShowActivityCommand.Execute(null);
+            Assert.True(shell.Activity.IsOpen);
+            Assert.True(shell.Logs.SelectedIsActivity);
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Every_section_says_the_engine_is_down_but_settings_does_not()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToastAndEngineDownTests).Assembly);
+        await session.Dispatch(() =>
+        {
+            var shell = new ShellViewModel(new RecordingSetup());
+            typeof(Dockyard.Dashboard.Store.EngineSession).GetProperty(nameof(Dockyard.Dashboard.Store.EngineSession.State))!
+                .SetValue(shell.Session, Dockyard.Dashboard.Store.SessionState.Unavailable);
+            foreach (var section in shell.Sections)
+            {
+                shell.CurrentSection = section;
+                Assert.True(shell.ShowsEngineDown, section.Title);
+            }
+            shell.ShowSection("Settings");
+            Assert.False(shell.ShowsEngineDown);
+        }, TestContext.Current.CancellationToken);
+    }
+}

@@ -89,10 +89,12 @@ public sealed partial class PrototypeScreens
             Call(images, "Recompute");
             images.Selected = images.Rows[0];
             Set(images, "Files", new FileBrowserViewModel(ImageFiles(), _ => { }));
+            images.SelectedTab = ImagesViewModel.FilesTab;
             Call(images, "Recompute");
             Assert.True(images.HasFiles);
             images.Selected = images.Rows[1];
             Assert.False(images.HasFiles);
+            Assert.Equal(0, images.SelectedTab);
         }, TestContext.Current.CancellationToken);
     }
 
@@ -203,6 +205,7 @@ public sealed partial class PrototypeScreens
                 {
                     var files = new FileBrowserViewModel(ImageFiles(), _ => { });
                     Set(vm, "Files", files);
+                    vm.SelectedTab = ImagesViewModel.FilesTab;
                     files.EnsureLoaded();
                     Dispatcher.UIThread.RunJobs();
                     Dispatcher.UIThread.RunJobs();
