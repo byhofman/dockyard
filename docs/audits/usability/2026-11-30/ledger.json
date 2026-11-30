@@ -1,0 +1,1637 @@
+{
+  "schemaVersion": 1,
+  "lens": "usability",
+  "repo": "byhofman/dockyard",
+  "date": "2026-11-30",
+  "mode": "full",
+  "range": {
+    "from": null,
+    "to": "f762a43"
+  },
+  "items": [
+    {
+      "id": "app:dockyard",
+      "kind": "app",
+      "label": "the app as a whole",
+      "checks": [
+        {
+          "check": "ia-map",
+          "status": "checked",
+          "basis": "IA map drawn from Shell/ShellViewModel.cs:32-44 (6 sidebar sections + Settings via gear), MainWindow.axaml:136-327 (title row: search, engine switch, gear; status bar: activity, report issue) and the TabItems in Features/**.axaml; report has the tree. Frequent destinations (container logs, container files) are depth 2 (section → row → tab default/1 tab); updates and registry login depth 2–3 (gear → tab → action); clusters are rows in Containers by design (ShellViewModel.cs:30). Every screen in the map is reachable from the navigation: no orphan. Depth on the path to frequent things is justified by the list→detail pattern."
+        },
+        {
+          "check": "top-level-destinations",
+          "status": "checked",
+          "basis": "Sidebar ListBox.sidebar (MainWindow.axaml:308-325) holds 6 destinations only (Containers, Images, Volumes, Networks, Builds, Disk), no actions and no More bucket; same at 720x480 and 1440x900 (styling/2026-11-30/containers-light-minimum.png, containers-dark-large.png). Desktop sidebar, so the 3–5 phone-bar convention is n/a. Settings is a separate destination behind the gear and replaces the sidebar while open (MainWindow.axaml:308 IsVisible=!IsSettingsOpen)."
+        },
+        {
+          "check": "label-scent",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-21"
+          ]
+        },
+        {
+          "check": "same-kind-same-pattern",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-16"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "screen:containers",
+      "kind": "screen",
+      "label": "Containers",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-03"
+          ]
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Classified: primary = per-row start/stop, logs via picking a row, port links (most frequent, on every row); secondary = New cluster, Open compose file… (creation, occasional), filter switch (rare). No filled primary in header is acceptable since the frequent work is per row; basis: containers-light-default.png and ContainersView.axaml:30-44,150-165."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Containers, compose projects and clusters are one level deep (group row > child rows); detail opens on one click (decisions 2026-11-23). Groups collapse with a chevron (containers-light-default.png)."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "Header: 3 controls; per-row actions: at most 4 (restart for system, start/stop, terminal, remove; ContainersView.axaml:152-165); selection bar: 4 actions + Clear (lines 63-76). All under 7."
+        },
+        {
+          "check": "wayfinding",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-04"
+          ]
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "Row actions are icon-only but secondary and each has a tooltip with its shortcut (ContainersView.axaml:152-165); header actions are labelled. Child rows losing their name with the detail open is already raised by task tests (peek-file) — cited, not re-raised."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-05"
+          ]
+        },
+        {
+          "check": "show-hide-state",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-39"
+          ]
+        },
+        {
+          "check": "error-recovery",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-06"
+          ]
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-07"
+          ]
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "Intent's 5 minor issues: switch label -> label-scent; switch prominence -> visual-hierarchy; no Run -> empty-and-first-run; narrow header/Activity -> wayfinding; child row loses name -> already raised by task tests. All cited under their checks, none left."
+        }
+      ]
+    },
+    {
+      "id": "screen:containers/container",
+      "kind": "screen",
+      "label": "Container detail (Logs, Files, Inspect, Stats)",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "checked",
+          "basis": "Start/Stop, Restart, Terminal, Remove… are labelled with shortcuts in tooltips; tabs Logs/Files/Inspect/Stats name their content (ContainerDetailView.axaml:33-50,57-118; crash-logs-03.png)."
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Primary = Start/Stop toggle (first, state-dependent), Logs tab (default tab); secondary = Restart, Terminal; destructive = Remove… (danger, last, confirmed). Basis: frequency of crash-logs/peek-file tasks and order in crash-logs-03.png."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Logs is the default tab; Files/Inspect/Stats one click away; nothing deeper than one level (ContainerDetailView.axaml:57-138)."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "4 actions, 4 tabs, 3 log controls (filter, Follow, Timestamps) — each group under 7 and visually separated (crash-logs-03.png)."
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Pane header repeats name, image, status pill and id; the picked row is washed in the list (crash-logs-03.png). Child-row-name loss with the pane open is already raised by task tests."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "All primary actions labelled. The icon-only open-in-panel button in the log (ContainerDetailView.axaml:78) is already raised by the compare-logs task test — cited, not re-raised."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "checked",
+          "basis": "crash-logs-03.png: name and action row lead; Remove is danger-tinted; Follow shows its on state in brand fill. No competing element outweighs the log itself."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-08"
+          ]
+        },
+        {
+          "check": "error-recovery",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-09"
+          ]
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-40"
+          ]
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "Intent's 2 minor issues both survive and are cited: log failure -> error-recovery; disabled Terminal without reason -> show-hide-state. The stopped-log-opens-at-top issue is a task-test finding (cited, not re-raised)."
+        }
+      ]
+    },
+    {
+      "id": "screen:containers/compose",
+      "kind": "screen",
+      "label": "Compose project detail (Services, Compose file, Logs)",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-10"
+          ]
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Primary = Up (filled, first; ComposeDetailView.axaml:24) and Save and apply on the Compose file tab (line 89); secondary = Stop, Restart, Pull; destructive = Down… (danger, confirmed). Basis: frequency of bring-up vs pull/down."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Services, Compose file, Logs tabs one click deep (ComposeDetailView.axaml:47,80,104). Services being non-clickable is already raised by task tests (dead end) — cited."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "5 project actions + optional Forget link, 3 tabs, 3 log controls (containers-compose-logs-light-default.png); each group under 7."
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Pane header shows compose icon, project name, location and running pill; the project row is washed in the list (containers-compose-logs-light-default.png)."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "Pane actions labelled. Row actions (start/stop, restart, down) are icon-only but secondary with tooltips (ContainersView.axaml:98-106); the trash meaning is filed under label-scent. Open-in-panel icon already raised by compare-logs task test."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "checked",
+          "basis": "Up is the filled primary, Down danger-tinted (containers-compose-logs-light-default.png); the pale disabled Up is covered under show-hide-state, not a competing-element problem."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-11"
+          ]
+        },
+        {
+          "check": "error-recovery",
+          "status": "checked",
+          "basis": "Down is confirmed (AskDown, ComposeDetailViewModel.cs:42); Revert on the Compose file tab undoes unsaved edits (ComposeDetailView.axaml:87); CLI failures go through showError/activity (sameAs toast finding on Images)."
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "n/a",
+          "reason": "A compose project pane only exists for a project with containers or a recent compose file; its no-file case is covered under show-hide-state."
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "Intent's 2 minor issues survive and are cited: disabled Up/Pull -> show-hide-state; Down/trash wording -> label-scent."
+        }
+      ]
+    },
+    {
+      "id": "screen:containers/cluster",
+      "kind": "screen",
+      "label": "Cluster detail (Access, Load balancer, Storage, Definition, Logs)",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "checked",
+          "basis": "Stop/Start, Use context, Add-ons…, Delete…, Copy kubeconfig, Admin token are specific and predictive (ClusterDetailView.axaml:21-53). The weak 'Definition' tab name is filed under disclosure-depth (one defect, one check)."
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Primary = Stop/Start and Access (default tab with kubectl line and Copy kubeconfig) — what users need every session; secondary = Use context, Add-ons…, Load balancer/Storage; rare = Upgrade, Duplicate, Change and recreate; destructive = Delete… (danger). Basis: containers-cluster-dark-minimum.png and new-cluster task flow."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-12"
+          ]
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "4 header actions, 5 tabs (Access, Load balancer, Storage, Definition, Logs), 3 Definition actions — each group under 7 (ClusterDetailView.axaml:21-171)."
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Pane shows name, version, node count, state; at 720x480 the pane replaces the list but the sidebar keeps Containers marked and Close (X) returns (containers-cluster-dark-minimum.png). Clusters-as-rows is a decision (ShellViewModel.cs:30)."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "Pane actions labelled; icon-only refresh in Storage ('Read them again', line 97) and the row's Open in Kubernetes are secondary with tooltips. kubectl command is shown, not recalled (containers-cluster-dark-minimum.png)."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "checked",
+          "basis": "containers-cluster-dark-minimum.png: name, status line, then equal-weight actions with Delete in danger; Access content leads. No competing element."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "checked",
+          "basis": "Stop/Start swaps by Selected.IsRunning (ClusterDetailView.axaml:23-24); status line says 'Running'; Follow/Timestamps toggles show fill when on (containers-cluster-logs-light-default.png)."
+        },
+        {
+          "check": "error-recovery",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-09"
+          ]
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "checked",
+          "basis": "No-kind state shows a notice with Open Tools (ContainersView.axaml:47-49; containers-no-kind shots); lost clusters get 'Make it again…'/'Forget'; Storage tab explains what storage the cluster has (containers-cluster-storage shots per Intent)."
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "Intent's 2 minor issues survive and are cited: Definition tab hides lifecycle -> disclosure-depth; node log failure -> error-recovery (sameAs container)."
+        }
+      ]
+    },
+    {
+      "id": "screen:images",
+      "kind": "screen",
+      "label": "Images",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-13"
+          ]
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Primary = Pull image… (only filled button, ImagesView.axaml:21); secondary = Prune…, Registries; per-image = Files, Terminal, Scan, Load into cluster…, Remove… in the detail. Basis: pulling is the entry task of the section; images-light-default.png."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Files and Scan open inside the detail one level deep with Close (ImagesView.axaml:82,97); nothing deeper."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "Header: filter (3 segments), Registries, Pull, Prune = 4 controls; detail: 5 actions in two rows (images-light-default.png). Under 7."
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Sidebar marks Images; title and summary '6 images, 1,6 GB'; detail repeats tag and digest (images-light-default.png). At minimum the title stays (images-light-minimum.png)."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-01"
+          ]
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "checked",
+          "basis": "images-light-default.png: Pull image… is the one filled button; the picked row is washed; the detail's Remove is danger-tinted. No element competes with the primary."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "checked",
+          "basis": "All / In use / Unused filter shows the selected segment and counts on each (images-light-default.png; UsageFilterBar)."
+        },
+        {
+          "check": "error-recovery",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-14"
+          ]
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-15"
+          ]
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-16"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "screen:volumes",
+      "kind": "screen",
+      "label": "Volumes",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "checked",
+          "basis": "'Export a copy…', 'Remove…', Details/Files tabs and the USED BY section are predictive (VolumesView.axaml:75-98; volumes-dark-default.png). The 'Prune unused…' wording is filed once under Images intent-evaluate (sameAs 'The same clean-up is called four different things')."
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "No create action and no filled primary: volumes are created by containers/compose, so the frequent tasks are inspect (Files) and export; secondary = Prune unused…; destructive = Remove… (danger). Basis: volumes-dark-default.png, VolumesView.axaml:16-79."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Details and Files tabs one click into the detail; Files shows 'Opening the volume…' while loading (VolumesView.axaml:106)."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "Header: 3-segment filter + Prune unused…; detail: 2 actions + 2 tabs (volumes-dark-default.png). Under 7."
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Sidebar marks Volumes; title with '3 volumes, 2 unused'; detail header repeats the volume name (volumes-dark-default.png)."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-01"
+          ]
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "checked",
+          "basis": "volumes-dark-default.png: no filled button; the washed picked row and the detail name lead; disabled Remove is visibly muted. No competing element."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-08"
+          ]
+        },
+        {
+          "check": "error-recovery",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-14"
+          ]
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-15"
+          ]
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "Intent's minors all cited: disabled Remove -> show-hide-state; names drop -> recognition-over-recall; blank when empty -> empty-and-first-run; toasts -> error-recovery; Prune wording -> Images intent-evaluate. The 'cannot open folder here, Export a copy instead' notice is a positive (volumes-dark-default.png)."
+        }
+      ]
+    },
+    {
+      "id": "screen:networks",
+      "kind": "screen",
+      "label": "Networks",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "checked",
+          "basis": "Create network…, Remove…, Disconnect, Connect, CONNECTED CONTAINERS / CONNECT A CONTAINER are plain and predictive (networks-light-default.png; NetworksView.axaml:14-104). 'Prune unused…' wording is filed once under Images intent-evaluate."
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Classified: frequent = see which containers share a network, connect/disconnect (in detail); occasional = Create network…; rare = Prune unused…; destructive = Remove…. The filled weight on the occasional Create is filed under visual-hierarchy."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Connect/disconnect happen inline in the detail, no further dialog (NetworksView.axaml:88-104; networks-light-default.png)."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "Header 2 actions; detail: Remove…, a list of Disconnect links, one Connect picker. Under 7 distinct options."
+        },
+        {
+          "check": "wayfinding",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-17"
+          ]
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-01"
+          ]
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-41"
+          ]
+        },
+        {
+          "check": "show-hide-state",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-08"
+          ]
+        },
+        {
+          "check": "error-recovery",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-14"
+          ]
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "n/a",
+          "reason": "The engine always has the built-in bridge, host and none networks, so the Networks list is never empty."
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "Intent's items all cited: names drop -> recognition-over-recall; disabled Remove -> show-hide-state; Create network filled (cosmetic) -> visual-hierarchy (low)."
+        }
+      ]
+    },
+    {
+      "id": "screen:builds",
+      "kind": "screen",
+      "label": "Builds",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "checked",
+          "basis": "Rows read tag, 'Steps 14/14 (9 cached)', date, duration; Refresh and 'Remove from the history' are literal (builds-dark-default.png; BuildsView.axaml:31,63)."
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Builds is a history: primary = open a build to read its steps/error (row pick); secondary = Refresh; destructive = Remove… from history. Starting a build is a CLI task by design (Hint text, BuildsViewModel.cs:50). Basis: builds-dark-default.png."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Detail shows summary + STEPS; each step is an Expander for its log, disabled when it has no lines (BuildsView.axaml:103-124): two levels, matching the task."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "One header action, one row action; detail is read-only facts and a step list (builds-dark-default.png)."
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Sidebar marks Builds; title with '4 builds, 1 failed'; detail header repeats the build name with a failed icon (BuildsView.axaml:82)."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "Status icons (check/cross) carry tooltips with StatusText and the summary counts failures (BuildsView.axaml:51; builds-dark-default.png); only row Remove is icon-only, secondary, with tooltip."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "checked",
+          "basis": "builds-dark-default.png: names lead, the failed build stands out by its red icon; Refresh is neutral. No competing element."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "checked",
+          "basis": "Steps without lines render a disabled Expander (BuildsView.axaml:111) and 'Reading the build's steps and logs…' shows while loading (line 106)."
+        },
+        {
+          "check": "error-recovery",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-20"
+          ]
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "checked",
+          "basis": "'No builds yet. Every docker build on this engine shows up here, with its steps and logs.' (BuildsViewModel.cs:50) via SectionHint (BuildsView.axaml:44)."
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "Intent's one cosmetic (manual Refresh means a stale history) does not survive: BuildsViewModel.cs:36 schedules a reload on every image change and line 37 on context change, so new builds appear on their own; Refresh is only a fallback."
+        }
+      ]
+    },
+    {
+      "id": "screen:disk",
+      "kind": "screen",
+      "label": "Disk",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-02"
+          ]
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Disk's job is to see and reclaim space: primary = totals and per-category bars; secondary = per-category Prune (ghost); rare/destructive = Clean everything unused… (danger, confirmed, DiskViewModel.cs:26-28); Refresh neutral. disk-light-default.png."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-42"
+          ]
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "2 header actions + one Prune per category (4 cards); each card is a self-contained group (disk-light-default.png)."
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Sidebar marks Disk; page title 'Disk usage' with total and reclaimable (disk-light-default.png)."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "All actions labelled with text; categories named in full (DiskView.axaml:15-44)."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-18"
+          ]
+        },
+        {
+          "check": "show-hide-state",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-19"
+          ]
+        },
+        {
+          "check": "error-recovery",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-20"
+          ]
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "checked",
+          "basis": "A fresh engine yields four cards at 0 B with nothing reclaimable — readable as is; the engine-down blank is filed under error-recovery."
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "Intent's one minor (clean-up labelled differently) is cited once under screen:images intent-evaluate ('The same clean-up is called four different things'); the deeper scope mismatch it hides is filed under label-scent here."
+        }
+      ]
+    },
+    {
+      "id": "screen:settings",
+      "kind": "screen",
+      "label": "Settings (gear)",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-21"
+          ]
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Settings apply at once (\"A change applies at once.\"), so no Save primary is needed; per-tab primaries (Declare…, Log in…, Update all) are filled; close X top right. Live settings-*-1440x900.png, SettingsView.axaml:28,52."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Every setting is gear → tab (2 levels); daemon.json is one dialog deeper. Updates being two levels deep behind an icon-only gear is already raised by task update-all (gear icon-only, no \"Updates\" label), not re-raised."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "6 tabs in one row at 1440 (WrapPanel), each tab 2–6 rows; under 7. SettingsView.axaml:57-67, live screenshots."
+        },
+        {
+          "check": "wayfinding",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-21"
+          ]
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "Every row shows its current value (toggle, dropdown, checkboxes) with a description; badges \"Linux engine only\"/\"Asks for approval\" visible. Live Engine/DomainsHTTPS screenshots, SettingRow.cs:33-34."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "checked",
+          "basis": "Title \"Settings\" > tab strip with underline on active tab > card rows with semibold titles; no competing element. live settings-Engine-1440x900.png."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "checked",
+          "basis": "Active tab underlined; toggles show on/off by fill and knob position; applying shows a progress bar + \"Waiting for your approval…\" in the row (settings-approving-dark-large.png, SettingRow.cs:58,85)."
+        },
+        {
+          "check": "error-recovery",
+          "status": "checked",
+          "basis": "A failed change shows the error under the row and reverts the value (SettingsViewModel.cs:82-85). Raw exception keys in engine errors already raised by task registry-login, not re-raised."
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "checked",
+          "basis": "Settings always has rows from SettingDefinitions; Declared domains/Registries/Tools have own empty states (checked per tab)."
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "intent:evaluate report .claude/work/audit/intent/rest.md — the two-domain-tabs finding is reported here under label-scent; the Tools-naming finding under wayfinding."
+        }
+      ]
+    },
+    {
+      "id": "screen:settings/engine",
+      "kind": "screen",
+      "label": "Settings › Engine",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "checked",
+          "basis": "Rows: Start the active engine at logon, Free memory when idle, Stop the engine when idle, Stop the other engine when switching, Linux/Windows engine settings with \"Edit daemon.json\"; each predicts its effect. live settings-Engine-1440x900.png, SettingDefinitions.cs:57-79."
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Settings apply at once; \"Edit daemon.json\" is a secondary bordered button per engine; no competing primary. live settings-Engine."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "daemon.json is edited one dialog deep (settings-engine-file-dark-large.png); everything else inline."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "6 rows, under 7. live settings-Engine."
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Tab underlined \"Engine\", Settings title and close X; engine switch stays in title bar. live settings-Engine."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "Current idle times shown in dropdowns (\"After 5 minutes\", \"Never\"); daemon.json path and restart consequence in description. live settings-Engine, SettingDefinitions.cs:109-111."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "checked",
+          "basis": "Semibold titles, muted descriptions, editors right-aligned; badges secondary. live settings-Engine."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "checked",
+          "basis": "Toggle states visible; dropdown value visible; approval badge on Windows engine row. live settings-Engine."
+        },
+        {
+          "check": "error-recovery",
+          "status": "checked",
+          "basis": "daemon.json dialog validates JSON inline before Apply (SettingsViewModel.cs:95,101-109) and states that Apply restarts the engine (settings-engine-file-dark-large.png)."
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "n/a",
+          "reason": "The Engine tab always has at least the logon row and one engine-file row (SettingDefinitions.cs:57,77-79); no empty state possible."
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "intent:evaluate report .claude/work/audit/intent/rest.md — no Engine-specific issue; daemon.json validation listed as a positive."
+        }
+      ]
+    },
+    {
+      "id": "screen:settings/shell",
+      "kind": "screen",
+      "label": "Settings › Shell",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-22"
+          ]
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Three settings applied at once; no action buttons to rank. live settings-Shell."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "All shell settings inline on one tab, nothing nested. live settings-Shell."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "3 rows, the Shells row with 4 checkboxes. live settings-Shell."
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Tab \"Shell\" underlined; Settings title. live settings-Shell."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-43"
+          ]
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "checked",
+          "basis": "Shells row is taller with checkboxes right; titles semibold; nothing competes. live settings-Shell."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "checked",
+          "basis": "Toggles on/off visible; shell checkboxes ticked/unticked. live settings-Shell."
+        },
+        {
+          "check": "error-recovery",
+          "status": "checked",
+          "basis": "Same SettingRow error + revert as other tabs (SettingsViewModel.cs:82-85)."
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-44"
+          ]
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "intent:evaluate report .claude/work/audit/intent/rest.md — jargon reported under label-scent, ordering under recognition-over-recall."
+        }
+      ]
+    },
+    {
+      "id": "screen:settings/domains-https",
+      "kind": "screen",
+      "label": "Settings › Domains & HTTPS",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "checked",
+          "basis": "\"Container domains\" and \"Trusted HTTPS for container domains\" with example names in descriptions predict their effect. live settings-DomainsHTTPS-1440x900.png. Tab-name overlap with Declared domains reported once under screen:settings label-scent."
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Two toggles applied at once; no buttons. live settings-DomainsHTTPS."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Both settings inline. live settings-DomainsHTTPS."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "2 rows. live settings-DomainsHTTPS."
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Default tab, underlined; Settings title + close. live settings-DomainsHTTPS."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "Example addresses shown in the description (http://name.dockyard.internal); badges state engine scope and approval. live settings-DomainsHTTPS."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "checked",
+          "basis": "Row titles semibold, badges muted pills, toggles right. live settings-DomainsHTTPS."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "checked",
+          "basis": "Toggles show state; approval shows progress bar + \"Waiting for your approval…\" in row and footer (settings-approving-dark-large.png)."
+        },
+        {
+          "check": "error-recovery",
+          "status": "checked",
+          "basis": "Refused/failed approval shows error under row and reverts the toggle (SettingsViewModel.cs:82-85)."
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "n/a",
+          "reason": "Two fixed rows (SettingDefinitions.cs:51-56); no empty state possible."
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "intent:evaluate report .claude/work/audit/intent/rest.md — \"Waiting for your approval…\" listed as a positive; no tab-specific issue."
+        }
+      ]
+    },
+    {
+      "id": "screen:settings/declared-domains",
+      "kind": "screen",
+      "label": "Settings › Declared domains",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-23"
+          ]
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "\"Declare…\" is the single filled primary top right; per-row \"Remove…\" secondary (DomainsView.axaml:13,25)."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Declare/Remove open one modal dialog each (decision 2026-11-23); list inline."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "List of declared domains, one row each with one action; empty in live run. DomainsView.axaml:20-30."
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Tab underlined; separation from Domains & HTTPS reported once under screen:settings label-scent."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "Example domain given (dev.example.com); each row shows its ClusterIssuer name (DomainsViewModel.cs:100)."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "checked",
+          "basis": "Help text left, primary button right, empty card below; nothing competes. live settings-Declareddomains."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "checked",
+          "basis": "Declare dialog reports \"Looking … up in public DNS…\" / \"Waiting for your approval…\" (DomainsViewModel.cs:58,69); toast on success."
+        },
+        {
+          "check": "error-recovery",
+          "status": "checked",
+          "basis": "Public-DNS conflict offers \"Declare anyway\" (DomainsViewModel.cs:63); errors shown in red text (DomainsView.axaml:16)."
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "checked",
+          "basis": "Empty card says \"No domains are declared. Clusters publish to names under dockyard.internal.\" with Declare… primary visible. live settings-Declareddomains."
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "intent:evaluate report .claude/work/audit/intent/rest.md — jargon finding reported under label-scent."
+        }
+      ]
+    },
+    {
+      "id": "screen:settings/registries",
+      "kind": "screen",
+      "label": "Settings › Registries",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "checked",
+          "basis": "Buttons \"Log in…\", \"Log in again…\", \"Log out…\" predict effect. CLI-jargon help text already raised by task registry-login, not re-raised. live settings-Registries-1440x900.png."
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "\"Log in…\" filled primary; per-row secondary pair. live settings-Registries."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Login is one dialog (settings-login-dark-large.png)."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "1 row live, 3 rows headless; one card. settings-login-dark-large.png."
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Reached via gear → Registries or the Images padlock; unlabelled padlock already raised by task registry-login."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "Rows show registry + user (\"as harbersdev\", \"user name not known\"); Registry field placeholder \"Docker Hub, or a host such as ghcr.io\" so empty = Docker Hub. settings-login-dark-large.png, RegistriesViewModel.cs:49."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "checked",
+          "basis": "Registry host semibold, user muted, actions right. live settings-Registries."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "checked",
+          "basis": "Loading bar while reading credentials (RegistriesView.axaml:16); dialog reports \"Logging in to …\"; toast on success (RegistriesViewModel.cs:55,59)."
+        },
+        {
+          "check": "error-recovery",
+          "status": "checked",
+          "basis": "Errors in red under header (RegistriesView.axaml:17); raw resource keys already raised by task registry-login."
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "checked",
+          "basis": "Empty card: \"docker is not logged in to any registry. Public images pull without a login.\" (RegistriesView.axaml:19)."
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "intent:evaluate report .claude/work/audit/intent/rest.md — no new Registries issue beyond those raised by task registry-login."
+        }
+      ]
+    },
+    {
+      "id": "screen:settings/tools",
+      "kind": "screen",
+      "label": "Settings › Tools",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "checked",
+          "basis": "Check for updates / Update all / Remove / Import… / Uninstall… predict effects; missing \"Updates\" label already raised by task update-all. live settings-Tools-1440x900.png."
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Update all filled primary, Check for updates secondary, Uninstall danger at bottom in its own section (ToolsView.axaml:13-20,94-100)."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Updates at gear → Tools (2 levels), already raised by task update-all."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "11 components split into DOCKYARD/DOCKER/KUBERNETES sections plus 2 settings, Import and Uninstall sections; grouped. live settings-Tools, tools-updating-dark-large.png."
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Tools tab underlined; sections headed; Tools naming reported once under screen:settings wayfinding."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "Each row shows installed version, newest available, source badge and Required lock. tools-uninstall-dark-large.png."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "checked",
+          "basis": "Summary + Update all top; progress card appears above settings during a run (tools-updating-dark-large.png). Disabled Update all looking enabled already raised by task update-all."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "checked",
+          "basis": "Run card with progress and log; footer shows \"Updating Docker CLI\" (tools-updating). Transient \"0 of 11 installed\" while loading already raised by task update-all."
+        },
+        {
+          "check": "error-recovery",
+          "status": "n/a",
+          "reason": "Danger dialogs taking Enter is decided: docs/decisions.md 2026-11-23 \"Every list picks many rows, and every question is one modal dialog\" — over the whole window Enter confirms and Escape cancels; the focused danger button is how that is delivered (MainWindow.axaml.cs:73, Dialog.cs:123-124). Raised to the owner as a decision worth revisiting, not as a finding."
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "checked",
+          "basis": "EmptyState \"No components found. Check for updates to look again.\" (ToolsView.axaml:50)."
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-24",
+            "usability-2026-11-30-51"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "screen:setup",
+      "kind": "screen",
+      "label": "Setup (first run / reopened)",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-45"
+          ]
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Install filled primary with Close secondary; failed state Try again primary with Back/Close; running Cancel only (SetupView.axaml:36-40, setup-reopened, setup-error)."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Choices on one page; per-step log inline for failed step, full log behind \"Show details\". setup-error."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "10 components in DOCKYARD/DOCKER/KUBERNETES groups (3–4 each) plus OPTIONS. setup-reopened-dark-large.png."
+        },
+        {
+          "check": "wayfinding",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-46"
+          ]
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "Footer states \"9 of 10 components. You can add or remove them later, in Tools.\"; required rows locked with reason. setup-reopened."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "checked",
+          "basis": "Title, description, grouped cards, sticky footer with primary right. setup-reopened, setup-first-run."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "checked",
+          "basis": "Step icons done/running/todo/failed, \"Step 4 of 5\" with progress bar, \"Running…\" on current step, latest line under it. setup-first-run."
+        },
+        {
+          "check": "error-recovery",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-25"
+          ]
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "checked",
+          "basis": "First run lands on \"Set up Dockyard\" with defaults picked and an explanation; reassurance \"Running the setup again keeps your images, containers and settings.\" on failure. setup-reopened, setup-error."
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-47"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "screen:shell/search",
+      "kind": "screen",
+      "label": "Global search",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-48"
+          ]
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "n/a",
+          "reason": "Single input with a result list; no competing actions."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Ctrl+K → type → Enter opens the hit; one level (MainWindow.axaml:150-187)."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "Hits grouped under section headers with totals, list capped at 440px (MainWindow.axaml:162-170)."
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Footer hint \"↑ ↓ to move  Enter to open  Esc to close\"; each hit shows an icon by kind (MainWindow.axaml:155,172)."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "Shortcut shown in placeholder; hits show title + detail line (MainWindow.axaml:176-177)."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "n/a",
+          "reason": "No screenshot of the open search popup was captured (new-cluster-01.png shows only the closed box)."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "n/a",
+          "reason": "Selected-hit highlight exists in code (MainWindow.axaml:102-123) but no screenshot of the open popup to verify it."
+        },
+        {
+          "check": "error-recovery",
+          "status": "checked",
+          "basis": "\"Nothing matches\" with what is searched (MainWindow.axaml:158-161); Esc closes."
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "checked",
+          "basis": "Popup only shows the no-hits state for a non-empty query (ShellViewModel.cs:152)."
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "intent:evaluate report .claude/work/audit/intent/rest.md — scope finding reported under label-scent; missing accessible name already raised by task new-cluster."
+        }
+      ]
+    },
+    {
+      "id": "screen:shell/log-panel",
+      "kind": "screen",
+      "label": "Activity and log panel",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "checked",
+          "basis": "Icon-only side-by-side/lock controls already raised by task compare-logs; Timestamps, Copy, Clear are text. containers-logs-dark-large.png."
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Tool panel, no primary needed; text toggles and links right, close X last (MainWindow.axaml:262-278)."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Panel opens from the footer log icon / Activity text; tabs inside; one level."
+        },
+        {
+          "check": "options-scannable",
+          "status": "checked",
+          "basis": "Toolbar of 6 controls; tab strip scrolls horizontally. containers-logs."
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Selected tab highlighted; in side by side each column titled (MainWindow.axaml:292)."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "Tab checkboxes relying on tooltip \"Show this one side by side\" already raised by task compare-logs."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-49"
+          ]
+        },
+        {
+          "check": "show-hide-state",
+          "status": "checked",
+          "basis": "Lock state invisible and Activity included as a column already raised by task compare-logs; Timestamps toggle shows a checked fill. containers-logs."
+        },
+        {
+          "check": "error-recovery",
+          "status": "checked",
+          "basis": "Clear only affects the Activity log and is disabled when empty (MainWindow.axaml:274-275); closing tabs loses no data (logs re-openable)."
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "checked",
+          "basis": "Panel opens on Activity with status text; Clear disabled when nothing logged (MainWindow.axaml:275)."
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-50"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "screen:tray",
+      "kind": "screen",
+      "label": "Tray menu",
+      "checks": [
+        {
+          "check": "label-scent",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-26"
+          ]
+        },
+        {
+          "check": "primary-secondary-split",
+          "status": "checked",
+          "basis": "Order: status (disabled), Start/Stop engine, engines, containers/contexts/shells, dashboard items, Quit last (TrayMenu.cs:82)."
+        },
+        {
+          "check": "disclosure-depth",
+          "status": "checked",
+          "basis": "Containers → container → Stop/Restart/Open: 2 submenu levels, acceptable for a native menu (TrayMenu.cs:172-185)."
+        },
+        {
+          "check": "options-scannable",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-27"
+          ]
+        },
+        {
+          "check": "wayfinding",
+          "status": "checked",
+          "basis": "Open dashboard / Tools… / Settings… open the dashboard at a section (TrayMenu.cs:67-69); Tools naming issue reported once under screen:settings wayfinding."
+        },
+        {
+          "check": "recognition-over-recall",
+          "status": "checked",
+          "basis": "Engine and Kubernetes context are radio items with the current one checked (TrayMenu.cs:142,157); CLI-in-tooltip reported under label-scent."
+        },
+        {
+          "check": "visual-hierarchy",
+          "status": "n/a",
+          "reason": "Native OS menu (decision 2026-11-06); no screenshot, styling is the OS's."
+        },
+        {
+          "check": "show-hide-state",
+          "status": "checked",
+          "basis": "Status line \"<engine> engine running/stopped\" or \"<busy>…\", ●/○ per container, checked radios, icon colour + update dot (TrayMenu.cs:102,124,174)."
+        },
+        {
+          "check": "error-recovery",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-28"
+          ]
+        },
+        {
+          "check": "empty-and-first-run",
+          "status": "checked",
+          "basis": "Without a dashboard the dashboard items and separators hide; empty containers/contexts submenus hide (TrayMenu.cs:114,119-122,158)."
+        },
+        {
+          "check": "intent-evaluate",
+          "status": "checked",
+          "basis": "intent:evaluate report .claude/work/audit/intent/rest.md — tray findings reported under label-scent, options-scannable and error-recovery."
+        }
+      ]
+    },
+    {
+      "id": "task:crash-logs",
+      "kind": "task",
+      "label": "Find out why one of my containers keeps stopping by reading what it printed",
+      "checks": [
+        {
+          "check": "findability",
+          "status": "checked",
+          "basis": "Fresh agent, live app 1440x900: success; first step (click the stopped container's row) on the path; 1 action vs shortest 1 (row → Logs is the default tab); one backtrack only because the name text was not a UIA target (helper limit). tasks/crash-logs-02.png."
+        },
+        {
+          "check": "task-flow",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-29"
+          ]
+        },
+        {
+          "check": "no-manual",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-29"
+          ]
+        },
+        {
+          "check": "intent-walkthrough",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-35"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "task:open-site",
+      "kind": "task",
+      "label": "Open the website that one of my running containers serves in my browser",
+      "checks": [
+        {
+          "check": "findability",
+          "status": "blocked",
+          "reason": "Run interrupted: the test container dytest-web was removed by an accidental click of the owner during the run (Activity 16:49:33, owner confirmed); there was no other running container to retry with without starting the owner's containers. The domain link (ContainerDetailView.axaml:26-27, IsVisible=HasDomain) could not be observed live."
+        },
+        {
+          "check": "task-flow",
+          "status": "blocked",
+          "reason": "Same interrupted run as findability."
+        },
+        {
+          "check": "no-manual",
+          "status": "blocked",
+          "reason": "Same interrupted run as findability."
+        },
+        {
+          "check": "intent-walkthrough",
+          "status": "blocked",
+          "reason": "Test container had no published ports and was removed mid-run by an accidental owner click; the path for a container that serves a site was never reached, so the steps cannot be judged."
+        }
+      ]
+    },
+    {
+      "id": "task:peek-file",
+      "kind": "task",
+      "label": "Check what a config file inside a running container contains",
+      "checks": [
+        {
+          "check": "findability",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-30"
+          ]
+        },
+        {
+          "check": "task-flow",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-31"
+          ]
+        },
+        {
+          "check": "no-manual",
+          "status": "checked",
+          "basis": "Completed with on-screen text only: tab named Files, folders and file names visible (tasks/peek-file-11.png); only general knowledge that config lives under /etc."
+        },
+        {
+          "check": "intent-walkthrough",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-36"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "task:compare-logs",
+      "kind": "task",
+      "label": "Read two containers' output next to each other for the same moment in time",
+      "checks": [
+        {
+          "check": "findability",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-32"
+          ]
+        },
+        {
+          "check": "task-flow",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-33"
+          ]
+        },
+        {
+          "check": "no-manual",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-13"
+          ]
+        },
+        {
+          "check": "intent-walkthrough",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-37"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "task:new-cluster",
+      "kind": "task",
+      "label": "Make a new local Kubernetes cluster",
+      "checks": [
+        {
+          "check": "findability",
+          "status": "checked",
+          "basis": "Fresh agent: success, first step 'New cluster' in the Containers header, 1 step = shortest (tasks/new-cluster-01.png). No sidebar entry for clusters is a decision (ShellViewModel.cs:30)."
+        },
+        {
+          "check": "task-flow",
+          "status": "checked",
+          "basis": "Form opened live by the auditor (live/…/new-cluster-06-form.png, 1440x900): worker nodes, storage, load balancer, fixed ports, add-ons and the definition in one dialog with Cancel/Create; all choices are inside the flow. Label wording judged in the screen pass."
+        },
+        {
+          "check": "no-manual",
+          "status": "checked",
+          "basis": "Visible label 'New cluster' was enough (tasks/new-cluster-01.png); the 'kind cluster' subtitle on the existing row explains the kind."
+        },
+        {
+          "check": "intent-walkthrough",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-38"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "task:free-space",
+      "kind": "task",
+      "label": "Free up disk space that old Docker stuff is taking",
+      "checks": [
+        {
+          "check": "findability",
+          "status": "checked",
+          "basis": "Fresh agent: Disk in the sidebar → 'Clean everything unused…', 2 steps = shortest, no backtrack (tasks/free-space-2.png via UIA list; window was minimised during the owner's pause, layout shot taken by the auditor: tasks/free-space-10-disk-engine-down.png)."
+        },
+        {
+          "check": "task-flow",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-20"
+          ]
+        },
+        {
+          "check": "no-manual",
+          "status": "checked",
+          "basis": "With the engine running, Disk lists each category with its size and the clean-up scope is the visible category list (styling/2026-11-30/disk-light-default.png); the button text says 'everything unused'."
+        },
+        {
+          "check": "intent-walkthrough",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-20"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "task:update-all",
+      "kind": "task",
+      "label": "Bring everything Dockyard installed up to the newest versions",
+      "checks": [
+        {
+          "check": "findability",
+          "status": "checked",
+          "basis": "Fresh agent: gear → Tools → Update all, 3 steps = shortest, first step on the path, no backtrack (tasks/update-all-1.png, -3.png). Reliance on the gear tooltip is recorded under no-manual."
+        },
+        {
+          "check": "task-flow",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-34"
+          ]
+        },
+        {
+          "check": "no-manual",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-13"
+          ]
+        },
+        {
+          "check": "intent-walkthrough",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-49"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "task:registry-login",
+      "kind": "task",
+      "label": "Sign in to my company's private image registry",
+      "checks": [
+        {
+          "check": "findability",
+          "status": "checked",
+          "basis": "Fresh agent: Images → padlock → Settings › Registries → Log in…, 3 steps = shortest (gear → Registries → Log in… is also 3), no backtrack (tasks/registry-login-2.png, -3.png)."
+        },
+        {
+          "check": "task-flow",
+          "status": "checked",
+          "basis": "Registries tab shows Log in…, Log in again…, Log out… in one place; the login dialog keeps address, user and password in one modal with Cancel (styling/2026-11-30/settings-login-dark-default.png)."
+        },
+        {
+          "check": "no-manual",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-13"
+          ]
+        },
+        {
+          "check": "intent-walkthrough",
+          "status": "finding",
+          "findings": [
+            "usability-2026-11-30-13"
+          ]
+        }
+      ]
+    }
+  ]
+}

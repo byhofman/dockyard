@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "lenses": {
+    "usability": {
+      "lastCommit": "f762a43",
+      "date": "2026-11-30",
+      "mode": "full",
+      "rating": 0,
+      "runs": 1,
+      "report": "docs/audits/usability/2026-11-30.md",
+      "findings": "docs/audits/usability/2026-11-30/findings.json"
+    },
+    "styling": {
+      "lastCommit": "f762a43",
+      "date": "2026-11-30",
+      "mode": "full",
+      "rating": 0,
+      "runs": 1,
+      "report": "docs/audits/styling/2026-11-30.md",
+      "findings": "docs/audits/styling/2026-11-30/findings.json"
+    }
+  }
+}

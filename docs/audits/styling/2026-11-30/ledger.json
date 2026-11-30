@@ -1,0 +1,3165 @@
+{
+  "schemaVersion": 1,
+  "lens": "styling",
+  "repo": "byhofman/dockyard",
+  "date": "2026-11-30",
+  "mode": "full",
+  "range": {
+    "from": null,
+    "to": "f762a43"
+  },
+  "items": [
+    {
+      "id": "screen:containers",
+      "kind": "screen",
+      "label": "Containers",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "ContainersView.axaml:1-198, .axaml.cs:1-117 read; grep hex/named colours, BoxShadow, FontSize=, CornerRadius= → 0; brushes are DynamicResource tokens (Warn :56, Muted :94/:116/:134/:176, Surface/Line :193-194)"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-05"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "Scale from App.axaml: font 11/12/13/15/16, SemiBold only; spacing steps 2/4/6/8/10/14. ContainersView sets no FontSize; Spacing 10/8/6/4/14 (:25,:29,:62,:79,:174), margins on steps"
+        },
+        {
+          "check": "contrast-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-30"
+          ]
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-31"
+          ]
+        },
+        {
+          "check": "viewport-1440",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-54"
+          ]
+        },
+        {
+          "check": "measure-long-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-58"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "containers-{light,dark}-{default,minimum,large}.png and containers-no-kind-*: same structure, selection wash, notice and filter states in both themes; no element missing or unreadable in either."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "checked",
+          "basis": "ContainersView.axaml: no fixed-height text containers; usage column uses MinWidth 120 (grows), rows size to content, header StackPanel wraps nothing fixed. No text-scaling run possible."
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner; nothing sticky or floating overlaps the focusable controls in this view; row actions are Opacity 0 until hover/selection (App.axaml:604) but a focused row is the selected row, which shows them. No live keyboard walk was possible."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome.cs extends the 52 px Surface title row into the title bar on Windows/macOS with a 138 px right inset for the Avalonia-drawn caption buttons; live dark shot crash-logs-03.png shows min/max/close sitting in the row with no overlap of the engine switch or settings. Section content starts below the shared row, so nothing in this section touches the chrome. Headless shots render the Linux path (system bar), so chrome is judged from the live shot and code."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "checked",
+          "basis": "Containers list header (select-all checkbox, title + summary, actions right, selection bar) matches Images/Volumes/Networks/Builds; only Containers has a narrow mode, raised under screen:images viewport-768."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep StrokeDash|DashStyle|DashArray|Dotted|Dashed → 0; divider solid Line :193-194"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "The Containers list shows no code editor."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-33"
+          ]
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-34"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "screen:containers/container",
+      "kind": "screen",
+      "label": "Container detail (Logs, Files, Inspect, Stats)",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "ContainerDetailView.axaml:1-141, .cs:1-32; tokens Muted :62, Bg :69, Brand :126, Ok :133; no literals"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-06"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-44"
+          ]
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs used: status pill Muted/PillBg 4.86 dark 5.17 light, Ok/OkBg 5.27/4.63; stderr log lines Warn/Bg 9.30/5.47; mono id Muted/Surface 6.20/6.18; tab text sampled #676767 on #FFFFFF (5.7:1); danger Remove Bad/Surface 5.66/6.36. All pass."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "checked",
+          "basis": "Below 820 px the detail is laid over the list (ContainersView.axaml.cs:53-64), so actions and tabs stay reachable (containers-logs-*-minimum). Known and not re-raised: the file list drawing over its filter/header/preview title at 720x480 (peek-file-720-02.png)."
+        },
+        {
+          "check": "viewport-1440",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-02"
+          ]
+        },
+        {
+          "check": "measure-long-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-56"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "containers-logs-{light,dark}-* headless and live dark crash-logs/peek-file/compare-logs shots: same layout, pill, tabs and log colors in both themes."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "checked",
+          "basis": "ContainerDetailView.axaml: Stats sparklines are fixed 70 px graphics (not text); Inspect key column is a fixed 130 px with trimming plus tooltip (line 104-105); filter TextBox fixed 190 px. No fixed-height text containers."
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner; nothing sticky or floating overlaps the focusable controls in this view; the floating expand button overlays log text, not another focusable control. No live keyboard walk was possible."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome.cs extends the 52 px Surface title row into the title bar on Windows/macOS with a 138 px right inset for the Avalonia-drawn caption buttons; live dark shot crash-logs-03.png shows min/max/close sitting in the row with no overlap of the engine switch or settings. Section content starts below the shared row, so nothing in this section touches the chrome. Headless shots render the Linux path (system bar), so chrome is judged from the live shot and code."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-55"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep dash/dot patterns over ContainerDetailView.axaml(.cs) → 0"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "Container detail shows logs, files, inspect and stats; no code editor (the Files preview is out of this set)."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-35"
+          ]
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "checked",
+          "basis": "Impeccable report .claude/work/audit/impeccable/sections.md: the issues it raised here (pane collapse P1, expand button over log text P3, detail emphasis) are the same defects as house checks viewport-1440, measure-long-text and similar-screen-comparison, and are reported there."
+        }
+      ]
+    },
+    {
+      "id": "screen:containers/compose",
+      "kind": "screen",
+      "label": "Compose project detail (Services, Compose file, Logs)",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "ComposeDetailView.axaml:1-133 + .cs; tokens Muted :109, Bg :116; no colour/size/radius literal"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-06"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-45"
+          ]
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs: running pill Ok/OkBg 5.27/4.63; primary Up OnAccent/Accent 4.79; Down Bad/Surface 5.66/6.36; muted location Muted/Surface 6.20/6.18; log text Text/Bg 15.69/15.25. All pass."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "checked",
+          "basis": "containers-compose-logs-dark-minimum.png: detail overlays the list, Up/Stop/Restart/Pull/Down and all three tabs visible, nothing clipped."
+        },
+        {
+          "check": "viewport-1440",
+          "status": "checked",
+          "basis": "Same layout as containers-cluster-logs-light-large.png: detail keeps its 440 px default, the list absorbs the width, no stretched form. The wide-pane collapse is raised under screen:containers/container."
+        },
+        {
+          "check": "measure-long-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-56"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "containers-compose-logs-{light,dark}-*: same structure; pill, primary, disabled and log colors hold in both themes."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "checked",
+          "basis": "ComposeDetailView.axaml: the error box uses MaxHeight 120 inside a scroll (line 94) and wraps; file picker MaxWidth 520; no fixed-height text containers."
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner; nothing sticky or floating overlaps the focusable controls in this view. No live keyboard walk was possible."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome.cs extends the 52 px Surface title row into the title bar on Windows/macOS with a 138 px right inset for the Avalonia-drawn caption buttons; live dark shot crash-logs-03.png shows min/max/close sitting in the row with no overlap of the engine switch or settings. Section content starts below the shared row, so nothing in this section touches the chrome. Headless shots render the Linux path (system bar), so chrome is judged from the live shot and code."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-55"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep dash/dot patterns over ComposeDetailView.axaml(.cs) → 0"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "checked",
+          "basis": "Compose file tab uses Shared/CodeEditor.cs: line numbers, Cascadia Mono 13 px, no wrap with both scrollbars, 1 px Line frame radius 6, TextControlBackground, problem-line marker. Token colors computed on the editor background: dark AccentText 10.28, Ok 7.61, Warn 9.00, Muted 7.04, Text 15.17; light 6.68/5.39/5.93/6.18/16.51. No screenshot of this tab exists, so judged from code."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-35"
+          ]
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "checked",
+          "basis": "Impeccable report .claude/work/audit/impeccable/sections.md: no compose-only issue beyond the house similar-screen-comparison and measure-long-text findings."
+        }
+      ]
+    },
+    {
+      "id": "screen:containers/cluster",
+      "kind": "screen",
+      "label": "Cluster detail (Access, Load balancer, Storage, Definition, Logs)",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "ClusterDetailView.axaml:1-174, .cs:1-24; tokens Muted :150, Bg :157; no literals"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-06"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "ClusterDetailView.axaml Spacing 8/6/10/4 (:12,:20,:42,:56,:66,:74,:91,:106,:127,:147); margins on recurring steps; no FontSize/FontWeight"
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs: muted summary/labels Muted/Surface 6.20/6.18; mono values Text/Surface 13.37/16.51; Headlamp link LinkText/Surface 7.37/6.09; storage status Text or Muted/Surface; Delete Bad/Surface 5.66/6.36; unselected tab text sampled #676767/#FFFFFF and #A2A5A9/#1C222C. All pass."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "checked",
+          "basis": "containers-cluster-storage-light-minimum.png and containers-cluster-*-minimum: detail overlays the list, all four actions and five tabs fit, storage text wraps, list scrolls."
+        },
+        {
+          "check": "viewport-1440",
+          "status": "checked",
+          "basis": "containers-cluster-logs-light-large.png: width goes to the list, detail stays at 440 px, nothing stretched."
+        },
+        {
+          "check": "measure-long-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-56"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "containers-cluster{,-logs,-storage}-{light,dark}-*: identical structure and states in both themes."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "checked",
+          "basis": "ClusterDetailView.axaml: everything stacks and wraps (TextWrapping on summary, hints, storage rows); no fixed-height text containers."
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner; nothing sticky or floating overlaps the focusable controls in this view. No live keyboard walk was possible."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome.cs extends the 52 px Surface title row into the title bar on Windows/macOS with a 138 px right inset for the Avalonia-drawn caption buttons; live dark shot crash-logs-03.png shows min/max/close sitting in the row with no overlap of the engine switch or settings. Section content starts below the shared row, so nothing in this section touches the chrome. Headless shots render the Linux path (system bar), so chrome is judged from the live shot and code."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-55"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep dash/dot patterns over ClusterDetailView.axaml(.cs) → 0"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "checked",
+          "basis": "Definition tab uses the same Shared/CodeEditor.cs read-only (ClusterDetailView.axaml:141): line numbers, mono 13 px, themed token colors (contrast as computed for compose: dark 7.04-15.17, light 5.39-16.51), framed. No screenshot of this tab exists; judged from code."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-35"
+          ]
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "checked",
+          "basis": "Impeccable report .claude/work/audit/impeccable/sections.md: no cluster-only issue beyond the house measure-long-text finding."
+        }
+      ]
+    },
+    {
+      "id": "screen:images",
+      "kind": "screen",
+      "label": "Images",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-07"
+          ]
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-07"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "ImagesView.axaml Spacing 10/8/4/2/6 (:11,:16,:41,:101,:111,:124-125,:148), RowSpacing 4 (:166), margins on steps; no FontSize"
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs: names Text/Bg 15.69/15.25; muted id/used/age Muted/Bg 7.28/5.71; on the selected row Muted/Selected 4.71/5.25; mono size Text/Bg; Pull image OnAccent/Accent 4.79; usage filter AccentText/AccentBg 7.58/5.51; section labels Muted/Surface 6.20/6.18. All pass."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-03"
+          ]
+        },
+        {
+          "check": "viewport-1440",
+          "status": "checked",
+          "basis": "images-dark-large.png: list fills the width, detail stays at 380 px, no stretched form. The persisted-width collapse (PanelLayout) applies here too, raised under screen:containers/container."
+        },
+        {
+          "check": "measure-long-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-58"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "images-{light,dark}-*: same layout, filter, primary and selection states in both themes."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-57"
+          ]
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner; nothing sticky or floating overlaps the focusable controls in this view; row actions Opacity 0 until hover/selection; a focused row is selected. No live keyboard walk was possible."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome.cs extends the 52 px Surface title row into the title bar on Windows/macOS with a 138 px right inset for the Avalonia-drawn caption buttons; live dark shot crash-logs-03.png shows min/max/close sitting in the row with no overlap of the engine switch or settings. Section content starts below the shared row, so nothing in this section touches the chrome. Headless shots render the Linux path (system bar), so chrome is judged from the live shot and code."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-32"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep dash/dot patterns over ImagesView.axaml(.cs) → 0; divider solid :76-77"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "Images shows no code editor."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "Impeccable report .claude/work/audit/impeccable/sections.md: P1 detail squeeze (Adaptivity 1/4) and P2 sibling drift are the same defects as the house viewport-768 and similar-screen-comparison findings; nothing else for Images."
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-34"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "screen:volumes",
+      "kind": "screen",
+      "label": "Volumes",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "VolumesView.axaml:1-113, .cs:1-29; Surface/Line tokens :60-61; no literals"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-05"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "VolumesView.axaml Spacing 10/8/4/6 (:10,:15,:30,:63,:70,:87), RowSpacing 4 (:90); margins on steps; no FontSize"
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs as Images: Text/Bg 15.69/15.25, Muted/Bg 7.28/5.71, Muted/Selected 4.71/5.25, mono mountpoint Text/Surface 13.37/16.51, export note Muted/Surface 6.20/6.18. All pass."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-03"
+          ]
+        },
+        {
+          "check": "viewport-1440",
+          "status": "checked",
+          "basis": "Same Grid (*,5,380) as Images, judged from volumes-light-default.png and images-dark-large.png: the list takes the extra width, nothing stretched."
+        },
+        {
+          "check": "measure-long-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-58"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "volumes-{light,dark}-*: same structure and disabled Remove state in both themes."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-57"
+          ]
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner; nothing sticky or floating overlaps the focusable controls in this view. No live keyboard walk was possible."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome.cs extends the 52 px Surface title row into the title bar on Windows/macOS with a 138 px right inset for the Avalonia-drawn caption buttons; live dark shot crash-logs-03.png shows min/max/close sitting in the row with no overlap of the engine switch or settings. Section content starts below the shared row, so nothing in this section touches the chrome. Headless shots render the Linux path (system bar), so chrome is judged from the live shot and code."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-32"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep dash/dot patterns over VolumesView.axaml(.cs) → 0"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "Volumes shows no code editor."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "Impeccable report .claude/work/audit/impeccable/sections.md: same as the house viewport-768 and similar-screen-comparison findings; nothing else for Volumes."
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-34"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "screen:networks",
+      "kind": "screen",
+      "label": "Networks",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "NetworksView.axaml:1-110, .cs:1-19; Surface/Line tokens :61-62; no literals"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-05"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "NetworksView.axaml Spacing 10/8/4/6 (:9,:13,:31,:64,:73); margins on steps; no FontSize"
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs: names Text/Bg, Muted/Bg 7.28/5.71, mono subnet Text/Bg, Disconnect LinkText/Surface 7.37/6.09, section labels Muted/Surface 6.20/6.18, Create network OnAccent/Accent 4.79. All pass."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-03"
+          ]
+        },
+        {
+          "check": "viewport-1440",
+          "status": "checked",
+          "basis": "Same Grid (*,5,380) as Images, judged from networks-dark-default.png and images-dark-large.png: list takes the extra width; the connect row is bounded by the 380 px pane."
+        },
+        {
+          "check": "measure-long-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-58"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "networks-{light,dark}-*: same structure, ComboBox and disabled Connect in both themes."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-57"
+          ]
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner; nothing sticky or floating overlaps the focusable controls in this view. No live keyboard walk was possible."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome.cs extends the 52 px Surface title row into the title bar on Windows/macOS with a 138 px right inset for the Avalonia-drawn caption buttons; live dark shot crash-logs-03.png shows min/max/close sitting in the row with no overlap of the engine switch or settings. Section content starts below the shared row, so nothing in this section touches the chrome. Headless shots render the Linux path (system bar), so chrome is judged from the live shot and code."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-32"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep dash/dot patterns over NetworksView.axaml(.cs) → 0"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "Networks shows no code editor."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "Impeccable report .claude/work/audit/impeccable/sections.md: same as the house viewport-768 and similar-screen-comparison findings; nothing else for Networks."
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-34"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "screen:builds",
+      "kind": "screen",
+      "label": "Builds",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-08"
+          ]
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-08"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "BuildsView.axaml fonts via classes title/muted small/mono small/section; Spacing 10,4; margins 16,14 / 0,0,10,0 / 0,0,16,4 / 0,8 / 0,2 / 0,4 / 8 / 12 on step"
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs: names Text/Bg 15.69/15.25; steps/date/duration Muted/Bg 7.28/5.71 (sampled #98A2B3 on #0F1218 and #566275 on #F4F6F9); status icons Ok/Bg 7.87/4.98 and Bad/Bg 6.64/5.88. All pass."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-03"
+          ]
+        },
+        {
+          "check": "viewport-1440",
+          "status": "checked",
+          "basis": "Judged from builds-light-default.png and the fixed 150/70 metadata columns: extra width goes to the name column, date and duration stay right-aligned; no form to stretch."
+        },
+        {
+          "check": "measure-long-text",
+          "status": "checked",
+          "basis": "Build names trim with a tooltip of the full name (BuildsView.axaml:57); step names also trim with tooltip (line 121)."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "builds-{light,dark}-*: same layout and status icon colors in both themes."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-57"
+          ]
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner; nothing sticky or floating overlaps the focusable controls in this view. No live keyboard walk was possible."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome.cs extends the 52 px Surface title row into the title bar on Windows/macOS with a 138 px right inset for the Avalonia-drawn caption buttons; live dark shot crash-logs-03.png shows min/max/close sitting in the row with no overlap of the engine switch or settings. Section content starts below the shared row, so nothing in this section touches the chrome. Headless shots render the Linux path (system bar), so chrome is judged from the live shot and code."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-32"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep DashStyle|StrokeDash BuildsView.axaml → 0; divider solid :76"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "Builds shows no code editor."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "Impeccable report .claude/work/audit/impeccable/sections.md: same as the house viewport-768 and similar-screen-comparison findings; status icons pair colour with distinct check/cross shapes, so Builds is not affected by the colour-only issue."
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-34"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "screen:disk",
+      "kind": "screen",
+      "label": "Disk",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "DiskView.axaml:1-53, .cs:1-8; grep hex|FontSize|CornerRadius=|Color. → 0; cards Border.card"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "checked",
+          "basis": "DiskView.axaml:7-51 StackPanel.page + pagehead (8-23), Button danger/ghost + StackPanel.label (16-22,43-46), Border.card (35); nothing re-built"
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "DiskView.axaml classes title/muted small/mono; Spacing 10 (30), card Padding 16,12 (35), Margin 24,0,8,0 (16), 0,8 (39) on step"
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs: category names Text/Surface 13.37/16.51; reclaimable Muted/Surface 6.20/6.18; summary Muted/Bg 7.28/5.71; ghost Prune Muted/Surface 6.20/6.18; Clean everything Bad/Bg 6.64/5.88. All pass."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "checked",
+          "basis": "disk-light-minimum.png: header and both actions fit, cards scroll; nothing clipped."
+        },
+        {
+          "check": "viewport-1440",
+          "status": "checked",
+          "basis": "disk-dark-large.png: page column is capped and centered (StackPanel.page), cards do not stretch edge to edge."
+        },
+        {
+          "check": "measure-long-text",
+          "status": "checked",
+          "basis": "Only short category names and sizes; nothing trims."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "disk-{light,dark}-*: same cards, bars and danger button in both themes."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "checked",
+          "basis": "DiskView.axaml: cards size to content, no fixed widths or heights on text."
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner; nothing sticky or floating overlaps the focusable controls in this view. No live keyboard walk was possible."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome.cs extends the 52 px Surface title row into the title bar on Windows/macOS with a 138 px right inset for the Avalonia-drawn caption buttons; live dark shot crash-logs-03.png shows min/max/close sitting in the row with no overlap of the engine switch or settings. Section content starts below the shared row, so nothing in this section touches the chrome. Headless shots render the Linux path (system bar), so chrome is judged from the live shot and code."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "checked",
+          "basis": "Disk is the only card page in the set; its header (title + summary left, actions right) matches the list screens."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep DashStyle|StrokeDash DiskView.axaml → 0"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "Disk shows no code editor."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "Impeccable report .claude/work/audit/impeccable/sections.md: Disk is cited as a positive (capped, centred page column); no audit issue."
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-59"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "screen:settings",
+      "kind": "screen",
+      "label": "Settings (gear)",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "SettingsView.axaml:1-80, SettingRow.cs:1-89, SettingEditor.cs:1-143; grep → 0; error via .Token(Foreground,\"Bad\") SettingRow.cs:57; badges Border.pill :44"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "checked",
+          "basis": "SettingsView.axaml:25-46 StackPanel.page, Border.card, ItemsControl.hairlines, SettingRow, SettingEditor; close Button.iconbtn :52; TabItem style App.axaml:662"
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-46"
+          ]
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs (dark/light): title Text/Bg 15.69/15.25; lead 'A change applies at once.' Muted 12 px/Bg 7.28/5.71; descriptions Muted 12 px/Surface 6.20/6.18; badges Muted 11 px/PillBg 4.86/5.17 (smallest tier, passes); unselected tab text is a mid grey on Bg that reads above 4.5 in both shots; error Bad/Surface 5.66/6.36."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "checked",
+          "basis": "settings-default-light-minimum.png at 720x480: six tabs fit on one row (WrapPanel), title and close button visible, descriptions wrap to two lines, nothing cut off."
+        },
+        {
+          "check": "viewport-1440",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-61"
+          ]
+        },
+        {
+          "check": "measure-long-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-37"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "settings-default-{light,dark}-{minimum,large}.png: same structure, badges, switch states and card hairlines in both themes; nothing missing or unreadable."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "checked",
+          "basis": "SettingsView.axaml / SettingRow.cs: no fixed-height text containers; rows size to content, title/badges in a WrapPanel, description and status wrap. Editors: TextBox fixed Width 240 and ComboBox MinWidth 160 (SettingEditor.cs) are single-line fields, not text containers."
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner (visible as the double ring on Apply in settings-engine-file-light-default.png); nothing sticky or floating overlaps the focusable controls. No live keyboard walk was possible. The tab strip and rows are in a ScrollViewer with no overlay."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome extends the 52 px Surface title row into the title bar on Windows with Avalonia-drawn caption buttons; live dark shots (settings-*-1440x900.png, compare-logs-13-720.png) show min/max/close in the row with no overlap of the engine switch, gear or search box, at 1440 and at 720. Headless shots render the Linux path (system bar)."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "checked",
+          "basis": "Settings tabs compared: setting groups (Domains & HTTPS, Engine, Shell) share the lead line + one hairline card; Declared domains and Registries lead with description + primary action; Tools differs further (see screen:settings/tools). Per-tab differences are raised on the tab."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep DashStyle|StrokeDash SettingsView.axaml, SettingRow.cs, SettingEditor.cs → 0; hairlines solid App.axaml:542-545"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "The settings frame has no code editor; the daemon.json editor is judged under screen:settings/engine"
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-37"
+          ]
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "checked",
+          "basis": "Impeccable critique (rest.md) 31/40 Good: the settings-row pattern is clear and repeated; its long-line and close-button points are covered by the house checks above."
+        }
+      ]
+    },
+    {
+      "id": "screen:settings/engine",
+      "kind": "screen",
+      "label": "Settings › Engine",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "SettingDefinitions.cs:59-79 Engine group (Toggle, Choice, EngineFile); SettingEditor.cs Choice() :74-79, EngineFile() :102-111 no literals"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "checked",
+          "basis": "ComboBox SettingEditor.cs:76 shared style App.axaml:231; EngineFile Button + StackPanel.label :105-107; pills Border.pill"
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-46"
+          ]
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs: Text/Surface 13.37/16.51, Muted 12 px/Surface 6.20/6.18, badge Muted 11 px/PillBg 4.86/5.17, combobox text Text/TextControlBackground 15.17/16.51; dialog text Muted small on Surface 6.20/6.18. Combobox border 1.5-1.9:1 is known (component finding), not re-raised."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "checked",
+          "basis": "settings-engine-file-dark-minimum.png 720x480: the daemon.json dialog fills the window, the 260 px editor and Cancel/Apply stay visible."
+        },
+        {
+          "check": "viewport-1440",
+          "status": "checked",
+          "basis": "live settings-Engine-1440x900.png: one card, combobox/switch/Edit buttons right-aligned in the column; the long-line issue is the settings-wide finding (screen:settings measure-long-text)."
+        },
+        {
+          "check": "measure-long-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-37"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "settings-engine-file-light-default.png vs -dark-minimum.png: dialog, editor background, syntax colors and buttons render in both themes; syntax colors readable in both."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "checked",
+          "basis": "CodeEditor Height 260 (MainWindow.axaml:397) is a scrolling editor, not clipped text; the dialog body sits in a ScrollViewer. Rows have no fixed heights."
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner (visible as the double ring on Apply in settings-engine-file-light-default.png); nothing sticky or floating overlaps the focusable controls. No live keyboard walk was possible."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome extends the 52 px Surface title row into the title bar on Windows with Avalonia-drawn caption buttons; live dark shots (settings-*-1440x900.png, compare-logs-13-720.png) show min/max/close in the row with no overlap of the engine switch, gear or search box, at 1440 and at 720. Headless shots render the Linux path (system bar)."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "checked",
+          "basis": "Engine uses the same lead line + one hairline card as Domains & HTTPS and Shell (live settings-Engine vs settings-DomainsHTTPS); the 'Edit daemon.json' button sits where the other tabs put switches."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep DashStyle|StrokeDash SettingEditor.cs/SettingRow.cs/SettingsView.axaml → 0"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-62"
+          ]
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-62"
+          ]
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "checked",
+          "basis": "Impeccable critique (rest.md): Engine reads clearly; scope badges ('Linux engine only', 'Asks for approval') warn up front. No further point."
+        }
+      ]
+    },
+    {
+      "id": "screen:settings/shell",
+      "kind": "screen",
+      "label": "Settings › Shell",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "SettingDefinitions.cs:80-84 Shell group (Toggle, Many); SettingEditor.cs Many() :81-92 plain CheckBoxes, no literals"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "checked",
+          "basis": "Many() SettingEditor.cs:81-92 stock CheckBox; Toggle() :66-72 ToggleSwitch, via SettingEditor"
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-46"
+          ]
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs: Text/Surface 13.37/16.51, Muted 12 px/Surface 6.20/6.18; checkbox labels Text/Surface. All pass."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "checked",
+          "basis": "No headless Shell shot at 720; from code the Shells editor is a StackPanel MinWidth 160 (SettingEditor.cs Many()) beside a wrapping text column, the same SettingRow as settings-default-light-minimum.png, which wraps cleanly at 720."
+        },
+        {
+          "check": "viewport-1440",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-63"
+          ]
+        },
+        {
+          "check": "measure-long-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-37"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "Only a live dark shot exists for Shell; the same SettingRow/SettingEditor and tokens render both themes in settings-default-{light,dark}-*.png, and CheckBox uses Fluent theme colors in both."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "checked",
+          "basis": "No fixed heights in SettingRow; the checkbox stack grows with its items."
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner (visible as the double ring on Apply in settings-engine-file-light-default.png); nothing sticky or floating overlaps the focusable controls. No live keyboard walk was possible."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome extends the 52 px Surface title row into the title bar on Windows with Avalonia-drawn caption buttons; live dark shots (settings-*-1440x900.png, compare-logs-13-720.png) show min/max/close in the row with no overlap of the engine switch, gear or search box, at 1440 and at 720. Headless shots render the Linux path (system bar)."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "checked",
+          "basis": "Same lead line + one hairline card as Engine and Domains & HTTPS; the Shells row alignment is raised under viewport-1440."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep DashStyle|StrokeDash SettingEditor.cs/SettingRow.cs → 0"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "The Shell tab shows switches and checkboxes, no code editor"
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "Impeccable audit (rest.md): no Shell-specific audit issue beyond the measure finding (sameAs under measure-long-text)."
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-63"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "screen:settings/domains-https",
+      "kind": "screen",
+      "label": "Settings › Domains & HTTPS",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "SettingDefinitions.cs:53-56 two Toggles; Toggle() SettingEditor.cs:66-72, pill badges; no literals"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "checked",
+          "basis": "Only SettingRow + SettingEditor Toggle + pill badges (SettingRow.cs:33-34,41-47)"
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-46"
+          ]
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs: titles Text/Surface 13.37/16.51; descriptions Muted 12 px/Surface 6.20/6.18; 'Linux engine only'/'Asks for approval' Muted 11 px/PillBg 4.86/5.17. Pass."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "checked",
+          "basis": "settings-default-light-minimum.png 720x480: both rows wrap to two description lines, badges stay on the title line, switches right-aligned."
+        },
+        {
+          "check": "viewport-1440",
+          "status": "checked",
+          "basis": "settings-default-dark-large.png and live settings-DomainsHTTPS-1440x900.png: one card in the 1080 column; the stretch issues are the settings-wide findings."
+        },
+        {
+          "check": "measure-long-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-37"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "settings-default-{light,dark}-{minimum,large}.png: identical structure; on/off switches distinct in both themes."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "checked",
+          "basis": "SettingRow: no fixed heights; the WrapPanel heading lets badges wrap."
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner (visible as the double ring on Apply in settings-engine-file-light-default.png); nothing sticky or floating overlaps the focusable controls. No live keyboard walk was possible."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome extends the 52 px Surface title row into the title bar on Windows with Avalonia-drawn caption buttons; live dark shots (settings-*-1440x900.png, compare-logs-13-720.png) show min/max/close in the row with no overlap of the engine switch, gear or search box, at 1440 and at 720. Headless shots render the Linux path (system bar)."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "checked",
+          "basis": "Matches Engine and Shell (lead line + single card + right-side switches)."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep DashStyle|StrokeDash → 0"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "Only switches on this tab"
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "Impeccable audit (rest.md): no tab-specific issue; the measure point is the settings-wide finding."
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "checked",
+          "basis": "Impeccable critique (rest.md): badges set expectations before the change (error prevention 3). No further point."
+        }
+      ]
+    },
+    {
+      "id": "screen:settings/declared-domains",
+      "kind": "screen",
+      "label": "Settings › Declared domains",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "DomainsView.axaml:1-33 + .cs; grep → 0; error Foreground DynamicResource Bad :16"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-09"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-46"
+          ]
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs: lead Muted 12 px/Bg 7.28/5.71; empty-state Muted 13 px/Surface 6.20/6.18; primary 'Declare…' OnAccent/Accent 4.79; error Bad/Bg 6.64/5.88. Pass."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "checked",
+          "basis": "No headless shot; DomainsView.axaml uses the same pagehead Grid (*,Auto) as Registries, which wraps the lead and keeps the primary button visible at 720 (settings-registries-light-minimum.png)."
+        },
+        {
+          "check": "viewport-1440",
+          "status": "checked",
+          "basis": "live settings-Declareddomains-1440x900.png: lead paragraph wraps to two lines beside 'Declare…'; the empty-state card spans the column. Nothing stretched beyond the settings-wide measure point."
+        },
+        {
+          "check": "measure-long-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-37"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "Only a live dark shot; same tokens/pagehead/card styles as Registries, whose light and dark shots match (settings-registries-light-minimum.png, settings-login-dark-minimum.png)."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "checked",
+          "basis": "DomainsView.axaml: no fixed heights; lead and empty text wrap."
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner (visible as the double ring on Apply in settings-engine-file-light-default.png); nothing sticky or floating overlaps the focusable controls. No live keyboard walk was possible."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome extends the 52 px Surface title row into the title bar on Windows with Avalonia-drawn caption buttons; live dark shots (settings-*-1440x900.png, compare-logs-13-720.png) show min/max/close in the row with no overlap of the engine switch, gear or search box, at 1440 and at 720. Headless shots render the Linux path (system bar)."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "checked",
+          "basis": "Same layout as Registries (lead + primary action + one card of SettingRows with buttons); it differs from the setting-group tabs by design, as it lists user-declared items."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep DashStyle|StrokeDash DomainsView.axaml → 0"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "No code editor on this tab"
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "Impeccable audit (rest.md): no styling issue specific to Declared domains."
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "checked",
+          "basis": "Impeccable critique (rest.md): the first-timer persona finds the lead dense (external-dns, ClusterIssuer); that is copy, not styling, so not raised here."
+        }
+      ]
+    },
+    {
+      "id": "screen:settings/registries",
+      "kind": "screen",
+      "label": "Settings › Registries",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "RegistriesView.axaml:1-37 + .cs; grep → 0; error Foreground Bad :17"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-09"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-46"
+          ]
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs: lead Muted 12 px/Bg 7.28/5.71; registry title Text/Surface 13.37/16.51; 'as …' Muted 12 px/Surface 6.20/6.18; login dialog Text/Surface. The disabled 'Log in' in the dialog is the known disabled-primary finding."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "checked",
+          "basis": "settings-registries-light-minimum.png 720x480: lead wraps beside 'Log in…', three rows keep both buttons; settings-login-dark-minimum.png: the dialog fits with all fields and buttons visible."
+        },
+        {
+          "check": "viewport-1440",
+          "status": "checked",
+          "basis": "live settings-Registries-1440x900.png: lead fits one line beside the primary button, one row with two buttons right-aligned."
+        },
+        {
+          "check": "measure-long-text",
+          "status": "checked",
+          "basis": "live settings-Registries-1440x900.png: the lead is one ~140-character sentence, covered by the settings-wide measure finding; row details are short."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "settings-registries-light-minimum.png and settings-login-dark-minimum.png / live dark: same structure and states in both themes."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "checked",
+          "basis": "RegistriesView.axaml: no fixed heights; buttons in a horizontal StackPanel size to content."
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner (visible as the double ring on Apply in settings-engine-file-light-default.png); nothing sticky or floating overlaps the focusable controls. No live keyboard walk was possible. settings-login-dark-minimum.png shows the focused Registry field with the accent border."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome extends the 52 px Surface title row into the title bar on Windows with Avalonia-drawn caption buttons; live dark shots (settings-*-1440x900.png, compare-logs-13-720.png) show min/max/close in the row with no overlap of the engine switch, gear or search box, at 1440 and at 720. Headless shots render the Linux path (system bar)."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "checked",
+          "basis": "Matches Declared domains (lead + primary + card of rows with buttons)."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep DashStyle|StrokeDash RegistriesView.axaml → 0"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "No code editor on this tab"
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "Impeccable audit (rest.md): nothing specific to Registries beyond the known disabled-primary."
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "checked",
+          "basis": "Impeccable critique (rest.md): row pattern reused cleanly. No further point."
+        }
+      ]
+    },
+    {
+      "id": "screen:settings/tools",
+      "kind": "screen",
+      "label": "Settings › Tools",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "ToolsView.axaml:1-103 + .cs; grep → 0; Border.card, primary/danger/link classes"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "checked",
+          "basis": "ToolsView ProgressPanel (23), SettingRow/SettingEditor (32-45), EmptyState (47), section+card+hairlines+ComponentRowView (58-71)"
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-47"
+          ]
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs: summary Muted 12 px/Bg 7.28/5.71; section headers 11 px Muted/Bg 7.28/5.71; source badge 'Dockyard' AccentText/AccentBg 7.58/5.51, 'winget' Muted/PillBg 4.86/5.17; version mono Text/Surface; 'Required' Muted/PillBg; progress log text on TextControlBackground. Pass."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-38"
+          ]
+        },
+        {
+          "check": "viewport-1440",
+          "status": "checked",
+          "basis": "live settings-Tools-1440x900.png: header actions right, versions and Remove/Required aligned in a shared column; no stretch beyond the settings-wide measure point."
+        },
+        {
+          "check": "measure-long-text",
+          "status": "checked",
+          "basis": "Tools descriptions are short (about 90 characters or less, settings-Tools-1440x900.png); no long reading text."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "tools-*-{light,dark}-*.png: same structure, badges and progress panel; the updating state is readable in both."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "checked",
+          "basis": "ProgressPanel Height 150 (ToolsView.axaml:26) holds a scrolling log, not clipped text (its size problem is the viewport-768 finding). Version column MinWidth 110 grows (ComponentRowView.cs:55)."
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner (visible as the double ring on Apply in settings-engine-file-light-default.png); nothing sticky or floating overlaps the focusable controls. No live keyboard walk was possible. Row actions are opacity-hidden only while busy (ComponentRowView.cs:178)."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome extends the 52 px Surface title row into the title bar on Windows with Avalonia-drawn caption buttons; live dark shots (settings-*-1440x900.png, compare-logs-13-720.png) show min/max/close in the row with no overlap of the engine switch, gear or search box, at 1440 and at 720. Headless shots render the Linux path (system bar)."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-64"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep DashStyle|StrokeDash ToolsView.axaml, ComponentRowView.cs → 0"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "The progress log is a read-only output view, not a code editor"
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-38"
+          ]
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-64"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "screen:setup",
+      "kind": "screen",
+      "label": "Setup (first run / reopened)",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "SetupView.axaml:1-159 + .cs; grep → 0; DynamicResource Muted/Brand/Ok/Bad (8-24,118,124)"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "checked",
+          "basis": "Choices page 46-94 pagehead/section/card/hairlines/ComponentRowView/SettingRow; run page 98-155 card/hairlines/link/SetupLog; step checklist 113-138 has no shared equivalent"
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-48"
+          ]
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs: title Text/Bg; description Muted 12 px/Bg 7.28/5.71; section 11 px Muted/Bg; row details Muted/Surface 6.20/6.18; 'Stopped at step 5 of 7' Bad/Surface 5.66/6.36; to-do step titles Muted/Surface; footer text Muted/Surface; Install OnAccent/Accent 4.79. Required checkboxes are disabled (exempt)."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "checked",
+          "basis": "setup-error-dark-minimum.png 720x480: description, checklist and the failing step's log reach by scrolling; footer (Close/Back/Try again) and status bar stay visible."
+        },
+        {
+          "check": "viewport-1440",
+          "status": "checked",
+          "basis": "setup-first-run-light-large.png: 760 px centered column, footer buttons aligned to the same column; no stretched element."
+        },
+        {
+          "check": "measure-long-text",
+          "status": "checked",
+          "basis": "SetupView.axaml MaxWidth 760: the description wraps at ~100-105 characters (setup-first-run-light-large.png, setup-before-dark-default.png), at the upper edge but readable; step 'Latest' lines are single trimmed status lines."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "setup-*-{light,dark}-*.png: same checklist glyphs (Ok check, Brand ring, Muted circle, Bad error), footer and cards in both themes."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "checked",
+          "basis": "Step icon Panel 16x16 holds glyphs, not text; details SetupLog Height 240 (SetupView.axaml:151) is a scrolling log. Step titles and description wrap."
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner (visible as the double ring on Apply in settings-engine-file-light-default.png); nothing sticky or floating overlaps the focusable controls. No live keyboard walk was possible. The footer is docked, not overlaid, so it cannot cover focused content in the ScrollViewer."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome extends the 52 px Surface title row into the title bar on Windows with Avalonia-drawn caption buttons; live dark shots (settings-*-1440x900.png, compare-logs-13-720.png) show min/max/close in the row with no overlap of the engine switch, gear or search box, at 1440 and at 720. Headless shots render the Linux path (system bar). In Setup the search box and gear are hidden (ShowsSetup); the row keeps logo and engine switch."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "checked",
+          "basis": "Setup vs Tools: both use section header + hairline card + component row; Setup is a 760 px wizard with checkboxes and no versions/source badges, Tools a 1080 px manager with versions and actions. The difference follows the task (choose vs manage)."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep DashStyle|StrokeDash SetupView.axaml → 0; solid 0,1 (28,113)"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "Setup shows read-only logs, no code editor"
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "Impeccable audit (rest.md): no Setup issue."
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "checked",
+          "basis": "Impeccable critique (rest.md): Setup is the most finished screen of the set (clear step glyphs, one primary action, reassurance on failure)."
+        }
+      ]
+    },
+    {
+      "id": "screen:shell/search",
+      "kind": "screen",
+      "label": "Global search",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-12"
+          ]
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "checked",
+          "basis": "MainWindow.axaml:79-123 popup's own styles; no shared menu in App.axaml to duplicate; section/muted small reuse :168-177"
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-49"
+          ]
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs (MainWindow.axaml:79-187): placeholder Muted/TextControlBackground 7.04/6.18; hit title Text/Surface 13.37/16.51; detail Muted 12 px/Surface 6.20/6.18; selected hit Text/Selected 10.14/14.04 and Muted/Selected 4.71/5.25; section 11 px Muted/Surface 6.20/6.18; footer hints Muted 12 px/Surface. Pass. No shot with the popup open; judged from tokens."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "checked",
+          "basis": "Live compare-logs-13-720.png and settings-default-light-minimum.png: the box shrinks (MaxWidth 380, stretch) and its placeholder stays whole; the popup has MinWidth 380, which at 720 still ends inside the window as the box starts ~225 px from the left."
+        },
+        {
+          "check": "viewport-1440",
+          "status": "checked",
+          "basis": "new-cluster-01.png: box capped at 380 px between logo and engine switch; the popup takes the box width."
+        },
+        {
+          "check": "measure-long-text",
+          "status": "checked",
+          "basis": "Hit titles/details are single lines with ellipsis; the only reading text is the 'Nothing matches' line, which wraps within the popup."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "Popup uses Surface/Line/Selected/AccentBg tokens in both themes. The literal shadow that ignores the theme is the known finding, not re-raised."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "checked",
+          "basis": "The only fixed size is the 30x30 icon tile (searchicon); the results list MaxHeight 440 scrolls. No fixed-height text containers."
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "Focus stays in the search TextBox (accent border); the results ListBox is Focusable=False and the current hit shows the Selected wash (decision 2026-11-19), with AccentBg on its icon tile. The popup opens below the box and does not cover it."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome extends the 52 px Surface title row into the title bar on Windows with Avalonia-drawn caption buttons; live dark shots (settings-*-1440x900.png, compare-logs-13-720.png) show min/max/close in the row with no overlap of the engine switch, gear or search box, at 1440 and at 720. Headless shots render the Linux path (system bar)."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "checked",
+          "basis": "Search hit rows use the same icon + title + muted detail pattern as list rows; the selection wash matches the sidebar and lists."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep DashStyle|StrokeDash MainWindow.axaml → 0; footer divider solid :154"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "A search field, no code editor"
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "Impeccable audit (rest.md): only the known literal shadow; nothing new."
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "checked",
+          "basis": "Impeccable critique (rest.md): grouped results with counts, keyboard legend and an empty state that says what is searched; serves the power-user persona."
+        }
+      ]
+    },
+    {
+      "id": "screen:shell/log-panel",
+      "kind": "screen",
+      "label": "Activity and log panel",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "MainWindow.axaml:28-56, 209-301; grep hex|FontSize= → 0; Bg/Surface/Line tokens"
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-10"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-15"
+          ]
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Pairs: tab labels Muted 12 px/Bg 7.28/5.71, selected Text; pane titles Muted 12 px/Bg; log text Text/Bg 15.69/15.25; stderr Warn/Bg 9.30/5.47; Timestamps toggled OnAccent/Accent 4.79; Copy LinkText/Bg passes. Disabled Clear is exempt (its look is raised under impeccable-audit)."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "Desktop window: MainWindow MinWidth 720 (src/Dockyard.Dashboard/Shell/MainWindow.axaml:15), so it cannot be 390 px wide"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Desktop window: MinWidth 720 (Shell/MainWindow.axaml:15) means the content never reflows to 320 CSS px; text zoom reflow does not apply to this Avalonia app"
+        },
+        {
+          "check": "viewport-768",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-31"
+          ]
+        },
+        {
+          "check": "viewport-1440",
+          "status": "checked",
+          "basis": "containers-logs-light-large.png: two panes side by side, toolbar right-aligned, tabs left; balanced."
+        },
+        {
+          "check": "measure-long-text",
+          "status": "checked",
+          "basis": "Log lines do not wrap and scroll horizontally (compare-logs-13-720.png); pane titles trim with ellipsis."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "containers-logs-{light,dark}-*.png and live dark compare-logs: same tabs, toolbar and pane structure in both themes."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "checked",
+          "basis": "Panel Height is bound to Logs.Height (MainWindow.axaml:228) and scrolls; the tab strip is a horizontal ScrollViewer. No clipped text containers (the size problem is the sameAs viewport-768 finding)."
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "checked",
+          "basis": "No :focus-visible or FocusAdorner override anywhere in src (grep), so focus uses the Fluent theme default adorner (visible as the double ring on Apply in settings-engine-file-light-default.png); nothing sticky or floating overlaps the focusable controls. No live keyboard walk was possible. The 17x17 log-tab close button is the known finding, not re-raised."
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "checked",
+          "basis": "WindowChrome extends the 52 px Surface title row into the title bar on Windows with Avalonia-drawn caption buttons; live dark shots (settings-*-1440x900.png, compare-logs-13-720.png) show min/max/close in the row with no overlap of the engine switch, gear or search box, at 1440 and at 720. Headless shots render the Linux path (system bar)."
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "checked",
+          "basis": "The log panel toolbar uses the same iconbtn/link/ToggleButton.small set as the rest of the app; the tab treatment matches the detail-pane tabs."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep DashStyle|StrokeDash MainWindow.axaml → 0; solid 209,229,290"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "Read-only log viewer, not a code editor"
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-17"
+          ]
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "checked",
+          "basis": "Impeccable critique (rest.md): side-by-side compare with time lock is a strong power-user feature; no further point."
+        }
+      ]
+    },
+    {
+      "id": "screen:tray",
+      "kind": "screen",
+      "label": "Tray menu",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-11"
+          ]
+        },
+        {
+          "check": "one-component-per-pattern",
+          "status": "checked",
+          "basis": "TrayMenu.cs one menu model; NativeTrayMenu.cs:14-47 mirrors to OS NativeMenu; TrayIconRenderer.cs single renderer"
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "n/a",
+          "reason": "OS-drawn native menu (NativeMenuItem only, NativeTrayMenu.cs); only text is a proportional glyph in the icon bitmap TrayIconRenderer.cs:59-60"
+        },
+        {
+          "check": "contrast-text",
+          "status": "checked",
+          "basis": "Only text drawn by Dockyard is the context badge letter: white on #4B5563 = 7.56:1 (TrayIconRenderer.cs:23,60). Menu text is native. Mark colors vs taskbar are judged under native-shell-chrome."
+        },
+        {
+          "check": "viewport-390",
+          "status": "n/a",
+          "reason": "The tray is a native OS notification-area icon plus native menu (decision 2026-11-06); it has no window to size"
+        },
+        {
+          "check": "reflow-320",
+          "status": "n/a",
+          "reason": "Native tray icon and OS menu; nothing reflows"
+        },
+        {
+          "check": "viewport-768",
+          "status": "n/a",
+          "reason": "Native tray icon and OS menu; no window size applies"
+        },
+        {
+          "check": "viewport-1440",
+          "status": "n/a",
+          "reason": "Native tray icon and OS menu; no window size applies"
+        },
+        {
+          "check": "measure-long-text",
+          "status": "n/a",
+          "reason": "The tray has no long text; its menu items are short native labels"
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "One palette serves both taskbars (TrayColors.cs): mark colors are 3.09-3.61:1 on a light bar (#F3F3F3) and 4.07-4.98:1 on a dark bar (#202020). The badge disc #4B5563 is only 2.16:1 on a dark bar but is set off by its cutout and its white letter (7.56:1). The update arrow is the exception, raised under native-shell-chrome."
+        },
+        {
+          "check": "text-resize-and-spacing",
+          "status": "n/a",
+          "reason": "Menu text is drawn by the OS menu (NativeTrayMenu.cs) and follows system text size; the icon is a 64 px bitmap with no text container"
+        },
+        {
+          "check": "focus-visible-unobscured",
+          "status": "n/a",
+          "reason": "Keyboard focus in the tray menu is drawn by the OS"
+        },
+        {
+          "check": "native-shell-chrome",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-36"
+          ]
+        },
+        {
+          "check": "similar-screen-comparison",
+          "status": "checked",
+          "basis": "Tray states compared with each other: running (blue + green dot), stopped (grey), busy (amber), update (arrow), context badge. The busy/stopped hue-only difference is raised under impeccable-audit."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "grep DashStyle|StrokeDash src/Dockyard.Tray → 0; separators NativeMenuItemSeparator NativeTrayMenu.cs:38"
+        },
+        {
+          "check": "editor-chrome-serious",
+          "status": "n/a",
+          "reason": "No code editor in the tray"
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-60"
+          ]
+        },
+        {
+          "check": "impeccable-critique",
+          "status": "checked",
+          "basis": "Impeccable critique (rest.md): the tray was reviewed with the audit; its two points are raised under native-shell-chrome and impeccable-audit. No further critique point."
+        }
+      ]
+    },
+    {
+      "id": "component:shell",
+      "kind": "component",
+      "label": "Window shell: title row, sidebar, status bar",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-12"
+          ]
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "MainWindow.axaml: every brush is a role token (Surface, Line, Bg, Muted, Hover, Selected, AccentBg, AccentText, SurfaceRaised, Ok/OkBg, Bad/BadBg, Scrim). No primitive palette values."
+        },
+        {
+          "check": "state-coverage",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-13"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "MainWindow.axaml uses the text classes h1, title, section, muted and small. The shell has no FontSize literal (the dialog's two are reported under component:dialog). Paddings 16,0 / 14,4 / 14,8 / 16,18 are consistent with the 16 px gutter of StackPanel.page."
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-14"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "All brushes in MainWindow.axaml use DynamicResource and exist in both Dark and Light (Bg, Scrim, Surface, SurfaceRaised, Hover, Selected, Line, Muted, Ok/OkBg, Bad/BadBg, Warn, AccentBg, AccentText). No StaticResource of a theme brush. The theme-blind BoxShadow is reported under tokens-no-literals."
+        },
+        {
+          "check": "target-size",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-15"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "No StrokeDashArray or DashStyle anywhere in src. All dividers are solid Line borders (MainWindow.axaml:136, 154, 209, 229, 290, 308)."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-39"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "component:app-styles",
+      "kind": "component",
+      "label": "Shared styles: buttons, pills, tabs, lists, text classes",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-16"
+          ]
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-50"
+          ]
+        },
+        {
+          "check": "state-coverage",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-17"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-51"
+          ]
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-01"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-18"
+          ]
+        },
+        {
+          "check": "target-size",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-19"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "App.axaml: dividers are solid Line borders (Border.notice.bar at 396-397, ItemsControl.hairlines at 542-545, Border.card). No StrokeDashArray or DashStyle."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-30"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "component:row-parts",
+      "kind": "component",
+      "label": "Row parts (list rows, status dots, ports, tool notice)",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-07"
+          ]
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "RowParts.cs uses role tokens only: Bg and Line (246, 339), Warn and WarnBg (378, 380, 390), Muted (176), and the classes dot/dot.on (Muted/Ok), link, segment, muted and small."
+        },
+        {
+          "check": "state-coverage",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-17"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "RowParts.cs sets no FontSize. RowLabel uses SemiBold plus muted and small (12); PortLinks uses mono. Spacing values 3/10 and margins 10/12 are consistent with their siblings."
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-14"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-20"
+          ]
+        },
+        {
+          "check": "target-size",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-21"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "RowParts.cs draws no strokes; the filter frames use a solid 1 px Line border."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-33"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "component:panel-layout",
+      "kind": "component",
+      "label": "List/detail panel layout",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "Controls/PanelLayout.cs sets only grid lengths (SplitterSize 5, minimum 260). It sets no colour, type, radius or shadow."
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "PanelLayout.cs uses no brushes. The splitters it drives set Background=\"Transparent\" in their views (ContainersView.axaml:191, ImagesView:74, NetworksView:59, VolumesView:58, BuildsView:74, FilesView:106)."
+        },
+        {
+          "check": "state-coverage",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-22"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "n/a",
+          "reason": "Layout helper only: it renders no text and sets no spacing beyond the splitter track."
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "checked",
+          "basis": "PanelLayout.cs sets no colours. The invisible splitter is reported under state-coverage."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "PanelLayout.cs uses no brushes or resources."
+        },
+        {
+          "check": "target-size",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-23"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "PanelLayout.cs draws nothing."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-23"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "component:dialog",
+      "kind": "component",
+      "label": "Dialog",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-08"
+          ]
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "MainWindow.axaml:351-409: Scrim, Surface, Line, BadBg, Bad (problem) and Warn (warning) are all role tokens; the buttons use the .primary and .dangerfill classes."
+        },
+        {
+          "check": "state-coverage",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-17"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-52"
+          ]
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-01"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "Shell/Dialog.cs has no styling (Width 720/460 only, at line 126). Dialog markup uses DynamicResource for all theme brushes; Scrim exists in both dictionaries (12/71)."
+        },
+        {
+          "check": "target-size",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-19"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "MainWindow.axaml:351-409: the dialog has no stroked dividers and uses a solid Line border."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "component:toast",
+      "kind": "component",
+      "label": "Toast",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-16"
+          ]
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "Border.toast uses OkBg/Ok and .error uses BadBg/Bad (MainWindow.axaml:124-131): role tokens only."
+        },
+        {
+          "check": "state-coverage",
+          "status": "checked",
+          "basis": "Only the dismiss button is interactive (342), a .iconbtn: :pointerover gives the Text foreground plus Fluent's ButtonBackgroundPointerOver, :disabled is defined, and focus comes from Fluent's adorner."
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "Message text inherits the 13 px base; there is no FontSize literal. Spacing 8 between toasts and Padding 12,8 match the other elements."
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "checked",
+          "basis": "Toast border Ok vs OkBg: D 5.27, L 4.63. Ok vs Bg: D 7.87, L 4.98. Bad border vs BadBg: D 5.29, L 5.14. Dismiss icon Muted vs OkBg ≥4.5 in both themes. All above 3:1."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "OkBg, Ok, BadBg and Bad exist in both theme dictionaries and are referenced with DynamicResource."
+        },
+        {
+          "check": "target-size",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-19"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "The toast uses a solid 1 px border."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-40"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "component:sparkline",
+      "kind": "component",
+      "label": "Sparkline",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "Controls/Sparkline.cs:51-53: the stroke comes from the Stroke property (bound to {DynamicResource Brand}/{DynamicResource Ok} at ContainerDetailView.axaml:126,133). The fill is that colour at 0.15 alpha. Pen width 1.5 is a drawing constant, not a colour or type literal."
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "The callers pass role tokens Brand (CPU) and Ok (memory). Nothing in Sparkline.cs is raw."
+        },
+        {
+          "check": "state-coverage",
+          "status": "n/a",
+          "reason": "A display-only chart with no interactive state."
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "n/a",
+          "reason": "Renders no text."
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "checked",
+          "basis": "The line is meaningful graphics. Brand vs Surface: D #5DB7FF 7.37, L #1B74C9 4.79. Ok vs Surface: D 6.70, L 5.39. All ≥3:1."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "Stroke is bound through DynamicResource and StrokeProperty is in AffectsRender (Sparkline.cs:16), so it repaints on a theme change; Brand and Ok exist in both dictionaries."
+        },
+        {
+          "check": "target-size",
+          "status": "n/a",
+          "reason": "Not interactive."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "Pen(Stroke, 1.5) has no DashStyle; solid line."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-41"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "component:tool-notice",
+      "kind": "component",
+      "label": "Tool notice bar",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "RowParts.cs:353-391: the background, text and icon use Token(\"WarnBg\"/\"Warn\"); radius and padding come from the Border.notice and .notice.bar styles (App.axaml:389-398). Shell/ToolCheck.cs has no styling."
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "Warn and WarnBg are role tokens; the links use the .link class (LinkText)."
+        },
+        {
+          "check": "state-coverage",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-17"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "The text inherits 13 px, the links are 12 px (.link), and the 14 px icon matches the PathIcon default. Margins 12 and 10 are consistent."
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "checked",
+          "basis": "Tools icon Warn vs WarnBg: D #F0A92E/#3D2F14 6.45, L #8A5A00/#FCEFD6 5.21 (pass). The bar is delimited by a Line bottom border; its fill does not need 3:1."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "Token() binds GetResourceObservable (Tokens.cs:11), so it follows the theme; Warn and WarnBg exist in both dictionaries."
+        },
+        {
+          "check": "target-size",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-19"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "Border.notice.bar uses a solid 0,0,0,1 Line border."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "no P0–P2 issue. Warn on WarnBg and LinkText on WarnBg pass AA in both themes; P3 only: the Tools icon also shows on the lost-cluster notice (ContainersView.axaml:50), where it means nothing."
+        }
+      ]
+    },
+    {
+      "id": "component:following-log",
+      "kind": "component",
+      "label": "Following log list",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "Controls/FollowingLogList.cs has no styling code; it is styled through ListBox.log (App.axaml:648-657)."
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "ListBox.log uses SurfaceRaised for hover and a Transparent selection; the hosts set Background {DynamicResource Bg} (MainWindow.axaml:48)."
+        },
+        {
+          "check": "state-coverage",
+          "status": "checked",
+          "basis": "ListBox.log ListBoxItem: :pointerover → SurfaceRaised, :selected → Transparent (selection deliberately hidden in a log), focus from Fluent's adorner. No template is overridden. Light hover SurfaceRaised vs Bg is only 1.05:1, but it is decorative."
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "Rows are AnsiTextBlock .mono (12 px) or SetupLog .activity (12/11). Item Padding 12,0 with MinHeight 0 is intentional for log density."
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "checked",
+          "basis": "Draws no boundaries or indicators of its own; rows are text."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "Only DynamicResource tokens via ListBox.log; no code brushes."
+        },
+        {
+          "check": "target-size",
+          "status": "n/a",
+          "reason": "Rows are selectable log text, not actions; the list has no buttons."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "No strokes."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-42"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "component:ansi-text",
+      "kind": "component",
+      "label": "ANSI text block",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-24"
+          ]
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-24"
+          ]
+        },
+        {
+          "check": "state-coverage",
+          "status": "n/a",
+          "reason": "A selectable text renderer with no interactive states of its own."
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "Uses the .mono class (12 px Mono) from MainWindow.axaml:52. Bold and italic come from the SGR codes, which is content."
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "n/a",
+          "reason": "Renders text only; there are no non-text indicators."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-25"
+          ]
+        },
+        {
+          "check": "target-size",
+          "status": "n/a",
+          "reason": "Not interactive."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "Underline uses TextDecorations.Underline (solid). No dashes."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-25"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "component:files-view",
+      "kind": "component",
+      "label": "File browser",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "Features/Files/FilesView.axaml: all brushes are DynamicResource (Muted, Text, Brand, Line). No hex or radius literal. TextBox MinHeight 28 / Padding 8,4 (62) and ProgressBar Height 2 (99) are local size overrides. FilesView.axaml.cs has no styling."
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "Folder icon Brand, file icon Muted, crumb Muted/Text, preview top border Line: role tokens only."
+        },
+        {
+          "check": "state-coverage",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-22"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-26"
+          ]
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-01"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "Only DynamicResource theme brushes; StaticResource is used only for geometries (icons), which are not theme resources."
+        },
+        {
+          "check": "target-size",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-19"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "The preview border is a solid 0,1,0,0 Line border (108)."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-26"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "component:code-editor",
+      "kind": "component",
+      "label": "Code editor",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-16"
+          ]
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "Syntax colours map to role tokens (CodeColorizer.cs:146-152: Key → AccentText, String → Ok, Number/Keyword → Warn, Comment → Muted); the problem band is BadBg; the frame is Line on TextControlBackground. The frame's use of Line rather than TextControlBorderBrush is reported under contrast."
+        },
+        {
+          "check": "state-coverage",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-27"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "FontSize 13 matches the base and TextBox size on the 11/12/13/16 scale. Its being a literal is reported under tokens-no-literals."
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-01"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "Frame brushes are bound with GetResourceObservable (59-60). Syntax and BadBg brushes are looked up with TryFindResource(key, ActualThemeVariant) (105), and the view redraws on ActualThemeVariantChanged (50). AccentText, Ok, Warn, Muted and BadBg exist in both dictionaries. The colours ignore the theme nowhere."
+        },
+        {
+          "check": "target-size",
+          "status": "checked",
+          "basis": "The editing surface is large (Height 260 in the dialog) and has no small controls of its own."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "Solid 1 px frame; the problem band is a FillRectangle with no dashes."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-43"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "component:setting-row",
+      "kind": "component",
+      "label": "Setting row",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "Controls/SettingRow.cs: the error text uses Token(\"Bad\") (57), the badges the .pill class, the text the muted and small classes. Only margins and spacing are literal."
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "Bad for the error, Muted for the description and status, PillBg/Muted for the badges: role tokens."
+        },
+        {
+          "check": "state-coverage",
+          "status": "n/a",
+          "reason": "The row itself has no interactive control. Its editor is SettingEditor (audited separately), and its badges are non-focusable pills with tooltips."
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "Title is SemiBold at the 13 base, description and status are .small, badges are .pill (11 SemiBold). Spacing 3/6/8 and margin 24 are consistent with ComponentRowView."
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "checked",
+          "basis": "Badges are text-bearing (Muted on PillBg D 4.86, L 5.17); the ProgressBar uses the Fluent accent. No input borders of its own."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "Token() binds the resource observable; the class styles use DynamicResource."
+        },
+        {
+          "check": "target-size",
+          "status": "n/a",
+          "reason": "No interactive control of its own; the hosted editor is covered by component:setting-editor."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "No strokes."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "no P0–P2 issue. Title, muted description, status and Bad error read well in settings-default-light-default.png and tools-default-dark-default.png; P3 only: the 'Linux engine only' / 'Asks for approval' pills explain themselves in a hover-only tooltip on an unfocusable Border (ComponentRowView's Required badge solves this)."
+        }
+      ]
+    },
+    {
+      "id": "component:setting-editor",
+      "kind": "component",
+      "label": "Setting editor",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "Controls/SettingEditor.cs sets no colours. Width 240 (TextBox), MinWidth 160 and Margin 0,-6,-12,0 (ToggleSwitch) are layout values. The Edit button uses the label class and the IconOpenFile geometry."
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "Fluent controls styled through the overridden Fluent keys (TextControl*, ComboBox*) and SystemAccentColor."
+        },
+        {
+          "check": "state-coverage",
+          "status": "checked",
+          "basis": "ToggleSwitch, ComboBox, CheckBox, TextBox and Button keep their Fluent templates with all states (pointerover, pressed, disabled, focus adorner). TextBox and ComboBox hover and focus come from tokens (focused border D 8.36, L 4.79)."
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "No FontSize literals; TextBox and ComboBox take 13 from App.axaml."
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-01"
+          ]
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "No code brushes; FindResource is used only for the IconOpenFile geometry (197)."
+        },
+        {
+          "check": "target-size",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-19"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "No strokes."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "no P0–P2 issue beyond the house-found field borders (App.axaml TextControlBorderBrush/ComboBoxBorderBrush). Editors carry the setting title as automation name. P3 only: a Choice whose value is outside its list shows blank with no placeholder; the text editor commits on focus loss with no undo."
+        }
+      ]
+    },
+    {
+      "id": "component:component-row",
+      "kind": "component",
+      "label": "Component row (Tools/Setup)",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "Controls/ComponentRowView.cs: colours only through classes (update, ghost, badge, pick, muted, small, mono) and Token(\"AccentText\") (91). There are no colour or radius literals."
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "AccentText for \"available\", .update (AccentBg/AccentText), .ghost (Muted, Bad on hover), .badge (PillBg/Muted): role tokens."
+        },
+        {
+          "check": "state-coverage",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-28"
+          ]
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-53"
+          ]
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "checked",
+          "basis": "Required badge is text-bearing (Muted on PillBg 4.86/5.17); lock icon Muted. The pick CheckBox uses the Fluent default stroke (not overridden). The Update button is text-bearing on AccentBg."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "Token(\"AccentText\") binds the observable; FindResource is used only for the IconLock geometry (123)."
+        },
+        {
+          "check": "target-size",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-29"
+          ]
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "No strokes; rows are separated by the solid ItemsControl.hairlines."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-28"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "component:source-badge",
+      "kind": "component",
+      "label": "Source badge",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "checked",
+          "basis": "Controls/SourceBadge.cs: only the .pill and .pill.brand classes (App.axaml:484-520); no literals."
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "PillBg/Muted, and AccentBg/AccentText for .brand: role tokens."
+        },
+        {
+          "check": "state-coverage",
+          "status": "n/a",
+          "reason": "A non-interactive pill (a Border, not focusable) with a tooltip only."
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "Border.pill > TextBlock gives 11 SemiBold; padding 8,2 comes from the style."
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "checked",
+          "basis": "Text-bearing, so the pill fill does not need 3:1 (PillBg vs Surface 1.28/1.20). Text: Muted on PillBg D 4.86, L 5.17; AccentText on AccentBg is readable in both themes."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "Classes resolve DynamicResource tokens present in both dictionaries."
+        },
+        {
+          "check": "target-size",
+          "status": "n/a",
+          "reason": "Not interactive."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "No strokes."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "no P0–P2 issue. Brand pill (AccentText on AccentBg) and plain pill (Muted on PillBg) pass AA in both themes (tools-default-dark-default.png); P3 only: the source explanation lives in a hover-only tooltip on an unfocusable Border."
+        }
+      ]
+    },
+    {
+      "id": "component:progress-panel",
+      "kind": "component",
+      "label": "Progress panel",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-08"
+          ]
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "BadBg for the error box; the count uses muted/small and muted.activityerror (Bad) when failed: role tokens."
+        },
+        {
+          "check": "state-coverage",
+          "status": "n/a",
+          "reason": "No interactive control; the heading, count, bar, error and log are display only."
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": "Heading SemiBold at 13 base, count .small; no FontSize literal. Margins 8/12 are consistent."
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "checked",
+          "basis": "The ProgressBar uses Fluent SystemAccentColor #1B74C9: vs Surface D 3.34, L 4.79 (≥3:1). The error box is text-bearing."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "Token(\"BadBg\") binds the observable; BadBg exists in both dictionaries."
+        },
+        {
+          "check": "target-size",
+          "status": "n/a",
+          "reason": "Not interactive."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "No strokes."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "no P0–P2 issue. Step count, half-step bar and 'Stopped at step n of m' in Bad read clearly (setup-installing-light-default.png). The duplicated inline error box is the house finding 'Error box re-implemented inline in the dialog and ProgressPanel' (P3 for Impeccable)."
+        }
+      ]
+    },
+    {
+      "id": "component:setup-log",
+      "kind": "component",
+      "label": "Setup log",
+      "checks": [
+        {
+          "check": "tokens-no-literals",
+          "status": "finding",
+          "findings": [
+            "styling-2026-11-30-16"
+          ]
+        },
+        {
+          "check": "semantic-tokens-only",
+          "status": "checked",
+          "basis": "Token Bg and Line (46); the lines use the activity classes (Muted, Warn, Bad)."
+        },
+        {
+          "check": "state-coverage",
+          "status": "n/a",
+          "reason": "A display log; its FollowingLogList rows are text, and their hover comes from ListBox.log."
+        },
+        {
+          "check": "type-and-spacing-scale",
+          "status": "checked",
+          "basis": ".activity 12 px, .command 11 px, steps SemiBold: on the scale. Step margin 0,6,0,1 matches Grid.activitystep."
+        },
+        {
+          "check": "contrast-non-text",
+          "status": "checked",
+          "basis": "The Line frame (D 1.77 vs Bg, L 1.21) delimits a read-only log container, not a control or indicator, so 3:1 is not required."
+        },
+        {
+          "check": "dark-mode-parity",
+          "status": "checked",
+          "basis": "Token() binds Bg and Line through the resource observable; both themes define them."
+        },
+        {
+          "check": "target-size",
+          "status": "n/a",
+          "reason": "Not interactive."
+        },
+        {
+          "check": "no-dotted-dividers",
+          "status": "checked",
+          "basis": "Solid 1 px Line border; no dashes."
+        },
+        {
+          "check": "impeccable-audit",
+          "status": "checked",
+          "basis": "no P0–P2 issue of its own. It inherits the follow-mode scroll yank raised on component:following-log (SetupLog.cs:37 creates the list with FollowsItems = true). P3 only: error and warning lines differ from plain ones by colour alone, without the activity list's dot."
+        }
+      ]
+    }
+  ]
+}

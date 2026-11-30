@@ -1,0 +1,681 @@
+{
+  "schemaVersion": 1,
+  "repo": "byhofman/dockyard",
+  "commit": "f762a43",
+  "generated": "2026-11-30",
+  "locales": [
+    "en"
+  ],
+  "items": [
+    {
+      "id": "screen:containers",
+      "kind": "screen",
+      "name": "Containers",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+        "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml.cs",
+        "src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs",
+        "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+        "src/Dockyard.Dashboard/Shell/MainWindow.axaml.cs",
+        "src/Dockyard.Dashboard/Shell/ShellViewModel.cs",
+        "src/Dockyard.Dashboard/App.axaml"
+      ],
+      "path": "containers",
+      "level": 0,
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette",
+        "component:sparkline",
+        "component:tool-notice"
+      ]
+    },
+    {
+      "id": "screen:containers/container",
+      "kind": "screen",
+      "name": "Container detail (Logs, Files, Inspect, Stats)",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml",
+        "src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml.cs",
+        "src/Dockyard.Dashboard/Features/Containers/ContainerDetailViewModel.cs",
+        "src/Dockyard.Dashboard/Features/Containers/LogsViewModel.cs",
+        "src/Dockyard.Dashboard/Features/Containers/InspectViewModel.cs"
+      ],
+      "path": "containers/container",
+      "level": 1,
+      "parent": "screen:containers",
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette",
+        "component:following-log",
+        "component:ansi-text",
+        "component:files-view",
+        "component:sparkline"
+      ]
+    },
+    {
+      "id": "screen:containers/compose",
+      "kind": "screen",
+      "name": "Compose project detail (Services, Compose file, Logs)",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml",
+        "src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml.cs",
+        "src/Dockyard.Dashboard/Features/Containers/ComposeDetailViewModel.cs"
+      ],
+      "path": "containers/compose",
+      "level": 1,
+      "parent": "screen:containers",
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette",
+        "component:following-log",
+        "component:code-editor"
+      ]
+    },
+    {
+      "id": "screen:containers/cluster",
+      "kind": "screen",
+      "name": "Cluster detail (Access, Load balancer, Storage, Definition, Logs)",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml",
+        "src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml.cs",
+        "src/Dockyard.Dashboard/Features/Clusters/ClusterDetail.cs",
+        "src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs"
+      ],
+      "path": "containers/cluster",
+      "level": 1,
+      "parent": "screen:containers",
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette",
+        "component:following-log",
+        "component:code-editor"
+      ]
+    },
+    {
+      "id": "screen:images",
+      "kind": "screen",
+      "name": "Images",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml",
+        "src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml.cs",
+        "src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs",
+        "src/Dockyard.Dashboard/Features/Resources/ImageScanViewModel.cs",
+        "src/Dockyard.Dashboard/Features/Resources/SectionViewModel.cs"
+      ],
+      "path": "images",
+      "level": 0,
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette",
+        "component:files-view"
+      ]
+    },
+    {
+      "id": "screen:volumes",
+      "kind": "screen",
+      "name": "Volumes",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml",
+        "src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml.cs",
+        "src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs",
+        "src/Dockyard.Dashboard/Features/Resources/SectionViewModel.cs"
+      ],
+      "path": "volumes",
+      "level": 0,
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette",
+        "component:files-view"
+      ]
+    },
+    {
+      "id": "screen:networks",
+      "kind": "screen",
+      "name": "Networks",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml",
+        "src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml.cs",
+        "src/Dockyard.Dashboard/Features/Resources/NetworksViewModel.cs",
+        "src/Dockyard.Dashboard/Features/Resources/SectionViewModel.cs"
+      ],
+      "path": "networks",
+      "level": 0,
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette"
+      ]
+    },
+    {
+      "id": "screen:builds",
+      "kind": "screen",
+      "name": "Builds",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Builds/BuildsView.axaml",
+        "src/Dockyard.Dashboard/Features/Builds/BuildsView.axaml.cs",
+        "src/Dockyard.Dashboard/Features/Builds/BuildsViewModel.cs"
+      ],
+      "path": "builds",
+      "level": 0,
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette"
+      ]
+    },
+    {
+      "id": "screen:disk",
+      "kind": "screen",
+      "name": "Disk",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Resources/DiskView.axaml",
+        "src/Dockyard.Dashboard/Features/Resources/DiskView.axaml.cs",
+        "src/Dockyard.Dashboard/Features/Resources/DiskViewModel.cs"
+      ],
+      "path": "disk",
+      "level": 0,
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette"
+      ]
+    },
+    {
+      "id": "screen:settings",
+      "kind": "screen",
+      "name": "Settings (gear)",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml",
+        "src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml.cs",
+        "src/Dockyard.Dashboard/Features/Setup/SettingsViewModel.cs",
+        "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+        "src/Dockyard.Dashboard/Shell/MainWindow.axaml.cs",
+        "src/Dockyard.Dashboard/Shell/ShellViewModel.cs",
+        "src/Dockyard.Dashboard/App.axaml"
+      ],
+      "path": "settings",
+      "level": 0,
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette",
+        "component:setting-row",
+        "component:setting-editor"
+      ]
+    },
+    {
+      "id": "screen:settings/engine",
+      "kind": "screen",
+      "name": "Settings › Engine",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml",
+        "src/Dockyard.Setup/SettingDefinitions.cs"
+      ],
+      "path": "settings/engine",
+      "level": 1,
+      "parent": "screen:settings",
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette",
+        "component:setting-row",
+        "component:setting-editor"
+      ]
+    },
+    {
+      "id": "screen:settings/shell",
+      "kind": "screen",
+      "name": "Settings › Shell",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml",
+        "src/Dockyard.Setup/SettingDefinitions.cs"
+      ],
+      "path": "settings/shell",
+      "level": 1,
+      "parent": "screen:settings",
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette",
+        "component:setting-row",
+        "component:setting-editor"
+      ]
+    },
+    {
+      "id": "screen:settings/domains-https",
+      "kind": "screen",
+      "name": "Settings › Domains & HTTPS",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml",
+        "src/Dockyard.Setup/SettingDefinitions.cs"
+      ],
+      "path": "settings/domains-https",
+      "level": 1,
+      "parent": "screen:settings",
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette",
+        "component:setting-row"
+      ]
+    },
+    {
+      "id": "screen:settings/declared-domains",
+      "kind": "screen",
+      "name": "Settings › Declared domains",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml",
+        "src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml.cs",
+        "src/Dockyard.Dashboard/Features/Setup/DomainsViewModel.cs"
+      ],
+      "path": "settings/declared-domains",
+      "level": 1,
+      "parent": "screen:settings",
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette"
+      ]
+    },
+    {
+      "id": "screen:settings/registries",
+      "kind": "screen",
+      "name": "Settings › Registries",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Setup/RegistriesView.axaml",
+        "src/Dockyard.Dashboard/Features/Setup/RegistriesView.axaml.cs",
+        "src/Dockyard.Dashboard/Features/Setup/RegistriesViewModel.cs"
+      ],
+      "path": "settings/registries",
+      "level": 1,
+      "parent": "screen:settings",
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette"
+      ]
+    },
+    {
+      "id": "screen:settings/tools",
+      "kind": "screen",
+      "name": "Settings › Tools",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Setup/ToolsView.axaml",
+        "src/Dockyard.Dashboard/Features/Setup/ToolsView.axaml.cs",
+        "src/Dockyard.Dashboard/Features/Setup/ToolsViewModel.cs"
+      ],
+      "path": "settings/tools",
+      "level": 1,
+      "parent": "screen:settings",
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette",
+        "component:component-row",
+        "component:source-badge",
+        "component:progress-panel"
+      ]
+    },
+    {
+      "id": "screen:setup",
+      "kind": "screen",
+      "name": "Setup (first run / reopened)",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Setup/SetupView.axaml",
+        "src/Dockyard.Dashboard/Features/Setup/SetupView.axaml.cs",
+        "src/Dockyard.Dashboard/Features/Setup/SetupViewModel.cs"
+      ],
+      "path": "setup",
+      "level": 0,
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette",
+        "component:component-row",
+        "component:setup-log",
+        "component:progress-panel"
+      ]
+    },
+    {
+      "id": "screen:shell/search",
+      "kind": "screen",
+      "name": "Global search",
+      "files": [
+        "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+        "src/Dockyard.Dashboard/Shell/SearchHit.cs",
+        "src/Dockyard.Dashboard/Shell/ShellViewModel.cs"
+      ],
+      "path": "shell/search",
+      "level": 0,
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette"
+      ]
+    },
+    {
+      "id": "screen:shell/log-panel",
+      "kind": "screen",
+      "name": "Activity and log panel",
+      "files": [
+        "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+        "src/Dockyard.Dashboard/Shell/LogPanel.cs",
+        "src/Dockyard.Dashboard/Shell/ActivityLog.cs"
+      ],
+      "path": "shell/log-panel",
+      "level": 0,
+      "uses": [
+        "component:shell",
+        "component:app-styles",
+        "component:row-parts",
+        "component:panel-layout",
+        "component:dialog",
+        "component:toast",
+        "token:palette",
+        "component:following-log"
+      ]
+    },
+    {
+      "id": "screen:tray",
+      "kind": "screen",
+      "name": "Tray menu",
+      "files": [
+        "src/Dockyard.Tray/TrayMenu.cs",
+        "src/Dockyard.Tray/NativeTrayMenu.cs",
+        "src/Dockyard.Tray/TrayController.cs",
+        "src/Dockyard.Tray/TrayIconRenderer.cs",
+        "src/Dockyard.Tray/TrayColors.cs"
+      ],
+      "path": "tray",
+      "level": 0,
+      "uses": []
+    },
+    {
+      "id": "component:shell",
+      "kind": "component",
+      "name": "Window shell: title row, sidebar, status bar",
+      "files": [
+        "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+        "src/Dockyard.Dashboard/Shell/MainWindow.axaml.cs",
+        "src/Dockyard.Dashboard/Shell/ShellViewModel.cs"
+      ]
+    },
+    {
+      "id": "component:app-styles",
+      "kind": "component",
+      "name": "Shared styles: buttons, pills, tabs, lists, text classes",
+      "files": [
+        "src/Dockyard.Dashboard/App.axaml"
+      ]
+    },
+    {
+      "id": "component:row-parts",
+      "kind": "component",
+      "name": "Row parts (list rows, status dots, ports, tool notice)",
+      "files": [
+        "src/Dockyard.Dashboard/Controls/RowParts.cs"
+      ]
+    },
+    {
+      "id": "component:panel-layout",
+      "kind": "component",
+      "name": "List/detail panel layout",
+      "files": [
+        "src/Dockyard.Dashboard/Controls/PanelLayout.cs"
+      ]
+    },
+    {
+      "id": "component:dialog",
+      "kind": "component",
+      "name": "Dialog",
+      "files": [
+        "src/Dockyard.Dashboard/Shell/Dialog.cs",
+        "src/Dockyard.Dashboard/Shell/MainWindow.axaml"
+      ]
+    },
+    {
+      "id": "component:toast",
+      "kind": "component",
+      "name": "Toast",
+      "files": [
+        "src/Dockyard.Dashboard/Shell/Toast.cs",
+        "src/Dockyard.Dashboard/Shell/MainWindow.axaml"
+      ]
+    },
+    {
+      "id": "component:sparkline",
+      "kind": "component",
+      "name": "Sparkline",
+      "files": [
+        "src/Dockyard.Dashboard/Controls/Sparkline.cs"
+      ]
+    },
+    {
+      "id": "component:tool-notice",
+      "kind": "component",
+      "name": "Tool notice bar",
+      "files": [
+        "src/Dockyard.Dashboard/Controls/RowParts.cs",
+        "src/Dockyard.Dashboard/Shell/ToolCheck.cs"
+      ]
+    },
+    {
+      "id": "component:following-log",
+      "kind": "component",
+      "name": "Following log list",
+      "files": [
+        "src/Dockyard.Dashboard/Controls/FollowingLogList.cs"
+      ]
+    },
+    {
+      "id": "component:ansi-text",
+      "kind": "component",
+      "name": "ANSI text block",
+      "files": [
+        "src/Dockyard.Dashboard/Controls/AnsiTextBlock.cs"
+      ]
+    },
+    {
+      "id": "component:files-view",
+      "kind": "component",
+      "name": "File browser",
+      "files": [
+        "src/Dockyard.Dashboard/Features/Files/FilesView.axaml",
+        "src/Dockyard.Dashboard/Features/Files/FilesView.axaml.cs",
+        "src/Dockyard.Dashboard/Features/Files/FileBrowserViewModel.cs"
+      ]
+    },
+    {
+      "id": "component:code-editor",
+      "kind": "component",
+      "name": "Code editor",
+      "files": [
+        "src/Shared/CodeEditor.cs",
+        "src/Shared/CodeColorizer.cs"
+      ]
+    },
+    {
+      "id": "component:setting-row",
+      "kind": "component",
+      "name": "Setting row",
+      "files": [
+        "src/Dockyard.Dashboard/Controls/SettingRow.cs"
+      ]
+    },
+    {
+      "id": "component:setting-editor",
+      "kind": "component",
+      "name": "Setting editor",
+      "files": [
+        "src/Dockyard.Dashboard/Controls/SettingEditor.cs"
+      ]
+    },
+    {
+      "id": "component:component-row",
+      "kind": "component",
+      "name": "Component row (Tools/Setup)",
+      "files": [
+        "src/Dockyard.Dashboard/Controls/ComponentRowView.cs"
+      ]
+    },
+    {
+      "id": "component:source-badge",
+      "kind": "component",
+      "name": "Source badge",
+      "files": [
+        "src/Dockyard.Dashboard/Controls/SourceBadge.cs"
+      ]
+    },
+    {
+      "id": "component:progress-panel",
+      "kind": "component",
+      "name": "Progress panel",
+      "files": [
+        "src/Dockyard.Dashboard/Controls/ProgressPanel.cs"
+      ]
+    },
+    {
+      "id": "component:setup-log",
+      "kind": "component",
+      "name": "Setup log",
+      "files": [
+        "src/Dockyard.Dashboard/Controls/SetupLog.cs"
+      ]
+    },
+    {
+      "id": "token:palette",
+      "kind": "token",
+      "name": "Colour, type and radius tokens",
+      "files": [
+        "src/Dockyard.Dashboard/App.axaml",
+        "src/Dockyard.Dashboard/Controls/Tokens.cs"
+      ]
+    },
+    {
+      "id": "task:crash-logs",
+      "kind": "task",
+      "name": "Find out why one of my containers keeps stopping by reading what it printed",
+      "files": []
+    },
+    {
+      "id": "task:open-site",
+      "kind": "task",
+      "name": "Open the website that one of my running containers serves in my browser",
+      "files": []
+    },
+    {
+      "id": "task:peek-file",
+      "kind": "task",
+      "name": "Check what a config file inside a running container contains",
+      "files": []
+    },
+    {
+      "id": "task:compare-logs",
+      "kind": "task",
+      "name": "Read two containers' output next to each other for the same moment in time",
+      "files": []
+    },
+    {
+      "id": "task:new-cluster",
+      "kind": "task",
+      "name": "Make a new local Kubernetes cluster",
+      "files": []
+    },
+    {
+      "id": "task:free-space",
+      "kind": "task",
+      "name": "Free up disk space that old Docker stuff is taking",
+      "files": []
+    },
+    {
+      "id": "task:update-all",
+      "kind": "task",
+      "name": "Bring everything Dockyard installed up to the newest versions",
+      "files": []
+    },
+    {
+      "id": "task:registry-login",
+      "kind": "task",
+      "name": "Sign in to my company's private image registry",
+      "files": []
+    }
+  ]
+}
