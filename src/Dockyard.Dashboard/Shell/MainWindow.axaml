@@ -226,7 +226,7 @@
               BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
         <DockPanel>
           <Thumb DockPanel.Dock="Top" Classes="resizer" Height="5" Cursor="SizeNorthSouth" DragDelta="ResizeLogs" ToolTip.Tip="Drag to resize" />
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="8,0,8,2">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" Margin="8,0,8,2">
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
               <ItemsControl ItemsSource="{Binding Logs.Tabs}">
                 <ItemsControl.ItemsPanel>
@@ -260,10 +260,15 @@
                     IsVisible="{Binding Logs.HasLogTabs}" ToolTip.Tip="Side by side, or one at a time" AutomationProperties.Name="Side by side" Margin="0,0,6,0">
               <PathIcon Data="{StaticResource IconSideBySide}" Width="14" Height="14" />
             </Button>
-            <Button Grid.Column="2" Classes="link" Content="Copy" Click="CopyActivity" ToolTip.Tip="Copy what this tab shows" />
-            <Button Grid.Column="3" Classes="link" Content="Clear" Command="{Binding Activity.ClearCommand}" IsVisible="{Binding Logs.SelectedIsActivity}"
+            <Button Grid.Column="2" Classes="iconbtn" Classes.selected="{Binding Logs.TimeLocked}" Command="{Binding Logs.ToggleTimeLockCommand}"
+                    IsVisible="{Binding Logs.ShowsTimeLock}" ToolTip.Tip="Scroll together by time: scrolling one log takes the others to the same moment"
+                    AutomationProperties.Name="Scroll together by time" Margin="0,0,6,0">
+              <PathIcon Data="{StaticResource IconLock}" Width="14" Height="14" />
+            </Button>
+            <Button Grid.Column="3" Classes="link" Content="Copy" Click="CopyActivity" ToolTip.Tip="Copy what this tab shows" />
+            <Button Grid.Column="4" Classes="link" Content="Clear" Command="{Binding Activity.ClearCommand}" IsVisible="{Binding Logs.SelectedIsActivity}"
                     IsEnabled="{Binding Activity.HasLines}" Margin="10,0,6,0" />
-            <Button Grid.Column="4" Classes="iconbtn" Command="{Binding Activity.ToggleCommand}" ToolTip.Tip="Close" Margin="6,0,0,0">
+            <Button Grid.Column="5" Classes="iconbtn" Command="{Binding Activity.ToggleCommand}" ToolTip.Tip="Close" Margin="6,0,0,0">
               <PathIcon Data="{StaticResource IconClose}" Width="12" Height="12" />
             </Button>
           </Grid>
