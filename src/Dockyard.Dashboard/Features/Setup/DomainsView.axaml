@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:setup="using:Dockyard.Dashboard.Features.Setup"
+             xmlns:dctl="using:Dockyard.Dashboard.Controls"
+             x:Class="Dockyard.Dashboard.Features.Setup.DomainsView"
+             x:DataType="setup:DomainsViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Classes="page">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Classes="pagehead">
+          <TextBlock Classes="muted small" Text="{x:Static setup:DomainsViewModel.Text}" TextWrapping="Wrap" />
+        </StackPanel>
+        <Button Grid.Column="1" Classes="primary" Content="Declare…" Command="{Binding DeclareCommand}" Margin="24,0,0,0"
+                VerticalAlignment="Center" AutomationProperties.Name="Declare a domain" />
+      </Grid>
+      <TextBlock Foreground="{DynamicResource Bad}" TextWrapping="Wrap" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+      <Border Classes="card" Padding="16,10" IsVisible="{Binding IsEmpty}">
+        <TextBlock Classes="muted" Text="No domains are declared. Clusters publish to names under dockyard.internal." TextWrapping="Wrap" />
+      </Border>
+      <Border Classes="card" IsVisible="{Binding !IsEmpty}">
+        <ItemsControl Classes="hairlines" ItemsSource="{Binding Items}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="setup:DomainItem">
+              <dctl:SettingRow Classes="cardrow" Title="{Binding Domain}" Description="{Binding Detail}" NeedsAdmin="True">
+                <Button Content="Remove…" Command="{Binding RemoveCommand}" AutomationProperties.Name="{Binding Domain, StringFormat='Remove {0}'}" />
+              </dctl:SettingRow>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

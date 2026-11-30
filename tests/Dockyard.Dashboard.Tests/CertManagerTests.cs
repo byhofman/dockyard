@@ -39,4 +39,25 @@ public sealed class CertManagerTests
         Assert.Contains("  tls.key: |\n    -----BEGIN PRIVATE KEY-----\n    BBBB\n", manifest);
         Assert.Contains("cert-manager", ClusterAddons.All.Select(a => a.Release));
     }
+
+    [Fact]
+    public void A_declared_domain_gets_an_issuer_and_a_secret_named_after_it()
+    {
+        var (chain, key) = CertManager.Parse(ClusterCa)!.Value;
+        var issuer = CertManager.DomainIssuerName("dev.example.com");
+        var manifest = CertManager.IssuerManifest(chain, key, issuer, issuer).Replace("\r\n", "\n");
+
+        Assert.Equal("dockyard-dev.example.com", issuer);
+        Assert.Contains("kind: Secret\nmetadata:\n  name: dockyard-dev.example.com\n  namespace: cert-manager", manifest);
+        Assert.Contains("kind: ClusterIssuer\nmetadata:\n  name: dockyard-dev.example.com\nspec:\n  ca:\n    secretName: dockyard-dev.example.com", manifest);
+    }
+
+    [Fact]
+    public void External_dns_publishes_to_dockyard_internal_and_each_declared_domain()
+    {
+        var manifest = ExternalDns.Manifest("dev", ["dev.example.com", "lab.example.org"]).Replace("\r\n", "\n");
+
+        Assert.Contains("        - --domain-filter=dockyard.internal\n        - --domain-filter=dev.example.com\n        - --domain-filter=lab.example.org\n        - --registry=noop", manifest);
+        Assert.Contains("        - --domain-filter=dockyard.internal\n        - --registry=noop", ExternalDns.Manifest("dev").Replace("\r\n", "\n"));
+    }
 }

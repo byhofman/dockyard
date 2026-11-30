@@ -17,7 +17,14 @@ static class DomainNames
         return builder.ToString().Trim('-');
     }
 
-    public static bool InZone(string name) => name == Zone || name.EndsWith("." + Zone, StringComparison.Ordinal);
+    public static bool InZone(string name) => Under(name, Zone);
+
+    public static bool Under(string name, string zone) => name == zone || name.EndsWith("." + zone, StringComparison.Ordinal);
+
+    // A declared domain goes into CoreDNS's configuration and a file name, so only plain lower case labels, two or more.
+    public static bool IsDeclarable(string zone) =>
+        zone.Length <= 253 && !Under(zone, Zone) && !Under(Zone, zone) && zone.Split('.') is { Length: >= 2 } labels
+        && labels.All(l => l.Length is > 0 and <= 63 && l[0] != '-' && l[^1] != '-' && l.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-'));
 
     // <host>.<cluster>.dockyard.internal is for a kind cluster's ingress: the cluster's own Ingress rules pick the service.
     // A container's name has one label, so the two never meet.

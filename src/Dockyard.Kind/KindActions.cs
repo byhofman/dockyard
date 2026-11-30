@@ -3,6 +3,29 @@ namespace Dockyard.Kind;
 // What the dashboard does with kind, with the host's kubeconfig following along.
 sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
 {
+    // The declared domains, for external-dns and cert-manager in the clusters this makes.
+    public Func<string, Task<IReadOnlyList<DomainIssuer>>>? Declared { get; init; }
+
+    async Task<IReadOnlyList<DomainIssuer>> DeclaredFor(string cluster, Action<string>? onLine)
+    {
+        if (Declared is null) return [];
+        try { return await Declared(cluster); }
+        catch (Exception e) when (e is InvalidOperationException or IOException)
+        {
+            onLine?.Invoke($"The declared domains were left out: {e.Message}");
+            return [];
+        }
+    }
+
+    async Task AddDomainIssuers(string context, string name, IReadOnlyList<DomainIssuer> declared, Action<string>? onLine)
+    {
+        foreach (var issuer in declared.Where(d => d.Pem is not null))
+        {
+            try { await CertManager.AddIssuer(context, name, issuer.Pem!, onLine, issuer.Domain); }
+            catch (InvalidOperationException e) { onLine?.Invoke($"No ClusterIssuer for {issuer.Domain}: {e.Message}"); }
+        }
+    }
+
     // Returns the kubeconfig file the cluster's context went into.
     // Storage and add-ons go in once the cluster is in the kubeconfig, so one that fails leaves a cluster kubectl can reach.
     public async Task<string> Create(string name, Action<string>? onLine = null, int workers = 0, ClusterStorage storage = ClusterStorage.None,
@@ -28,9 +51,10 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
             var file = await Into(name, text, "was created");
             if (storage == ClusterStorage.HostFolder) await SharedStorage.Install(dockerContext.Length > 0 ? dockerContext : "default", name, onLine);
             if (storage == ClusterStorage.Nfs) await NfsStorage.Install(dockerContext.Length > 0 ? dockerContext : "default", name, own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
+            var declared = publishNames || addons?.Contains(CertManager.Addon) == true ? await DeclaredFor(name, onLine) : [];
             if (publishNames)
             {
-                try { await ExternalDns.Install(dockerContext.Length > 0 ? dockerContext : "default", name, onLine); }
+                try { await ExternalDns.Install(dockerContext.Length > 0 ? dockerContext : "default", name, onLine, declared.Select(d => d.Domain).ToList()); }
                 catch (InvalidOperationException e) { onLine?.Invoke($"{e.Message}. The cluster works; its Ingress hosts under {name}.{ExternalDns.Zone} still resolve."); }
             }
             var list = addons ?? [];
@@ -47,6 +71,7 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
                 try { await CertManager.AddIssuer(dockerContext.Length > 0 ? dockerContext : "default", name, await clusterCa(name), onLine); }
                 catch (InvalidOperationException e) { onLine?.Invoke($"cert-manager runs, without the {CertManager.IssuerName} ClusterIssuer: {e.Message}"); }
             }
+            if (addons?.Contains(CertManager.Addon) == true) await AddDomainIssuers(dockerContext.Length > 0 ? dockerContext : "default", name, declared, onLine);
             return file;
         }
         finally { scratch.Delete(recursive: true); }
@@ -82,6 +107,7 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
             if (added.Contains(VictoriaMetrics.Addon)) await VictoriaMetrics.Alias(context, name, onLine);
             if (added.Contains(CertManager.Addon) && clusterCa is not null)
                 await CertManager.AddIssuer(context, name, await clusterCa(name), onLine);
+            if (added.Contains(CertManager.Addon)) await AddDomainIssuers(context, name, await DeclaredFor(name, onLine), onLine);
             if (wanted.Contains(Headlamp.Addon) && (added.Contains(Headlamp.Addon) || added.Contains(CertManager.Addon)))
                 await Headlamp.Expose(context, name, tls: wanted.Contains(CertManager.Addon), onLine);
         }

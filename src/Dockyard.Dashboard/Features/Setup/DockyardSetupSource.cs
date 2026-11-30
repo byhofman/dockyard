@@ -27,6 +27,12 @@ sealed class DockyardSetupSource(DockyardSetup setup) : ISetupSource
     public Task UseEngine(string id) => Task.Run(() => setup.UseEngine(id));
     public Task<string> ClusterCa(string cluster) => Task.Run(() => setup.ClusterCa(cluster));
     public Task PushClusterWants() => Task.Run(() => setup.PushClusterWants());
+    public IReadOnlyList<string> ListDomains() => setup.ListDomains();
+    public string? DomainProblem(string domain) => setup.DomainProblem(domain);
+    public Task<PublicDomainCheck> CheckPublic(string domain) => Task.Run(() => setup.CheckPublic(domain));
+    public Task DeclareDomain(string domain, IProgress<SetupProgress> progress) => Task.Run(() => setup.DeclareDomain(domain, Ui(progress)));
+    public Task RemoveDomain(string domain, IProgress<SetupProgress> progress) => Task.Run(() => setup.RemoveDomain(domain, Ui(progress)));
+    public Task<IReadOnlyList<Kind.DomainIssuer>> DomainIssuers(string cluster) => Task.Run(() => setup.DomainIssuers(cluster));
 
     static IProgress<SetupProgress> Ui(IProgress<SetupProgress> progress) => new OnUiThread(progress);
 

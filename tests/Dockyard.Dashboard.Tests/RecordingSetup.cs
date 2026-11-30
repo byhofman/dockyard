@@ -76,4 +76,12 @@ sealed class RecordingSetup(bool installed = true) : ISetupSource
     public Task UseEngine(string id) { Calls.Add("use " + id); return Task.CompletedTask; }
     public Task<string> ClusterCa(string cluster) { Calls.Add("ca " + cluster); return Task.FromResult(CaPem); }
     public Task PushClusterWants() { Calls.Add("wants"); return Task.CompletedTask; }
+
+    public List<string> Domains { get; } = [];
+    public PublicDomainCheck Public { get; set; } = new(false, null);
+    public IReadOnlyList<string> ListDomains() => [.. Domains];
+    public string? DomainProblem(string domain) => domain.Contains('.') ? null : "two labels or more";
+    public Task<PublicDomainCheck> CheckPublic(string domain) { Calls.Add("check " + domain); return Task.FromResult(Public); }
+    public Task DeclareDomain(string domain, IProgress<SetupProgress> progress) { Calls.Add("declare " + domain); Domains.Add(domain); return Task.CompletedTask; }
+    public Task RemoveDomain(string domain, IProgress<SetupProgress> progress) { Calls.Add("remove-domain " + domain); Domains.Remove(domain); return Task.CompletedTask; }
 }

@@ -52,6 +52,26 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
     public Task<bool> TrustCa(Action<string> log, string certificateFile, bool silent) => trust.TrustCa(log, certificateFile, silent);
     public Task UntrustCa(Action<string> log, string certificateFile, bool silent) => trust.UntrustCa(log, certificateFile, silent);
 
+    public ICaKeyStore DomainCaKeys(string domain) => new KeychainCaKey(MacLayout.LoginKeychain, $"Dockyard CA key for {domain}");
+
+    // The resolver first: declining it leaves nothing trusted. Trust then asks as the local CA's does, in the login keychain.
+    public async Task<bool> DeclareDomain(Action<string> log, string domain, string certificateFile)
+    {
+        if ((await runner.Run("/usr/bin/osascript", MacLayout.AdminShell(MacLayout.InstallDeclaredResolver(domain)))).ExitCode != 0)
+            throw new InvalidOperationException($"Administrator approval was declined, so this Mac was not told to ask Dockyard about names under {domain}");
+        log($"This Mac asks Dockyard about names under {domain}");
+        return await trust.TrustCa(log, certificateFile, silent: false, domain);
+    }
+
+    public async Task RemoveDomain(Action<string> log, string domain, string certificateFile, bool silent)
+    {
+        await trust.UntrustCa(log, certificateFile, silent, domain);
+        if (!File.Exists(MacLayout.DeclaredResolver(domain))) return;
+        var script = $"rm -f {MacLayout.DeclaredResolver(domain)}";
+        if ((await runner.Run("sudo", "-n", "/bin/sh", "-c", script)).ExitCode != 0 && (silent || (await runner.Run("/usr/bin/osascript", MacLayout.AdminShell(script))).ExitCode != 0))
+            log($"{MacLayout.DeclaredResolver(domain)} stays until it is removed with an administrator's approval; it sends names under {domain} to Dockyard");
+    }
+
     public string? OwnSocket => MacLayout.DockerSocket;
 
     public Task ApplyEngineConfiguration(Action<string> log) => vm.ApplyEngineConfiguration(log);

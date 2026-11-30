@@ -27,11 +27,11 @@ static partial class CertManager
 
     static string Indent(string text) => string.Join('\n', text.TrimEnd().Split('\n').Select(l => "    " + l.TrimEnd('\r')));
 
-    public static string IssuerManifest(string chain, string key) => $$"""
+    public static string IssuerManifest(string chain, string key, string issuer = IssuerName, string secret = SecretName) => $$"""
         apiVersion: v1
         kind: Secret
         metadata:
-          name: {{SecretName}}
+          name: {{secret}}
           namespace: cert-manager
         type: kubernetes.io/tls
         stringData:
@@ -43,21 +43,23 @@ static partial class CertManager
         apiVersion: cert-manager.io/v1
         kind: ClusterIssuer
         metadata:
-          name: {{IssuerName}}
+          name: {{issuer}}
         spec:
           ca:
-            secretName: {{SecretName}}
+            secretName: {{secret}}
         """;
 
     // cert-manager's webhook takes a moment after Helm returns, and refuses the ClusterIssuer until it answers.
-    public static async Task AddIssuer(string context, string cluster, string pem, Action<string>? onLine)
+    public static async Task AddIssuer(string context, string cluster, string pem, Action<string>? onLine, string? domain = null)
     {
         if (Parse(pem) is not { } issued) throw new InvalidOperationException("Dockyard gave no certificate authority for the cluster");
-        onLine?.Invoke($"Adding the ClusterIssuer {IssuerName}, for names under {cluster}.{ExternalDns.Zone}");
+        var issuer = domain is null ? IssuerName : DomainIssuerName(domain);
+        onLine?.Invoke($"Adding the ClusterIssuer {issuer}, for names under {domain ?? $"{cluster}.{ExternalDns.Zone}"}");
+        var manifest = domain is null ? IssuerManifest(issued.Chain, issued.Key) : IssuerManifest(issued.Chain, issued.Key, issuer, issuer);
         var until = DateTime.UtcNow + TimeSpan.FromMinutes(3);
         while (true)
         {
-            var (exit, output, error) = await SharedStorage.Docker(SharedStorage.ApplyArgs(context, cluster + "-control-plane", IssuerManifest(issued.Chain, issued.Key)));
+            var (exit, output, error) = await SharedStorage.Docker(SharedStorage.ApplyArgs(context, cluster + "-control-plane", manifest));
             if (exit == 0)
             {
                 foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) onLine?.Invoke(line);
@@ -66,5 +68,16 @@ static partial class CertManager
             if (DateTime.UtcNow > until) throw new InvalidOperationException($"cert-manager did not take the ClusterIssuer: {error.Trim()}");
             await Task.Delay(TimeSpan.FromSeconds(5));
         }
+    }
+
+    // A declared domain's issuer is named after the domain, and its secret too.
+    public static string DomainIssuerName(string domain) => $"{IssuerName}-{domain}";
+
+    public static async Task RemoveIssuer(string context, string cluster, string domain)
+    {
+        var issuer = DomainIssuerName(domain);
+        foreach (var what in new[] { new[] { "clusterissuer", issuer }, ["secret", issuer, "--namespace", "cert-manager"] })
+            await SharedStorage.Docker(["--context", context, "exec", cluster + "-control-plane", "kubectl", "--kubeconfig", SharedStorage.AdminConfig,
+                "delete", .. what, "--ignore-not-found"]);
     }
 }

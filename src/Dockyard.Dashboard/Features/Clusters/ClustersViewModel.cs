@@ -614,7 +614,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         try
         {
             // The dialog shows the step at hand and the footer's activity keeps every line, also once the dialog is hidden.
-            await action(new KindActions(exe, Session.ContextName, kubeconfig), line => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            await action(new KindActions(exe, Session.ContextName, kubeconfig) { Declared = Shell.SetupSource.DomainIssuers }, line => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
                 if (line.Trim().Length == 0) return;
                 if (!dialog.IsClosed) dialog.Report(line.Trim());

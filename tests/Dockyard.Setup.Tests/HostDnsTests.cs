@@ -298,4 +298,44 @@ public sealed class HostDnsTests
     [InlineData(".shop.test")]
     public void A_zone_that_is_not_a_plain_dns_name_gets_no_rule(string zone) =>
         Assert.Throws<ArgumentException>(() => NrptRules.Set([zone], Proxy));
+
+    [Fact]
+    public async Task A_declared_domain_is_answered_from_its_own_records_and_nothing_else()
+    {
+        var agent = new Agent
+        {
+            Names = new(["dockyard.internal", "dev.example.com"],
+            [
+                new NameRecord { Name = "web.dockyard.internal", Address = "127.77.0.1" },
+                new NameRecord { Name = "shop.dev.example.com", Address = "127.77.0.1" },
+                new NameRecord { Name = "dev.example.com", Address = "172.18.0.5" },
+            ]),
+        };
+        using var resolver = Resolver(agent, () => DateTime.UtcNow);
+        var ct = TestContext.Current.CancellationToken;
+
+        Assert.Equal([Proxy], Read((await resolver.Reply(Query("shop.dev.example.com", DnsMessage.A), ct))!).Answers);
+        Assert.Equal([IPAddress.Parse("172.18.0.5")], Read((await resolver.Reply(Query("dev.example.com", DnsMessage.A), ct))!).Answers);
+        var unknown = Read((await resolver.Reply(Query("www.dev.example.com", DnsMessage.A), ct))!);
+        Assert.Equal((DnsMessage.NameError, true), ((byte)unknown.Rcode, unknown.Authoritative));
+        Assert.Equal([("dev.example.com", DnsMessage.Ttl)], unknown.Soa);
+        Assert.Equal(DnsMessage.Refused, Read((await resolver.Reply(Query("www.example.com", DnsMessage.A), ct))!).Rcode);
+    }
+
+    [Fact]
+    public void A_declared_domain_gets_a_rule_of_its_own_that_setup_leaves_alone_and_uninstall_removes()
+    {
+        var declare = NrptRules.Declare("dev.example.com", Proxy);
+        var undeclare = NrptRules.Undeclare("dev.example.com");
+        var all = NrptRules.RemoveAll(["dockyard.internal"]);
+
+        Assert.Equal("$zones = @('.dev.example.com'); Get-DnsClientNrptRule | Where-Object { $_.Comment -eq 'Dockyard declared domain' -and @($_.Namespace | Where-Object { $zones -contains $_ }).Count -gt 0 } | Remove-DnsClientNrptRule -Force",
+            undeclare);
+        Assert.StartsWith(undeclare + "; ", declare);
+        Assert.EndsWith("if (-not (Get-DnsClientNrptRule | Where-Object { @($_.Namespace | Where-Object { $zones -contains $_ }).Count -gt 0 })) { Add-DnsClientNrptRule -Namespace $zones[0] -NameServers '127.77.0.1' -Comment 'Dockyard declared domain' | Out-Null }", declare);
+        Assert.DoesNotContain("Dockyard declared domain", NrptRules.Set(["dockyard.internal"], Proxy));
+        Assert.Contains("$_.Comment -eq 'Dockyard' -or $_.Comment -eq 'Dockyard declared domain' -or ", all);
+        Assert.Throws<ArgumentException>(() => NrptRules.Declare("x'; Remove-Item C:\\ -Recurse; '.test", Proxy));
+        Assert.Throws<ArgumentException>(() => NrptRules.Undeclare("Dev.Example.com"));
+    }
 }

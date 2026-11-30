@@ -24,6 +24,10 @@ static class DnsMessage
     public const byte Refused = 5;
     public const uint Ttl = 5;
 
+    // Every zone's server and mailbox are named under dockyard.internal, as in dockyard-dns's zone files, so no name
+    // under a declared domain is made up for them.
+    const string Server = "dockyard.internal";
+
     // Null for anything that is not one standard query with one question, which gets no reply at all.
     public static DnsQuery? Parse(ReadOnlySpan<byte> packet)
     {
@@ -77,8 +81,8 @@ static class DnsMessage
         Write16(reply, In);
         Write32(reply, Ttl);
         using var data = new MemoryStream();
-        WriteName(data, "ns." + zone);
-        WriteName(data, "hostmaster." + zone);
+        WriteName(data, "ns." + Server);
+        WriteName(data, "hostmaster." + Server);
         Write32(data, 1);
         Write32(data, 60);
         Write32(data, 60);

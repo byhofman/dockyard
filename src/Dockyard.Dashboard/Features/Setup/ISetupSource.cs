@@ -27,4 +27,12 @@ interface ISetupSource
     Task UseEngine(string id);
     Task<string> ClusterCa(string cluster);
     Task PushClusterWants();
+
+    // Declared domains: none where there is no Dockyard setup to declare them with.
+    IReadOnlyList<string> ListDomains() => [];
+    string? DomainProblem(string domain) => null;
+    Task<PublicDomainCheck> CheckPublic(string domain) => Task.FromResult(new PublicDomainCheck(false, null));
+    Task DeclareDomain(string domain, IProgress<SetupProgress> progress) => throw new InvalidOperationException("There is no Dockyard setup here to do this with.");
+    Task RemoveDomain(string domain, IProgress<SetupProgress> progress) => throw new InvalidOperationException("There is no Dockyard setup here to do this with.");
+    Task<IReadOnlyList<Kind.DomainIssuer>> DomainIssuers(string cluster) => Task.FromResult<IReadOnlyList<Kind.DomainIssuer>>([]);
 }
