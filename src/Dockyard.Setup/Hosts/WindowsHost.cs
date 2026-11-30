@@ -52,7 +52,7 @@ sealed class WindowsHost : IEngineHost
         Tools.Kubectl.Component,
         Tools.Helm.Component,
         new(nameof(Component.Tray), Updates.Title(Component.Tray), Flag: "tray", Note: "Optional. Keeps the engines in the notification area and starts at logon.", Default: desktop),
-        new(nameof(Component.Dashboard), Updates.Title(Component.Dashboard), Flag: "dashboard", Note: "Optional. The only Dockyard window: containers, clusters, and Setup, Tools and Settings.", Default: desktop),
+        new(nameof(Component.Dashboard), Updates.Title(Component.Dashboard), Flag: "dashboard", Note: "Optional. The only Dockyard window: containers, clusters, Setup and Settings.", Default: desktop),
     ];
 
     public bool IsInstalled => IsInstalledWhere(File.Exists);
@@ -321,7 +321,7 @@ sealed class WindowsHost : IEngineHost
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
         {
-            log($"The Linux engine was left as it is ({ex.Message}); dockyard update, or Update in the dashboard's Tools, tries again");
+            log($"The Linux engine was left as it is ({ex.Message}); dockyard update, or Update in the dashboard's Settings › Updates & components, tries again");
         }
     }
 

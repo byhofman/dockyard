@@ -15,8 +15,9 @@ static class TrayContainers
             c.Name,
             c.Labels?.GetValueOrDefault("com.docker.compose.project"),
             c.State == "running",
-            c.State == "running" ? c.Ports.Where(p => p.Type == "tcp" && p.PublicPort is > 0).OrderBy(p => p.PublicPort).Select(p => p.PublicPort).FirstOrDefault() : null))
-        .OrderByDescending(c => c.Running).ThenBy(c => c.Project ?? c.Name, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            c.State == "running" ? c.Ports.Where(p => p.Type == "tcp" && p.PublicPort is > 0).OrderBy(p => p.PublicPort).Select(p => p.PublicPort).FirstOrDefault() : null,
+            c.Labels?.GetValueOrDefault(Dockyard.Kind.KindLabels.Cluster)))
+        .OrderByDescending(c => c.Running).ThenBy(c => c.Project ?? c.Cluster ?? c.Name, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
         .Take(Limit)
         .ToList();
 }

@@ -6,23 +6,7 @@ namespace Dockyard.Dashboard.Features.Containers;
 
 public partial class ContainerDetailView : UserControl
 {
-    LogsViewModel? logs;
-
-    public ContainerDetailView()
-    {
-        InitializeComponent();
-        DataContextChanged += (_, _) =>
-        {
-            if (logs is not null) logs.ScrollToEndRequested -= ScrollToEnd;
-            logs = (DataContext as ContainerDetailViewModel)?.Logs;
-            if (logs is not null) logs.ScrollToEndRequested += ScrollToEnd;
-        };
-    }
-
-    void ScrollToEnd()
-    {
-        if (logs is { Rows.Count: > 0 } l) LogList.ScrollIntoView(l.Rows.Count - 1);
-    }
+    public ContainerDetailView() => InitializeComponent();
 
     async void CopySection(object? sender, RoutedEventArgs e)
     {

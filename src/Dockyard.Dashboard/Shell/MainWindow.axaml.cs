@@ -18,6 +18,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         UseChrome(chrome);
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        Body.SizeChanged += (_, _) => LogDock.MaxHeight = LogPanel.MaxHeightFor(Body.Bounds.Height);
         DataContextChanged += (_, _) =>
         {
             if (DataContext is ShellViewModel vm)
@@ -56,13 +57,26 @@ public partial class MainWindow : Window
     void ResizeLogs(object? sender, VectorEventArgs e)
     {
         if (DataContext is ShellViewModel shell)
-            shell.Logs.Height = Math.Clamp(shell.Logs.Height - e.Vector.Y, 120, Math.Max(120, Bounds.Height - 220));
+            shell.Logs.Height = LogPanel.Fit(LogDock.Bounds.Height - e.Vector.Y, Body.Bounds.Height);
+    }
+
+    void ResizeLogsByKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Up or Key.Down) || DataContext is not ShellViewModel shell) return;
+        shell.Logs.Height = LogPanel.Fit(LogDock.Bounds.Height + (e.Key == Key.Up ? LogPanel.KeyStep : -LogPanel.KeyStep), Body.Bounds.Height);
+        e.Handled = true;
     }
 
     async void CopyActivity(object? sender, RoutedEventArgs e)
     {
         if (DataContext is ShellViewModel shell && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
             await clipboard.SetTextAsync(shell.Logs.Selected.Text);
+    }
+
+    async void CopyColumn(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: LogTab tab } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(tab.Text);
     }
 
     // The first field, or else the button that confirms, so Enter and Escape work without the mouse.

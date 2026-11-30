@@ -6,8 +6,8 @@ using Avalonia.Metadata;
 
 namespace Dockyard.Dashboard.Controls;
 
-// One setting: its title with what applies to it, what it does, and its editor on the right. Under it, what changing it is
-// doing or why it failed.
+// One setting: its title with what applies to it, what it does, and its editor beside it, both from the top when the editor
+// is several lines tall. Under it, what changing it is doing or why it failed.
 sealed class SettingRow : Grid
 {
     public static readonly StyledProperty<string?> TitleProperty = AvaloniaProperty.Register<SettingRow, string?>(nameof(Title));
@@ -48,7 +48,7 @@ sealed class SettingRow : Grid
 
     public SettingRow()
     {
-        ColumnDefinitions = new ColumnDefinitions("*,Auto");
+        ColumnDefinitions = [new ColumnDefinition(1, GridUnitType.Star) { MaxWidth = 680 }, new ColumnDefinition(GridLength.Auto)];
         description.Classes.Add("muted");
         description.Classes.Add("small");
         statusText.Classes.Add("muted");
@@ -59,12 +59,19 @@ sealed class SettingRow : Grid
         status.Children.Add(statusText);
 
         var heading = new WrapPanel { Children = { title, linuxOnly, admin } };
-        var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Children = { heading, description, status, error } };
+        var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Children = { heading, description, status, error } };
         Children.Add(text);
         SetColumn(editor, 1);
         Children.Add(editor);
+        editor.SizeChanged += (_, e) =>
+        {
+            var tall = e.NewSize.Height > TallEditor;
+            text.VerticalAlignment = editor.VerticalAlignment = tall ? VerticalAlignment.Top : VerticalAlignment.Center;
+        };
         Show();
     }
+
+    const double TallEditor = 48;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

@@ -13,11 +13,17 @@ sealed class NetworksViewModel : SelectableSection<NetworkRow>
     {
         RemoveCommand = new Command(() => { AskRemove(Picked); return Task.CompletedTask; }, () => Picked.Any(n => !n.IsBuiltIn));
         RemoveRowCommand = new Command<NetworkRow>(n => { AskRemove([n]); return Task.CompletedTask; });
-        PruneCommand = new Command(() =>
+        RemoveUnusedCommand = new Command(() =>
         {
-            Ask("Prune unused networks?", "Removes every network that no container uses. The built-in ones stay.", "Prune", async d =>
+            var unused = all.Where(n => !n.IsBuiltIn && n.Containers == 0).ToList();
+            if (unused.Count == 0)
             {
-                d.Report("Pruning networks…");
+                Shell.ShowInfo("No unused networks to remove: every network of your own has a container on it.");
+                return Task.CompletedTask;
+            }
+            Ask("Remove unused networks?", UnusedMessage(unused), "Remove", async d =>
+            {
+                d.Report("Removing unused networks…");
                 await Client.PruneNetworksAsync();
             });
             return Task.CompletedTask;
@@ -41,7 +47,10 @@ sealed class NetworksViewModel : SelectableSection<NetworkRow>
     public IReadOnlyList<string> Drivers => NetworkDrivers.For(Session.IsWindowsEngine);
     public Command RemoveCommand { get; }
     public Command<NetworkRow> RemoveRowCommand { get; }
-    public Command PruneCommand { get; }
+    public Command RemoveUnusedCommand { get; }
+
+    internal static string UnusedMessage(IReadOnlyList<NetworkRow> unused) =>
+        $"Removes {Count(unused.Count, "network", "networks")} no container uses: {Names(unused.Select(n => n.Name).ToList())}. Docker's own networks stay.";
     public Command CreateCommand { get; }
     public Command ConnectCommand { get; }
     public Command<NetworkMember> DisconnectCommand { get; }

@@ -35,7 +35,7 @@ public sealed class InstallPhaseTests : IDisposable
     public void A_Mac_plans_the_app_the_tools_the_administrator_step_and_the_VM()
     {
         var host = new MacHost(new FakeRunner());
-        Assert.Equal(["Dockyard", "docker and the Kubernetes tools", "Administrator step", "The Linux VM"], ((IEngineHost)host).InstallPlan(Request()));
+        Assert.Equal(["Dockyard", "docker and the Kubernetes tools", "Commands and container domains for this Mac", "The Linux VM"], ((IEngineHost)host).InstallPlan(Request()));
         Assert.Equal("Trusted HTTPS", ((IEngineHost)host).InstallPlan(Request(https: true))[^1]);
     }
 

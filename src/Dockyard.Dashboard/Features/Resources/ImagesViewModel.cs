@@ -12,25 +12,14 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
     List<ImageRow> all = [];
     FileBrowserViewModel? files;
     ImageScanViewModel? scan;
+    int selectedTab;
 
     public ImagesViewModel(ShellViewModel shell, EngineSession session) : base(shell, session)
     {
         PullCommand = new Command(() => { AskPull(); return Task.CompletedTask; });
         RemoveCommand = new Command(() => { AskRemove(Picked); return Task.CompletedTask; }, () => SelectionCount > 0);
         RemoveRowCommand = new Command<ImageRow>(row => { AskRemove([row]); return Task.CompletedTask; });
-        PruneCommand = new Command(() =>
-        {
-            var dangling = all.Count(r => r.IsDangling && !r.InUse);
-            Ask("Prune dangling images?", $"Removes the untagged images no container uses ({Count(dangling, "image", "images")} now).", "Prune", async d =>
-            {
-                d.Report("Pruning images…");
-                var r = await Client.PruneImagesAsync(danglingOnly: true);
-                Shell.ShowInfo($"Reclaimed {Format.Bytes(r.SpaceReclaimed)}");
-            });
-            return Task.CompletedTask;
-        });
-        OpenFilesCommand = new Command(OpenFiles, () => Selected is not null);
-        CloseFilesCommand = new Command(() => { CloseFiles(); return Task.CompletedTask; });
+        RemoveUntaggedCommand = new Command(() => { AskRemoveUntagged(); return Task.CompletedTask; });
         TerminalCommand = new Command(() => OpenTerminal(Selected), () => Selected is not null);
         TerminalRowCommand = new Command<ImageRow>(OpenTerminal);
         LoadCommand = new Command(() => { Load(Picked); return Task.CompletedTask; }, () => CanLoad(Picked));
@@ -45,27 +34,35 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
     public Command PullCommand { get; }
     public Command RemoveCommand { get; }
     public Command<ImageRow> RemoveRowCommand { get; }
-    public Command PruneCommand { get; }
-    public Command OpenFilesCommand { get; }
-    public Command CloseFilesCommand { get; }
+    public Command RemoveUntaggedCommand { get; }
+    public const int FilesTab = 1;
+
+    // Details first; the files load only when their tab is picked, as reading an image starts a container of it.
+    public int SelectedTab
+    {
+        get => selectedTab;
+        set
+        {
+            if (!Set(ref selectedTab, value)) return;
+            if (value == FilesTab && files is null) _ = OpenFiles();
+        }
+    }
     public Command TerminalCommand { get; }
     public Command<ImageRow> TerminalRowCommand { get; }
     public Command LoadCommand { get; }
     public bool CanLoadIntoCluster => Shell.Clusters.RunningClusters.Count > 0;
-    public FileBrowserViewModel? Files { get => files; private set { if (Set(ref files, value)) Raise(nameof(HasFiles), nameof(HasPanel)); } }
+    public FileBrowserViewModel? Files { get => files; private set { if (Set(ref files, value)) Raise(nameof(HasFiles)); } }
     public bool HasFiles => files is not null;
     public Command ScanCommand { get; }
     public Command CloseScanCommand { get; }
-    public ImageScanViewModel? Scan { get => scan; private set { if (Set(ref scan, value)) Raise(nameof(HasScan), nameof(HasPanel)); } }
+    public ImageScanViewModel? Scan { get => scan; private set { if (Set(ref scan, value)) Raise(nameof(HasScan)); } }
     public bool HasScan => scan is not null;
-    public bool HasPanel => files is not null || scan is not null;
 
     protected override object Key(ImageRow row) => (row.Id, row.Reference);
 
     protected override void OnSelectionChanged(ImageRow? before)
     {
         RemoveCommand.Refresh();
-        OpenFilesCommand.Refresh();
         TerminalCommand.Refresh();
         LoadCommand.Refresh();
         ScanCommand.Refresh();
@@ -73,6 +70,7 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
         if (before?.Id == Selected?.Id) return;
         CloseFiles();
         Scan = null;
+        SelectedTab = 0;
     }
 
     public override Task Reload() => SafeReload(async c =>
@@ -118,7 +116,11 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
             Scan = null;
             Files = new FileBrowserViewModel(new ImageFileSource(client, holder, image.Size), Shell.ShowError);
         }
-        catch (Exception e) when (e is DockerException or EngineUnavailableException) { Shell.ShowError($"{image.Reference}: {e.Message}"); }
+        catch (Exception e) when (e is DockerException or EngineUnavailableException)
+        {
+            SelectedTab = 0;
+            Shell.ShowError($"{image.Reference}: {e.Message}");
+        }
     }
 
     void CloseFiles()
@@ -159,7 +161,6 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
         if (image is null || Session.IsWindowsEngine) return;
         var context = Session.ContextName;
         var target = RemoveTarget(image);
-        CloseFiles();
         var scan = new ImageScanViewModel(image.Reference, Shell.OpenUrl);
         Scan = scan;
         try
@@ -215,10 +216,30 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
             option: "Force: also untag it everywhere and take it from stopped containers");
     }
 
+    void AskRemoveUntagged()
+    {
+        var untagged = all.Where(r => r.IsDangling && !r.InUse).ToList();
+        if (untagged.Count == 0)
+        {
+            Shell.ShowInfo("No untagged images to remove: every image without a tag is used by a container.");
+            return;
+        }
+        Ask("Remove untagged images?", UntaggedMessage(untagged), "Remove", async d =>
+        {
+            d.Report("Removing untagged images…");
+            var r = await Client.PruneImagesAsync(danglingOnly: true);
+            Shell.ShowInfo($"Freed {Format.Bytes(r.SpaceReclaimed)}");
+        });
+    }
+
+    internal static string UntaggedMessage(IReadOnlyList<ImageRow> untagged) =>
+        $"Removes {Count(untagged.Count, "image", "images")} without a tag that no container uses ({Names(untagged.Select(r => r.ShortId).ToList())}), "
+        + $"{Format.Bytes(untagged.Sum(r => r.Size))}. Tagged images stay.";
+
     void AskPull()
     {
         var field = new DialogField("Image", placeholder: "nginx:alpine, or registry/name:tag");
-        Shell.Open(new Dialog("Pull an image", "", "Pull", Pull, fields: [field]));
+        Shell.Open(new Dialog("Pull an image", "From Docker Hub, or from a registry you are signed in to under Registries.", "Pull", Pull, fields: [field]));
     }
 
     async Task Pull(Dialog dialog)

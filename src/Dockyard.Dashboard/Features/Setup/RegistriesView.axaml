@@ -15,9 +15,8 @@
       </Grid>
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
       <TextBlock Foreground="{DynamicResource Bad}" TextWrapping="Wrap" Text="{Binding Error}" IsVisible="{Binding HasError}" />
-      <Border Classes="card" Padding="16,10" IsVisible="{Binding IsEmpty}">
-        <TextBlock Classes="muted" Text="docker is not logged in to any registry. Public images pull without a login." TextWrapping="Wrap" />
-      </Border>
+      <dctl:EmptyState Icon="IconPull" Text="docker is not logged in to any registry. Public images pull without a login."
+                       IsVisible="{Binding IsEmpty}" Margin="0,24" />
       <Border Classes="card" IsVisible="{Binding !IsEmpty}">
         <ItemsControl Classes="hairlines" ItemsSource="{Binding Items}">
           <ItemsControl.ItemTemplate>

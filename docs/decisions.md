@@ -2,6 +2,71 @@
 
 Non-obvious choices, newest first.
 
+## 2026-11-30: The tray's Update Dockyard item opens the updates rather than running them
+
+Audit finding usability-26. The 2026-11-24 entry's **Update Dockyard to <version>** item opened the old one window and
+updated everything. The tray has no window now, and an update can replace the tray's own files while it runs, so the
+item does not update in the tray's process: with the dashboard it opens **Settings › Updates & components**, where
+**Update all** is one click and each update names its version; without it, a terminal runs `dockyard update`. The
+version in the item is the CLI's, known after the tray's own check; from the shared update state alone it reads
+**Update Dockyard…**.
+
+## 2026-11-30: Settings keep the sidebar, as its last entry
+
+Audit findings styling-39, usability-13/21. This replaces #241's Settings that covered the whole window and closed back to
+where you were. **Settings** is an entry of its own at the foot of the sidebar, apart from the sections and not one of
+them; it shows selected while open, and choosing a section leaves it, so there is no close button. The gear in the title
+row stays as a shortcut that opens Settings and, pressed again, goes back to the section you came from. The search box
+goes while Settings are open, since it does not search them. Tools is the **Updates & components** tab, and the
+dockyard.internal settings and your own domains share one **Domains** tab.
+
+## 2026-11-30: .NET's own error texts stay in the dashboard and the tray
+
+Audit finding usability-06. The dashboard and the tray were published with `UseSystemResourceKeys`, so a timeout reached
+the screen as `net_http_connect_timedout`. The 2026-11-07 entry already turned it off for the app and the wizard for this
+reason; it is now off for their successors too, and the size the texts cost is accepted. The engine's own failure (it
+is not running, did not answer in time, or the account may not use it) is said in words by
+`EngineUnavailableException` whatever the transport threw. The guest agent keeps the setting: nothing it says reaches
+the user directly.
+
+## 2026-11-30: Remove unused means the same everywhere, and its confirm names what goes
+
+Audit findings usability-02/16. "Prune" is gone from the dashboard. **Remove unused…** on Images' card in Disk takes
+every image no container uses, tagged ones too, while Images' own button is **Remove untagged…** and keeps tagged
+images; Containers' card is **Remove stopped…** and Disk's all-in **Remove all unused…**. Every one of these confirms
+says how many go and their first names, and for volumes that their data cannot be recovered.
+
+## 2026-11-30: A container that exited 130, 137 or 143 was stopped, not failed
+
+Audit findings usability-35, styling-33. Containers marks a stopped container that ended with an error apart from one
+that was stopped: a red dot and "Failed (code N)" instead of an empty ring and "Stopped". `docker stop` ends a container
+with SIGTERM (exit code 143), or SIGKILL (137) when it does not stop within its grace period, and Ctrl+C in `docker run`
+with SIGINT (130), so those codes count as stops someone asked for, like 0. An out-of-memory kill also exits 137 and is
+shown as stopped; its status in the detail and the row's tooltip still says the code.
+
+## 2026-11-30: The dashboard's targets are at least 24 px, not the house's 44
+
+Audit findings styling-15/19/21/29. The 44 px house floor is written for touch, and the dashboard is a desktop app used
+with a mouse and keyboard, so it is not applied there. Every control meets WCAG 2.2's 24 px minimum instead (2.5.8, AA):
+links, badges, small toggles, the setup's pick box, a row's chevron and a log tab's close button. Buttons stay 32 px and
+icon buttons 28 px, as they were.
+
+## 2026-11-30: An open file is for looking at; Edit makes it changeable
+
+Audit finding usability-36. A file opened in Files is shown read-only, also where the files can be written (a container,
+a volume after **Allow changes**). **Edit** next to its name makes it changeable and brings **Save** and **Cancel**;
+saving or cancelling makes it read-only again, and so does opening another file. 2026-11-17's read-only volume and
+**Allow changes** stay as they are: they decide whether files can be written at all, Edit only whether this one is being.
+
+## 2026-11-30: The list screens keep their list readable; the detail gives way
+
+Audit findings styling-02/03, usability-01/04/17. The five list screens (Containers, Images, Volumes, Networks, Builds)
+share one layout (`PanelLayout`): the detail opens at 420 px (320 at least) and the list keeps 600 px, enough for its
+names, metadata and header. A saved detail width is fitted to that when the window shrinks, and when the screen is
+narrower than both (928 px) the detail lies over the list, as Containers already did. The header's actions move under
+the title when they do not fit beside it, rather than being cut off. The log panel sits right of the sidebar and leaves
+the page 240 px, so the sections stay reachable however small the window.
+
 ## 2026-11-30: The Mac's downloads carry a Developer ID, and an installed bundle is never changed
 
 #243. Ad-hoc signed builds lose macOS's privacy permissions with every update, because an ad-hoc signature is a new

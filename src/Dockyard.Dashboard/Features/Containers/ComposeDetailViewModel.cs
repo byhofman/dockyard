@@ -43,6 +43,15 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
         ForgetCommand = new Command(() => { owner.ForgetRecent(Project.Name); return Task.CompletedTask; });
         CloseCommand = new Command(() => { owner.CloseDetail(); return Task.CompletedTask; });
         OpenLogsCommand = new Command(OpenLogs);
+        OpenServiceCommand = new Command<ComposeService>(s =>
+        {
+            if (s.Containers.Count > 0) owner.Reveal(s.Containers[0]);
+            return Task.CompletedTask;
+        });
+        ChooseFileCommand = new Command(async () =>
+        {
+            if (PickFile is { } pick && await pick() is { } path) owner.UseComposeFile(Project.Name, path);
+        });
         ServiceStartCommand = new Command<ComposeService>(s => ForService(s, (c, id) => c.StartContainerAsync(id)));
         ServiceStopCommand = new Command<ComposeService>(s => ForService(s, (c, id) => c.StopContainerAsync(id)));
         ServiceRestartCommand = new Command<ComposeService>(s => ForService(s, (c, id) => c.RestartContainerAsync(id)));
@@ -55,8 +64,16 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
     public ComposeProject Project
     {
         get => project;
-        private set { if (Set(ref project, value)) { Raise(nameof(IsRecentOnly), nameof(Files), nameof(HasManyFiles), nameof(HasNoFiles)); RefreshCommands(); } }
+        private set { if (Set(ref project, value)) { Raise(nameof(IsRecentOnly), nameof(Files), nameof(HasManyFiles), nameof(HasNoFiles), nameof(NeedsFile)); RefreshCommands(); } }
     }
+
+    // Up and Pull need the project's compose file, and docker did not record it, or it is not on this computer.
+    public bool NeedsFile => !Project.CanUp;
+    public Command ChooseFileCommand { get; }
+    public Command<ComposeService> OpenServiceCommand { get; }
+
+    // The view's file picker: the path picked, or null when the person cancelled.
+    public Func<Task<string?>>? PickFile { get; set; }
 
     public bool IsRecentOnly => Project.Total == 0 && owner.IsRecent(Project.Name);
     public LogsViewModel Logs { get; } = new();

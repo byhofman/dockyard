@@ -52,7 +52,13 @@ sealed class ContainersViewModel : Observable, ISearchable
         StopPickedCommand = new Command(() => StartOrStopPicked(stop: true), () => PickedContainers.Any(c => c.IsRunning) || PickedClusters.Any(c => c.Nodes.Any(n => n.IsRunning)));
         RestartPickedCommand = new Command(() => Bulk("Restarting", PickedContainers, (c, i) => c.RestartContainerAsync(i.Id)), () => PickedContainers.Count > 0);
         RemovePickedCommand = new Command(() => { AskRemove(PickedContainers); return Task.CompletedTask; }, () => PickedContainers.Count > 0);
+        LogsPickedCommand = new Command(OpenPickedLogs, () => PickedContainers.Count > 1);
         ClearSelectionCommand = new Command(() => { SelectedRow = null; return Task.CompletedTask; });
+        OpenComposeFileCommand = new Command(async () =>
+        {
+            if (PickComposeFile is { } pick && await pick() is { } path) await OpenComposeFile(path);
+        }, () => shell.Tools.HasCompose);
+        shell.Tools.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ToolCheck.HasCompose)) OpenComposeFileCommand.Refresh(); };
 
         SelectedItems.CollectionChanged += (_, _) => { if (!rebuilding && !syncing) OnPicked(); };
         Store.SetRecents(settings.RecentCompose);
@@ -81,9 +87,16 @@ sealed class ContainersViewModel : Observable, ISearchable
         {
             var all = Store.Items.Where(c => !c.IsSystem).ToList();
             var running = all.Count(c => c.IsRunning);
-            return all.Count == 1 ? $"1 container, {running} running" : $"{all.Count} containers, {running} running";
+            var hidden = ShowSystem ? 0 : Store.Items.Count(c => c.IsSystem);
+            return (all.Count == 1 ? $"1 container, {running} running" : $"{all.Count} containers, {running} running")
+                + (hidden > 0 ? $", {hidden} of Dockyard's hidden" : "");
         }
     }
+
+    // The view's file picker: the path picked, or null when the person cancelled.
+    public Func<Task<string?>>? PickComposeFile { get; set; }
+    public Command OpenComposeFileCommand { get; }
+    public Command LogsPickedCommand { get; }
     public ContainerStore Store => Session.Containers;
     public bool IsEmpty => Session.IsConnected && Store.Rows.Count == 0;
 
@@ -166,7 +179,7 @@ sealed class ContainersViewModel : Observable, ISearchable
             Store.ShowSystem = value;
             settings.ShowSystemContainers = value;
             settings.Save();
-            Raise(nameof(ShowSystem));
+            Raise(nameof(ShowSystem), nameof(Summary));
         }
     }
 
@@ -193,6 +206,21 @@ sealed class ContainersViewModel : Observable, ISearchable
     public void OpenLogsSideBySide(IReadOnlyList<(string Title, LogSource Source)> containers)
     {
         if (Session.Client is { } client) shell.Logs.OpenSideBySide(client, containers);
+    }
+
+    // A container started with a TTY has a raw log stream rather than a multiplexed one, and each says which it is.
+    async Task OpenPickedLogs()
+    {
+        if (Session.Client is not { } client) return;
+        var picked = new List<(string, LogSource)>();
+        foreach (var item in PickedContainers)
+        {
+            bool tty;
+            try { tty = (await client.InspectContainerAsync(item.Id)).Config.Tty; }
+            catch (Exception ex) when (ex is DockerException or EngineUnavailableException or IOException) { tty = false; }
+            picked.Add((item.Name, new LogSource(item.Id, tty, null)));
+        }
+        OpenLogsSideBySide(picked);
     }
 
     public string? Busy { get => busy; private set { if (Set(ref busy, value)) Raise(nameof(IsBusy)); } }
@@ -255,6 +283,14 @@ sealed class ContainersViewModel : Observable, ISearchable
         Store.SetRecents(settings.RecentCompose);
     }
 
+    // The compose file a running project was started from, when docker did not record it.
+    public void UseComposeFile(string project, string path)
+    {
+        settings.AddRecent(path, project);
+        settings.Save();
+        Store.SetRecents(settings.RecentCompose);
+    }
+
     public async Task OpenComposeFile(string path)
     {
         var name = ComposeCli.DefaultProjectName(path);
@@ -299,7 +335,7 @@ sealed class ContainersViewModel : Observable, ISearchable
     {
         selectedRow = SelectedItems.Count == 1 ? SelectedItems[0] : null;
         Raise(nameof(SelectedRow), nameof(SelectionCount), nameof(HasMany), nameof(SelectionText), nameof(AllSelected));
-        foreach (var c in new[] { StartPickedCommand, StopPickedCommand, RestartPickedCommand, RemovePickedCommand }) c.Refresh();
+        foreach (var c in new[] { StartPickedCommand, StopPickedCommand, RestartPickedCommand, RemovePickedCommand, LogsPickedCommand }) c.Refresh();
         ShowDetail(selectedRow);
     }
 
@@ -415,7 +451,9 @@ sealed class ContainersViewModel : Observable, ISearchable
         // Off by default: a project downed now is often upped again later from the same file.
         var forget = DialogField.Check("Also take it off the list here", isChecked: false);
         List<DialogField> fields = [volumes, images, .. IsRecent(project.Name) ? [forget] : Array.Empty<DialogField>()];
-        shell.Open(new Dialog($"Down {project.Name}?", "Stops and removes the project's containers and networks.", "Down",
+        shell.Open(new Dialog($"Remove the containers of {project.Name}?",
+            "Stops and removes the project's containers and networks (docker compose down). Its volumes and images stay unless you tick them here, and Up makes the containers again from the compose file.",
+            "Remove containers",
             d => ComposeDown(project, d, volumes.IsChecked, images.IsChecked, forget.IsChecked), danger: true, fields: fields));
     }
 
