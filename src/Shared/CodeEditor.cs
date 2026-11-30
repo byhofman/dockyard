@@ -33,7 +33,6 @@ sealed class CodeEditor : UserControl
         {
             ShowLineNumbers = true,
             WordWrap = false,
-            FontFamily = new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace"),
             FontSize = 13,
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
@@ -58,8 +57,10 @@ sealed class CodeEditor : UserControl
             e.Handled = true;
             ShowCompletions(completions());
         };
-        frame = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Child = editor, ClipToBounds = true };
+        frame = new Border { BorderThickness = new Thickness(1), Child = editor, ClipToBounds = true };
         frame.Bind(Border.BackgroundProperty, frame.GetResourceObservable("TextControlBackground"));
+        frame.Bind(Border.CornerRadiusProperty, frame.GetResourceObservable("RadiusS"));
+        editor.Bind(TextEditor.FontFamilyProperty, editor.GetResourceObservable("Mono"));
         UpdateFrame();
         Content = frame;
         UseColorizer();

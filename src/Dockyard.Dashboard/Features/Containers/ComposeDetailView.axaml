@@ -93,7 +93,7 @@
           </Grid>
           <SelectableTextBlock DockPanel.Dock="Bottom" Classes="small" TextWrapping="Wrap" Margin="0,8,0,0" MaxHeight="120"
                      Text="{Binding FileStatus}" IsVisible="{Binding HasFileStatus}"
-                     Classes.muted="{Binding FileOk}" Classes.err="{Binding !FileOk}" />
+                     Classes.muted="{Binding FileOk}" Classes.warn="{Binding !FileOk}" />
           <TextBlock DockPanel.Dock="Top" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasNoFiles}"
                      Text="Docker did not record which compose files this project was started from." />
           <TextBlock DockPanel.Dock="Top" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasFileMissing}" Text="{Binding FileMissing}" />
@@ -122,7 +122,7 @@
                    ScrollViewer.HorizontalScrollBarVisibility="Auto">
             <ListBox.ItemTemplate>
               <DataTemplate DataType="cont:LogRow">
-                <ctl:AnsiTextBlock Classes="mono" Classes.err="{Binding IsError}" Line="{Binding Line}" />
+                <ctl:AnsiTextBlock Classes="mono" Classes.stderr="{Binding IsError}" Line="{Binding Line}" />
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>

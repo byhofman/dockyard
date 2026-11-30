@@ -2,6 +2,13 @@
 
 Non-obvious choices, newest first.
 
+## 2026-11-30: The dashboard's targets are at least 24 px, not the house's 44
+
+Audit findings styling-15/19/21/29. The 44 px house floor is written for touch, and the dashboard is a desktop app used
+with a mouse and keyboard, so it is not applied there. Every control meets WCAG 2.2's 24 px minimum instead (2.5.8, AA):
+links, badges, small toggles, the setup's pick box, a row's chevron and a log tab's close button. Buttons stay 32 px and
+icon buttons 28 px, as they were.
+
 ## 2026-11-30: An open file is for looking at; Edit makes it changeable
 
 Audit finding usability-36. A file opened in Files is shown read-only, also where the files can be written (a container,

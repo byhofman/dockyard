@@ -45,12 +45,12 @@ sealed class ProgressPanel : DockPanel
         SetDock(head, Dock.Top);
         Children.Add(head);
 
-        errorBox = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 8), Margin = new Thickness(0, 0, 0, 12), Child = error, IsVisible = false };
+        errorBox = new Border { Padding = new Thickness(10, 8), Margin = new Thickness(0, 0, 0, 12), Child = error, IsVisible = false };
         SetDock(errorBox, Dock.Top);
         Children.Add(errorBox);
 
         Children.Add(log);
-        errorBox.Token(Border.BackgroundProperty, "BadBg");
+        errorBox.Token(Border.BackgroundProperty, "BadBg").Token(Border.CornerRadiusProperty, "RadiusS");
         Show();
     }
 

@@ -25,8 +25,8 @@ sealed class ExpandToggle : Button
     public ExpandToggle()
     {
         Classes.Add("iconbtn");
-        Padding = new Thickness(2);
-        Margin = new Thickness(-6, 0, 4, 0);
+        Padding = new Thickness(5);
+        Margin = new Thickness(-9, 0, 1, 0);
         VerticalAlignment = VerticalAlignment.Center;
         ToolTip.SetTip(this, "Expand or collapse");
         Content = new Panel { Children = { down, right } };
@@ -173,11 +173,11 @@ sealed class EmptyState : StackPanel
         VerticalAlignment = VerticalAlignment.Center;
         MaxWidth = 460;
         text.Classes.Add("muted");
+        icon.Token(PathIcon.ForegroundProperty, "Muted");
         Children.Add(icon);
         Children.Add(text);
         AttachedToVisualTree += (_, _) =>
         {
-            if (this.FindResource("Muted") is IBrush muted) icon.Foreground = muted;
             if (Icon is { } key) icon.Data = this.FindResource(key) as Geometry;
         };
     }
@@ -241,13 +241,12 @@ sealed class UsageFilterBar : Border
     public UsageFilterBar()
     {
         BorderThickness = new Thickness(1);
-        CornerRadius = new CornerRadius(7);
         Padding = new Thickness(3);
         HorizontalAlignment = HorizontalAlignment.Left;
         VerticalAlignment = VerticalAlignment.Center;
         Classes.Add("filter");
         Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { all, used, unused } };
-        this.Token(BackgroundProperty, "Bg").Token(BorderBrushProperty, "Line");
+        this.Token(BackgroundProperty, "Bg").Token(BorderBrushProperty, "Line").Token(CornerRadiusProperty, "RadiusM");
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -330,7 +329,6 @@ sealed class FilterSwitch : Border
     public FilterSwitch()
     {
         BorderThickness = new Thickness(1);
-        CornerRadius = new CornerRadius(7);
         Padding = new Thickness(3);
         VerticalAlignment = VerticalAlignment.Center;
         segment.Classes.Add("segment");
@@ -340,7 +338,7 @@ sealed class FilterSwitch : Border
         segment.Click += (_, _) => IsChecked = !IsChecked;
         Child = segment;
         Classes.Add("filter");
-        this.Token(BackgroundProperty, "Bg").Token(BorderBrushProperty, "Line");
+        this.Token(BackgroundProperty, "Bg").Token(BorderBrushProperty, "Line").Token(CornerRadiusProperty, "RadiusM");
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

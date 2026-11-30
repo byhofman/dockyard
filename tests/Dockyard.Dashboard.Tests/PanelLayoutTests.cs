@@ -26,6 +26,9 @@ public sealed class PanelLayoutTests
         Assert.Equal(LogPanel.MinHeight, LogPanel.MaxHeightFor(0));
         Assert.Equal(167, LogPanel.MaxHeightFor(407));
         Assert.Equal(560, LogPanel.MaxHeightFor(800));
+        Assert.Equal(300 + LogPanel.KeyStep, LogPanel.Fit(300 + LogPanel.KeyStep, 800));
+        Assert.Equal(560, LogPanel.Fit(600, 800));
+        Assert.Equal(LogPanel.MinHeight, LogPanel.Fit(LogPanel.MinHeight - LogPanel.KeyStep, 800));
     }
 
     static (Window Window, Grid Grid, Border Panel, PanelLayout Layout) Shown(double width, string key)

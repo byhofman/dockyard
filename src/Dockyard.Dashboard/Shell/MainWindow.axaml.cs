@@ -57,7 +57,14 @@ public partial class MainWindow : Window
     void ResizeLogs(object? sender, VectorEventArgs e)
     {
         if (DataContext is ShellViewModel shell)
-            shell.Logs.Height = Math.Clamp(LogDock.Bounds.Height - e.Vector.Y, LogPanel.MinHeight, LogPanel.MaxHeightFor(Body.Bounds.Height));
+            shell.Logs.Height = LogPanel.Fit(LogDock.Bounds.Height - e.Vector.Y, Body.Bounds.Height);
+    }
+
+    void ResizeLogsByKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Up or Key.Down) || DataContext is not ShellViewModel shell) return;
+        shell.Logs.Height = LogPanel.Fit(LogDock.Bounds.Height + (e.Key == Key.Up ? LogPanel.KeyStep : -LogPanel.KeyStep), Body.Bounds.Height);
+        e.Handled = true;
     }
 
     async void CopyActivity(object? sender, RoutedEventArgs e)

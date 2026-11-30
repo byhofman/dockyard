@@ -114,7 +114,7 @@
           </StackPanel>
           <SelectableTextBlock Foreground="{DynamicResource Bad}" Text="{Binding Error, FallbackValue=''}" TextWrapping="Wrap" IsVisible="{Binding HasError, FallbackValue=False}" />
           <TextBlock Text="{Binding Summary, FallbackValue=''}" TextWrapping="Wrap" IsVisible="{Binding HasReport, FallbackValue=False}" />
-          <Border Classes="filter" BorderThickness="1" CornerRadius="7" Padding="3" HorizontalAlignment="Left"
+          <Border Classes="filter" BorderThickness="1" CornerRadius="{StaticResource RadiusM}" Padding="3" HorizontalAlignment="Left"
                   Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}" IsVisible="{Binding !IsClean, FallbackValue=False}">
             <ItemsControl ItemsSource="{Binding Filters, FallbackValue={x:Null}}">
               <ItemsControl.ItemsPanel>

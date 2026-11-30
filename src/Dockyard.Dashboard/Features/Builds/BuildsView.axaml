@@ -106,7 +106,7 @@
             <TextBlock Grid.Row="3" Classes="muted small" Text="From" Margin="0,0,16,4" IsVisible="{Binding HasLocation}" />
             <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="small" Text="{Binding Location}" TextWrapping="Wrap" IsVisible="{Binding HasLocation}" />
           </Grid>
-          <Border Background="{DynamicResource BadBg}" CornerRadius="6" Padding="10,8" IsVisible="{Binding HasError}">
+          <Border Background="{DynamicResource BadBg}" CornerRadius="{StaticResource RadiusS}" Padding="10,8" IsVisible="{Binding HasError}">
             <SelectableTextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource Bad}" />
           </Border>
 

@@ -130,7 +130,7 @@
             </DataTemplate>
 
             <DataTemplate DataType="store:SystemRow">
-              <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Opacity="0.6" ToolTip.Tip="{Binding Location}">
+              <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Classes="system" ToolTip.Tip="{Binding Location}">
                 <Border Width="28" />
                 <ctl:ExpandToggle Grid.Column="1" IsExpanded="{Binding IsExpanded}" Command="{Binding $parent[UserControl].((cont:ContainersViewModel)DataContext).ToggleSystemCommand}" CommandParameter="{Binding}" />
                 <PathIcon Grid.Column="2" Data="{StaticResource IconLock}" Width="16" Height="16" Margin="0,0,10,0" Foreground="{DynamicResource Muted}" />
