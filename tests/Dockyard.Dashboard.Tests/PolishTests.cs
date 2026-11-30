@@ -122,7 +122,7 @@ public sealed class PolishTests
         var shell = new ShellViewModel(new RecordingSetup());
         Assert.DoesNotContain(shell.Sections, s => s.Title == "Tools");
         var settings = shell.SettingsPage;
-        Assert.Equal([.. settings.Groups.Select(g => g.Title), "Tools"], settings.Tabs.Select(t => t.Title));
+        Assert.Equal([.. settings.Groups.Select(g => g.Title), "Registries", "Tools"], settings.Tabs.Select(t => t.Title));
 
         shell.ShowSection("Images");
         Assert.False(shell.IsSettingsOpen);

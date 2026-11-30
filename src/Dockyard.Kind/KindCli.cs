@@ -48,6 +48,7 @@ static class KindCli
         return "kind: Cluster\napiVersion: kind.x-k8s.io/v1alpha4\nnodes:\n- role: control-plane\n" + mounts + string.Concat(Enumerable.Repeat("- role: worker\n" + mounts, workers));
     }
     public static string[] Delete(string name, string kubeconfig) => ["delete", "cluster", "--name", name, "--kubeconfig", kubeconfig];
+    public static string[] Load(string name, IReadOnlyList<string> images) => ["load", "docker-image", "--name", name, .. images];
     public static string[] Kubeconfig(string name) => ["get", "kubeconfig", "--name", name];
     public static readonly string[] Clusters = ["get", "clusters"];
 

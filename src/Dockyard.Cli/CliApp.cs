@@ -37,7 +37,10 @@ static class CliApp
         b.AddCommand<ClusterEditCommand>("edit").WithDescription("Changes the add-ons and NFS storage of a running cluster; the rest needs recreate.")
             .WithExample("cluster", "edit", "dev", "--addons", "metrics-server,traefik,headlamp", "--storage", "nfs");
         b.AddCommand<ClusterDashboardTokenCommand>("dashboard-token").WithDescription("Prints a token to sign in to Headlamp, valid for a day.");
-                b.AddCommand<ClusterDescribeCommand>("describe").WithDescription("Everything about it: nodes, storage, ports, add-ons and context.");                b.AddCommand<ClusterUseCommand>("use").WithDescription("Makes its context the current one.");
+                b.AddCommand<ClusterDescribeCommand>("describe").WithDescription("Everything about it: nodes, storage, ports, add-ons and context.");
+                b.AddCommand<ClusterLoadCommand>("load").WithDescription("Copies images from the Linux engine into its nodes, so pods use them without a registry.")
+                    .WithExample("cluster", "load", "dev", "myapp:1.0");
+                b.AddCommand<ClusterUseCommand>("use").WithDescription("Makes its context the current one.");
                 b.AddCommand<ClusterKubeconfigCommand>("kubeconfig").WithDescription("Prints its kubeconfig.");
                 b.AddCommand<ClusterDefinitionCommand>("definition").WithDescription("Prints the kind config it was made from.");
             });
@@ -80,6 +83,7 @@ static class CliApp
             c.AddCommand<ImportCommand>("import").WithDescription("Copies images, volumes and containers from Docker Desktop, which keeps them.");
             c.AddCommand<CtxCommand>("ctx").WithDescription("Opens a shell on one kube context, with a kubeconfig of its own that goes when the shell closes; your current context stays as it is.")
                 .WithExample("ctx", "dev");
+            c.AddCommand<IssueCommand>("issue").WithDescription("Reports an issue: opens a new GitHub issue with this version and OS filled in.");
             c.AddCommand<VersionCommand>("version").WithDescription("Dockyard's version and each engine's; --version prints only the first.");
         });
         return app;
@@ -88,14 +92,14 @@ static class CliApp
     // For the help a usage error points to; a command missing here gets its group's help.
     internal static readonly Dictionary<string, string[]> Branches = new()
     {
-        ["cluster"] = ["ls", "list", "describe", "create", "recreate", "upgrade", "delete", "rm", "edit", "dashboard-token", "use", "kubeconfig", "definition"],
+        ["cluster"] = ["ls", "list", "describe", "create", "recreate", "upgrade", "delete", "rm", "edit", "dashboard-token", "load", "use", "kubeconfig", "definition"],
         ["component"] = ["ls", "list", "describe", "add", "remove", "rm"],
         ["settings"] = ["ls", "list", "describe", "get", "set"],
         ["engine"] = ["ls", "list", "describe", "start", "stop", "use"],
         ["config"] = ["show", "validate", "apply", "edit"],
     };
 
-    internal static readonly string[] TopCommands = ["setup", "update", "uninstall", "https", "import", "ctx", "version"];
+    internal static readonly string[] TopCommands = ["setup", "update", "uninstall", "https", "import", "ctx", "issue", "version"];
 }
 
 sealed class NameSettings : CommandSettings
@@ -314,6 +318,31 @@ sealed class ClusterDashboardTokenCommand : AsyncCommand<NameSettings>
     }
 }
 
+sealed class LoadSettings : CommandSettings
+{
+    [CommandArgument(0, "<name>")]
+    [Description("The cluster: lower case letters, digits, . and -")]
+    public string Name { get; init; } = "";
+
+    [CommandArgument(1, "<image>")]
+    [Description("Images on the Linux engine, such as myapp:1.0")]
+    public string[] Images { get; init; } = [];
+
+    public override ValidationResult Validate() =>
+        !Kind.KindNames.IsValid(Name) ? ValidationResult.Error("A cluster name is lower case letters, digits, . and -")
+        : Images.Length == 0 ? ValidationResult.Error("Name at least one image")
+        : ValidationResult.Success();
+}
+
+sealed class ClusterLoadCommand : AsyncCommand<LoadSettings>
+{
+    public override async Task<int> ExecuteAsync(CommandContext context, LoadSettings s, CancellationToken cancellation)
+    {
+        await new Clusters(Console.WriteLine).Load(s.Name, s.Images);
+        return 0;
+    }
+}
+
 sealed class ClusterUseCommand : AsyncCommand<NameSettings>
 {
     public override async Task<int> ExecuteAsync(CommandContext context, NameSettings s, CancellationToken cancellation)
@@ -364,6 +393,18 @@ sealed class VersionCommand(CliEnvironment env) : AsyncCommand<DescribeSettings>
         foreach (var (id, status) in engines)
             details.AddText($"Engine {id}", status.Running ? $"{status.Version ?? "version unknown"}, {status.Platform ?? "-"}, running" : "stopped");
         details.Write(env.Console, s);
+        return 0;
+    }
+}
+
+// The issue form on GitHub with this version and OS filled in, in the browser where there is one; the address either way.
+sealed class IssueCommand(CliEnvironment env) : Command
+{
+    public override int Execute(CommandContext context, CancellationToken cancellation)
+    {
+        var url = IssueReport.Url("CLI", Commands.Version);
+        var opened = env.HasDesktop && env.Browser(url);
+        env.Console.WriteLine(opened ? $"Opened in your browser: {url}" : url);
         return 0;
     }
 }

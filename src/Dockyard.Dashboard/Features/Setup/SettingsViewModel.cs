@@ -6,14 +6,14 @@ namespace Dockyard.Dashboard.Features.Setup;
 
 // A row per setting definition but the download source and prereleases, which are set in Tools beside the tools and the
 // updates they change. A change applies at once; an engine's daemon.json is edited in a dialog and applied there. A tab
-// per group of settings, and Tools last.
+// per group of settings, then the registries docker is logged in to, and Tools last.
 sealed class SettingsViewModel : Observable
 {
     readonly ISetupSource source;
     readonly ShellViewModel? shell;
     SettingsTab? selectedTab;
 
-    public SettingsViewModel(ISetupSource source, ShellViewModel? shell = null, ToolsViewModel? tools = null)
+    public SettingsViewModel(ISetupSource source, ShellViewModel? shell = null, ToolsViewModel? tools = null, RegistriesViewModel? registries = null)
     {
         this.source = source;
         this.shell = shell;
@@ -24,7 +24,12 @@ sealed class SettingsViewModel : Observable
         // The facade's order keeps a group's settings together.
         Groups = Items.GroupBy(i => i.Definition.Group).Select(g => new SettingGroup(g.Key, g.ToList())).ToList();
         Tools = tools;
-        Tabs = [.. Groups.Select(g => new SettingsTab(g.Title, g)), .. tools is null ? Array.Empty<SettingsTab>() : [new SettingsTab("Tools", tools)]];
+        Tabs =
+        [
+            .. Groups.Select(g => new SettingsTab(g.Title, g)),
+            .. registries is null ? Array.Empty<SettingsTab>() : [new SettingsTab("Registries", registries)],
+            .. tools is null ? Array.Empty<SettingsTab>() : [new SettingsTab("Tools", tools)],
+        ];
         selectedTab = Tabs.FirstOrDefault();
     }
 
@@ -40,6 +45,7 @@ sealed class SettingsViewModel : Observable
         {
             if (value is null || !Set(ref selectedTab, value)) return;
             if (value.Content is ToolsViewModel tools) _ = tools.Load();
+            if (value.Content is RegistriesViewModel registries) _ = registries.Load();
         }
     }
 

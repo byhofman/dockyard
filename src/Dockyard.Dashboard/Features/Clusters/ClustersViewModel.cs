@@ -514,6 +514,36 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         }), danger: true, fields: [version]));
     }
 
+    // The clusters an image can go into now: kind copies it into every node, so each has to run.
+    public IReadOnlyList<string> RunningClusters =>
+        NeedsLinuxEngine ? [] : [.. KindClusters.From(Session.Containers.Items).Where(c => c.IsRunning).Select(c => c.Name).Order()];
+
+    public void AskLoad(IReadOnlyList<string> images)
+    {
+        kind = KindCli.Locate();
+        if (kind is null)
+        {
+            Shell.ShowError("kind is not installed. Add it in Tools.");
+            return;
+        }
+        var clusters = RunningClusters;
+        if (images.Count == 0 || clusters.Count == 0) return;
+        var target = new DialogField("Cluster", choices: clusters);
+        var what = images.Count == 1 ? images[0] : $"{images.Count} images";
+        var message = string.Join(" ", new[]
+        {
+            $"Copies {what} into every node of the cluster, so pods use {(images.Count == 1 ? "it" : "them")} without a registry. Load again after a rebuild.",
+            KindActions.PullPolicyNote(images),
+        }.OfType<string>());
+        Shell.Open(new Dialog($"Load {what} into a cluster", message, "Load", d => RunKind(d, async (actions, onLine) =>
+        {
+            var cluster = d.Field("Cluster").Value;
+            d.Report($"Loading {what} into {cluster}…");
+            await actions.Load(cluster, images, onLine);
+            Shell.ShowInfo($"Loaded {what} into {cluster}");
+        }), fields: [target]));
+    }
+
     void AskDelete(IReadOnlyList<KindCluster> clusters)
     {
         if (clusters.Count == 0) return;

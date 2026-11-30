@@ -238,6 +238,7 @@ It follows the active docker context and updates live from the engine's events. 
 - **Builds**: every `docker build` on the engine from BuildKit's history, with a check or a cross, when it started, how long it took and its steps (`7/8 (2 cached)`). A build shows its error, where it came from, and each step with its time, its share of the build as a bar, and its logs to expand.
 - **Networks**: subnet, connected containers, connect, disconnect, create, remove, prune.
 - **Disk**: `docker system df` per category; prune per category or **Clean everything unused**.
+- **Settings › Registries**: the registries docker is logged in to, with the user, and **Log in…**, **Log in again…** and **Log out…**. They run `docker login --password-stdin` and `docker logout`, so the credential goes to the same store as on the command line (the OS credential store where there is one) and works there too; the password is never written anywhere else.
 
 **Search** (`Ctrl+K`, `⌘K` on macOS) finds containers, compose projects, images, volumes, networks and clusters at once, grouped by kind; `Up`/`Down` and `Enter` open a result in its section. It also filters the section on screen.
 
@@ -268,6 +269,7 @@ In the dashboard, **Kubernetes** lists them from the engine with their Kubernete
 - **Kubernetes version:** chosen when you create a cluster, from the node images the pinned kind brings (the newest by default, `--kubernetes` on the command line). kind cannot upgrade a cluster in place, so **Upgrade…** (`dockyard cluster upgrade <name>`) makes it again on a newer version from its definition, with its add-ons: its workloads and node-local volumes go, files on shared and NFS storage stay.
 - **Load balancers:** a `type: LoadBalancer` service gets an IP through kind's [cloud provider](https://github.com/kubernetes-sigs/cloud-provider-kind), which Dockyard runs as one container for every cluster whose load balancer is on (per cluster, on by default). Clusters shows each service's load balancer IP and its ports as `http://127.0.0.1:<port>` links that work from this computer. **Fixed ports** are optional per cluster: a port such as 8080 goes to the service that has it on `127.0.0.1:8080`; a port another cluster or program holds is reported, and the service keeps the port Docker picked. Besides it, Dockyard puts only [external-dns](https://github.com/kubernetes-sigs/external-dns) in a cluster with a load balancer (see below): no Gateway API, and an ingress controller only when you tick Traefik.
 - **Ingress by name:** with an ingress controller such as Traefik, any `<host>.<cluster>.dockyard.internal` reaches it on ports 80 and 443, so an Ingress for `shop.dev.dockyard.internal` works in the browser as is, HTTPS with the cluster's own certificate, passed through untouched. Other names under `dockyard.internal` work too: external-dns in the cluster publishes the hosts of its Ingresses (and `LoadBalancer` services with an `external-dns.alpha.kubernetes.io/hostname` annotation), so an Ingress for `shop.dockyard.internal` resolves on this computer and in every container. A name a container already has stays the container's, and a cluster's names go with it when it stops or is deleted.
+- **Images you built yourself** go into a running cluster without a registry: **Load into cluster…** on an image in Images, or `dockyard cluster load <name> <image>...`, copies it from the Linux engine into every node with `kind load docker-image`. Load it again after a rebuild. Kubernetes pulls an image tagged `latest` (or not tagged) from a registry every time, so give a loaded image a tag of its own, such as `myapp:1.0`, or set `imagePullPolicy: IfNotPresent`.
 - **Storage that every node uses at once**, chosen per cluster when you create it: a **shared host folder** (a `shared` StorageClass over one folder on the engine, with a button that opens it), or **NFS** (an `nfs` StorageClass through the NFS CSI driver, served by a `dockyard-nfs` container that every cluster with NFS shares). Both are ReadWriteMany with reclaim policy Retain, and put each claim in `<namespace>/<claim>`, so pods on different nodes and in different clusters see the same files, and they survive deleting the claim.
 
 ## The dockyard command
@@ -281,6 +283,7 @@ dockyard config edit --engine linux     # daemon.json in your editor, checked, t
 dockyard cluster create dev --workers 2 --addons metrics-server,traefik,cert-manager --storage nfs
 dockyard cluster ls                     # also recreate, upgrade, rm, use, kubeconfig, definition
 dockyard cluster describe dev           # its nodes, storage, ports, add-ons and context
+dockyard cluster load dev myapp:1.0     # an image you built, into the cluster without a registry
 dockyard settings set trusted-https on
 dockyard update --check                 # the NAME column is what dockyard update <name> takes
 dockyard version                        # Dockyard's version and each engine's
@@ -350,6 +353,10 @@ Containers reach your machine as `host.docker.internal`, including services that
 - On macOS, `/var/run/docker.sock` stays with another Docker app when one already has it, such as OrbStack or Docker Desktop. Tools that ignore docker contexts keep using that app until it gives up the path.
 - On Linux without a desktop session there is no OS credential store, so `docker login` keeps Docker's default there.
 - On a device whose Defender settings are managed by an organisation (Intune), local exclusions may not count. If Defender blocks Dockyard (event 1121) or `dockerd.exe` (event 1127), your administrator has to allow `C:\Program Files\Dockyard\` and `C:\Program Files\Docker\dockerd.exe`.
+
+## Reporting an issue
+
+Something not working is a [GitHub issue](https://github.com/byhofman/dockyard/issues/new?template=bug.yml). **Report an issue** at the bottom right of the dashboard, and `dockyard issue` in a terminal, open that form with Dockyard's version and your OS already filled in.
 
 ## Build
 

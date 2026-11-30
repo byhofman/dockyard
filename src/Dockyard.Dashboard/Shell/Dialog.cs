@@ -25,6 +25,9 @@ sealed class DialogField : Observable
 
     public static DialogField Check(string label, bool isChecked = false) => new(label, isChecked);
 
+    // Typed without being shown, as a password.
+    public static DialogField Secret(string label, string placeholder = "") => new(label, "", placeholder) { IsSecret = true };
+
     // A YAML or JSON text in the code editor; problem says what is wrong with it as it is typed.
     public static DialogField Code(string label, string text, Shared.CodeLanguage language, Func<string, string?>? problem = null) =>
         new(label, text) { IsCode = true, Language = language, problemOf = problem };
@@ -45,9 +48,10 @@ sealed class DialogField : Observable
     public IReadOnlyList<string>? Choices { get; }
     public bool IsCheck { get; }
     public bool IsCode { get; private init; }
+    public bool IsSecret { get; private init; }
     public Shared.CodeLanguage Language { get; private init; }
     public bool IsChoice => Choices is not null;
-    public bool IsText => Choices is null && !IsCheck && !IsCode;
+    public bool IsText => Choices is null && !IsCheck && !IsCode && !IsSecret;
     public string? Problem => problemOf?.Invoke(text);
     public bool HasProblem => Problem is not null;
     public bool HasLabel => !IsCheck;

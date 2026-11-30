@@ -41,6 +41,14 @@ public sealed partial class PrototypeScreens
     const string DaemonJson = "{\n  \"dns\": [\"192.168.64.1\"],\n  \"log-driver\": \"json-file\",\n  \"log-opts\": { \"max-size\": \"10m\", \"max-file\": \"3\" },\n  \"features\": { \"containerd-snapshotter\": true }\n}\n";
 
     // Every run reports the given lines and then either hangs, which holds the screen in its running state, or ends.
+    sealed class ShotRegistries : IRegistries
+    {
+        public Task<IReadOnlyList<RegistryLogin>> List() => Task.FromResult<IReadOnlyList<RegistryLogin>>(
+            [new(Registries.DockerHub, "someone"), new("ghcr.io", "octocat"), new("myregistry.azurecr.io", null)]);
+        public Task Login(string? server, string username, string password) => Task.CompletedTask;
+        public Task Logout(string server) => Task.CompletedTask;
+    }
+
     sealed class FakeSetup(bool installed) : ISetupSource
     {
         readonly Dictionary<string, string> values = new()
@@ -132,7 +140,7 @@ public sealed partial class PrototypeScreens
     {
         "setup-before", "setup-reopened", "setup-first-run", "setup-installing", "setup-error",
         "tools-default", "tools-focus", "tools-updating", "tools-remove", "tools-uninstall", "tools-windows",
-        "settings-default", "settings-approving", "settings-engine-file",
+        "settings-default", "settings-approving", "settings-engine-file", "settings-registries", "settings-login",
     };
 
     static readonly (string Name, double Width, double Height)[] Sizes = [("default", 1240, 760), ("minimum", 720, 480)];
@@ -173,7 +181,7 @@ public sealed partial class PrototypeScreens
             },
             Fails = state == "error",
         };
-        var shell = new ShellViewModel(fake);
+        var shell = new ShellViewModel(fake, registries: new ShotRegistries());
         if (kind == "setup") shell.Setup = new SetupViewModel(fake, shell);
         else shell.ShowSection(kind);
 
@@ -209,6 +217,12 @@ public sealed partial class PrototypeScreens
                 break;
             case "settings-engine-file":
                 ((SettingsViewModel)shell.CurrentSection.Content).Items.First(i => i.Definition.Kind == SettingKind.EngineFile).EditCommand.Execute(null);
+                break;
+            case "settings-registries" or "settings-login":
+                var settings = (SettingsViewModel)shell.CurrentSection.Content;
+                settings.SelectedTab = settings.Tabs.First(t => t.Content is RegistriesViewModel);
+                Dispatcher.UIThread.RunJobs();
+                if (state == "login") ((RegistriesViewModel)settings.SelectedTab.Content).LoginCommand.Execute(null);
                 break;
         }
         // Lets transitions, such as a switch's knob moving across, run to their end.

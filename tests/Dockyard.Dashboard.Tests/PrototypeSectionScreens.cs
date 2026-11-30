@@ -146,7 +146,7 @@ public sealed partial class PrototypeScreens
 
     public static TheoryData<string> SectionScreens => new()
     {
-        "containers", "containers-cluster", "containers-no-kind", "images", "volumes", "networks", "builds", "disk",
+        "containers", "containers-cluster", "containers-no-kind", "containers-logs", "images", "volumes", "networks", "builds", "disk",
     };
 
     [Theory]
@@ -182,6 +182,21 @@ public sealed partial class PrototypeScreens
         Assert.True(task.IsCompleted, "A section did not finish loading from the fixtures");
     }
 
+    // Two containers' logs side by side, one writing every 100 ms and the other every 1.3 s, locked by time.
+    static void SideBySideLogs(ShellViewModel shell)
+    {
+        foreach (var (name, interval, count) in new[] { ("contoso-web-1", 0.1, 400), ("contoso-worker-1", 1.3, 40) })
+        {
+            var logs = new LogsViewModel();
+            for (var i = 0; i < count; i++)
+                logs.Rows.Add(new LogRow(AnsiLine.From($"{name} handled job {i}"), false, When.AddSeconds(i * interval)));
+            shell.Logs.Tabs.Add(new LogTab(name, name, logs, null));
+        }
+        shell.Logs.Tabs[0].IsShown = false;
+        shell.Logs.SideBySide = true;
+        shell.Activity.IsOpen = true;
+    }
+
     static void RenderSection(string screen, string file, double width, double height)
     {
         var shell = new ShellViewModel(new FakeSetup(installed: true), new ToolCheck(_ => Task.FromResult(true)));
@@ -212,6 +227,9 @@ public sealed partial class PrototypeScreens
         {
             case "containers" when screen == "containers-cluster":
                 shell.Containers.SelectedRow = shell.Containers.Store.Rows.OfType<ClusterRow>().First();
+                break;
+            case "containers" when screen == "containers-logs":
+                SideBySideLogs(shell);
                 break;
             case "images":
                 var images = (ImagesViewModel)shell.CurrentSection.Content;
