@@ -42,7 +42,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "plan": "not-taken-up"
       }
     },
     {
@@ -68,7 +68,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#322"
       }
     },
     {
@@ -132,7 +132,7 @@
         "note": "Accurate: each setting lives in SettingDefinitions.cs:9-19 and 47-92, DockyardSetup.Settings.cs:19-34 and 58-123, and Core/Settings.cs:67-84. A missed GetSetting arm falls to the default arm (32-33), and WindowsHost.ReadEngineSettings (159-161) then silently reads the Windows daemon.json. High because the file is a hotspot."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#284"
       }
     },
     {
@@ -196,7 +196,7 @@
         "note": "The dashboard-presence rule is encoded separately at DockyardSetup.cs:208, 219, 284, 438 and 450 and at ComponentRules.cs:58, tied together only by comments. Changing it means editing all six (shotgun surgery). The copies don't diverge yet, so it isn't critical. High by the hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#285"
       }
     },
     {
@@ -246,7 +246,7 @@
         "note": "Broad Exception catches show only the raw ex.Message, with nothing logged: DockyardSetup.cs:413-415 and 212-214, BackgroundDuties.cs:63 and 102-105. No decision covers it. High by the hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#286"
       }
     },
     {
@@ -295,7 +295,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#314"
       }
     },
     {
@@ -352,7 +352,7 @@
         "note": "Verified multiple types per file (DockyardSetup.cs:14-24 holds ShellProfiles, UpdateStatus, EngineStatus plus DockyardSetup; ComponentRow.cs:15, SetupArguments.cs:5-8, SetupProgress.cs:10-16, SettingDefinition.cs:8) against code.md one-class-per-file rule incl. records/enums; no decisions.md exemption; high only via the hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#287"
       }
     },
     {
@@ -395,7 +395,7 @@
         "note": "DockyardSetup.cs:420-524 Apply is ~105 lines mixing validation, plan, run and verify; line 436 is a nested ternary to bool? and line 450 is an unnamed compound leave-out predicate; no decision covers it, and the file is a hotspot so high by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#289"
       }
     },
     {
@@ -452,7 +452,7 @@
         "note": "Boolean trap confirmed: ShellProfiles.Apply delegate (DockyardSetup.cs:14) hides parameter names so calls at :547,:594,:595,:619 read shell.Apply(part, true/false, ...), and ShellSetup.Apply(Part, bool enabled,...) (ShellSetup.cs:214) has the same shape; no decision covers it, and hotspot rule makes it high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#291"
       }
     },
     {
@@ -509,7 +509,7 @@
         "note": "src/Dockyard.Setup/Core/Updates.cs (324 lines) mixes display titles (:22), Windows-only installed-version probes (:38), pinned releases (:67), HTTP/rate-limit handling (:77-105), components.json index parsing (:153-205), local --assets lookup (:262) and download/retry/atomic replace (:284-317); each is a separate reason to change and no decision in docs/decisions.md covers it, so the hotspot rule gives high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#289"
       }
     },
     {
@@ -573,7 +573,7 @@
         "note": "Core/Elevation.cs:138,162, Paths.cs:23-25, Updates.cs:48, DeclaredDomains.cs:6 reference the facade/Hosts namespaces while Hosts/*.cs (IEngineHost.cs, InstallPhases.cs) use Dockyard.Core, a real cycle; no decision covers it (decisions.md:285 only places logic behind the facade). Caveat: all in one assembly, so it is namespace layering only; high stands by the hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#288"
       }
     },
     {
@@ -616,7 +616,7 @@
         "note": "Settings.cs:67-84 repeats the 13 properties from :8-29 by hand; a new property omitted from Reload stays stale while loaded is refreshed (:83), so Save (:54-57) sees it as changed and writes it over another process's edit. No decision in docs/decisions.md covers it; hotspot rule makes it high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#284"
       }
     },
     {
@@ -659,7 +659,7 @@
         "note": "DaemonJson.cs:15-16 swallows JsonException and returns a fresh object that MachineEngine.cs:147-148 and WindowsHost.cs:177 write over the file, whereas EngineConfig.cs:16 refuses and leaves the file; no decision covers it. Impact is bounded because dockerd could not have loaded an invalid file anyway, so medium rather than high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#315"
       }
     },
     {
@@ -701,7 +701,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#296"
       }
     },
     {
@@ -778,7 +778,7 @@
         "note": "Multiple top-level types per file confirmed (ShellSetup.cs:12,253,257,279; Terminal.cs:7,58; NameTable.cs:7,12; HandedOver.cs:9,11,15), violating code.md one-class-per-file incl. records/enums; no decisions.md entry covers it; hotspot rule makes it high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#287"
       }
     },
     {
@@ -813,7 +813,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#316"
       }
     },
     {
@@ -870,7 +870,7 @@
         "note": "Updates.cs:114,192 are process-wide mutable statics that every DockyardSetup constructor overwrites (DockyardSetup.cs:47-48) and Elevation.cs:162 sets again; UpdatesTests.cs:9-10 admits tests must run alone because of it. The null-satisfies-requirement default (Updates.cs:197-200) is deliberate, commented and tested, so that part is weak, but the hotspot rule makes the finding high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#290"
       }
     },
     {
@@ -927,7 +927,7 @@
         "note": "MacLayout.cs (413 lines) holds release pins (11-16), launchd plists (154-275), root shell scripts (246-335), plugin file moves (347-364) and disk bundle discovery (369-386); no decision in docs/decisions.md covers it, and 12 commits touch it in the last year (hotspot, high by rule)."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#289"
       }
     },
     {
@@ -977,7 +977,7 @@
         "note": "The distro-to-package-manager map is rewritten in LinuxHost.cs:110-116 (Source), LinuxComponents.cs:104-105 (ChangePlugin) and setup-linux.sh:20-30 beyond OsRelease.cs:19-26. The copies diverge on the opensuse prefix check (ID only vs every entry), and no decision in docs/decisions.md covers it. Practical impact is small since opensuse IDs also carry ID_LIKE, so high comes from the hotspot rule, not critical."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#293"
       }
     },
     {
@@ -1020,7 +1020,7 @@
         "note": "WindowsHost.cs:73 hard-codes UserProfile/.docker/config.json while CredentialStore.cs:11-12, Registries.cs:28 and DockerContext.cs:14 all honour DOCKER_CONFIG, so the same location rule is copied and already diverges (BackgroundDuties.cs:83 picks the logon engine from it); no decision in docs/decisions.md covers it, and high follows from the hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#294"
       }
     },
     {
@@ -1077,7 +1077,7 @@
         "note": "The bare \"Dockyard\" literal is repeated at MacComponents.cs:55, MacComponents.cs:104, MacLayout.cs:400 and again as the old-tray name at MacLayout.cs:113, with no shared constant, while the real executable is DashboardName at MacLayout.cs:337. decisions.md:183 shows stopping the pre-#144 embedded tray is intended, so the behaviour is deliberate and not a bug, but the knowledge is duplicated unnamed and works only via pattern/substring match; severity is high only because MacLayout is a hotspot by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#295"
       }
     },
     {
@@ -1112,7 +1112,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#321"
       }
     },
     {
@@ -1154,7 +1154,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#316"
       }
     },
     {
@@ -1203,7 +1203,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "plan": "not-taken-up"
       }
     },
     {
@@ -1245,7 +1245,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#287"
       }
     },
     {
@@ -1302,7 +1302,7 @@
         "note": "LinuxHost.cs:43 and LinuxComponents.cs:20-29 use bare \"Engine\"/\"Compose\"/\"Buildx\" literals (typo falls to _ => null) meaning system dockerd, while WindowsHost.cs:47 and Updates.cs:24 use Component.Engine for the Windows engine and MacHost.cs:93 uses \"LinuxEngine\"; no decision in docs/decisions.md covers it; hotspot rule makes it high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#292"
       }
     },
     {
@@ -1351,7 +1351,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "plan": "not-taken-up"
       }
     },
     {
@@ -1387,7 +1387,7 @@
         "note": "src/Shared/LocalPipe.cs:65 catches Exception and only sleeps, so exceptions thrown by onLine (line 61) are discarded with no log or surfacing; the comment at 63-64 justifies keeping the thread alive but not silence, and docs/decisions.md has no covering decision. The file is a hotspot, so high by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#296"
       }
     },
     {
@@ -1422,7 +1422,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#287"
       }
     },
     {
@@ -1471,7 +1471,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#305"
       }
     },
     {
@@ -1507,7 +1507,7 @@
         "note": "The identical dockerd-stop shell script (kill -TERM, 150x0.2s wait loop) is at src/Dockyard.Host/WslEngineHost.cs:113-114 and src/Dockyard.Setup/Hosts/WslDistro.cs:40-41; no decisions.md entry covers it, and src/Shared/WslPaths.cs is already shared by both, so a single home exists; hotspot rule gives high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#297"
       }
     },
     {
@@ -1550,7 +1550,7 @@
         "note": "WslEngineHost.cs:198 has an empty catch over five exception types and :223-226 clears the forwarders without logging, although `log` is in scope (:173, :195, :210); decisions.md (124-155) does not cover swallowing here; hotspot file so high by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#296"
       }
     },
     {
@@ -1579,7 +1579,7 @@
         "note": "src/Dockyard.Host/WslEngineHost.cs:208-231 nests lambda > while > try > await foreach > if (plus a local function Refresh at 217), past the three-level limit; no decisions.md entry covers it, and the hotspot rule makes it high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#298"
       }
     },
     {
@@ -1636,7 +1636,7 @@
         "note": "ShellViewModel.cs:25-347 mixes navigation, search, dialogs, toasts, engine switch/start, setup and activity log; SectionViewModel.cs:14,28,64,74,76 and ImagesViewModel.cs:54 / ClustersViewModel.cs:235 reach other features via Shell (67 Shell. uses); no decision covers it and the file is a hotspot, so high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#299"
       }
     },
     {
@@ -1686,7 +1686,7 @@
         "note": "The same informational-version-to-Split(+) expression is copied in Dashboard/Program.cs:21, ShellViewModel.cs:14-16, Failures.cs:36-37 and Tray/Program.cs:15-16 (plus Cli/Commands.cs:10 and Setup/Core/Paths.cs:55), with no decision covering it; it is one rule (the version setup reads via --version) and high by the hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#300"
       }
     },
     {
@@ -1757,7 +1757,7 @@
         "note": "Raw e.Message is shown to users at Dialog.cs:186-189, Failures.cs:18, SectionViewModel.cs:76, EngineSession.cs:94-96, and Dockyard.Dashboard.csproj:24 still sets UseSystemResourceKeys=true in Release; decisions.md:525 says it was turned off because users got resource keys, so no decision covers this. Hotspot, so high by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#286"
       }
     },
     {
@@ -1821,7 +1821,7 @@
         "note": "Raw \"linux\"/\"win\" strings are compared in ShellViewModel.cs:49-51,193-194, EngineSwitch.cs:5-7, EngineSession.cs:39-44, ClusterDetail.cs:90, VolumeLocation.cs:37, and EngineSwitch treats anything not \"win\" as Linux while EngineId maps dockyard/default too. The two definitions only differ off-Windows, where the switch is hidden, so the divergence is latent rather than a live bug. It is stringly typed in a hotspot file, so high by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#292"
       }
     },
     {
@@ -1878,7 +1878,7 @@
         "note": "Shared Controls reference feature types: FollowingLogList.cs:7,16,94 (LogsViewModel, LogTimes), AnsiTextBlock.cs:6,13 (AnsiLine), PanelLayout.cs:3,29,46 (DashboardSettings), RowParts.cs:227,253 (Resources.UsageFilter); no decision in docs/decisions.md covers it, and a dependency pointing outward is high by the lens rules."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#299"
       }
     },
     {
@@ -1920,7 +1920,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#317"
       }
     },
     {
@@ -1976,7 +1976,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#287"
       }
     },
     {
@@ -2026,7 +2026,7 @@
         "note": "Store/ContainerStore.cs:110-160 and ProjectRow.cs:3 reference Features.Resources/Clusters while Features/Clusters/KindClusters.cs:2 and LoadBalancers.cs import Dashboard.Store (ContainerItem), a real two-way cycle; no decision in docs/decisions.md covers it, and ContainerStore.cs is a churn hotspot so high by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#299"
       }
     },
     {
@@ -2083,7 +2083,7 @@
         "note": "\"dockyard.helper\" is a raw literal in ContainerStore.cs:44, TrayContainers.cs:12, EngineImporter.cs:17, Raw.cs:63/85, VulnerabilityScanner.cs:37 plus SystemRow.cs:7, and \"dockyard.service\" is defined in SystemRow.cs:8, KindCloudProvider.cs:11 and Agent/Services.cs:15, with no shared owner; ContainerItem.cs:38 counts HelperLabel as shown although ContainerStore.cs:44-52 already drops helpers, a dead branch. decisions.md:351 still says the cloud provider is labelled dockyard.helper and hidden, while the code labels it dockyard.service and shows it. Severity is high by the hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#301"
       }
     },
     {
@@ -2147,7 +2147,7 @@
         "note": "ClustersViewModel.cs is one 740-line sealed class (line 8) wiring ~20 commands (17-67) and mixing agent status polling (203-233), create/upgrade/edit workflows (326-732) and kubeconfig/token handling; no decisions.md entry covers it, and the 2026-11-13 decision favours splitting into separate classes; hotspot makes it high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#302"
       }
     },
     {
@@ -2197,7 +2197,7 @@
         "note": "ClusterDetail.cs:3,18,24,36 holds ContainersViewModel and calls OpenLogsSideBySide, while ContainersViewModel.cs:312,320 constructs Features.Clusters.ClusterDetail, giving a two-way sibling cycle; ClustersViewModel.cs:78-84 Select exists only for Containers, and ImagesViewModel.cs:196 reaches Clusters via Shell. No decisions.md entry covers it, and the hotspot rule makes it high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#299"
       }
     },
     {
@@ -2254,7 +2254,7 @@
         "note": "ClustersViewModel.cs:343-348 and 659-664 duplicate the five add-on checkbox definitions and the headlamp->traefik rule, with already-diverged texts (cert-manager at 345 vs 661, Headlamp host at 347 vs 663); the rule lives in neither Dockyard.Kind (Headlamp.cs:43 hard-requires traefik) nor the CLI (CliApp.cs:142), and no decisions.md entry covers it. Hotspot file so high, not critical since the divergence is wording only."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#302"
       }
     },
     {
@@ -2283,7 +2283,7 @@
         "note": "ClustersViewModel.cs:22-44 repeats `!IsBusy && HasKind && !NeedsLinuxEngine` in ~10 CanExecute lambdas with no named property (the code.md `order.CanShip` case), and variants drop IsBusy (28-44 Copy*/LoadBalancer/OpenHeadlamp) or HasKind (Toggle, line 42) with no evident reason; no decisions.md entry covers it; high only via the hotspot rule, which I did not independently verify."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#302"
       }
     },
     {
@@ -2333,7 +2333,7 @@
         "note": "ContainersViewModel.cs:411-430 ComposeDown and ComposeDetailViewModel.cs:269-295 Cli each rebuild the context name and run ComposeCli.Args/CliRunner.Run with different error handling (dialog progress vs activity log and toast), and AskDown at ComposeDetailViewModel.cs:178 forwards to the owner; no decision in docs/decisions.md covers it, and hotspot rule makes it high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#303"
       }
     },
     {
@@ -2383,7 +2383,7 @@
         "note": "ContainersViewModel.cs:109-126,277-304 re-implements SelectableSection (SectionViewModel.cs:118-192): SelectedItems, syncing flag, Pick, OnPicked, AllSelected, HasMany, key-based restore across reloads; it derives only from Observable, so the Busy/IsBusy copy (198-199 vs SectionViewModel.cs:45-46) is also duplicated. Act/Bulk vs Run differ (per-item progress, aggregated errors) so that part is weak, and heterogeneous rows/keepHidden detail explain some divergence, but the core selection mechanics are duplicated knowledge; high by hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#303"
       }
     },
     {
@@ -2440,7 +2440,7 @@
         "note": "The identical expression Session.ContextName.Length > 0 ? Session.ContextName : \"default\" is inlined in ContainersViewModel.cs:424, ComposeDetailViewModel.cs:255 and :272, ContainerDetailViewModel.cs:52, BuildsViewModel.cs:60, and ClustersViewModel.cs:404 and :706; docs/decisions.md has no decision covering it. The copies do not diverge, but the file is a hotspot so high by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#304"
       }
     },
     {
@@ -2482,7 +2482,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#318"
       }
     },
     {
@@ -2546,7 +2546,7 @@
         "note": "SectionViewModel.cs:9, CliRunner.cs:6 and DashboardSettings.cs:5 are shared base/infra types inside Features/Resources; Shell/WindowChrome.cs:2, Shell/LogPanel.cs, Controls/PanelLayout.cs and BuildsViewModel.cs:2 import Features.Resources (43 files in total), and ImagesViewModel.cs:1-2 points back at Containers/Files; no decision in docs/decisions.md covers it, and the brief marks it hotspot so high by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#299"
       }
     },
     {
@@ -2588,7 +2588,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#317"
       }
     },
     {
@@ -2637,7 +2637,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "plan": "not-taken-up"
       }
     },
     {
@@ -2679,7 +2679,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#294"
       }
     },
     {
@@ -2729,7 +2729,7 @@
         "note": "TrayController.cs:130 stores e.Message as problem and TrayMenu.cs:129 appends it to Tooltip; Dockyard.Tray.csproj:26 sets UseSystemResourceKeys in Release, and decisions.md:525 covers only the app and wizard, not the tray, so no decision excuses it. The file is a hotspot, so high by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#286"
       }
     },
     {
@@ -2765,7 +2765,7 @@
         "note": "src/Dockyard.Tray/TrayController.cs:113 has a bare catch (Exception) { } around docker.ListContainersAsync, while Refresh at :62 logs its failures to stderr; no decision in docs/decisions.md covers it. High by the hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#296"
       }
     },
     {
@@ -2815,7 +2815,7 @@
         "note": "The \"show <section>\"/\"quit\" protocol is built by hand in TrayController.cs:181,206, CliEnvironment.cs:33, Headless.cs:55 and Program.cs:52 and parsed by hand in App.axaml.cs:65-71, with ShellViewModel.cs:93-113 matching section names against display titles. Nothing in decisions.md covers it, and it stays high because the lens rates a hotspot file high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#305"
       }
     },
     {
@@ -2843,7 +2843,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#287"
       }
     },
     {
@@ -2931,7 +2931,7 @@
         "note": "The wire contract is hand-copied: AgentRequest.cs:7-18 plus AgentReply.cs:5-15 are the same fields as Engine/AgentMessage.cs:3-21, and DomainInfo.cs:3 duplicates Engine/DomainInfo.cs:3-9. The op strings are typed in AgentApi.cs:22-55 and AgentClient.cs:43-79. Agent.csproj:25 already references Engine, so a shared type is possible, and no decision in decisions.md covers the duplication. High by the hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#306"
       }
     },
     {
@@ -3023,7 +3023,7 @@
         "note": "Agent already references Engine and uses KindCloudProvider.ClusterLabel (ClusterServices.cs:141) yet DomainTable.cs:13 and :231, ClusterServices.cs:21, Services.cs:15 re-spell the same label literals, Program.cs:15-26 spells the docker socket four times despite Agent.DockerSocket (Agent.cs:14), and GuestAddresses.cs:36 hardcodes 2375/2376/2377 though Ports.cs names them; no decision covers it, no divergence yet, high only by the hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#301"
       }
     },
     {
@@ -3092,7 +3092,7 @@
         "note": "Agent.cs:26-37 runs eight loops and the class also holds docker proxy (66-106), UDP/TCP forward (130-156), control channel (172-204), port watching (216-270), memory/fstrim (272-289), clock/poweroff (291-311) and the shared process runner Exit (315) used by AgentApiServer.cs:16 and ResourceSaver.cs:99; no decision in docs/decisions.md covers it, and hotspot rule makes it high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#307"
       }
     },
     {
@@ -3128,7 +3128,7 @@
         "note": "Agent.cs:228-231 and DomainTable.cs:199-202 catch every non-cancellation exception and only Task.Delay(1000), with no log, though both classes already have a log facility (DomainTable.cs:175); no decision in docs/decisions.md covers it; hotspot rule makes it high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#296"
       }
     },
     {
@@ -3184,7 +3184,7 @@
         "note": "AgentApi.cs:25-27 passes request.Port unchecked to DomainTable.Choose (DomainTable.cs:167) which persists it, while DomainNames.cs:63 enforces 1..65535 and the only range check for choose-port sits in the dashboard client (ContainerDetailViewModel.cs:95); an out-of-range port makes ConnectAsync throw ArgumentOutOfRangeException, which DomainProxy.cs:49,105 does not catch. Hotspot file, so high by rule (real impact is a dropped connection, not a crash)."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#308"
       }
     },
     {
@@ -3245,7 +3245,7 @@
         "note": "ClusterServices.cs:7/19/197, ServiceConfig.cs:9-17, Services.cs:7, DomainTarget.cs:8 and TlsClientHello.cs:46 each declare several types, and Agent/DomainInfo.cs:3 shadows public Engine/DomainInfo.cs:3 while AgentReply.cs:1 imports Dockyard.Engine; no decision covers it, so hotspot rule gives high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#287"
       }
     },
     {
@@ -3279,7 +3279,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#291"
       }
     },
     {
@@ -3326,7 +3326,7 @@
         "note": "Pipe names (AgentClient.cs:13-14 vs Shared/WslPaths.cs:11-12) and /run/dockyard/agent.sock (AgentClient.cs:17 vs Agent/Program.cs:81) are each spelled twice; Engine does not link Shared, while Host (WslEngineHost.cs:142) already uses WslPaths, and decisions.md has no covering decision; high only via the hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#306"
       }
     },
     {
@@ -3402,7 +3402,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#301"
       }
     },
     {
@@ -3438,7 +3438,7 @@
         "note": "EngineImporter.cs:137 removes sourceImage on both engines but targetImage (:103, random tag from Raw.cs:52-54) is never removed, so the target keeps a helper image and the source-tag removal on target fails and is only logged (:138); it is a real bug, but logged not silent and affects a ~empty helper image, not data, so not critical."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#319"
       }
     },
     {
@@ -3487,7 +3487,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "plan": "not-taken-up"
       }
     },
     {
@@ -3535,7 +3535,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#287"
       }
     },
     {
@@ -3571,7 +3571,7 @@
         "note": "KindActions.cs:63-74 (Create) and :107-112 (EditAddons) repeat the same post-install sequence (VictoriaMetrics.Alias, Headlamp.Expose, CertManager.AddIssuer, AddDomainIssuers) and already diverge: Create catches InvalidOperationException and logs, EditAddons lets it throw; no decision in docs/decisions.md covers it; hotspot file so high by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#302"
       }
     },
     {
@@ -3663,7 +3663,7 @@
         "note": "The kubectl-in-control-plane invocation is hand-built in KindActions.cs:100,136, CertManager.cs:80, ClusterDomains.cs:19, Headlamp.cs:68 and SharedStorage.cs:47, while ClusterKubectl.cs:9 and ClusterShell.cs:15 already wrap it, and the dockerContext.Length > 0 ? dockerContext : \"default\" rule is repeated at KindActions.cs:52-74. decisions.md:65-72 only decides on the approach, not on the copies. The KindCli.cs:17 divergence is weak, but the duplication holds and KindActions.cs is in the churn hotspot."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#304"
       }
     },
     {
@@ -3728,7 +3728,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#306"
       }
     },
     {
@@ -3776,7 +3776,7 @@
         "note": "SharedStorage.Docker returns (ExitCode,Output,Error) without throwing, and SharedStorage.cs:65, NfsStorage.cs:42 and KindActions.cs:98-103 await KindDefault/delete and drop the tuple, unlike the checked apply calls beside them (SharedStorage.cs:61, NfsStorage.cs:39); a failed annotate leaves the wrong default class silently, and no decision in docs/decisions.md covers it. High only by hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#309"
       }
     },
     {
@@ -3839,7 +3839,7 @@
         "note": "SharedStorage.cs:68-85 is the generic docker runner called 18 times from 10 files (Cli, CertManager, Headlamp, NfsStorage, etc.) while it also owns shared-storage manifest/mounts (:9-66, :89); duplicate runners exist at ClusterShell.cs:54, KindCli.cs:55, ClusterAddons.cs:99 and inline at KindActions.cs:125; no decisions.md entry covers it; high by hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#310"
       }
     },
     {
@@ -3889,7 +3889,7 @@
         "note": "KindActions.cs:31-33 Create has ten parameters incl. bool publishNames, and :82-83 EditAddons has bool? nfs whose null/true/false mean leave/add/remove (:97,:104), computed positionally at Clusters.cs:189-190; no decision in docs/decisions.md covers it, and it is a boolean trap per code.md, rated high by the hotspot rule (medium otherwise)."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#291"
       }
     },
     {
@@ -3938,7 +3938,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#287"
       }
     },
     {
@@ -4000,7 +4000,7 @@
         "note": "Create/Remake lifecycle is coded twice and diverges on failure: dashboard removes the definition when kind create leaves no nodes (ClustersViewModel.cs:392-397) and checks the image before deleting and keeps a lost folder (444-467), while CLI Clusters.cs:101-103 and 167-177 delete first, never clean up, so a failed create leaves a definition that keeps the agent services up; no decisions.md entry covers it, and the lens rates a duplicated, already-diverging rule critical."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#283"
       }
     },
     {
@@ -4043,7 +4043,7 @@
         "note": "CliApp.cs:67-74 registers the domain branch but Branches/TopCommands (CliApp.cs:108-118) omit it, so HelpFor (Commands.cs:47-50) returns plain \"dockyard --help\" for domain usage errors; the duplicated list has already diverged, and the tests (CliTests.cs:57-59) only iterate the lists, so they cannot catch it. Severity is high by the hotspot rule, though the real impact is only a less specific help hint."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#311"
       }
     },
     {
@@ -4086,7 +4086,7 @@
         "note": "src/Dockyard.Cli/CliApp.cs holds the command tree (13-120) plus about 20 cluster settings/command types, Files, VersionCommand and IssueCommand (121-465), and its own header comment (line 12) says \"and the cluster commands\", while sibling files such as SettingsCommands.cs, DomainCommands.cs and ImageCommands.cs show the split is the norm. It also breaks code.md one-class-per-file. No decision in docs/decisions.md covers it, and the file is a hotspot, so high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#311"
       }
     },
     {
@@ -4135,7 +4135,7 @@
         "note": "Clusters.cs:262-270 returns stdout only and ignores ExitCode/stderr, so Volumes (222-223) reports \"stopped\" on any docker failure, Info (67) lists no nodes and 256-259 clean-up failures are invisible; the same file uses SharedStorage.Docker with ExitCode at 142, and no decision in docs/decisions.md covers it. High by the hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#309"
       }
     },
     {
@@ -4191,7 +4191,7 @@
         "note": "Rule itself is single-sourced (KindNames.IsValid) but is enforced via Validate() in NameSettings/CreateSettings (CliApp.cs:127,166,347), via Clusters.ValidName in-command (CliApp.cs:193,270,289,372; Clusters.cs:29) and not at all for EditSettings, with two different messages; scattered validation in a hotspot file is high by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#312"
       }
     },
     {
@@ -4225,7 +4225,7 @@
         "note": "Clusters.cs:91 Create takes eight positional params incl. bare bool loadBalancer; CliApp.cs:280 passes !s.NoLoadBalancer positionally (boolean trap per code.md); no decision in decisions.md covers it; hotspot file so high by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#291"
       }
     },
     {
@@ -4275,7 +4275,7 @@
         "note": "SetupCommands.cs:10-350 holds ~16 types, SettingsCommands.cs:10-324 ~25, CliEnvironment.cs:8-89 six, CliList.cs:9-121 four, violating code.md one-class-per-file; no decision in docs/decisions.md covers it, and the files are churn hotspots so high by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#287"
       }
     },
     {
@@ -4315,7 +4315,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#310"
       }
     },
     {
@@ -4391,7 +4391,7 @@
         "note": "Sockets.swift:274-276 refused set omits ExplainPort 2384 that GuestAddresses.cs:34-37 refuses (and the Swift side adds 15353 the agent lacks), so the hand-copied rule has already diverged; Core.swift:8-14 and ControlMessage copies are also duplicated; the module is a churn hotspot so high by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#306"
       }
     },
     {
@@ -4440,7 +4440,7 @@
         "note": "Sockets.swift:31-41 and :93-107 build sockaddr_un with the ENAMETOOLONG guard, while connectUnix (:52-60) repeats the build without it, so a long path traps in copyBytes/buffer[count]; no decision in docs/decisions.md covers it, and the file is a hotspot so high by rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#313"
       }
     },
     {
@@ -4469,7 +4469,7 @@
         "note": "macos/DockyardVM/Sources/DockyardVMCore/Sockets.swift:548-550 decodes each control line with try? and drops a failure with no log or signal; docs/decisions.md has no decision covering it, and the file is the top churn file in the module (8 commits in the last year), so high by hotspot rule."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#296"
       }
     },
     {
@@ -4525,7 +4525,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "plan": "not-taken-up"
       }
     },
     {
@@ -4567,7 +4567,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "plan": "not-taken-up"
       }
     },
     {
@@ -4610,7 +4610,7 @@
         "note": "Core.swift:8-361 holds 13 types, Sockets.swift:12-592 holds 9, main.swift:69-316 holds 5 classes, against code.md one-type-per-file; Core.swift names none of them; no decision in docs/decisions.md covers it; hotspot rule makes it high."
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#287"
       }
     },
     {
@@ -4662,7 +4662,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#320"
       }
     },
     {
@@ -4703,7 +4703,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#320"
       }
     },
     {
@@ -4736,7 +4736,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#320"
       }
     },
     {
@@ -4776,7 +4776,7 @@
         "verdict": "unverified"
       },
       "disposition": {
-        "plan": "awaiting-go"
+        "issue": "#296"
       }
     }
   ]
