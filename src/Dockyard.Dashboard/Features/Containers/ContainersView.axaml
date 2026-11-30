@@ -29,6 +29,8 @@
             <StackPanel Classes="pagehead"><TextBlock Classes="title" Text="Containers" /><TextBlock Classes="muted small" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" /></StackPanel>
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="8">
+            <CheckBox IsChecked="{Binding ShowSystem}" VerticalAlignment="Center" Margin="0,0,8,0" Content="Show Dockyard's containers"
+                      ToolTip.Tip="Dockyard's own helper containers, such as kind's cloud provider and the NFS server" />
             <Button Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.CreateCommand}"
                     ToolTip.Tip="Create a kind cluster">
               <StackPanel Classes="label">
@@ -42,8 +44,6 @@
                 <TextBlock Text="Open compose file…" />
               </StackPanel>
             </Button>
-            <CheckBox IsChecked="{Binding ShowSystem}" VerticalAlignment="Center" Content="Show Dockyard's containers"
-                      ToolTip.Tip="Dockyard's own helper containers, such as kind's cloud provider and the NFS server" />
           </StackPanel>
         </ctl:HeaderRow>
         <ctl:ToolNotice Text="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.Hint, FallbackValue={x:Null}}"

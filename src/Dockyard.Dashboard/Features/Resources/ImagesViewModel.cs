@@ -24,7 +24,6 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
         TerminalRowCommand = new Command<ImageRow>(OpenTerminal);
         LoadCommand = new Command(() => { Load(Picked); return Task.CompletedTask; }, () => CanLoad(Picked));
         ScanCommand = new Command(() => ScanImage(Selected), () => Selected is not null && !Session.IsWindowsEngine);
-        CloseScanCommand = new Command(() => { Scan = null; return Task.CompletedTask; });
         session.Connected += () => _ = Reload();
         Usage.Changed += ApplyFilter;
         session.ResourceChanged += r => { if (r.Kind == RouteKind.Images) ScheduleReload(); };
@@ -36,6 +35,7 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
     public Command<ImageRow> RemoveRowCommand { get; }
     public Command RemoveUntaggedCommand { get; }
     public const int FilesTab = 1;
+    public const int ScanTab = 2;
 
     // Details first; the files load only when their tab is picked, as reading an image starts a container of it.
     public int SelectedTab
@@ -54,9 +54,9 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
     public FileBrowserViewModel? Files { get => files; private set { if (Set(ref files, value)) Raise(nameof(HasFiles)); } }
     public bool HasFiles => files is not null;
     public Command ScanCommand { get; }
-    public Command CloseScanCommand { get; }
     public ImageScanViewModel? Scan { get => scan; private set { if (Set(ref scan, value)) Raise(nameof(HasScan)); } }
     public bool HasScan => scan is not null;
+    internal ImageScans Scans { get; set; } = new(ImageScans.DefaultFolder);
 
     protected override object Key(ImageRow row) => (row.Id, row.Reference);
 
@@ -66,11 +66,11 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
         TerminalCommand.Refresh();
         LoadCommand.Refresh();
         ScanCommand.Refresh();
-        // A reload makes new rows for the same images; only another image closes the files and the scan.
+        // A reload makes new rows for the same images; only another image closes the files and shows its own scan.
         if (before?.Id == Selected?.Id) return;
         CloseFiles();
-        Scan = null;
-        SelectedTab = 0;
+        Scan = Selected is { } image ? SavedScan(image) : null;
+        if (SelectedTab == FilesTab) SelectedTab = 0;
     }
 
     public override Task Reload() => SafeReload(async c =>
@@ -113,7 +113,6 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
         {
             var holder = await client.CreateImageHolderAsync(image.Id);
             CloseFiles();
-            Scan = null;
             Files = new FileBrowserViewModel(new ImageFileSource(client, holder, image.Size), Shell.ShowError);
         }
         catch (Exception e) when (e is DockerException or EngineUnavailableException)
@@ -161,8 +160,11 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
         if (image is null || Session.IsWindowsEngine) return;
         var context = Session.ContextName;
         var target = RemoveTarget(image);
-        var scan = new ImageScanViewModel(image.Reference, Shell.OpenUrl);
+        var scan = Selected?.Id == image.Id && Scan is { } shown ? shown : new ImageScanViewModel(image.Reference, Shell.OpenUrl);
         Scan = scan;
+        SelectedTab = ScanTab;
+        if (scan.IsScanning) return;
+        scan.Start();
         try
         {
             var (exit, _, error) = await Docker(["--context", context, "volume", "inspect", VulnerabilityScanner.DatabaseVolume]);
@@ -176,12 +178,24 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
             scan.Status = $"Scanning {image.Reference}…";
             (exit, var output, error) = await Docker(VulnerabilityScanner.ScanArgs(context, target));
             if (exit != 0) scan.Fail($"{image.Reference} could not be scanned: {VulnerabilityScanner.Failure(error)}");
-            else scan.Show(VulnerabilityScanner.Parse(image.Reference, output));
+            else
+            {
+                var report = VulnerabilityScanner.Parse(image.Reference, output);
+                Scans.Save(image.Id, output);
+                scan.Show(report, DateTimeOffset.UtcNow);
+            }
         }
         catch (Exception e) when (e is System.Text.Json.JsonException or FormatException or InvalidOperationException or System.ComponentModel.Win32Exception or KeyNotFoundException)
         {
             scan.Fail(e.Message);
         }
+    }
+
+    ImageScanViewModel SavedScan(ImageRow image)
+    {
+        var scan = new ImageScanViewModel(image.Reference, Shell.OpenUrl);
+        if (Scans.Load(image.Id, image.Reference) is { } saved) scan.Show(saved.Report, saved.At);
+        return scan;
     }
 
     // A cluster has to run to take an image, and kind loads it by name, so an untagged one cannot go.

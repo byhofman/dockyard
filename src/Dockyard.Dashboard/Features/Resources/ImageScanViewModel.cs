@@ -15,11 +15,14 @@ sealed record VulnerabilityRow(Vulnerability Item)
 
 sealed record SeverityFilter(string Text, Severity? Severity, bool IsSelected, Command<SeverityFilter> Pick);
 
-// One image's vulnerabilities from a scan in the Images panel: counts per severity that filter the list.
+// One image's vulnerabilities on its Scan tab: the last scan's, kept from before or just made, with counts per severity
+// that filter the list.
 sealed class ImageScanViewModel : Observable
 {
     ScanReport? report;
+    DateTimeOffset? scannedAt;
     Severity? only;
+    bool scanning;
     string status = "Updating Grype's vulnerability database…";
     string? error;
 
@@ -33,8 +36,10 @@ sealed class ImageScanViewModel : Observable
     public string Image { get; }
     public Command<VulnerabilityRow> OpenCommand { get; }
     Command<SeverityFilter> PickCommand { get; }
-    public bool IsScanning => report is null && error is null;
-    public bool HasReport => report is not null;
+    public bool IsScanning => scanning;
+    public bool IsUnscanned => !scanning && report is null && error is null;
+    public bool HasReport => report is not null && !scanning;
+    public string ScannedText => scannedAt is { } at ? $"Scanned {Format.Age(at, DateTimeOffset.UtcNow)}" : "";
     public string Status { get => status; set => Set(ref status, value); }
     public string? Error => error;
     public bool HasError => error is not null;
@@ -55,18 +60,30 @@ sealed class ImageScanViewModel : Observable
 
     public IReadOnlyList<VulnerabilityRow> Rows => report is null ? [] : [.. report.Vulnerabilities.Where(v => only is null || v.Severity == only).Select(v => new VulnerabilityRow(v))];
 
-    public void Show(ScanReport scanned)
+    public void Start()
     {
+        scanning = true;
+        error = null;
+        Status = "Updating Grype's vulnerability database…";
+        RaiseAll();
+    }
+
+    public void Show(ScanReport scanned, DateTimeOffset at)
+    {
+        scanning = false;
         report = scanned;
+        scannedAt = at;
         if (only is { } s && scanned.Count(s) == 0) only = null;
         RaiseAll();
     }
 
     public void Fail(string message)
     {
+        scanning = false;
         error = message;
         RaiseAll();
     }
 
-    void RaiseAll() => Raise(nameof(IsScanning), nameof(HasReport), nameof(Error), nameof(HasError), nameof(IsClean), nameof(Summary), nameof(Only), nameof(Filters), nameof(Rows));
+    void RaiseAll() => Raise(nameof(IsScanning), nameof(IsUnscanned), nameof(HasReport), nameof(ScannedText), nameof(Error), nameof(HasError), nameof(IsClean),
+        nameof(Summary), nameof(Only), nameof(Filters), nameof(Rows));
 }

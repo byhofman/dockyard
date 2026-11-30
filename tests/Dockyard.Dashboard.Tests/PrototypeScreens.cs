@@ -109,7 +109,10 @@ public sealed partial class PrototypeScreens
 
     static ImagesViewModel ScannableImages(ShellViewModel shell, List<IReadOnlyList<string>> calls, int exit = 0, string output = ScanJson, string error = "")
     {
-        var vm = new ImagesViewModel(shell, Session("linux", "unix:///nonexistent.sock"));
+        var vm = new ImagesViewModel(shell, Session("linux", "unix:///nonexistent.sock"))
+        {
+            Scans = new ImageScans(Directory.CreateTempSubdirectory("dockyard-scans-test-").FullName),
+        };
         Set(vm, "images", new List<ImageSummary>
         {
             new() { Id = "sha256:3f1c9a7be2d4" + new string('0', 52), RepoTags = ["contoso/web:2.4"], Size = 116_000_000, Created = When.ToUnixTimeSeconds() },
@@ -126,7 +129,7 @@ public sealed partial class PrototypeScreens
     }
 
     [Fact]
-    public async Task A_scan_shows_its_counts_filters_by_severity_and_closes_for_another_image()
+    public async Task A_scan_shows_its_counts_on_the_scan_tab_and_filters_by_severity()
     {
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PrototypeScreens).Assembly);
         await session.Dispatch(() =>
@@ -139,8 +142,10 @@ public sealed partial class PrototypeScreens
 
             Assert.Equal(VulnerabilityScanner.UpdateArgs("linux"), calls[^2]);
             Assert.Equal(VulnerabilityScanner.ScanArgs("linux", "contoso/web:2.4"), calls[^1]);
+            Assert.Equal(ImagesViewModel.ScanTab, vm.SelectedTab);
             var scan = vm.Scan!;
             Assert.True(scan.HasReport);
+            Assert.Equal("Scanned just now", scan.ScannedText);
             Assert.Equal("1 critical, 1 high, 1 medium, 1 low", scan.Summary);
             Assert.Equal(["All 4", "Critical 1", "High 1", "Medium 1", "Low 1"], scan.Filters.Select(f => f.Text));
             Assert.Equal(["lodash", "musl", "busybox", "libssl3"], scan.Rows.Select(r => r.Item.Package));
@@ -153,8 +158,31 @@ public sealed partial class PrototypeScreens
             scan.OpenCommand.Execute(scan.Rows[0]);
             Assert.Equal(["https://nvd.nist.gov/vuln/detail/CVE-2026-107891"], opened);
 
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_scan_is_kept_for_its_image_and_shown_again_when_the_image_is_picked_again()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PrototypeScreens).Assembly);
+        await session.Dispatch(() =>
+        {
+            List<IReadOnlyList<string>> calls = [];
+            var vm = ScannableImages(new ShellViewModel(), calls);
+            vm.ScanCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+
             vm.Selected = vm.Rows[1];
-            Assert.False(vm.HasScan);
+            Assert.Equal(ImagesViewModel.ScanTab, vm.SelectedTab);
+            Assert.True(vm.Scan!.IsUnscanned);
+            Assert.False(vm.Scan.HasReport);
+
+            var scans = calls.Count;
+            vm.Selected = vm.Rows[0];
+            Assert.True(vm.Scan!.HasReport);
+            Assert.Equal("1 critical, 1 high, 1 medium, 1 low", vm.Scan.Summary);
+            Assert.Equal("Scanned just now", vm.Scan.ScannedText);
+            Assert.Equal(scans, calls.Count);
         }, TestContext.Current.CancellationToken);
     }
 
