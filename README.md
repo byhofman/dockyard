@@ -4,12 +4,12 @@
 
 Docker without Docker Desktop, on Windows, macOS and Linux. The engines start only when you need them, and there is one place to see and apply updates.
 
-Dockyard sets up Docker's own open-source engine on your computer and gives you what Docker Desktop otherwise would: a tray icon, a dashboard for your containers and local Kubernetes clusters, and the command-line tools, kept up to date. It installs with one line, needs no account or license, and is free and open source (MIT).
+Dockyard sets up Docker's own open-source engine on your computer and gives you what Docker Desktop otherwise would: a tray icon, a dashboard for your containers and local Kubernetes clusters, and the command-line tools, kept up to date. It installs with one line, needs no account or license, and is free and open source (MIT). The tray and the dashboard are optional: you pick them during setup, and without them Dockyard is the engines and the `dockyard` command, which suits a server or a machine without a desktop.
 
 **What you get**
 
 - **Docker engines without Docker Desktop.** Linux containers run in a small WSL distro on Windows, in a lightweight VM on macOS and on the machine's own Docker on Linux. On Windows, Windows containers run next to them, and you switch between the two with one click. `docker`, Compose and Buildx work as usual.
-- **A dashboard** for containers, Compose projects, images, volumes, networks, builds and disk use. It shows logs side by side (with timestamps, scrolled together by time), files inside containers and images, terminals, live CPU and memory, search across everything, and registry logins.
+- **A dashboard** (optional) for containers, Compose projects, images, volumes, networks, builds and disk use. It shows logs side by side (with timestamps, scrolled together by time), files inside containers and images, terminals, live CPU and memory, search across everything, and registry logins.
 - **Local Kubernetes with kind.** Make clusters from the dashboard or the command line, with add-ons such as metrics-server, Traefik, cert-manager and Headlamp, load balancers, shared or NFS storage, upgrades to newer Kubernetes versions, and images you built locally loaded straight in.
 - **Container domains.** Every container answers at `http://<name>.dockyard.internal` without publishing a port, and so does a cluster's ingress, with trusted HTTPS from a certificate authority of Dockyard's own if you turn it on.
 - **The tools, kept up to date.** The Docker CLI, Compose, Buildx, kind, kubectl and Helm come from winget, Homebrew or apt/dnf where they can. Dockyard shows every component's version and updates them all from one place.
