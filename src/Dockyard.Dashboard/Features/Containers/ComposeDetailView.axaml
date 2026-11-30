@@ -103,29 +103,29 @@
 
       <TabItem Header="Logs">
         <DockPanel>
-          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="12,8,12,6">
-            <TextBox Width="190" PlaceholderText="Filter logs" Text="{Binding Logs.Search}">
-              <TextBox.InnerLeftContent>
-                <PathIcon Data="{StaticResource IconSearch}" Margin="10,0,0,0" Foreground="{DynamicResource Muted}" />
-              </TextBox.InnerLeftContent>
-            </TextBox>
-            <ToggleButton Content="Follow" IsChecked="{Binding Logs.Follow}" />
-            <ToggleButton Content="Timestamps" IsChecked="{Binding Logs.ShowTimestamps}" />
-          </StackPanel>
-          <Panel>
-            <ListBox Classes="log" ItemsSource="{Binding Logs.Rows}" Background="{DynamicResource Bg}"
-                     ScrollViewer.HorizontalScrollBarVisibility="Auto">
-              <ListBox.ItemTemplate>
-                <DataTemplate DataType="cont:LogRow">
-                  <ctl:AnsiTextBlock Classes="mono" Classes.err="{Binding IsError}" Line="{Binding Line}" />
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-            <Button Classes="iconbtn" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,18,0" Command="{Binding OpenLogsCommand}"
+          <DockPanel DockPanel.Dock="Top" Margin="12,8,12,6">
+            <Button DockPanel.Dock="Right" Classes="iconbtn" VerticalAlignment="Center" Command="{Binding OpenLogsCommand}"
                     ToolTip.Tip="Open each container's logs in the log panel, side by side" AutomationProperties.Name="Open in the log panel">
               <PathIcon Data="{StaticResource IconExpand}" />
             </Button>
-          </Panel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBox Width="190" PlaceholderText="Filter logs" Text="{Binding Logs.Search}">
+                <TextBox.InnerLeftContent>
+                  <PathIcon Data="{StaticResource IconSearch}" Margin="10,0,0,0" Foreground="{DynamicResource Muted}" />
+                </TextBox.InnerLeftContent>
+              </TextBox>
+              <ToggleButton Content="Follow" IsChecked="{Binding Logs.Follow}" />
+              <ToggleButton Content="Timestamps" IsChecked="{Binding Logs.ShowTimestamps}" />
+            </StackPanel>
+          </DockPanel>
+          <ListBox Classes="log" ItemsSource="{Binding Logs.Rows}" Background="{DynamicResource Bg}"
+                   ScrollViewer.HorizontalScrollBarVisibility="Auto">
+            <ListBox.ItemTemplate>
+              <DataTemplate DataType="cont:LogRow">
+                <ctl:AnsiTextBlock Classes="mono" Classes.err="{Binding IsError}" Line="{Binding Line}" />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
         </DockPanel>
       </TabItem>
     </TabControl>

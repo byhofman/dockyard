@@ -8,8 +8,7 @@ public partial class ImagesView : UserControl
     public ImagesView()
     {
         InitializeComponent();
-        var layout = new PanelLayout(Layout, Splitter, Panel, "images.detail", 380, minimum: 300);
-        layout.Apply(false);
+        var layout = new PanelLayout(Layout, Splitter, Panel, "images.detail");
         ListKeys.RemoveOnDelete(List, () => (DataContext as ImagesViewModel)?.RemoveCommand);
         DataContextChanged += (_, _) =>
         {

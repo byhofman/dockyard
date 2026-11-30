@@ -1,35 +1,44 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Dockyard.Dashboard.Features.Resources;
 
 namespace Dockyard.Dashboard.Controls;
 
-// Grid layout: content | splitter | panel (columns), or content / splitter / panel (rows). The panel size persists per key.
+// A list screen's grid: content | splitter | detail panel. The panel's width persists per key and is fitted to the window,
+// so the list keeps ContentMinimum; below NarrowWidth the panel lies over the list instead of beside it.
 sealed class PanelLayout
 {
-    const double SplitterSize = 5;
+    public const double ContentMinimum = 600;
+    public const double NarrowWidth = ContentMinimum + SplitterWidth + Minimum;
+    const double DefaultWidth = 420;
+    const double Minimum = 320;
+    const double SplitterWidth = 8;
 
     readonly Grid grid;
     readonly GridSplitter splitter;
     readonly Control panel;
     readonly string key;
-    readonly double fallback;
-    readonly double minimum;
-    readonly bool rows;
+    bool shown;
 
-    public PanelLayout(Grid grid, GridSplitter splitter, Control panel, string key, double fallback, double minimum = 260)
+    public PanelLayout(Grid grid, GridSplitter splitter, Control panel, string key)
     {
         this.grid = grid;
         this.splitter = splitter;
         this.panel = panel;
         this.key = key;
-        this.fallback = fallback;
-        this.minimum = minimum;
-        rows = grid.RowDefinitions.Count >= 3;
-        splitter.DragCompleted += (_, _) => DashboardSettings.Current.SetPanelSize(key, Actual);
+        // The drag target reaches past the 8 px gap into the panel's own padding, centred on its edge line.
+        splitter.Margin = new Thickness(-4, 0, -12, 0);
+        splitter.ZIndex = 1;
+        splitter.DragCompleted += (_, _) => DashboardSettings.Current.SetPanelSize(key, grid.ColumnDefinitions[2].ActualWidth);
+        grid.SizeChanged += (_, e) => { if (e.WidthChanged) Apply(shown); };
+        Apply(false);
     }
 
-    double Actual => rows ? grid.RowDefinitions[2].ActualHeight : grid.ColumnDefinitions[2].ActualWidth;
+    public static bool IsNarrow(double width) => width > 0 && width < NarrowWidth;
+
+    public static double Fit(double saved, double width) =>
+        width <= 0 ? saved : Math.Clamp(saved, Minimum, Math.Max(Minimum, width - SplitterWidth - ContentMinimum));
 
     public void Watch(INotifyPropertyChanged? source, Func<bool> visible, params string[] properties)
     {
@@ -43,20 +52,17 @@ sealed class PanelLayout
 
     public void Apply(bool visible)
     {
-        var size = visible ? DashboardSettings.Current.PanelSize(key, fallback) : 0;
-        splitter.IsVisible = visible;
+        shown = visible;
+        var width = grid.Bounds.Width;
+        var beside = visible && !IsNarrow(width);
+        splitter.IsVisible = beside;
         panel.IsVisible = visible;
-        if (rows)
-        {
-            grid.RowDefinitions[1].Height = new GridLength(visible ? SplitterSize : 0);
-            grid.RowDefinitions[2].MinHeight = visible ? minimum / 2 : 0;
-            grid.RowDefinitions[2].Height = new GridLength(size);
-        }
-        else
-        {
-            grid.ColumnDefinitions[1].Width = new GridLength(visible ? SplitterSize : 0);
-            grid.ColumnDefinitions[2].MinWidth = visible ? minimum : 0;
-            grid.ColumnDefinitions[2].Width = new GridLength(size);
-        }
+        Grid.SetColumn(panel, beside ? 2 : 0);
+        Grid.SetColumnSpan(panel, beside ? 1 : 3);
+        var columns = grid.ColumnDefinitions;
+        columns[0].MinWidth = beside ? ContentMinimum : 0;
+        columns[1].Width = new GridLength(beside ? SplitterWidth : 0);
+        columns[2].MinWidth = beside ? Minimum : 0;
+        columns[2].Width = new GridLength(beside ? Fit(DashboardSettings.Current.PanelSize(key, DefaultWidth), width) : 0);
     }
 }

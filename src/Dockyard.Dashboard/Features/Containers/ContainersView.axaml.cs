@@ -9,20 +9,17 @@ namespace Dockyard.Dashboard.Features.Containers;
 
 public partial class ContainersView : UserControl
 {
-    const double NarrowWidth = 820;
-
     static readonly FilePickerFileType ComposeFiles = new("Compose files")
     {
         Patterns = ["compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml", "*.yaml", "*.yml"],
     };
 
-    bool narrow;
     PanelLayout? layout;
 
     public ContainersView()
     {
         InitializeComponent();
-        layout = new PanelLayout(Root, Splitter, DetailHost, "containers.detail", 440, minimum: 340);
+        layout = new PanelLayout(Root, Splitter, DetailHost, "containers.detail");
         List.ContainerPrepared += (_, e) =>
         {
             if (List.Items[e.Index] is ContainerItem item) ViewModel?.SetVisible(item.Id, true);
@@ -42,26 +39,9 @@ public partial class ContainersView : UserControl
         if (ViewModel is { } vm)
             vm.PropertyChanged += (_, args) =>
             {
-                if (args.PropertyName == nameof(ContainersViewModel.HasDetail)) UpdateLayoutMode();
+                if (args.PropertyName == nameof(ContainersViewModel.HasDetail)) layout?.Apply(vm.HasDetail);
             };
-        UpdateLayoutMode();
-    }
-
-    protected override void OnSizeChanged(SizeChangedEventArgs e)
-    {
-        base.OnSizeChanged(e);
-        narrow = e.NewSize.Width < NarrowWidth;
-        UpdateLayoutMode();
-    }
-
-    void UpdateLayoutMode()
-    {
-        var hasDetail = ViewModel?.HasDetail == true;
-        var sideBySide = !narrow && hasDetail;
-        layout?.Apply(sideBySide);
-        DetailHost.IsVisible = hasDetail;
-        Grid.SetColumn(DetailHost, sideBySide ? 2 : 0);
-        Grid.SetColumnSpan(DetailHost, sideBySide ? 1 : 3);
+        layout?.Apply(ViewModel?.HasDetail == true);
     }
 
     async void OpenComposeFile(object? sender, RoutedEventArgs e)

@@ -101,7 +101,11 @@ sealed class RowLabel : StackPanel
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == TitleProperty) title.Text = Title;
+        if (change.Property == TitleProperty)
+        {
+            title.Text = Title;
+            ToolTip.SetTip(title, Title);
+        }
         else if (change.Property == DetailProperty)
         {
             detail.Text = Detail;
