@@ -152,6 +152,9 @@ public sealed partial class DockyardSetup : IDisposable
             foreach (var other in host.Engines.Where(e => e.Id != engine.Id)) await host.Stop(other.Id);
     }
 
+    // The docker context kind and the clusters use.
+    public string LinuxContext => Engine(EngineSettings.Linux).Context;
+
     EngineInfo Engine(string id) => host.Engines.FirstOrDefault(e => e.Id == id)
         ?? throw new ArgumentException($"No engine {id} here. Engines: {string.Join(", ", host.Engines.Select(e => e.Id))}");
 
