@@ -49,6 +49,8 @@ sealed class LogPanel : Observable
     readonly ActivityLog activity;
     LogTab selected;
     bool sideBySide;
+    bool timeLocked = true;
+    bool syncing;
 
     public LogPanel(ActivityLog activity)
     {
@@ -58,6 +60,7 @@ sealed class LogPanel : Observable
         SelectCommand = new Command<LogTab>(t => { Selected = t; return Task.CompletedTask; });
         CloseTabCommand = new Command<LogTab>(t => { Close(t); return Task.CompletedTask; });
         ToggleSideBySideCommand = new Command(() => { SideBySide = !SideBySide; return Task.CompletedTask; });
+        ToggleTimeLockCommand = new Command(() => { TimeLocked = !TimeLocked; return Task.CompletedTask; });
         Tabs.CollectionChanged += (_, _) => { Raise(nameof(HasLogTabs)); RefreshShown(); };
         selected.ShownChanged += RefreshShown;
         RefreshShown();
@@ -79,10 +82,12 @@ sealed class LogPanel : Observable
     {
         ShownTabs.Clear();
         foreach (var tab in Tabs.Where(t => t.IsShown)) ShownTabs.Add(tab);
+        Raise(nameof(ShowsTimeLock));
     }
     public Command<LogTab> SelectCommand { get; }
     public Command<LogTab> CloseTabCommand { get; }
     public Command ToggleSideBySideCommand { get; }
+    public Command ToggleTimeLockCommand { get; }
     public bool HasLogTabs => Tabs.Count > 1;
 
     public LogTab Selected
@@ -101,8 +106,18 @@ sealed class LogPanel : Observable
     public bool SideBySide
     {
         get => sideBySide;
-        set { if (Set(ref sideBySide, value)) Raise(nameof(ShowsOne)); }
+        set
+        {
+            if (!Set(ref sideBySide, value)) return;
+            Raise(nameof(ShowsOne));
+            Raise(nameof(ShowsTimeLock));
+        }
     }
+
+    // Whether scrolling one of the logs side by side takes the others to the same moment.
+    public bool TimeLocked { get => timeLocked; set => Set(ref timeLocked, value); }
+
+    public bool ShowsTimeLock => SideBySide && ShownTabs.Count(t => t.IsLogs) > 1;
 
     public bool ShowsOne => !SideBySide;
 
@@ -113,6 +128,7 @@ sealed class LogPanel : Observable
         {
             var logs = new LogsViewModel();
             logs.Start(client, sources);
+            logs.Scrolled += Sync;
             tab = new LogTab(key, title, logs, null);
             tab.ShownChanged += RefreshShown;
             Tabs.Add(tab);
@@ -134,8 +150,31 @@ sealed class LogPanel : Observable
     public void Close(LogTab tab)
     {
         if (!tab.CanClose || !Tabs.Remove(tab)) return;
+        if (tab.Logs is { } logs) logs.Scrolled -= Sync;
         tab.Dispose();
         if (Selected == tab) Selected = Tabs[^1];
         if (!HasLogTabs) SideBySide = false;
+    }
+
+    // A person scrolling one of the logs side by side takes the others to the moment its top row is at, by their own
+    // rows' times; back at its newest row, they all follow again. A row without a time moves nothing.
+    internal void Sync(LogsViewModel source, DateTimeOffset? moment, bool atEnd)
+    {
+        if (syncing || !TimeLocked || !ShowsTimeLock || ShownTabs.All(t => t.Logs != source)) return;
+        syncing = true;
+        try
+        {
+            source.Follow = atEnd;
+            foreach (var other in ShownTabs.Select(t => t.Logs).OfType<LogsViewModel>().Where(l => l != source))
+            {
+                if (atEnd) other.Follow = true;
+                else if (moment is { } at)
+                {
+                    other.Follow = false;
+                    other.ScrollTo(at);
+                }
+            }
+        }
+        finally { syncing = false; }
     }
 }
