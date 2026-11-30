@@ -2,7 +2,7 @@
 # Dockyard for macOS (Apple silicon, macOS 14+). This only fetches the dockyard command, checks it and runs dockyard setup:
 #   curl -fsSL https://raw.githubusercontent.com/byhofman/dockyard/main/install-mac.sh | sh
 # Arguments go to setup: ... | sh -s -- --silent --without dashboard
-# curl sets no quarantine attribute, so Gatekeeper does not block the ad-hoc signed command.
+# curl sets no quarantine attribute, so Gatekeeper does not check the command, which is signed and notarized all the same.
 set -eu
 repo=byhofman/dockyard
 asset=dockyard-macos-arm64
