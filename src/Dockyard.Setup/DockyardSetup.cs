@@ -17,6 +17,9 @@ internal sealed record ShellProfiles(Action<ShellSetup.Part, bool, Action<string
 
 public sealed record UpdateStatus(ComponentRow Row, string? Error);
 
+// Version, Platform and the counts are null when the engine does not run, or did not say.
+public sealed record EngineStatus(bool Running, string? Version, string? Platform, int? Containers, int? RunningContainers);
+
 // Everything a front end can do with Dockyard's install, its components, its settings and its engines. A front end parses its
 // input, calls this and shows the progress; what to install, in which order and what a setting does is decided here.
 // An argument that names nothing here throws ArgumentException; a request this machine refuses, InvalidOperationException.
@@ -104,6 +107,25 @@ public sealed partial class DockyardSetup : IDisposable
         catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or TimeoutException or Dockyard.Engine.EngineUnavailableException) { return false; }
     }
     public string ActiveEngine() => host.ActiveEngine();
+
+    // Its version and containers as the engine itself reports them, when it answers.
+    public async Task<EngineStatus> Status(string id)
+    {
+        var engine = Engine(id);
+        if (!await IsAnswering(engine.Id)) return new(false, null, null, null, null);
+        try
+        {
+            using var client = new Dockyard.Engine.DockerClient(Dockyard.Engine.Transport.DockerEndpoint.Parse(engine.Endpoint));
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var version = await client.VersionAsync(timeout.Token);
+            var containers = await client.ListContainersAsync(all: true, timeout.Token);
+            return new(true, version.Version, $"{version.Os}/{version.Arch}", containers.Count, containers.Count(c => c.State == "running"));
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or TimeoutException or Dockyard.Engine.EngineUnavailableException)
+        {
+            return new(true, null, null, null, null);
+        }
+    }
 
     // What the last check by any app found to have an update, less what was updated since; null before any check.
     public IReadOnlySet<string>? KnownUpdates() => UpdateState.Read(settings.Folder);

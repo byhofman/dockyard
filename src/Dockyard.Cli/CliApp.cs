@@ -1,5 +1,9 @@
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
+using Dockyard.Kind;
+using Dockyard.Setup;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
@@ -33,7 +37,7 @@ static class CliApp
         b.AddCommand<ClusterEditCommand>("edit").WithDescription("Changes the add-ons and NFS storage of a running cluster; the rest needs recreate.")
             .WithExample("cluster", "edit", "dev", "--addons", "metrics-server,traefik,headlamp", "--storage", "nfs");
         b.AddCommand<ClusterDashboardTokenCommand>("dashboard-token").WithDescription("Prints a token to sign in to Headlamp, valid for a day.");
-                b.AddCommand<ClusterUseCommand>("use").WithDescription("Makes its context the current one.");
+                b.AddCommand<ClusterDescribeCommand>("describe").WithDescription("Everything about it: nodes, storage, ports, add-ons and context.");                b.AddCommand<ClusterUseCommand>("use").WithDescription("Makes its context the current one.");
                 b.AddCommand<ClusterKubeconfigCommand>("kubeconfig").WithDescription("Prints its kubeconfig.");
                 b.AddCommand<ClusterDefinitionCommand>("definition").WithDescription("Prints the kind config it was made from.");
             });
@@ -43,7 +47,7 @@ static class CliApp
             {
                 b.SetDescription("The components: what Dockyard installs and where each comes from.");
                 b.AddCommand<ComponentListCommand>("ls").WithAlias("list").WithDescription("The components, with their versions and source.");
-                b.AddCommand<ComponentAddCommand>("add").WithDescription("Adds a component, by the flag ls shows.");
+                b.AddCommand<ComponentDescribeCommand>("describe").WithDescription("Everything about it: versions, source, what it needs and whether it can go.");                b.AddCommand<ComponentAddCommand>("add").WithDescription("Adds a component, by the flag ls shows.");
                 b.AddCommand<ComponentRemoveCommand>("remove").WithAlias("rm").WithDescription("Removes it; an engine keeps its images unless --remove-data.");
             });
             c.AddCommand<UpdateCommand>("update").WithDescription("Brings the components up to date, or the ones named; --check only lists them.")
@@ -53,14 +57,14 @@ static class CliApp
             {
                 b.SetDescription("Dockyard's settings.");
                 b.AddCommand<SettingsListCommand>("ls").WithAlias("list").WithDescription("Every setting with its value.");
-                b.AddCommand<SettingsGetCommand>("get").WithDescription("Prints a setting's value.");
+                b.AddCommand<SettingsDescribeCommand>("describe").WithDescription("Everything about it: value, choices, what it does and how to change it.");                b.AddCommand<SettingsGetCommand>("get").WithDescription("Prints a setting's value.");
                 b.AddCommand<SettingsSetCommand>("set").WithDescription("Changes a setting; an engine's settings open in your editor.");
             });
             c.AddBranch("engine", b =>
             {
                 b.SetDescription("The engines: linux, and win on Windows.");
                 b.AddCommand<EngineListCommand>("ls").WithAlias("list").WithDescription("The engines and whether they run; * marks the one docker uses.");
-                b.AddCommand<EngineStartCommand>("start").WithDescription("Starts an engine.");
+                b.AddCommand<EngineDescribeCommand>("describe").WithDescription("Everything about it: state, version, containers, context and endpoint.");                b.AddCommand<EngineStartCommand>("start").WithDescription("Starts an engine.");
                 b.AddCommand<EngineStopCommand>("stop").WithDescription("Stops an engine.");
                 b.AddCommand<EngineUseCommand>("use").WithDescription("Makes it the docker context.");
             });
@@ -72,11 +76,11 @@ static class CliApp
                 b.AddCommand<ConfigApplyCommand>("apply").WithDescription("Checks it, restarts the engine if it runs, and puts the previous one back if it will not start.");
                 b.AddCommand<ConfigEditCommand>("edit").WithDescription("Opens it in your editor (VISUAL or EDITOR) and applies it.");
             });
-            c.AddCommand<HttpsCommand>("https").WithDescription("Trusted HTTPS for container domains, with Dockyard's own certificate authority: on or off.");
+            c.AddCommand<HttpsCommand>("https").WithDescription("Shortcut for settings set trusted-https.").IsHidden();
             c.AddCommand<ImportCommand>("import").WithDescription("Copies images, volumes and containers from Docker Desktop, which keeps them.");
             c.AddCommand<CtxCommand>("ctx").WithDescription("Opens a shell on one kube context, with a kubeconfig of its own that goes when the shell closes; your current context stays as it is.")
                 .WithExample("ctx", "dev");
-            c.AddCommand<VersionCommand>("version").WithDescription("Prints this command's version.");
+            c.AddCommand<VersionCommand>("version").WithDescription("Dockyard's version and each engine's; --version prints only the first.");
         });
         return app;
     }
@@ -84,10 +88,10 @@ static class CliApp
     // For the help a usage error points to; a command missing here gets its group's help.
     internal static readonly Dictionary<string, string[]> Branches = new()
     {
-        ["cluster"] = ["ls", "list", "create", "recreate", "upgrade", "delete", "rm", "edit", "dashboard-token", "use", "kubeconfig", "definition"],
-        ["component"] = ["ls", "list", "add", "remove", "rm"],
-        ["settings"] = ["ls", "list", "get", "set"],
-        ["engine"] = ["ls", "list", "start", "stop", "use"],
+        ["cluster"] = ["ls", "list", "describe", "create", "recreate", "upgrade", "delete", "rm", "edit", "dashboard-token", "use", "kubeconfig", "definition"],
+        ["component"] = ["ls", "list", "describe", "add", "remove", "rm"],
+        ["settings"] = ["ls", "list", "describe", "get", "set"],
+        ["engine"] = ["ls", "list", "describe", "start", "stop", "use"],
         ["config"] = ["show", "validate", "apply", "edit"],
     };
 
@@ -130,7 +134,7 @@ sealed class CreateSettings : CommandSettings
     [Description("Fixed ports on 127.0.0.1 for its load balancer; none when not given")]
     public string? Ports { get; init; }
 
-    [CommandOption("--file <definition>")]
+    [CommandOption("-f|--file <definition>")]
     [Description("kind's cluster config to make it from, or - for standard input")]
     public string? File { get; init; }
 
@@ -147,7 +151,7 @@ sealed class RecreateSettings : CommandSettings
     [CommandArgument(0, "<name>")]
     public string Name { get; init; } = "";
 
-    [CommandOption("--file <definition>")]
+    [CommandOption("-f|--file <definition>")]
     [Description("kind's cluster config to make it from instead of its own, or - for standard input")]
     public string? File { get; init; }
 }
@@ -177,22 +181,78 @@ static class Files
         : System.IO.File.Exists(file) ? System.IO.File.ReadAllText(file) : throw new UsageException($"{file} does not exist");
 }
 
-sealed class ClusterListCommand : AsyncCommand
+sealed class ClusterListCommand : AsyncCommand<ListSettings>
 {
-    public override async Task<int> ExecuteAsync(CommandContext context, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, ListSettings s, CancellationToken cancellation)
     {
         var clusters = await new Clusters(Console.WriteLine).List();
-        if (clusters.Count == 0)
+        if (clusters.Count == 0 && !s.Json && !s.Quiet)
         {
             Console.WriteLine("No clusters");
             return 0;
         }
-        var table = new CliTable("NAME", "KUBERNETES", "NODES", "DETAILS");
-        foreach (var c in clusters) table.Add(c.Name, c.Kubernetes, c.Nodes, c.Details);
-        table.Write(AnsiConsole.Console);
+        var list = new CliList("NAME", "KUBERNETES", "NODES", "DETAILS");
+        foreach (var c in clusters) list.Add(c.Line.Name, [c.Line.Name, c.Line.Kubernetes, c.Line.Nodes, c.Line.Details], Json(c));
+        list.Write(AnsiConsole.Console, s);
+        return 0;
+    }
+
+    static JsonArray Nodes(ClusterInfo c) =>
+        [.. c.Nodes.Select(n => (JsonNode?)new JsonObject { ["name"] = n.Name, ["role"] = n.Role, ["state"] = n.State, ["image"] = n.Image })];
+
+    internal static JsonObject Json(ClusterInfo c) => new()
+    {
+        ["name"] = c.Line.Name,
+        ["kubernetes"] = c.Line.Kubernetes == "-" ? null : c.Line.Kubernetes,
+        ["context"] = c.Context,
+        ["nodes"] = Nodes(c),
+        ["madeByDockyard"] = c.Definition is not null,
+        ["storage"] = c.Definition is { } d ? ClusterDefinitions.StorageKey(d.Storage) : null,
+        ["loadBalancer"] = c.Definition?.LoadBalancer,
+        ["ports"] = c.Definition is { } p ? new JsonArray([.. p.LoadBalancerPorts.Select(port => (JsonNode?)port)]) : null,
+        ["addons"] = c.Definition is { } a ? CliList.Strings(a.AddonList.Select(x => x.Release)) : null,
+    };
+
+    internal static CliDetails Details(ClusterInfo c)
+    {
+        var details = new CliDetails()
+            .Add("Name", "name", c.Line.Name)
+            .Add("Kubernetes", "kubernetes", c.Line.Kubernetes == "-" ? null : c.Line.Kubernetes)
+            .Add("Context", "context", c.Context)
+            .Add("Nodes", "nodes", Nodes(c), c.Line.Nodes);
+        foreach (var node in c.Nodes)
+            details.AddText($"  {node.Name}", $"{node.Role}, {node.State}, {node.Image}");
+        if (c.Definition is not { } d)
+            return details
+                .Add("Made by Dockyard", "madeByDockyard", false, "no: made elsewhere, so Dockyard has no definition of it")
+                .AddJson("storage", null).AddJson("loadBalancer", null).AddJson("ports", null).AddJson("addons", null);
+        return details
+            .Add("Made by Dockyard", "madeByDockyard", true)
+            .Add("Storage", "storage", ClusterDefinitions.StorageKey(d.Storage))
+            .Add("Load balancer", "loadBalancer", d.LoadBalancer)
+            .Add("Ports", "ports", new JsonArray([.. d.LoadBalancerPorts.Select(port => (JsonNode?)port)]),
+                d.LoadBalancerPorts.Count == 0 ? "none fixed" : string.Join(", ", d.LoadBalancerPorts))
+            .Add("Add-ons", "addons", CliList.Strings(d.AddonList.Select(x => x.Release)),
+                d.AddonList.Count == 0 ? "none" : string.Join(", ", d.AddonList.Select(x => x.Title)));
+    }
+}
+
+sealed class ClusterDescribeSettings : DescribeSettings
+{
+    [CommandArgument(0, "<name>")]
+    [Description("The cluster: lower case letters, digits, . and -")]
+    public string Name { get; init; } = "";
+}
+
+sealed class ClusterDescribeCommand : AsyncCommand<ClusterDescribeSettings>
+{
+    public override async Task<int> ExecuteAsync(CommandContext context, ClusterDescribeSettings s, CancellationToken cancellation)
+    {
+        ClusterListCommand.Details(await new Clusters(Console.WriteLine).Describe(Clusters.ValidName(s.Name))).Write(AnsiConsole.Console, s);
         return 0;
     }
 }
+
 
 sealed class ClusterCreateCommand : AsyncCommand<CreateSettings>
 {
@@ -281,11 +341,29 @@ sealed class ClusterDefinitionCommand : Command<NameSettings>
     }
 }
 
-sealed class VersionCommand : Command
+// As docker version: this command, and each engine as it reports itself. dockyard --version stays the bare number.
+sealed class VersionCommand(CliEnvironment env) : AsyncCommand<DescribeSettings>
 {
-    public override int Execute(CommandContext context, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, DescribeSettings s, CancellationToken cancellation)
     {
-        Console.WriteLine(Commands.Version);
+        using var setup = env.Setup();
+        var engines = new List<(string Id, EngineStatus Status)>();
+        if (setup.IsInstalled)
+            foreach (var engine in setup.Engines) engines.Add((engine.Id, await setup.Status(engine.Id)));
+        var details = new CliDetails()
+            .Add("Dockyard", "dockyard", Commands.Version)
+            .Add("OS", "os", $"{RuntimeInformation.OSDescription.Trim()} ({RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant()})")
+            .AddJson("engines", new JsonArray([.. engines.Select(e => (JsonNode?)new JsonObject
+            {
+                ["engine"] = e.Id,
+                ["running"] = e.Status.Running,
+                ["version"] = e.Status.Version,
+                ["platform"] = e.Status.Platform,
+            })]));
+        if (!setup.IsInstalled) details.AddText("Engines", "none: Dockyard is not installed");
+        foreach (var (id, status) in engines)
+            details.AddText($"Engine {id}", status.Running ? $"{status.Version ?? "version unknown"}, {status.Platform ?? "-"}, running" : "stopped");
+        details.Write(env.Console, s);
         return 0;
     }
 }

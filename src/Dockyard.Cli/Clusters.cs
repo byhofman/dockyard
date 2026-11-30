@@ -48,17 +48,25 @@ sealed class Clusters(Action<string> log)
         return ClusterAddons.All.Where(a => wanted.Contains(a.Release)).ToList();
     }
 
-    public async Task<IReadOnlyList<ClusterLine>> List()
+    public async Task<IReadOnlyList<ClusterInfo>> List()
     {
         await RequireLinuxEngine();
-        List<ClusterLine> lines = [];
-        foreach (var name in await Names())
-        {
-            var nodes = await Docker(["--context", Context, "ps", "-a", "--filter", $"label={KindLabels.Cluster}={name}", "--format", "{{.State}}\t{{.Image}}"]);
-            var definition = ClusterDefinitions.Load(name);
-            lines.Add(ClusterLine.From(name, definition?.KubernetesVersion, definition is null ? null : Describe(definition), nodes));
-        }
-        return lines;
+        List<ClusterInfo> clusters = [];
+        foreach (var name in await Names()) clusters.Add(await Info(name));
+        return clusters;
+    }
+
+    public async Task<ClusterInfo> Describe(string name)
+    {
+        await RequireCluster(name);
+        return await Info(name);
+    }
+
+    static async Task<ClusterInfo> Info(string name)
+    {
+        var nodes = await Docker(["--context", Context, "ps", "-a", "--filter", $"label={KindLabels.Cluster}={name}", "--format", "{{.State}}\t{{.Image}}\t{{.Names}}\t{{.Label \"io.x-k8s.kind.role\"}}"]);
+        var definition = ClusterDefinitions.Load(name);
+        return new(ClusterLine.From(name, definition?.KubernetesVersion, definition is null ? null : Summary(definition), nodes), definition, ClusterNode.Parse(nodes), KindKubeconfig.Key(name));
     }
 
     async Task<IReadOnlyList<string>> Names()
@@ -190,7 +198,7 @@ sealed class Clusters(Action<string> log)
     public void Definition(string name) =>
         log((ClusterDefinitions.Load(name) ?? throw new InvalidOperationException($"Dockyard has no definition of {name}")).Yaml.TrimEnd());
 
-    static string Describe(ClusterDefinition d) =>
+    static string Summary(ClusterDefinition d) =>
         string.Join(", ", new[]
         {
             d.Storage switch { ClusterStorage.HostFolder => "shared host folder", ClusterStorage.Nfs => "NFS storage", _ => null },
@@ -231,3 +239,14 @@ sealed record ClusterLine(string Name, string Kubernetes, string Nodes, string D
         return new(name, version ?? "-", state, details ?? "made elsewhere");
     }
 }
+
+sealed record ClusterNode(string Name, string Role, string State, string Image)
+{
+    // docker ps lines of State, Image, Names and the kind role label, tab separated.
+    public static IReadOnlyList<ClusterNode> Parse(string lines) => lines.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(l => l.Split('\t'))
+        .Select(p => new ClusterNode(p.ElementAtOrDefault(2) ?? "", p.ElementAtOrDefault(3) is { Length: > 0 } role ? role : "-", p[0], p.ElementAtOrDefault(1) ?? ""))
+        .OrderBy(n => n.Role != "control-plane").ThenBy(n => n.Name).ToList();
+}
+
+sealed record ClusterInfo(ClusterLine Line, ClusterDefinition? Definition, IReadOnlyList<ClusterNode> Nodes, string Context);

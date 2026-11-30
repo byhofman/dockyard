@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json.Nodes;
 using Dockyard.Core;
 using Dockyard.Setup;
 using Spectre.Console;
@@ -153,21 +154,71 @@ sealed class ComponentRemoveSettings : ComponentNameSettings
     public bool RemoveData { get; init; }
 }
 
-sealed class ComponentListCommand(CliEnvironment env) : AsyncCommand
+sealed class ComponentListCommand(CliEnvironment env) : AsyncCommand<ListSettings>
 {
-    public override async Task<int> ExecuteAsync(CommandContext context, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, ListSettings s, CancellationToken cancellation)
     {
         using var setup = env.Setup();
-        var table = new CliTable("NAME", "COMPONENT", "INSTALLED", "NEWEST", "SOURCE", "NOTE");
+        var list = new CliList("NAME", "COMPONENT", "INSTALLED", "NEWEST", "SOURCE", "NOTE");
         foreach (var row in await setup.ComponentsAsync(cancellation))
-            table.Add(row.Name, row.Title, row.Installed ?? "not installed", row.Newest, row.Source, Note(row));
-        table.Write(env.Console);
+            list.Add(row.Name, [row.Name, row.Title, row.Installed ?? "not installed", row.Newest, row.Source, Note(row)], Json(row));
+        list.Write(env.Console, s);
         return 0;
     }
 
     // As the dashboard's Tools says it: why a component has to stay, or what it needs.
     internal static string? Note(ComponentRow row) =>
         row.RequiredBecause is { Length: > 0 } why ? $"Required: {why}" : row.Needs;
+
+    internal static JsonObject Json(ComponentRow row) => new()
+    {
+        ["name"] = row.Name,
+        ["title"] = row.Title,
+        ["group"] = row.Group,
+        ["installed"] = row.Installed,
+        ["newest"] = row.Newest,
+        ["updateAvailable"] = row.CanUpdate,
+        ["source"] = row.Source,
+        ["requiredBecause"] = row.RequiredBecause,
+        ["note"] = row.Needs,
+        ["canAdd"] = row.CanAdd,
+        ["canRemove"] = row.CanRemove,
+        ["keepsData"] = row.HasData,
+    };
+}
+
+sealed class ComponentDescribeSettings : DescribeSettings
+{
+    [CommandArgument(0, "<name>")]
+    [Description("The component, by the name component ls shows")]
+    public string Name { get; init; } = "";
+}
+
+sealed class ComponentDescribeCommand(CliEnvironment env) : AsyncCommand<ComponentDescribeSettings>
+{
+    public override async Task<int> ExecuteAsync(CommandContext context, ComponentDescribeSettings s, CancellationToken cancellation)
+    {
+        using var setup = env.Setup();
+        var rows = await setup.ComponentsAsync(cancellation);
+        var row = rows.FirstOrDefault(r => string.Equals(r.Name, s.Name, StringComparison.OrdinalIgnoreCase) || string.Equals(r.Id, s.Name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new UsageException($"There is no {s.Name} here. Components: {string.Join(", ", rows.Select(r => r.Name))}");
+        Details(row).Write(env.Console, s);
+        return 0;
+    }
+
+    internal static CliDetails Details(ComponentRow row) => new CliDetails()
+        .Add("Name", "name", row.Name)
+        .Add("Component", "title", row.Title)
+        .Add("Group", "group", row.Group)
+        .Add("Installed", "installed", row.Installed, row.Installed ?? "not installed")
+        .Add("Newest", "newest", row.Newest)
+        .Add("Status", "updateAvailable", row.CanUpdate, UpdateCommand.Status(row))
+        .Add("Source", "source", row.Source)
+        .Add("Required", "requiredBecause", row.RequiredBecause, row.RequiredBecause ?? "no")
+        .Add("Note", "note", row.Needs)
+        .Add("Can be added", "canAdd", row.CanAdd)
+        .Add("Can be removed", "canRemove", row.CanRemove)
+        .Add("Removing takes data along", "keepsData", row.HasData, row.HasData ? "its images and containers, with --remove-data" : "no");
 }
 
 sealed class ComponentAddCommand(CliEnvironment env) : AsyncCommand<ComponentNameSettings>
@@ -190,15 +241,18 @@ sealed class ComponentRemoveCommand(CliEnvironment env) : AsyncCommand<Component
     }
 }
 
-sealed class UpdateSettings : CommandSettings
+sealed class UpdateSettings : ListSettings
 {
     [CommandArgument(0, "[component]")]
     [Description("Only these, by the name component ls shows; without one, everything with an update")]
     public string[] Components { get; init; } = [];
 
     [CommandOption("--check")]
-    [Description("Only list the versions and what has an update, of all components or the ones named; update nothing")]
+    [Description("Only list the versions and what has an update, of all components or the ones named; update nothing. With -q, the names of those with an update")]
     public bool Check { get; init; }
+
+    public override ValidationResult Validate() =>
+        (Json || Quiet) && !Check ? ValidationResult.Error("--format and --quiet go with --check") : base.Validate();
 }
 
 sealed class UpdateCommand(CliEnvironment env) : AsyncCommand<UpdateSettings>
@@ -212,15 +266,16 @@ sealed class UpdateCommand(CliEnvironment env) : AsyncCommand<UpdateSettings>
             return 0;
         }
         var checks = await setup.CheckUpdates(s.Components.Length > 0 ? Names.Split(s.Components) : null, cancellation);
-        var table = new CliTable("NAME", "COMPONENT", "INSTALLED", "NEWEST", "SOURCE", "STATUS");
+        var list = new CliList("NAME", "COMPONENT", "INSTALLED", "NEWEST", "SOURCE", "STATUS");
         foreach (var check in checks)
         {
             if (check.Error is { } problem) { env.Error.WriteLine($"{check.Row.Title}: {problem}"); continue; }
-            table.Add(check.Row.Name, check.Row.Title, check.Row.Installed ?? "not installed", check.Row.Newest, check.Row.Source, Status(check.Row));
+            if (s.Quiet && !check.Row.CanUpdate) continue;
+            list.Add(check.Row.Name, [check.Row.Name, check.Row.Title, check.Row.Installed ?? "not installed", check.Row.Newest, check.Row.Source, Status(check.Row)], ComponentListCommand.Json(check.Row));
         }
-        table.Write(env.Console);
+        list.Write(env.Console, s);
         var updatable = checks.Where(c => c.Error is null && c.Row.CanUpdate).Select(c => c.Row.Name).ToList();
-        if (s.Check && updatable.Count > 0) env.Error.WriteLine($"dockyard update {string.Join(" ", updatable)} brings {(updatable.Count == 1 ? "it" : "them")} up to date");
+        if (s.Check && !s.Json && !s.Quiet && updatable.Count > 0) env.Error.WriteLine($"dockyard update {string.Join(" ", updatable)} brings {(updatable.Count == 1 ? "it" : "them")} up to date");
         if (!s.Check) await setup.UpdateAvailable(checks, new ProgressRenderer(env.Console, env.Error));
         return checks.Any(c => c.Error is not null) ? DockyardSetup.Failed : DockyardSetup.Ok;
     }

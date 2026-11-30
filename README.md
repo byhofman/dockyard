@@ -275,16 +275,20 @@ In the dashboard, **Kubernetes** lists them from the engine with their Kubernete
 `dockyard` (`dockyard-cli` inside the macOS app) does from a terminal what the tray and the dashboard do, and is what installs them. `dockyard --help` lists everything, and each command has `--help` too.
 
 ```sh
-dockyard engine ls                      # the engines and whether they run
+dockyard engine ls                      # the engines, whether they run, their version and containers
 dockyard engine start linux             # also stop, and use (makes it the docker context)
 dockyard config edit --engine linux     # daemon.json in your editor, checked, then applied
 dockyard cluster create dev --workers 2 --addons metrics-server,traefik,cert-manager --storage nfs
-dockyard cluster ls                     # also recreate, upgrade, delete, use, kubeconfig, definition
-dockyard https on
-dockyard update --check                # dockyard update brings it all; dockyard update kind only that
+dockyard cluster ls                     # also recreate, upgrade, rm, use, kubeconfig, definition
+dockyard cluster describe dev           # its nodes, storage, ports, add-ons and context
+dockyard settings set trusted-https on
+dockyard update --check                 # the NAME column is what dockyard update <name> takes
+dockyard version                        # Dockyard's version and each engine's
 ```
 
-Every command runs in the command itself, over the same library the tray and the dashboard use. `dockyard setup` installs and asks which optional components you want (`dockyard setup --silent --with kind --without tray` does not ask), `dockyard component ls|add|remove <flag>` changes them, and `dockyard settings ls|get|set`, `dockyard uninstall` and `dockyard import` do what their names say. The exit code is `0` when done, `1` on failure with the reason on stderr (also when `dockyard update` could not check something), and `2` for wrong arguments, such as a `--file` that is not there.
+The command follows docker's shape: `dockyard <group> <verb>`, `ls` (or `list`) for a group's list, `rm` next to `delete` and `remove`, and `-f` for `--file`. `describe <name>` on a cluster, component, engine or setting shows everything there is to it. For scripts, every `ls`, `update --check`, `describe` and `version` takes `--format json`, and every `ls` takes `-q` for only the names, one per line: `dockyard update $(dockyard update --check -q)` updates what has an update.
+
+Every command runs in the command itself, over the same library the tray and the dashboard use. `dockyard setup` installs and asks which optional components you want (`dockyard setup --silent --with kind --without tray` does not ask), `dockyard component ls|describe|add|remove <name>` changes them, and `dockyard settings ls|describe|get|set`, `dockyard uninstall` and `dockyard import` do what their names say. The exit code is `0` when done, `1` on failure with the reason on stderr (also when `dockyard update` could not check something), and `2` for wrong arguments, such as a `--file` that is not there; the message then names the command's own `--help`.
 
 ## Container domains
 
@@ -292,7 +296,7 @@ Every running container answers at `http://<container name>.dockyard.internal`, 
 
 Names are served by containers in the Dockyard group, pinned by digest: `dockyard-dns` ([CoreDNS](https://coredns.io)), `dockyard-proxy` ([Traefik](https://traefik.io)), and `dockyard-etcd`, where clusters publish their names. The engine's agent writes what they serve from the running containers. If their images cannot be pulled, offline or behind a registry that blocks them, the agent answers for the names itself.
 
-**HTTPS:** turn it on under **Settings** in the dashboard (`dockyard https on`), or add `--trust-https` to a silent setup. Dockyard makes a certificate authority of its own on this device, valid only for names under `dockyard.internal`, and your system asks for approval to trust it. Say no and everything keeps working over plain HTTP. Its key stays on this device, readable only by you; turning HTTPS off or uninstalling removes it from the trust store.
+**HTTPS:** turn it on under **Settings** in the dashboard (`dockyard settings set trusted-https on`), or add `--trust-https` to a silent setup. Dockyard makes a certificate authority of its own on this device, valid only for names under `dockyard.internal`, and your system asks for approval to trust it. Say no and everything keeps working over plain HTTP. Its key stays on this device, readable only by you; turning HTTPS off or uninstalling removes it from the trust store.
 
 ### How names and requests get there
 
