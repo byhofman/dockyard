@@ -73,6 +73,12 @@ public partial class MainWindow : Window
             await clipboard.SetTextAsync(shell.Logs.Selected.Text);
     }
 
+    async void CopyColumn(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: LogTab tab } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(tab.Text);
+    }
+
     // The first field, or else the button that confirms, so Enter and Escape work without the mouse.
     void FocusDialog()
     {

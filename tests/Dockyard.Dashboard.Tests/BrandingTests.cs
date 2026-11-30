@@ -97,7 +97,9 @@ public sealed partial class BrandingTests
         {
             AssertContrast(t, "Brand", bg, 3);
             AssertContrast(t, "Ok", bg, 3);
+            AssertContrast(t, "Bad", bg, 3);
             AssertContrast(t, "Muted", bg, 3);
+            AssertContrast(t, "Series2", bg, 3);
         }
         foreach (var bg in new[] { "Bg", "Surface", "AccentBg" }) AssertContrast(t, "AccentText", bg, 3);
         foreach (var fill in new[] { "Accent", "DangerFill" })

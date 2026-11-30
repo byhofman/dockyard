@@ -2,6 +2,14 @@
 
 Non-obvious choices, newest first.
 
+## 2026-11-30: A container that exited 130, 137 or 143 was stopped, not failed
+
+Audit findings usability-35, styling-33. Containers marks a stopped container that ended with an error apart from one
+that was stopped: a red dot and "Failed (code N)" instead of an empty ring and "Stopped". `docker stop` ends a container
+with SIGTERM (exit code 143), or SIGKILL (137) when it does not stop within its grace period, and Ctrl+C in `docker run`
+with SIGINT (130), so those codes count as stops someone asked for, like 0. An out-of-memory kill also exits 137 and is
+shown as stopped; its status in the detail and the row's tooltip still says the code.
+
 ## 2026-11-30: The dashboard's targets are at least 24 px, not the house's 44
 
 Audit findings styling-15/19/21/29. The 44 px house floor is written for touch, and the dashboard is a desktop app used

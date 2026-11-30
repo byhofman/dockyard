@@ -1,6 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Dockyard.Dashboard.Controls;
 using Dockyard.Dashboard.Store;
@@ -37,23 +37,26 @@ public partial class ContainersView : UserControl
     {
         base.OnDataContextChanged(e);
         if (ViewModel is { } vm)
+        {
+            vm.PickComposeFile = () => PickComposeFile(this);
             vm.PropertyChanged += (_, args) =>
             {
                 if (args.PropertyName == nameof(ContainersViewModel.HasDetail)) layout?.Apply(vm.HasDetail);
             };
+        }
         layout?.Apply(ViewModel?.HasDetail == true);
     }
 
-    async void OpenComposeFile(object? sender, RoutedEventArgs e)
+    internal static async Task<string?> PickComposeFile(Visual from)
     {
-        if (ViewModel is not { } vm || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+        if (TopLevel.GetTopLevel(from)?.StorageProvider is not { } storage) return null;
         var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Open compose file",
             AllowMultiple = false,
             FileTypeFilter = [ComposeFiles],
         });
-        if (files.Count > 0 && files[0].TryGetLocalPath() is { } path) await vm.OpenComposeFile(path);
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
     }
 
     void OnListKeyDown(object? sender, KeyEventArgs e)

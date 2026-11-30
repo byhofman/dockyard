@@ -17,7 +17,7 @@
       </Grid>
       <TextBlock Classes="muted small" Text="{Binding Item.Image}" TextTrimming="CharacterEllipsis" />
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <Border Classes="pill" Classes.ok="{Binding Item.IsRunning}">
+        <Border Classes="pill" Classes.ok="{Binding Item.IsRunning}" Classes.bad="{Binding Item.Failed}">
           <TextBlock Text="{Binding Item.Status}" />
         </Border>
         <TextBlock Classes="muted mono" Text="{Binding Item.ShortId}" VerticalAlignment="Center" />
@@ -43,7 +43,7 @@
           <StackPanel Classes="label"><PathIcon Data="{StaticResource IconRestart}" /><TextBlock Text="Restart" /></StackPanel>
         </Button>
         <Button Command="{Binding Actions.ExecCommand}" CommandParameter="{Binding Item}"
-                IsEnabled="{Binding Item.IsRunning}" ToolTip.Tip="Open a shell in your terminal (E)">
+                IsEnabled="{Binding Item.IsRunning}" ToolTip.Tip="{Binding Item.TerminalTip}" ToolTip.ShowOnDisabled="True">
           <StackPanel Classes="label"><PathIcon Data="{StaticResource IconTerminal}" /><TextBlock Text="Terminal" /></StackPanel>
         </Button>
         <Button Classes="danger" Command="{Binding AskRemoveCommand}" ToolTip.Tip="Remove (Del)">
@@ -55,31 +55,8 @@
 
     <TabControl SelectedIndex="{Binding SelectedTab}" Margin="4,0,4,0">
       <TabItem Header="Logs">
-        <DockPanel>
-          <DockPanel DockPanel.Dock="Top" Margin="12,8,12,6">
-            <Button DockPanel.Dock="Right" Classes="iconbtn" VerticalAlignment="Center" Command="{Binding OpenLogsCommand}"
-                    ToolTip.Tip="Open in the log panel, next to other logs" AutomationProperties.Name="Open in the log panel">
-              <PathIcon Data="{StaticResource IconExpand}" />
-            </Button>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBox Width="190" PlaceholderText="Filter logs" Text="{Binding Logs.Search}">
-                <TextBox.InnerLeftContent>
-                  <PathIcon Data="{StaticResource IconSearch}" Margin="10,0,0,0" Foreground="{DynamicResource Muted}" />
-                </TextBox.InnerLeftContent>
-              </TextBox>
-              <ToggleButton Content="Follow" IsChecked="{Binding Logs.Follow}" />
-              <ToggleButton Content="Timestamps" IsChecked="{Binding Logs.ShowTimestamps}" />
-            </StackPanel>
-          </DockPanel>
-          <ListBox x:Name="LogList" Classes="log" ItemsSource="{Binding Logs.Rows}" Background="{DynamicResource Bg}"
-                   ScrollViewer.HorizontalScrollBarVisibility="Auto">
-            <ListBox.ItemTemplate>
-              <DataTemplate DataType="cont:LogRow">
-                <ctl:AnsiTextBlock Classes="mono" Classes.stderr="{Binding IsError}" Line="{Binding Line}" />
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </DockPanel>
+        <cont:LogsPane DataContext="{Binding Logs}" OpenCommand="{Binding $parent[UserControl].((cont:ContainerDetailViewModel)DataContext).OpenLogsCommand}"
+                       OpenTip="Open in the log panel at the bottom, where logs can go side by side" />
       </TabItem>
 
       <TabItem Header="Files">
@@ -116,21 +93,27 @@
       </TabItem>
 
       <TabItem Header="Stats">
-        <StackPanel Margin="12" Spacing="18">
+        <StackPanel Margin="12" Spacing="14">
           <TextBlock Classes="muted" Text="Not running" IsVisible="{Binding Item.IsStopped}" />
           <StackPanel Spacing="6" IsVisible="{Binding Item.IsRunning}">
-            <Grid ColumnDefinitions="*,Auto">
+            <Grid ColumnDefinitions="*,Auto,Auto">
               <TextBlock Classes="section" Text="CPU" />
-              <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Item.CpuPercent, StringFormat={}{0:0.0} %}" />
+              <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Item.CpuPercent, StringFormat={}{0:0.0} %}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding Item.CpuScaleText}" Margin="6,0,0,0" VerticalAlignment="Center"
+                         ToolTip.Tip="The top of the chart. 100 % is one core in full use" />
             </Grid>
-            <controls:Sparkline Height="70" Values="{Binding Item.CpuHistory}" Stroke="{DynamicResource Brand}" />
+            <controls:Sparkline Height="70" Values="{Binding Item.CpuHistory}" Maximum="{Binding Item.CpuScale}"
+                                Stroke="{DynamicResource Brand}" Gridlines="{DynamicResource Line}" />
           </StackPanel>
           <StackPanel Spacing="6" IsVisible="{Binding Item.IsRunning}">
-            <Grid ColumnDefinitions="*,Auto">
+            <Grid ColumnDefinitions="*,Auto,Auto">
               <TextBlock Classes="section" Text="MEMORY" />
-              <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Item.MemoryText}" />
+              <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Item.MemoryText}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding Item.MemoryScaleText}" Margin="6,0,0,0" VerticalAlignment="Center"
+                         ToolTip.Tip="The top of the chart: the container's memory limit, or a little above its highest use when it has none" />
             </Grid>
-            <controls:Sparkline Height="70" Values="{Binding Item.MemoryHistory}" Stroke="{DynamicResource Ok}" />
+            <controls:Sparkline Height="70" Values="{Binding Item.MemoryHistory}" Maximum="{Binding Item.MemoryScale}"
+                                Stroke="{DynamicResource Series2}" Gridlines="{DynamicResource Line}" />
           </StackPanel>
           <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding Item.IsRunning}"
                      Text="Last 60 seconds. Stats are only collected while this window is open." />

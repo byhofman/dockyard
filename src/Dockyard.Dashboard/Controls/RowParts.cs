@@ -51,12 +51,17 @@ sealed class ExpandToggle : Button
     }
 }
 
-// The light in front of a row: green while the thing runs or is ready.
+// The light in front of a row: filled green while the thing runs or is ready, filled red when it ended with an error,
+// and an empty ring when it is stopped. Its state in words is its tooltip and what a screen reader says.
 sealed class StatusDot : Ellipse
 {
     public static readonly StyledProperty<bool> IsOnProperty = AvaloniaProperty.Register<StatusDot, bool>(nameof(IsOn));
+    public static readonly StyledProperty<bool> IsErrorProperty = AvaloniaProperty.Register<StatusDot, bool>(nameof(IsError));
+    public static readonly StyledProperty<string?> LabelProperty = AvaloniaProperty.Register<StatusDot, string?>(nameof(Label));
 
     public bool IsOn { get => GetValue(IsOnProperty); set => SetValue(IsOnProperty, value); }
+    public bool IsError { get => GetValue(IsErrorProperty); set => SetValue(IsErrorProperty, value); }
+    public string? Label { get => GetValue(LabelProperty); set => SetValue(LabelProperty, value); }
 
     protected override Type StyleKeyOverride => typeof(Ellipse);
 
@@ -70,6 +75,12 @@ sealed class StatusDot : Ellipse
     {
         base.OnPropertyChanged(change);
         if (change.Property == IsOnProperty) Classes.Set("on", IsOn);
+        else if (change.Property == IsErrorProperty) Classes.Set("error", IsError);
+        else if (change.Property == LabelProperty)
+        {
+            ToolTip.SetTip(this, Label);
+            Avalonia.Automation.AutomationProperties.SetName(this, Label);
+        }
     }
 }
 
@@ -79,10 +90,13 @@ sealed class RowLabel : StackPanel
     public static readonly StyledProperty<string?> TitleProperty = AvaloniaProperty.Register<RowLabel, string?>(nameof(Title));
     public static readonly StyledProperty<string?> DetailProperty = AvaloniaProperty.Register<RowLabel, string?>(nameof(Detail));
     public static readonly StyledProperty<bool> IsDetailMonoProperty = AvaloniaProperty.Register<RowLabel, bool>(nameof(IsDetailMono));
+    public static readonly StyledProperty<string?> TitleTipProperty = AvaloniaProperty.Register<RowLabel, string?>(nameof(TitleTip));
 
     public string? Title { get => GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
     public string? Detail { get => GetValue(DetailProperty); set => SetValue(DetailProperty, value); }
     public bool IsDetailMono { get => GetValue(IsDetailMonoProperty); set => SetValue(IsDetailMonoProperty, value); }
+    // The title's tooltip when it is not the title itself, such as the whole name of a shortened one.
+    public string? TitleTip { get => GetValue(TitleTipProperty); set => SetValue(TitleTipProperty, value); }
 
     protected override Type StyleKeyOverride => typeof(StackPanel);
 
@@ -104,8 +118,9 @@ sealed class RowLabel : StackPanel
         if (change.Property == TitleProperty)
         {
             title.Text = Title;
-            ToolTip.SetTip(title, Title);
+            ToolTip.SetTip(title, TitleTip ?? Title);
         }
+        else if (change.Property == TitleTipProperty) ToolTip.SetTip(title, TitleTip ?? Title);
         else if (change.Property == DetailProperty)
         {
             detail.Text = Detail;
@@ -152,19 +167,37 @@ sealed class StartStopButton : Button
     }
 }
 
-// What a section shows with nothing in it: its icon, large and muted, and a line on what to do.
+// What a section shows with nothing in it: its icon, large and muted, an optional title, a line on what to do, and up to
+// two buttons that do it, the first of them the primary one.
 sealed class EmptyState : StackPanel
 {
     public static readonly StyledProperty<string?> IconProperty = AvaloniaProperty.Register<EmptyState, string?>(nameof(Icon));
+    public static readonly StyledProperty<string?> TitleProperty = AvaloniaProperty.Register<EmptyState, string?>(nameof(Title));
     public static readonly StyledProperty<string?> TextProperty = AvaloniaProperty.Register<EmptyState, string?>(nameof(Text));
+    public static readonly StyledProperty<string?> ActionTextProperty = AvaloniaProperty.Register<EmptyState, string?>(nameof(ActionText));
+    public static readonly StyledProperty<System.Windows.Input.ICommand?> CommandProperty = AvaloniaProperty.Register<EmptyState, System.Windows.Input.ICommand?>(nameof(Command));
+    public static readonly StyledProperty<bool> CanActProperty = AvaloniaProperty.Register<EmptyState, bool>(nameof(CanAct), true);
+    public static readonly StyledProperty<string?> SecondActionTextProperty = AvaloniaProperty.Register<EmptyState, string?>(nameof(SecondActionText));
+    public static readonly StyledProperty<System.Windows.Input.ICommand?> SecondCommandProperty = AvaloniaProperty.Register<EmptyState, System.Windows.Input.ICommand?>(nameof(SecondCommand));
 
     public string? Icon { get => GetValue(IconProperty); set => SetValue(IconProperty, value); }
+    public string? Title { get => GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
     public string? Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value); }
+    public string? ActionText { get => GetValue(ActionTextProperty); set => SetValue(ActionTextProperty, value); }
+    public System.Windows.Input.ICommand? Command { get => GetValue(CommandProperty); set => SetValue(CommandProperty, value); }
+    // Whether the first button is shown: some actions are only there in some states.
+    public bool CanAct { get => GetValue(CanActProperty); set => SetValue(CanActProperty, value); }
+    public string? SecondActionText { get => GetValue(SecondActionTextProperty); set => SetValue(SecondActionTextProperty, value); }
+    public System.Windows.Input.ICommand? SecondCommand { get => GetValue(SecondCommandProperty); set => SetValue(SecondCommandProperty, value); }
 
     protected override Type StyleKeyOverride => typeof(StackPanel);
 
-    readonly PathIcon icon = new() { Width = 40, Height = 40 };
+    readonly PathIcon icon = new() { Width = 40, Height = 40, HorizontalAlignment = HorizontalAlignment.Center };
+    readonly TextBlock title = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, IsVisible = false };
     readonly TextBlock text = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+    readonly Button action = new() { IsVisible = false };
+    readonly Button second = new() { IsVisible = false };
+    readonly StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, IsVisible = false };
 
     public EmptyState()
     {
@@ -172,21 +205,45 @@ sealed class EmptyState : StackPanel
         HorizontalAlignment = HorizontalAlignment.Center;
         VerticalAlignment = VerticalAlignment.Center;
         MaxWidth = 460;
+        title.Classes.Add("title");
         text.Classes.Add("muted");
+        action.Classes.Add("primary");
         icon.Token(PathIcon.ForegroundProperty, "Muted");
+        actions.Children.Add(action);
+        actions.Children.Add(second);
         Children.Add(icon);
+        Children.Add(title);
         Children.Add(text);
+        Children.Add(actions);
         AttachedToVisualTree += (_, _) =>
         {
             if (Icon is { } key) icon.Data = this.FindResource(key) as Geometry;
         };
     }
 
+    void ShowActions()
+    {
+        action.Content = ActionText;
+        action.Command = Command;
+        action.IsVisible = CanAct && !string.IsNullOrEmpty(ActionText) && Command is not null;
+        second.Content = SecondActionText;
+        second.Command = SecondCommand;
+        second.IsVisible = !string.IsNullOrEmpty(SecondActionText) && SecondCommand is not null;
+        actions.IsVisible = action.IsVisible || second.IsVisible;
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property == TextProperty) text.Text = Text;
+        else if (change.Property == TitleProperty)
+        {
+            title.Text = Title;
+            title.IsVisible = !string.IsNullOrEmpty(Title);
+        }
         else if (change.Property == IconProperty && Icon is { } key && this.FindResource(key) is Geometry g) icon.Data = g;
+        else if (change.Property == ActionTextProperty || change.Property == CommandProperty || change.Property == CanActProperty
+                 || change.Property == SecondActionTextProperty || change.Property == SecondCommandProperty) ShowActions();
     }
 }
 // A container's or load balancer's published ports as links to http://127.0.0.1:<port>: the port alone, or the whole URL.
@@ -308,46 +365,6 @@ sealed class SectionHint : StackPanel
             link.Command = LinkCommand;
             link.IsVisible = !string.IsNullOrEmpty(LinkText) && LinkCommand is not null;
         }
-    }
-}
-// A filter that is on or off, drawn like one segment of UsageFilterBar.
-sealed class FilterSwitch : Border
-{
-    public static readonly StyledProperty<bool> IsCheckedProperty =
-        AvaloniaProperty.Register<FilterSwitch, bool>(nameof(IsChecked), defaultBindingMode: Avalonia.Data.BindingMode.TwoWay);
-    public static readonly StyledProperty<string?> TextProperty = AvaloniaProperty.Register<FilterSwitch, string?>(nameof(Text));
-    public static readonly StyledProperty<Geometry?> IconProperty = AvaloniaProperty.Register<FilterSwitch, Geometry?>(nameof(Icon));
-
-    public bool IsChecked { get => GetValue(IsCheckedProperty); set => SetValue(IsCheckedProperty, value); }
-    public string? Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value); }
-    public Geometry? Icon { get => GetValue(IconProperty); set => SetValue(IconProperty, value); }
-
-    readonly Button segment = new();
-    readonly PathIcon icon = new();
-    readonly TextBlock text = new();
-
-    public FilterSwitch()
-    {
-        BorderThickness = new Thickness(1);
-        Padding = new Thickness(3);
-        VerticalAlignment = VerticalAlignment.Center;
-        segment.Classes.Add("segment");
-        var label = new StackPanel { Children = { icon, text } };
-        label.Classes.Add("label");
-        segment.Content = label;
-        segment.Click += (_, _) => IsChecked = !IsChecked;
-        Child = segment;
-        Classes.Add("filter");
-        this.Token(BackgroundProperty, "Bg").Token(BorderBrushProperty, "Line").Token(CornerRadiusProperty, "RadiusM");
-    }
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == IsCheckedProperty) segment.Classes.Set("selected", IsChecked);
-        else if (change.Property == TextProperty) { text.Text = Text; Avalonia.Automation.AutomationProperties.SetName(segment, Text); }
-        else if (change.Property == IconProperty) { icon.Data = Icon; icon.IsVisible = Icon is not null; }
-        else if (change.Property == ToolTip.TipProperty) ToolTip.SetTip(segment, ToolTip.GetTip(this));
     }
 }
 

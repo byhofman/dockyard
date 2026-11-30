@@ -29,6 +29,7 @@
           <SolidColorBrush x:Key="AccentText" Color="#8CCAF7" />
           <SolidColorBrush x:Key="LinkText" Color="#5DB7FF" />
           <SolidColorBrush x:Key="Brand" Color="#5DB7FF" />
+          <SolidColorBrush x:Key="Series2" Color="#B79CF5" />
           <SolidColorBrush x:Key="TextControlBackground" Color="#12161D" />
           <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#151A22" />
           <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#12161D" />
@@ -96,6 +97,7 @@
           <SolidColorBrush x:Key="AccentText" Color="#1B5E9E" />
           <SolidColorBrush x:Key="LinkText" Color="#1663B0" />
           <SolidColorBrush x:Key="Brand" Color="#1B74C9" />
+          <SolidColorBrush x:Key="Series2" Color="#7048C2" />
           <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF" />
           <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FAFBFC" />
           <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
@@ -644,11 +646,21 @@
     <Style Selector="Ellipse.dot">
       <Setter Property="Width" Value="8" />
       <Setter Property="Height" Value="8" />
-      <Setter Property="Fill" Value="{DynamicResource Muted}" />
+      <Setter Property="Fill" Value="Transparent" />
+      <Setter Property="Stroke" Value="{DynamicResource Muted}" />
+      <Setter Property="StrokeThickness" Value="1.5" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Ellipse.dot.on">
       <Setter Property="Fill" Value="{DynamicResource Ok}" />
+      <Setter Property="Stroke" Value="{DynamicResource Ok}" />
+    </Style>
+    <Style Selector="Ellipse.dot.error">
+      <Setter Property="Fill" Value="{DynamicResource Bad}" />
+      <Setter Property="Stroke" Value="{DynamicResource Bad}" />
+    </Style>
+    <Style Selector="TextBlock.failed">
+      <Setter Property="Foreground" Value="{DynamicResource Bad}" />
     </Style>
 
     <Style Selector="PathIcon.running">
