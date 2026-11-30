@@ -7,9 +7,9 @@ namespace Dockyard.Core;
 // followed to the file an upgrade replaces.
 static class ExeVersions
 {
-    static readonly ConcurrentDictionary<string, (long Length, DateTime Written, Version? Version)> known = new(StringComparer.OrdinalIgnoreCase);
+    static readonly ConcurrentDictionary<string, (long Length, DateTime Written, SemVer? Version)> known = new(StringComparer.OrdinalIgnoreCase);
 
-    public static async Task<Version?> Of(string path, Func<Task<string?>> output)
+    public static async Task<SemVer?> Of(string path, Func<Task<string?>> output)
     {
         if (Stamp(path) is not { } stamp) return Updates.ParseVersion(await output());
         if (known.TryGetValue(stamp.File, out var seen) && seen.Length == stamp.Length && seen.Written == stamp.Written) return seen.Version;

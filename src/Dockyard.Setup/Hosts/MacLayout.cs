@@ -318,10 +318,10 @@ static class MacLayout
     public const string DashboardName = "Dockyard Dashboard";
     public static bool HasDashboardIn(string macosDir) => File.Exists(Path.Combine(macosDir, DashboardName));
 
-    public static Version? BundleVersion(string infoPlist)
+    public static SemVer? BundleVersion(string infoPlist)
     {
         var m = Regex.Match(infoPlist, @"<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>");
-        return m.Success ? Updates.ParseVersion(m.Groups[1].Value) : null;
+        return m.Success ? Updates.ParseOwnVersion(m.Groups[1].Value) : null;
     }
 
     // Another Docker app's plugin is usually a symlink into its bundle; it is put back on uninstall.
@@ -382,7 +382,7 @@ static class MacLayout
 
         """.ReplaceLineEndings("\n");
 
-    public static Version? DockerVersion(string release) => release.Split('\n')
+    public static SemVer? DockerVersion(string release) => release.Split('\n')
         .Where(l => l.StartsWith("DOCKER_VERSION=", StringComparison.Ordinal))
         .Select(l => Version.TryParse(l["DOCKER_VERSION=".Length..].Trim(), out var v) ? v : null)
         .FirstOrDefault();

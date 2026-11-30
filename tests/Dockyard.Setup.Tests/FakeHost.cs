@@ -42,7 +42,7 @@ sealed class FakeHost : IEngineHost
     public Task Stop(string engine) => Task.CompletedTask;
     public string ActiveEngine() => "linux";
     public Task UseContext(string engine) => Task.CompletedTask;
-    Task<Version?> IEngineHost.Installed(string component) => Task.FromResult<Version?>(Installed && !Missing.Contains(component) ? new Version(1, 0, 0) : null);
+    Task<SemVer?> IEngineHost.Installed(string component) => Task.FromResult<SemVer?>(Installed && !Missing.Contains(component) ? new Version(1, 0, 0) : null);
 
     public Task<bool> SetComponent(Action<string> log, string component, bool installed, bool removeData = false)
     {

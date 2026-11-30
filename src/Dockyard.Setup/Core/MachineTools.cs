@@ -9,7 +9,7 @@ static class MachineTools
 {
     sealed class DockyardSource : IDockyardSource
     {
-        public Task<Version?> Installed(CliTool tool) => Updates.Installed(Enum.Parse<Component>(tool.Id));
+        public Task<SemVer?> Installed(CliTool tool) => Updates.Installed(Enum.Parse<Component>(tool.Id));
 
         public Release? Pinned(CliTool tool) => tool.Id switch
         {

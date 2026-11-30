@@ -45,8 +45,8 @@ public sealed class ComponentVersionTests
     public void Every_requirement_is_checked_against_the_named_component_s_own_version()
     {
         var entry = new Updates.ComponentEntry("dashboard/2.0.0", new Version(2, 0, 0),
-            new Dictionary<string, Version> { ["cli"] = new(2, 0, 0), ["tray"] = new(1, 5, 0) });
-        Dictionary<string, Version?> versions = new() { ["cli"] = new(2, 0, 0), ["tray"] = new(1, 4, 0) };
+            new Dictionary<string, SemVer> { ["cli"] = new(2, 0, 0), ["tray"] = new(1, 5, 0) });
+        Dictionary<string, SemVer?> versions = new() { ["cli"] = new(2, 0, 0), ["tray"] = new(1, 4, 0) };
 
         Assert.False(Updates.RequirementsMet(entry, c => versions.GetValueOrDefault(c)));
         versions["tray"] = new(1, 5, 0);
@@ -58,10 +58,10 @@ public sealed class ComponentVersionTests
     [Fact]
     public void A_component_that_is_not_there_or_a_development_build_meets_any_requirement()
     {
-        var entry = new Updates.ComponentEntry("dashboard/2.0.0", new Version(2, 0, 0), new Dictionary<string, Version> { ["cli"] = new(2, 0, 0) });
+        var entry = new Updates.ComponentEntry("dashboard/2.0.0", new Version(2, 0, 0), new Dictionary<string, SemVer> { ["cli"] = new(2, 0, 0) });
         Assert.True(Updates.RequirementsMet(entry, _ => null));
         Assert.True(Updates.RequirementsMet(entry, _ => new Version(0, 0, 0)));
-        Assert.True(Updates.RequirementsMet(new Updates.ComponentEntry("tray/1.0.0", Installed, new Dictionary<string, Version>()), _ => Installed));
+        Assert.True(Updates.RequirementsMet(new Updates.ComponentEntry("tray/1.0.0", Installed, new Dictionary<string, SemVer>()), _ => Installed));
     }
 
     [Theory]

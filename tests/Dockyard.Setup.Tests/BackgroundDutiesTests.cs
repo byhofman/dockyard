@@ -26,7 +26,7 @@ public sealed class BackgroundDutiesTests : IDisposable
         public Task Stop(string engine) => Task.CompletedTask;
         public string ActiveEngine() => "linux";
         public Task UseContext(string engine) => Task.CompletedTask;
-        public async Task<Version?> Installed(string component)
+        public async Task<SemVer?> Installed(string component)
         {
             await Task.Delay(1).ConfigureAwait(false);
             return new Version(1, 0);

@@ -12,20 +12,20 @@ sealed class MacComponents(ICommandRunner runner)
 {
     public static bool HasDashboard => MacLayout.HasDashboardIn(MacLayout.AppBase);
 
-    public async Task<Version?> Installed(string component) => component switch
+    public async Task<SemVer?> Installed(string component) => component switch
     {
         "LinuxEngine" => File.Exists(MacLayout.RootRelease) ? MacLayout.DockerVersion(await File.ReadAllTextAsync(MacLayout.RootRelease)) : null,
-        nameof(Component.DockyardCli) => File.Exists(MacLayout.CliExe) ? Updates.ParseVersion((await runner.Run(MacLayout.CliExe, "--version")).Output) : null,
+        nameof(Component.DockyardCli) => File.Exists(MacLayout.CliExe) ? Updates.ParseOwnVersion((await runner.Run(MacLayout.CliExe, "--version")).Output) : null,
         ComponentRules.TrayId => File.Exists(MacLayout.LaunchAgent) ? InstalledBundleVersion() : null,
         ComponentRules.DashboardId => await InstalledDashboardVersion(),
         _ => null,
     };
 
-    async Task<Version?> InstalledDashboardVersion() =>
-        HasDashboard ? Updates.ParseVersion((await runner.Run(Path.Combine(MacLayout.AppBase, MacLayout.DashboardName), "--version")).Output) : null;
+    async Task<SemVer?> InstalledDashboardVersion() =>
+        HasDashboard ? Updates.ParseOwnVersion((await runner.Run(Path.Combine(MacLayout.AppBase, MacLayout.DashboardName), "--version")).Output) : null;
 
     // Setup runs from a download and can be newer than what is installed.
-    static Version? InstalledBundleVersion()
+    static SemVer? InstalledBundleVersion()
     {
         var plist = Path.Combine(MacLayout.AppBase, "..", "Info.plist");
         return File.Exists(plist) ? MacLayout.BundleVersion(File.ReadAllText(plist)) : null;

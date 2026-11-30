@@ -1,5 +1,6 @@
 using System.Reflection;
 using Avalonia.Headless;
+using Avalonia.Threading;
 using Dockyard.Dashboard.Features.Clusters;
 using Dockyard.Dashboard.Features.Setup;
 using Dockyard.Dashboard.Shell;
@@ -76,7 +77,7 @@ public sealed class PolishTests
     {
         var setup = new RecordingSetup();
         var settings = new SettingsViewModel(setup);
-        var expected = setup.SettingDefinitions.Where(d => d.Key != SettingDefinitions.Source).GroupBy(d => d.Group).ToList();
+        var expected = setup.SettingDefinitions.Where(d => d.Key is not (SettingDefinitions.Source or SettingDefinitions.IncludePrereleases)).GroupBy(d => d.Group).ToList();
         Assert.Equal(expected.Select(g => g.Key), settings.Groups.Select(g => g.Title));
         Assert.Equal(expected.Select(g => g.Select(d => d.Key)), settings.Groups.Select(g => g.Items.Select(i => i.Definition.Key)));
         Assert.Contains(settings.Groups, g => g.Title == SettingDefinitions.DomainsGroup);
@@ -94,6 +95,25 @@ public sealed class PolishTests
         shell.ShowSection("Tools");
         shell.SettingsCommand.Execute(null);
         Assert.Same(shell.Settings, shell.CurrentSection);
+    });
+
+    [Fact]
+    public Task Prereleases_are_chosen_in_Tools_and_choosing_them_checks_the_components_again() => Ui(() =>
+    {
+        var setup = new RecordingSetup();
+        var shell = new ShellViewModel(setup);
+        var tools = shell.ToolsPage;
+
+        Assert.DoesNotContain(shell.SettingsPage.Items, i => i.Definition.Key == SettingDefinitions.IncludePrereleases);
+        Assert.Equal(SettingDefinitions.Off, tools.PrereleaseSetting.Value);
+        var loads = setup.ComponentLoads;
+
+        tools.PrereleaseSetting.Value = SettingDefinitions.On;
+        setup.Release();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains($"set {SettingDefinitions.IncludePrereleases} on", setup.Calls);
+        Assert.True(setup.ComponentLoads > loads);
     });
 
     [Fact]
