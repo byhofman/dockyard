@@ -238,6 +238,7 @@ It follows the active docker context and updates live from the engine's events. 
 - **Builds**: every `docker build` on the engine from BuildKit's history, with a check or a cross, when it started, how long it took and its steps (`7/8 (2 cached)`). A build shows its error, where it came from, and each step with its time, its share of the build as a bar, and its logs to expand.
 - **Networks**: subnet, connected containers, connect, disconnect, create, remove, prune.
 - **Disk**: `docker system df` per category; prune per category or **Clean everything unused**.
+- **Settings › Registries**: the registries docker is logged in to, with the user, and **Log in…**, **Log in again…** and **Log out…**. They run `docker login --password-stdin` and `docker logout`, so the credential goes to the same store as on the command line (the OS credential store where there is one) and works there too; the password is never written anywhere else.
 
 **Search** (`Ctrl+K`, `⌘K` on macOS) finds containers, compose projects, images, volumes, networks and clusters at once, grouped by kind; `Up`/`Down` and `Enter` open a result in its section. It also filters the section on screen.
 
