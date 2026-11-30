@@ -5,6 +5,13 @@
              xmlns:dctl="using:Dockyard.Dashboard.Controls"
              x:Class="Dockyard.Dashboard.Features.Setup.SettingsView"
              x:DataType="setup:SettingsViewModel">
+  <UserControl.Styles>
+    <!-- The tab strip over the page's column: 1080 wide within 16 either side, less the tabs' own 12 of padding. -->
+    <Style Selector="TabControl /template/ ItemsPresenter#PART_ItemsPresenter">
+      <Setter Property="MaxWidth" Value="1112" />
+    </Style>
+  </UserControl.Styles>
+
   <UserControl.DataTemplates>
     <DataTemplate DataType="setup:ToolsViewModel">
       <setup:ToolsView />
@@ -34,19 +41,24 @@
   </UserControl.DataTemplates>
 
   <DockPanel>
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="16,14,12,0">
-      <TextBlock Classes="title" Text="Settings" VerticalAlignment="Center" />
-      <Button Grid.Column="1" Classes="iconbtn" ToolTip.Tip="Close settings" AutomationProperties.Name="Close settings"
+    <Panel DockPanel.Dock="Top" Margin="0,14,0,0">
+      <TextBlock Classes="title" Text="Settings" VerticalAlignment="Center" Margin="20,0" MaxWidth="1080" />
+      <Button HorizontalAlignment="Right" Margin="0,0,12,0" Classes="iconbtn" ToolTip.Tip="Close settings" AutomationProperties.Name="Close settings"
               Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).CloseSettingsCommand, FallbackValue={x:Null}}">
         <PathIcon Data="{StaticResource IconClose}" Width="14" Height="14" />
       </Button>
-    </Grid>
+    </Panel>
     <TabControl Margin="4,6,4,0" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}">
       <TabControl.Styles>
         <Style Selector="TabItem" x:DataType="setup:SettingsTab">
           <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
         </Style>
       </TabControl.Styles>
+      <TabControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel Margin="4,0,0,0" />
+        </ItemsPanelTemplate>
+      </TabControl.ItemsPanel>
       <TabControl.ItemTemplate>
         <DataTemplate DataType="setup:SettingsTab">
           <TextBlock Text="{Binding Title}" />
