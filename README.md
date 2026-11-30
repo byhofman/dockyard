@@ -351,6 +351,10 @@ Containers reach your machine as `host.docker.internal`, including services that
 - On Linux without a desktop session there is no OS credential store, so `docker login` keeps Docker's default there.
 - On a device whose Defender settings are managed by an organisation (Intune), local exclusions may not count. If Defender blocks Dockyard (event 1121) or `dockerd.exe` (event 1127), your administrator has to allow `C:\Program Files\Dockyard\` and `C:\Program Files\Docker\dockerd.exe`.
 
+## Reporting an issue
+
+Something not working is a [GitHub issue](https://github.com/byhofman/dockyard/issues/new?template=bug.yml). **Report an issue** at the bottom right of the dashboard, and `dockyard issue` in a terminal, open that form with Dockyard's version and your OS already filled in.
+
 ## Build
 
 The .NET SDK has to be 10.0.403 or newer: restore fails on older ones because the NativeAOT compiler they select has a known vulnerability (NU1903).
