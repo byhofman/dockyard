@@ -4,6 +4,8 @@ using Avalonia.Media;
 
 namespace Dockyard.Dashboard.Controls;
 
+// The last minute of a value. With Maximum set, the top of the chart is that value, so a height means the same each time;
+// Gridlines draws a faint line at the bottom and at the top.
 sealed class Sparkline : Control
 {
     public static readonly StyledProperty<double[]?> ValuesProperty =
@@ -12,13 +14,17 @@ sealed class Sparkline : Control
     public static readonly StyledProperty<IBrush?> StrokeProperty =
         AvaloniaProperty.Register<Sparkline, IBrush?>(nameof(Stroke));
 
+    public static readonly StyledProperty<IBrush?> GridlinesProperty =
+        AvaloniaProperty.Register<Sparkline, IBrush?>(nameof(Gridlines));
+
     public static readonly StyledProperty<double> MaximumProperty =
         AvaloniaProperty.Register<Sparkline, double>(nameof(Maximum));
 
-    static Sparkline() => AffectsRender<Sparkline>(ValuesProperty, StrokeProperty, MaximumProperty);
+    static Sparkline() => AffectsRender<Sparkline>(ValuesProperty, StrokeProperty, GridlinesProperty, MaximumProperty);
 
     public double[]? Values { get => GetValue(ValuesProperty); set => SetValue(ValuesProperty, value); }
     public IBrush? Stroke { get => GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
+    public IBrush? Gridlines { get => GetValue(GridlinesProperty); set => SetValue(GridlinesProperty, value); }
     public double Maximum { get => GetValue(MaximumProperty); set => SetValue(MaximumProperty, value); }
 
     const int Slots = 60;
@@ -27,7 +33,14 @@ sealed class Sparkline : Control
     {
         var values = Values;
         var size = Bounds.Size;
-        if (values is not { Length: > 1 } || size.Width <= 0 || size.Height <= 0) return;
+        if (size.Width <= 0 || size.Height <= 0) return;
+        if (Gridlines is { } grid)
+        {
+            var pen = new Pen(grid, 1);
+            context.DrawLine(pen, new Point(0, 0.5), new Point(size.Width, 0.5));
+            context.DrawLine(pen, new Point(0, size.Height - 0.5), new Point(size.Width, size.Height - 0.5));
+        }
+        if (values is not { Length: > 1 }) return;
 
         var max = Maximum > 0 ? Maximum : Math.Max(values.Max() * 1.15, 1e-9);
         var step = size.Width / (Slots - 1);

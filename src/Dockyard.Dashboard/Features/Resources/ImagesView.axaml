@@ -58,10 +58,7 @@
                 <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
               <CheckBox Classes="pick" IsChecked="{Binding $parent[ListBoxItem].IsSelected}" AutomationProperties.Name="{Binding Reference}" />
-              <StackPanel Grid.Column="1">
-                <TextBlock Text="{Binding Reference}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Reference}" />
-                <TextBlock Classes="muted mono" Text="{Binding ShortId}" />
-              </StackPanel>
+              <ctl:RowLabel Grid.Column="1" Title="{Binding Reference}" Detail="{Binding ShortId}" IsDetailMono="True" />
               <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding UsageText}" Margin="8,0,0,0" VerticalAlignment="Center" />
               <TextBlock Grid.Column="3" Classes="muted small" Text="{Binding CreatedText}" Margin="8,0,0,0" VerticalAlignment="Center" />
               <TextBlock Grid.Column="4" Classes="mono" Text="{Binding SizeText}" TextAlignment="Right" Margin="8,0,0,0" VerticalAlignment="Center" />

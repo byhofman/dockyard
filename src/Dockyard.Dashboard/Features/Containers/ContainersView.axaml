@@ -29,8 +29,6 @@
             <StackPanel Classes="pagehead"><TextBlock Classes="title" Text="Containers" /><TextBlock Classes="muted small" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" /></StackPanel>
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <ctl:FilterSwitch IsChecked="{Binding ShowSystem}" Icon="{StaticResource IconLock}" Text="Dockyard"
-                              ToolTip.Tip="Show Dockyard's own containers, such as kind's cloud provider and the NFS server" />
             <Button Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.CreateCommand}"
                     ToolTip.Tip="Create a kind cluster">
               <StackPanel Classes="label">
@@ -38,12 +36,14 @@
                 <TextBlock Text="New cluster" />
               </StackPanel>
             </Button>
-            <Button Click="OpenComposeFile" IsEnabled="{Binding Tools.HasCompose}" ToolTip.Tip="Start a compose project from a compose file (docker compose up -d)">
+            <Button Command="{Binding OpenComposeFileCommand}" ToolTip.Tip="Start a compose project from a compose file (docker compose up -d)">
               <StackPanel Classes="label">
                 <PathIcon Data="{StaticResource IconOpenFile}" />
                 <TextBlock Text="Open compose file…" />
               </StackPanel>
             </Button>
+            <CheckBox IsChecked="{Binding ShowSystem}" VerticalAlignment="Center" Content="Show Dockyard's containers"
+                      ToolTip.Tip="Dockyard's own helper containers, such as kind's cloud provider and the NFS server" />
           </StackPanel>
         </ctl:HeaderRow>
         <ctl:ToolNotice Text="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.Hint, FallbackValue={x:Null}}"
@@ -71,6 +71,9 @@
               <Button Command="{Binding RestartPickedCommand}">
                 <StackPanel Classes="label"><PathIcon Data="{StaticResource IconRestart}" /><TextBlock Text="Restart" /></StackPanel>
               </Button>
+              <Button Command="{Binding LogsPickedCommand}" ToolTip.Tip="The logs of the selected containers in the log panel, side by side">
+                <StackPanel Classes="label"><PathIcon Data="{StaticResource IconLogs}" /><TextBlock Text="Logs side by side" /></StackPanel>
+              </Button>
               <Button Classes="danger" Command="{Binding RemovePickedCommand}">
                 <StackPanel Classes="label"><PathIcon Data="{StaticResource IconDelete}" /><TextBlock Text="Remove…" /></StackPanel>
               </Button>
@@ -86,39 +89,56 @@
 
       <Panel>
         <ListBox x:Name="List" Classes="rows" Padding="0,6" ItemsSource="{Binding Store.Rows}" SelectionMode="Multiple" SelectedItems="{Binding SelectedItems}"
-                 IsVisible="{Binding Session.IsConnected}">
+                 Grid.IsSharedSizeScope="True" IsVisible="{Binding Session.IsConnected}">
           <ListBox.DataTemplates>
             <DataTemplate DataType="store:ProjectRow">
-              <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" MinWidth="120" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Actions" />
+                </Grid.ColumnDefinitions>
                 <CheckBox Classes="pick" IsChecked="{Binding $parent[ListBoxItem].IsSelected}" AutomationProperties.Name="{Binding Name}" />
                 <ctl:ExpandToggle Grid.Column="1" IsExpanded="{Binding IsExpanded}" Command="{Binding $parent[UserControl].((cont:ContainersViewModel)DataContext).ToggleProjectCommand}" CommandParameter="{Binding}" />
                 <PathIcon Grid.Column="2" Data="{StaticResource IconCompose}" Width="16" Height="16" Margin="0,0,10,0"
                           Foreground="{DynamicResource Muted}" Classes.running="{Binding IsRunning}" />
                 <ctl:RowLabel Grid.Column="3" Title="{Binding Name}" Detail="{Binding Location}" />
-                <TextBlock Grid.Column="4" Classes="muted small" Text="{Binding Summary}" VerticalAlignment="Center" Margin="12,0" />
-                <StackPanel Grid.Column="5" Classes="rowactions" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Grid.Column="4" Classes="muted small" Text="{Binding Summary}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                <StackPanel Grid.Column="5" Classes="rowactions" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0">
                   <ctl:StartStopButton IsRunning="{Binding IsRunning}" ToolTip.Tip="Start or stop the project"
                           Command="{Binding $parent[UserControl].((cont:ContainersViewModel)DataContext).ProjectStartStopCommand}" CommandParameter="{Binding}" />
                   <Button Classes="iconbtn" ToolTip.Tip="Restart"
                           Command="{Binding $parent[UserControl].((cont:ContainersViewModel)DataContext).ProjectRestartCommand}" CommandParameter="{Binding}">
                     <PathIcon Data="{StaticResource IconRestart}" />
                   </Button>
-                  <Button Classes="iconbtn danger" ToolTip.Tip="Down: remove its containers and networks"
+                  <Button Classes="iconbtn danger" ToolTip.Tip="Remove containers: its containers and networks go, its volumes stay"
+                          AutomationProperties.Name="Remove containers"
                           Command="{Binding $parent[UserControl].((cont:ContainersViewModel)DataContext).ProjectDownCommand}" CommandParameter="{Binding}">
-                    <PathIcon Data="{StaticResource IconDelete}" />
+                    <PathIcon Data="{StaticResource IconDown}" />
                   </Button>
                 </StackPanel>
               </Grid>
             </DataTemplate>
             <DataTemplate DataType="store:ClusterRow">
-              <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" MinWidth="120" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Actions" />
+                </Grid.ColumnDefinitions>
                 <CheckBox Classes="pick" IsChecked="{Binding $parent[ListBoxItem].IsSelected}" AutomationProperties.Name="{Binding Name}" />
                 <ctl:ExpandToggle Grid.Column="1" IsExpanded="{Binding IsExpanded}" Command="{Binding $parent[UserControl].((cont:ContainersViewModel)DataContext).ToggleClusterCommand}" CommandParameter="{Binding}" />
                 <PathIcon Grid.Column="2" Data="{StaticResource IconKubernetes}" Width="16" Height="16" Margin="0,0,10,0"
                           Foreground="{DynamicResource Muted}" Classes.running="{Binding IsRunning}" />
                 <ctl:RowLabel Grid.Column="3" Title="{Binding Name}" Detail="{Binding Location}" />
-                <TextBlock Grid.Column="4" Classes="muted small" Text="{Binding Summary}" VerticalAlignment="Center" Margin="12,0" />
-                <StackPanel Grid.Column="5" Classes="rowactions" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Grid.Column="4" Classes="muted small" Text="{Binding Summary}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                <StackPanel Grid.Column="5" Classes="rowactions" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0">
                   <ctl:StartStopButton IsRunning="{Binding IsRunning}" ToolTip.Tip="Start or stop the cluster; everything in it stays"
                           Command="{Binding $parent[UserControl].((cont:ContainersViewModel)DataContext).ClusterStartStopCommand}" CommandParameter="{Binding}" />
                   <Button Classes="iconbtn" ToolTip.Tip="Open in Kubernetes"
@@ -130,34 +150,52 @@
             </DataTemplate>
 
             <DataTemplate DataType="store:SystemRow">
-              <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Classes="system" ToolTip.Tip="{Binding Location}">
+              <Grid Classes="system" ToolTip.Tip="{Binding Location}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" MinWidth="120" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Actions" />
+                </Grid.ColumnDefinitions>
                 <Border Width="28" />
                 <ctl:ExpandToggle Grid.Column="1" IsExpanded="{Binding IsExpanded}" Command="{Binding $parent[UserControl].((cont:ContainersViewModel)DataContext).ToggleSystemCommand}" CommandParameter="{Binding}" />
                 <PathIcon Grid.Column="2" Data="{StaticResource IconLock}" Width="16" Height="16" Margin="0,0,10,0" Foreground="{DynamicResource Muted}" />
-                <StackPanel Grid.Column="3" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                  <TextBlock Classes="muted small" Text="{Binding Location}" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <TextBlock Grid.Column="4" Classes="muted small" Text="{Binding Summary}" VerticalAlignment="Center" Margin="12,0" />
+                <ctl:RowLabel Grid.Column="3" Title="{Binding Name}" Detail="{Binding Location}" />
+                <TextBlock Grid.Column="4" Classes="muted small" Text="{Binding Summary}" VerticalAlignment="Center" Margin="12,0,0,0" />
               </Grid>
             </DataTemplate>
             <DataTemplate DataType="store:ContainerItem">
-              <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" Classes.system="{Binding IsSystem}">
+              <Grid Classes.system="{Binding IsSystem}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" MinWidth="120" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Actions" />
+                </Grid.ColumnDefinitions>
                 <CheckBox Grid.Column="1" Classes="pick" Classes.unpickable="{Binding IsSystem}" IsChecked="{Binding $parent[ListBoxItem].IsSelected}" AutomationProperties.Name="{Binding Name}" />
                 <Border Width="24" IsVisible="{Binding IsGrouped}" />
-                <ctl:StatusDot Grid.Column="2" IsOn="{Binding IsRunning}" />
+                <ctl:StatusDot Grid.Column="2" IsOn="{Binding IsRunning}" IsError="{Binding Failed}" Label="{Binding StateName}" />
                 <ctl:RowLabel Grid.Column="3" Margin="12,0" Title="{Binding Name}" Detail="{Binding Image}" />
                 <ctl:PortLinks Grid.Column="4" ItemsSource="{Binding Ports}" OpenCommand="{Binding $parent[UserControl].((cont:ContainersViewModel)DataContext).OpenPortCommand}" />
-                <TextBlock Grid.Column="5" Classes="muted mono" Text="{Binding UsageText}" MinWidth="120" TextAlignment="Right"
-                           VerticalAlignment="Center" />
-                <StackPanel Grid.Column="6" Classes="rowactions" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                <Panel Grid.Column="5" MinWidth="120" Margin="12,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Classes="muted mono" Text="{Binding UsageText}" TextAlignment="Right" IsVisible="{Binding IsRunning}" />
+                  <TextBlock Classes="muted small" Classes.failed="{Binding Failed}" Text="{Binding StateText}" TextAlignment="Right"
+                             TextTrimming="CharacterEllipsis" MaxWidth="220" HorizontalAlignment="Right" IsVisible="{Binding IsStopped}" ToolTip.Tip="{Binding Status}" />
+                </Panel>
+                <StackPanel Grid.Column="6" Classes="rowactions" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0">
                   <Button Classes="iconbtn" ToolTip.Tip="Restart" IsVisible="{Binding IsSystem}"
                           Command="{Binding $parent[UserControl].((cont:ContainersViewModel)DataContext).RestartCommand}" CommandParameter="{Binding}">
                     <PathIcon Data="{StaticResource IconRestart}" />
                   </Button>
                   <ctl:StartStopButton IsRunning="{Binding IsRunning}" ToolTip.Tip="Start or stop (S)"
                           Command="{Binding $parent[UserControl].((cont:ContainersViewModel)DataContext).ToggleCommand}" CommandParameter="{Binding}" />
-                  <Button Classes="iconbtn" ToolTip.Tip="Terminal (E)" IsEnabled="{Binding IsRunning}" IsVisible="{Binding IsManaged}"
+                  <Button Classes="iconbtn" ToolTip.Tip="{Binding TerminalTip}" ToolTip.ShowOnDisabled="True" IsEnabled="{Binding IsRunning}" IsVisible="{Binding IsManaged}"
+                          AutomationProperties.Name="Terminal"
                           Command="{Binding $parent[UserControl].((cont:ContainersViewModel)DataContext).ExecCommand}" CommandParameter="{Binding}">
                     <PathIcon Data="{StaticResource IconTerminal}" />
                   </Button>
@@ -171,22 +209,15 @@
           </ListBox.DataTemplates>
         </ListBox>
 
-        <ctl:EmptyState IsVisible="{Binding IsEmpty}" Icon="IconContainers" Text="No containers yet. Run one with docker run, or open a compose file." />
+        <ctl:EmptyState IsVisible="{Binding IsEmpty}" Icon="IconContainers"
+                        Text="No containers yet. Start a compose project from its file, or make a Kubernetes cluster. Containers started with docker run show up here too."
+                        ActionText="Open compose file…" Command="{Binding OpenComposeFileCommand}"
+                        SecondActionText="New cluster" SecondCommand="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.CreateCommand, FallbackValue={x:Null}}" />
 
-        <StackPanel Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460"
-                    IsVisible="{Binding Session.IsUnavailable}">
-          <PathIcon Data="{StaticResource IconContainers}" Width="40" Height="40" Foreground="{DynamicResource Muted}" />
-          <TextBlock Classes="title" HorizontalAlignment="Center" Text="The Docker engine is not running" />
-          <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding Session.Error}" />
-          <Button Classes="primary" HorizontalAlignment="Center"
-                  IsVisible="{Binding $parent[Window].((shell:ShellViewModel)DataContext).CanStartEngine}"
-                  Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).StartEngineCommand}">
-            <StackPanel Classes="label">
-              <PathIcon Data="{StaticResource IconPlay}" />
-              <TextBlock Text="Start engine" />
-            </StackPanel>
-          </Button>
-        </StackPanel>
+        <ctl:EmptyState IsVisible="{Binding Session.IsUnavailable}" Icon="IconContainers" Title="The Docker engine is not running" Text="{Binding Session.Error}"
+                        ActionText="Start engine"
+                        Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).StartEngineCommand, FallbackValue={x:Null}}"
+                        CanAct="{Binding $parent[Window].((shell:ShellViewModel)DataContext).CanStartEngine, FallbackValue=False}" />
       </Panel>
     </DockPanel>
 

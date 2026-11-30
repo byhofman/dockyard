@@ -21,7 +21,7 @@
       </Border>
 
       <WrapPanel ItemSpacing="6" LineSpacing="6" Margin="0,4,0,0">
-        <Button Classes="primary" Command="{Binding UpCommand}" ToolTip.Tip="docker compose up -d">
+        <Button Command="{Binding UpCommand}" ToolTip.Tip="docker compose up -d">
           <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPlay}" /><TextBlock Text="Up" /></StackPanel>
         </Button>
         <Button Command="{Binding StopCommand}">
@@ -33,12 +33,14 @@
         <Button Command="{Binding PullCommand}">
           <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPull}" /><TextBlock Text="Pull" /></StackPanel>
         </Button>
-        <Button Classes="danger" Command="{Binding DownCommand}" ToolTip.Tip="Remove containers and networks; volumes are kept">
-          <StackPanel Classes="label"><PathIcon Data="{StaticResource IconDown}" /><TextBlock Text="Down…" /></StackPanel>
+        <Button Classes="danger" Command="{Binding DownCommand}" ToolTip.Tip="Remove containers: its containers and networks go, its volumes stay (docker compose down)">
+          <StackPanel Classes="label"><PathIcon Data="{StaticResource IconDown}" /><TextBlock Text="Remove containers…" /></StackPanel>
         </Button>
         <Button Classes="link" Content="Forget" Command="{Binding ForgetCommand}" IsVisible="{Binding IsRecentOnly}"
                 ToolTip.Tip="Remove from the recent compose files" />
       </WrapPanel>
+      <ctl:ToolNotice IsVisible="{Binding NeedsFile}" LinkText="Open compose file…" Command="{Binding ChooseFileCommand}"
+                      Text="Up and Pull need this project's compose file, and docker did not record where it is on this computer." />
       <TextBlock Classes="muted small" Text="{Binding Busy}" IsVisible="{Binding IsBusy}" />
 
     </StackPanel>
@@ -50,11 +52,12 @@
       <ItemsControl ItemsSource="{Binding Project.Services}">
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="res:ComposeService">
-            <Grid ColumnDefinitions="*,Auto" Margin="0,3">
-              <StackPanel>
-                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                <TextBlock Classes="muted small" Text="{Binding State}" />
-              </StackPanel>
+            <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+              <Button Classes="bare" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="-6,0,8,0" CommandParameter="{Binding}"
+                      Command="{Binding $parent[UserControl].((cont:ComposeDetailViewModel)DataContext).OpenServiceCommand}"
+                      ToolTip.Tip="Open its container: logs, files, inspect and stats" AutomationProperties.Name="{Binding Name}">
+                <ctl:RowLabel Title="{Binding Name}" Detail="{Binding State}" />
+              </Button>
               <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Classes="iconbtn" ToolTip.Tip="Start" CommandParameter="{Binding}"
                         Command="{Binding $parent[UserControl].((cont:ComposeDetailViewModel)DataContext).ServiceStartCommand}">
@@ -102,31 +105,8 @@
       </TabItem>
 
       <TabItem Header="Logs">
-        <DockPanel>
-          <DockPanel DockPanel.Dock="Top" Margin="12,8,12,6">
-            <Button DockPanel.Dock="Right" Classes="iconbtn" VerticalAlignment="Center" Command="{Binding OpenLogsCommand}"
-                    ToolTip.Tip="Open each container's logs in the log panel, side by side" AutomationProperties.Name="Open in the log panel">
-              <PathIcon Data="{StaticResource IconExpand}" />
-            </Button>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBox Width="190" PlaceholderText="Filter logs" Text="{Binding Logs.Search}">
-                <TextBox.InnerLeftContent>
-                  <PathIcon Data="{StaticResource IconSearch}" Margin="10,0,0,0" Foreground="{DynamicResource Muted}" />
-                </TextBox.InnerLeftContent>
-              </TextBox>
-              <ToggleButton Content="Follow" IsChecked="{Binding Logs.Follow}" />
-              <ToggleButton Content="Timestamps" IsChecked="{Binding Logs.ShowTimestamps}" />
-            </StackPanel>
-          </DockPanel>
-          <ListBox Classes="log" ItemsSource="{Binding Logs.Rows}" Background="{DynamicResource Bg}"
-                   ScrollViewer.HorizontalScrollBarVisibility="Auto">
-            <ListBox.ItemTemplate>
-              <DataTemplate DataType="cont:LogRow">
-                <ctl:AnsiTextBlock Classes="mono" Classes.stderr="{Binding IsError}" Line="{Binding Line}" />
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </DockPanel>
+        <cont:LogsPane DataContext="{Binding Logs}" OpenCommand="{Binding $parent[UserControl].((cont:ComposeDetailViewModel)DataContext).OpenLogsCommand}"
+                       OpenText="Side by side in log panel" OpenTip="Each container's logs in the log panel at the bottom, side by side" />
       </TabItem>
     </TabControl>
   </DockPanel>

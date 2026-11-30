@@ -45,14 +45,29 @@
             </ListBox.ItemTemplate>
           </ListBox>
         </Panel>
-        <dctl:FollowingLogList Classes="log" Logs="{Binding Logs}" IsVisible="{Binding IsLogs}" Background="{DynamicResource Bg}"
-                              ScrollViewer.HorizontalScrollBarVisibility="Auto">
-          <dctl:FollowingLogList.ItemTemplate>
-            <DataTemplate DataType="cont:LogRow">
-              <dctl:AnsiTextBlock Classes="mono" Classes.stderr="{Binding IsError}" Line="{Binding Line}" />
-            </DataTemplate>
-          </dctl:FollowingLogList.ItemTemplate>
-        </dctl:FollowingLogList>
+        <DockPanel IsVisible="{Binding IsLogs}">
+          <Border DockPanel.Dock="Top" Classes="notice" Background="{DynamicResource WarnBg}" Margin="8,4,8,4" IsVisible="{Binding Logs.HasProblem, FallbackValue=False}">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Foreground="{DynamicResource Warn}" Text="{Binding Logs.Problem, FallbackValue={x:Null}}" TextWrapping="Wrap" />
+                <SelectableTextBlock Classes="muted small" Text="{Binding Logs.ProblemDetail, FallbackValue={x:Null}}" TextWrapping="Wrap" MaxHeight="80" />
+              </StackPanel>
+              <Button Grid.Column="1" Classes="link" Content="Try again" Command="{Binding Logs.RetryCommand, FallbackValue={x:Null}}" VerticalAlignment="Center" Margin="12,0,0,0" />
+            </Grid>
+          </Border>
+          <Panel>
+            <dctl:FollowingLogList Classes="log" Logs="{Binding Logs}" Background="{DynamicResource Bg}"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Auto">
+              <dctl:FollowingLogList.ItemTemplate>
+                <DataTemplate DataType="cont:LogRow">
+                  <dctl:AnsiTextBlock Classes="mono" Classes.stderr="{Binding IsError}" Line="{Binding Line}" />
+                </DataTemplate>
+              </dctl:FollowingLogList.ItemTemplate>
+            </dctl:FollowingLogList>
+            <TextBlock Classes="muted" Text="{Binding Logs.EmptyText, FallbackValue={x:Null}}" IsVisible="{Binding Logs.IsEmpty, FallbackValue=False}"
+                       IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16" />
+          </Panel>
+        </DockPanel>
       </Panel>
     </DataTemplate>
     <DataTemplate DataType="res:NetworksViewModel">
@@ -295,7 +310,7 @@
               </ToggleButton>
               <ToggleButton Grid.Column="3" Classes="small" Content="Timestamps" IsChecked="{Binding Logs.ShowTimestamps}" IsVisible="{Binding Logs.HasLogTabs}"
                             ToolTip.Tip="The time each line was logged at, in every log here" AutomationProperties.Name="Timestamps" Margin="0,0,6,0" />
-              <Button Grid.Column="4" Classes="link" Content="Copy" Click="CopyActivity" ToolTip.Tip="Copy what this tab shows" />
+              <Button Grid.Column="4" Classes="link" Content="Copy" Click="CopyActivity" ToolTip.Tip="Copy what this tab shows" IsVisible="{Binding Logs.ShowsOne}" />
               <Button Grid.Column="5" Classes="link" Content="Clear" Command="{Binding Activity.ClearCommand}" IsVisible="{Binding Logs.SelectedIsActivity}"
                       IsEnabled="{Binding Activity.HasLines}" Margin="10,0,6,0" />
               <Button Grid.Column="6" Classes="iconbtn" Command="{Binding Activity.ToggleCommand}" ToolTip.Tip="Close" Margin="6,0,0,0">
@@ -314,7 +329,11 @@
                   <DataTemplate x:DataType="shell:LogTab">
                     <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
                       <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Classes="muted small" Text="{Binding Title}" Margin="14,4,8,2" TextTrimming="CharacterEllipsis" />
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="14,2,8,2">
+                          <TextBlock Classes="muted small" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                          <Button Grid.Column="1" Classes="link" Content="Copy" Click="CopyColumn" ToolTip.Tip="{Binding Title, StringFormat='Copy what {0} shows'}"
+                                  AutomationProperties.Name="{Binding Title, StringFormat='Copy {0}'}" />
+                        </Grid>
                         <ContentControl Content="{Binding}" />
                       </DockPanel>
                     </Border>
