@@ -37,7 +37,7 @@ sealed class WslDistro(ICommandRunner runner, string name = WslDistro.DefaultNam
         ? ["-d", Name, "-u", "root", "--", InitPath]
         : ["-d", Name, "-u", "root", "--", "env", $"DOCKYARD_TCP={tcp}", InitPath];
 
-    public Task<ShellResult> StopEngine() => runner.Run("wsl.exe", "-d", Name, "-u", "root", "--", "sh", "-c",
+    public Task<ShellResult> StopEngine() => runner.Run("wsl.exe", "-d", Name, "-u", "root", "-e", "sh", "-c",
         "pid=$(pidof dockerd) || exit 0; kill -TERM $pid; i=0; while pidof dockerd >/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done; ! pidof dockerd >/dev/null");
 
     public async Task<SemVer?> DockerVersion()
@@ -60,8 +60,10 @@ sealed class WslDistro(ICommandRunner runner, string name = WslDistro.DefaultNam
             var current = await runner.Run("wsl.exe", "-d", Name, "-u", "root", "--", "cat", GuestMarker);
             if (current.ExitCode == 0 && current.Output.Trim() == hash) return;
             var path = await ToLinuxPath(temp);
-            await runner.Check("wsl.exe", "-d", Name, "-u", "root", "--", "sh", "-c",
-                $"mkdir -p /etc/docker && tar -xzf {Shell.ShQuote(path)} -C / && chmod 0755 {InitPath} {UpdatePath} {AgentPath} && echo {hash} > {GuestMarker}");
+            await runner.Check("wsl.exe", "-d", Name, "-u", "root", "-e", "sh", "-c",
+                $"mkdir -p /etc/docker && tar -xzf {Shell.ShQuote(path)} -C / && chmod 0755 {InitPath} {UpdatePath} {AgentPath} && echo {hash} > {GuestMarker} && " +
+                // KILL, not TERM: dockyard-init brings a running agent back on its new binary only after a non-zero exit.
+                "{ pid=$(pidof dockyard-agent) && kill -KILL $pid; true; }");
             log("Linux engine: Dockyard's part is up to date");
         }
         finally
@@ -94,7 +96,7 @@ sealed class WslDistro(ICommandRunner runner, string name = WslDistro.DefaultNam
         "for m in /mnt/?; do [ -d \"$m\" ] || continue; d=\"/${m#/mnt/}\"; [ -L \"$d\" ] && continue; " +
         "[ -d \"$d\" ] && find \"$d\" -depth -type d -empty -delete 2>/dev/null; [ -e \"$d\" ] || ln -s \"$m\" \"$d\"; done";
 
-    public Task<ShellResult> LinkDrives() => runner.Run("wsl.exe", "-d", Name, "-u", "root", "--", "sh", "-c", DriveLinksScript);
+    public Task<ShellResult> LinkDrives() => runner.Run("wsl.exe", "-d", Name, "-u", "root", "-e", "sh", "-c", DriveLinksScript);
 
     public async Task WriteFile(string path, string content, bool secret = false)
     {
@@ -103,7 +105,7 @@ sealed class WslDistro(ICommandRunner runner, string name = WslDistro.DefaultNam
         try
         {
             var mode = secret ? "0600" : "0644";
-            await runner.Check("wsl.exe", "-d", Name, "-u", "root", "--", "sh", "-c", $"mkdir -p \"$(dirname {Shell.ShQuote(path)})\" && install -m {mode} {Shell.ShQuote(await ToLinuxPath(temp))} {Shell.ShQuote(path)}");
+            await runner.Check("wsl.exe", "-d", Name, "-u", "root", "-e", "sh", "-c", $"mkdir -p \"$(dirname {Shell.ShQuote(path)})\" && install -m {mode} {Shell.ShQuote(await ToLinuxPath(temp))} {Shell.ShQuote(path)}");
         }
         finally
         {

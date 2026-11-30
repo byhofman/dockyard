@@ -87,7 +87,17 @@ public sealed class WindowsHostTests
     {
         var runner = new FakeRunner();
         await new WslDistro(runner).StopEngine();
-        Assert.StartsWith("wsl.exe -d dockyard -u root -- sh -c pid=$(pidof dockerd) || exit 0; kill -TERM $pid;", runner.Commands[0]);
+        Assert.StartsWith("wsl.exe -d dockyard -u root -e sh -c pid=$(pidof dockerd) || exit 0; kill -TERM $pid;", runner.Commands[0]);
+    }
+
+    [Fact]
+    public async Task A_new_guest_bundle_restarts_the_running_agent()
+    {
+        var runner = new FakeRunner();
+        await new WslDistro(runner).ApplyGuest(new MemoryStream([1, 2, 3]), _ => { });
+        var extract = Assert.Single(runner.Commands, c => c.Contains("tar -xzf"));
+        Assert.StartsWith("wsl.exe -d dockyard -u root -e sh -c ", extract);
+        Assert.EndsWith("{ pid=$(pidof dockyard-agent) && kill -KILL $pid; true; }", extract);
     }
 
     [Fact]
