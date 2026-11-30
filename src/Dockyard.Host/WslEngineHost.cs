@@ -18,6 +18,8 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
     WslEngineRelay? relay;
     DomainRelay? domains;
     CancellationTokenSource? ports;
+    bool asleep;
+    static readonly TimeSpan IdleCheck = TimeSpan.FromSeconds(30);
 
     public async Task<string> Handle(string request)
     {
@@ -44,7 +46,7 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
 
     bool Answers()
     {
-        if (relay is not { } active) return false;
+        if (relay is not { } active || asleep) return false;
         if (active.EngineAnswers(300)) return true;
         Release();
         return false;
@@ -58,7 +60,15 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
         if (!running.Split('\n').Select(l => l.Trim().Trim('\0')).Contains(WslPaths.DistroName, StringComparer.OrdinalIgnoreCase)) return false;
         var ip = await Run("wsl.exe", "-d", WslPaths.DistroName, "-u", "root", "--", "sh", "-c", "[ -d /sys/class/net/loopback0 ] && echo mirrored || ip -4 -o addr show eth0");
         if (WslEngineGate.AddressFromIp(ip) is not { } address || !WslEngineRelay.Answers(address, WslPaths.LinuxPort, 500)) return false;
-        var candidate = new WslEngineRelay(address, WslEngineGate.Token(WslPaths.EngineTokenFile));
+        if (relay is { } kept)
+        {
+            kept.Gate = address;
+            asleep = false;
+            FollowPorts();
+            log("The Linux engine runs again");
+            return true;
+        }
+        var candidate = new WslEngineRelay(address, WslEngineGate.Token(WslPaths.EngineTokenFile), () => asleep, Wake);
         if (!candidate.Start())
         {
             candidate.Dispose();
@@ -92,12 +102,19 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
         return "error the Linux engine did not answer within 90 seconds";
     }
 
-    async Task<string> Stop()
+    // Stopped for being idle, the pipes stay, so the next docker command starts it again.
+    async Task<string> Stop(bool idle = false)
     {
         if (keepAlive is { HasExited: false } || Answers())
             await Run("wsl.exe", "-d", WslPaths.DistroName, "-u", "root", "--", "sh", "-c",
                 "pid=$(pidof dockerd) || exit 0; kill -TERM $pid; i=0; while pidof dockerd >/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done; ! pidof dockerd >/dev/null");
-        Release();
+        if (idle && relay is not null)
+        {
+            ports?.Cancel();
+            ports = null;
+            asleep = true;
+        }
+        else Release();
         if (keepAlive is { HasExited: false }) keepAlive.Kill(entireProcessTree: true);
         keepAlive?.Dispose();
         keepAlive = null;
@@ -136,6 +153,43 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
         ports = null;
         relay?.Dispose();
         relay = null;
+        asleep = false;
+    }
+
+    async Task<string?> Wake(CancellationToken ct)
+    {
+        await gate.WaitAsync(ct);
+        try
+        {
+            if (!asleep) return relay is null ? "The Linux engine is stopped" : null;
+            log("A docker command starts the Linux engine again");
+            var started = await Start();
+            return started == HostPipe.Ok ? null : started["error ".Length..];
+        }
+        finally { gate.Release(); }
+    }
+
+    // Asks the agent how long the engine has been idle, telling it when to free memory, and stops the engine once it has
+    // been idle for as long as the settings say.
+    public async Task WatchIdle(CancellationToken ct)
+    {
+        var agent = AgentClient.For(DockerEndpoint.Parse(WslPaths.LinuxHost))!;
+        while (!ct.IsCancellationRequested)
+        {
+            await Task.Delay(IdleCheck, ct);
+            await gate.WaitAsync(ct);
+            try
+            {
+                if (relay is null || asleep) continue;
+                var wanted = IdleSettings.Read(IdleSettings.SettingsFile);
+                var idle = await agent.IdleAsync(wanted.FreeAfter, ct);
+                if (!wanted.StopDue(idle)) continue;
+                log($"Idle for {(int)idle!.Value.TotalMinutes} minutes: stopping the Linux engine until the next docker command");
+                await Stop(idle: true);
+            }
+            catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or System.Net.Sockets.SocketException or System.Text.Json.JsonException) { }
+            finally { gate.Release(); }
+        }
     }
 
     void FollowPorts()

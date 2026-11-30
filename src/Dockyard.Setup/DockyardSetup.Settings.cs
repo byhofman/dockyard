@@ -27,6 +27,8 @@ public sealed partial class DockyardSetup
             Shells => string.Join(",", ChosenShells(shell.Available())),
             IncludePrereleases => Toggle(settings.IncludePrereleases),
             Source => settings.Source.Argument(),
+            FreeMemoryWhenIdle => Minutes(settings.FreeMemoryAfterMinutes),
+            StopEngineWhenIdle => Minutes(settings.StopEngineAfterMinutes),
             _ => Task.Run(() => host.ReadEngineSettings(EngineOf(key))).GetAwaiter().GetResult()
                 ?? throw new InvalidOperationException($"The {EngineOf(key)} engine's settings are not Dockyard's to show"),
         };
@@ -96,6 +98,14 @@ public sealed partial class DockyardSetup
                 settings.IncludePrereleases = on;
                 settings.Save();
                 break;
+            case FreeMemoryWhenIdle:
+                settings.FreeMemoryAfterMinutes = Minutes(value);
+                settings.Save();
+                break;
+            case StopEngineWhenIdle:
+                settings.StopEngineAfterMinutes = Minutes(value);
+                settings.Save();
+                break;
             case Source:
                 var source = ToolSourceArgument.Parse(value.ToLowerInvariant())!.Value;
                 if (settings.Source == source) return;
@@ -114,6 +124,10 @@ public sealed partial class DockyardSetup
     }
 
     static string Toggle(bool on) => on ? On : Off;
+
+    static string Minutes(int minutes) => minutes > 0 ? minutes.ToString(System.Globalization.CultureInfo.InvariantCulture) : Off;
+
+    static int Minutes(string value) => value == Off ? 0 : int.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
 
     static string EngineOf(string key) => key[EngineFilePrefix.Length..];
 

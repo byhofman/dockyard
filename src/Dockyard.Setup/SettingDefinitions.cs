@@ -15,6 +15,8 @@ public static class SettingDefinitions
     public const string Shells = "shells";
     public const string Source = "source";
     public const string IncludePrereleases = "include-prereleases";
+    public const string FreeMemoryWhenIdle = "free-memory-when-idle";
+    public const string StopEngineWhenIdle = "stop-engine-when-idle";
     public const string EngineFilePrefix = "engine-file:";
     public const string On = "on";
     public const string Off = "off";
@@ -42,7 +44,7 @@ public static class SettingDefinitions
 
     // Grouped as a front end shows them: domains and HTTPS, then the engine, then the shell; the download source sits with
     // the tools in Tools.
-    internal static IReadOnlyList<SettingDefinition> For(IReadOnlyList<EngineInfo> engines, IReadOnlyList<ShellSetup.Target>? shells = null)
+    internal static IReadOnlyList<SettingDefinition> For(IReadOnlyList<EngineInfo> engines, IReadOnlyList<ShellSetup.Target>? shells = null, bool? vm = null)
     {
         List<SettingDefinition> all =
         [
@@ -56,6 +58,18 @@ public static class SettingDefinitions
                 "When Dockyard starts at logon, it starts the engine that was in use.",
                 SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, EngineGroup),
         ];
+        // A Linux host's engine has no VM to give memory back from.
+        if ((vm ?? !OperatingSystem.IsLinux()) && engines.Any(e => e.Id == EngineSettings.Linux))
+        {
+            all.Add(new(FreeMemoryWhenIdle, "Free memory when idle",
+                "When no container has run and no docker command was connected for this long, the Linux engine gives its unused memory back to this computer.",
+                SettingKind.Choice, FreeMemoryChoices.Select(c => c.Value).ToList(), LinuxEngineOnly: true, NeedsAdmin: false, EngineGroup,
+                ChoiceTitles: FreeMemoryChoices.Select(c => c.Title).ToList()));
+            all.Add(new(StopEngineWhenIdle, "Stop the engine when idle",
+                "After this long idle the Linux engine stops, and the next docker command starts it again. Dockyard's own apps do not start it.",
+                SettingKind.Choice, StopEngineChoices.Select(c => c.Value).ToList(), LinuxEngineOnly: true, NeedsAdmin: false, EngineGroup,
+                ChoiceTitles: StopEngineChoices.Select(c => c.Title).ToList()));
+        }
         if (engines.Count > 1)
             all.Add(new(StopOtherEngineOnSwitch, "Stop the other engine when switching",
                 "Switching between the Linux and Windows engines stops the one you leave.",
@@ -76,6 +90,13 @@ public static class SettingDefinitions
             SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ToolsGroup));
         return all;
     }
+
+    // Minutes, as the CLI takes them; off is 0.
+    internal static readonly IReadOnlyList<(string Value, string Title, int Minutes)> FreeMemoryChoices =
+        [(Off, "Never", 0), ("5", "After 5 minutes", 5), ("15", "After 15 minutes", 15), ("30", "After 30 minutes", 30), ("60", "After 1 hour", 60)];
+
+    internal static readonly IReadOnlyList<(string Value, string Title, int Minutes)> StopEngineChoices =
+        [(Off, "Never", 0), ("30", "After 30 minutes", 30), ("60", "After 1 hour", 60), ("120", "After 2 hours", 120), ("240", "After 4 hours", 240)];
 
     static string KubectlShellDescription => $"Adds k, completion, {ShellSetup.DoAndNowHere} to the profiles of the shells chosen under Shells. Off takes them out again.";
 

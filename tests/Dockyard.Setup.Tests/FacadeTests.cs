@@ -71,7 +71,10 @@ public sealed class FacadeTests : IDisposable
         Assert.Contains("source", keys);
         Assert.Contains("engine-file:linux", keys);
         Assert.All(SettingDefinitions.All, d => Assert.False(string.IsNullOrWhiteSpace(d.Description)));
-        Assert.Equal(["container-domains", "trusted-https"], SettingDefinitions.All.Where(d => d.LinuxEngineOnly).Select(d => d.Key));
+        string[] linuxEngineOnly = OperatingSystem.IsLinux()
+            ? ["container-domains", "trusted-https"]
+            : ["container-domains", "trusted-https", "free-memory-when-idle", "stop-engine-when-idle"];
+        Assert.Equal(linuxEngineOnly, SettingDefinitions.All.Where(d => d.LinuxEngineOnly).Select(d => d.Key));
     }
 
     [Fact]

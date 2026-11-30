@@ -240,6 +240,8 @@ In the dashboard:
 - **Settings** (the gear at the top right): Domains & HTTPS, the engine (stop the other engine when switching, start the active engine at logon, and its `daemon.json`, which `dockyard config edit` opens in your editor, checked before it is applied, with the previous one put back if the engine does not start; the keys Dockyard sets itself are kept), where the tools come from, and the kubectl shell setup.
 - **Setup**: what `dockyard setup` is doing, step by step, with its log.
 
+On Windows and macOS the Linux engine gives its memory back when it is idle: once no container of yours has run and no docker command was connected for 5 minutes, Linux drops its page cache, so `vmmemWSL` or the Mac's VM shrinks again. Your `.wslconfig` is left alone. **Stop the engine when idle** (off by default) also stops it after 30 minutes to 4 hours; the next docker command starts it again and waits for it, while the tray and the dashboard show it stopped instead of starting it. Both are in **Settings** and `dockyard settings` (`free-memory-when-idle`, `stop-engine-when-idle`). A running kind cluster counts as use.
+
 ### Dashboard
 
 Its process is called `dockyard-dashboard` in Task Manager, Activity Monitor and `ps` (`Dockyard Dashboard` inside the macOS app).

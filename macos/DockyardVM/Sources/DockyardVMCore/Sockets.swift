@@ -295,13 +295,18 @@ public enum HostDial {
 public final class DockerSocketServer {
     let listener: Int32
 
-    public init(path: String, guestPort: UInt32 = VsockPort.docker, connector: @escaping GuestConnector) throws {
+    public init(path: String, guestPort: UInt32 = VsockPort.docker, gate: WakeGate? = nil, connector: @escaping GuestConnector) throws {
         listener = try Sockets.listenUnix(path: path)
         Sockets.acceptLoop(listener) { client in
-            connector(guestPort) { guest in
-                guard let guest else { close(client); return }
-                Sockets.pump(client, guest)
+            func forward(_ head: Data) {
+                connector(guestPort) { guest in
+                    guard let guest else { close(client); return }
+                    guard head.isEmpty || Sockets.writeAll(guest, head) else { close(client); close(guest); return }
+                    Sockets.pump(client, guest)
+                }
             }
+            guard let gate, gate.asleep else { forward(Data()); return }
+            Thread.detachNewThread { gate.admit(client, proceed: forward) }
         }
     }
 
@@ -557,11 +562,11 @@ enum Glue {
     }
 }
 
-/// ~/.dockyard/run/vm.sock: "status" and "stop" for the tray.
+/// ~/.dockyard/run/vm.sock: "status", "start" (after an idle stop) and "stop" for the tray.
 public final class ControlServer {
     let listener: Int32
 
-    public init(path: String, status: @escaping () -> String, stop: @escaping () -> Void) throws {
+    public init(path: String, status: @escaping () -> String, stop: @escaping () -> Void, start: @escaping () -> Void = {}) throws {
         try? FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         listener = try Sockets.listenUnix(path: path)
         Sockets.acceptLoop(listener) { client in
@@ -574,6 +579,9 @@ public final class ControlServer {
             case "stop":
                 _ = Sockets.writeAll(client, Data("stopping\n".utf8))
                 stop()
+            case "start":
+                _ = Sockets.writeAll(client, Data("starting\n".utf8))
+                start()
             default: _ = Sockets.writeAll(client, Data("unknown command\n".utf8))
             }
             close(client)
