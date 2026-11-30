@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Dockyard.Agent;
 
-sealed class AgentApi(DomainTable table, DomainProxy proxy, Services? services = null, ClusterServices? clusters = null)
+sealed class AgentApi(DomainTable table, DomainProxy proxy, Services? services = null, ClusterServices? clusters = null, ResourceSaver? saver = null)
 {
     public async Task Handle(Stream stream, CancellationToken ct)
     {
@@ -38,6 +38,9 @@ sealed class AgentApi(DomainTable table, DomainProxy proxy, Services? services =
                 case "cluster-status" when clusters is not null:
                     var status = clusters.Status();
                     return new AgentReply { Clusters = [.. status.Clusters], ClusterErrors = [.. status.Errors] };
+                case "idle" when saver is not null:
+                    saver.FreeAfter = request.FreeAfter is > 0 and var seconds ? TimeSpan.FromSeconds(seconds) : null;
+                    return new AgentReply { IdleSeconds = (long?)saver.Idle?.TotalSeconds };
                 default: return new AgentReply { Error = "unknown request" };
             }
         }

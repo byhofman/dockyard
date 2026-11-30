@@ -22,6 +22,9 @@ sealed class Settings
     public List<string>? Shells { get; set; }
     // Updates offer Dockyard's own prereleases too, when they are newer than its newest release.
     public bool IncludePrereleases { get; set; }
+    // The resource saver, read by dockyard-host by these names (IdleSettings); 0 is never.
+    public int FreeMemoryAfterMinutes { get; set; } = Dockyard.Shared.IdleSettings.DefaultFreeMinutes;
+    public int StopEngineAfterMinutes { get; set; } = Dockyard.Shared.IdleSettings.DefaultStopMinutes;
 
     string file = Paths.SettingsFile;
     internal string Folder => Path.GetDirectoryName(file)!;
@@ -72,6 +75,8 @@ sealed class Settings
         Dockctx = current.Dockctx;
         Shells = current.Shells;
         IncludePrereleases = current.IncludePrereleases;
+        FreeMemoryAfterMinutes = current.FreeMemoryAfterMinutes;
+        StopEngineAfterMinutes = current.StopEngineAfterMinutes;
         loaded = current.loaded;
     }
 

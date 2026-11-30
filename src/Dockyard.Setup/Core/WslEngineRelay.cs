@@ -13,11 +13,13 @@ namespace Dockyard.Core;
 // Message mode, as dockerd's own pipes have: docker's CloseWrite on a pipe is an empty message, which is passed on as a
 // half-close, and docker exec and attach only get their output after it.
 [SupportedOSPlatform("windows")]
-sealed class WslEngineRelay(IPAddress gate, string token) : IDisposable
+// While the engine is stopped for being idle the names stay, and wake starts it again (null when it did, otherwise why not).
+sealed class WslEngineRelay(IPAddress gate, string token, Func<bool>? asleep = null, Func<CancellationToken, Task<string?>>? wake = null) : IDisposable
 {
     readonly CancellationTokenSource lifetime = new();
 
-    public IPAddress Gate { get; } = gate;
+    // WSL's address can change when the engine starts again.
+    public IPAddress Gate { get; set; } = gate;
 
     // False when another program already holds one of the names: whatever connects there would not reach this engine.
     public bool Start()
@@ -47,12 +49,24 @@ sealed class WslEngineRelay(IPAddress gate, string token) : IDisposable
     async Task Relay(NamedPipeServerStream pipe, string service)
     {
         using (pipe)
-        using (var engine = new Socket(Gate.AddressFamily, SocketType.Stream, ProtocolType.Tcp))
         {
             try
             {
+                byte[]? first = null;
+                if (asleep?.Invoke() == true)
+                {
+                    if (service != "engine" || wake is null) return;
+                    first = await EngineWake.Admit(pipe, wake, lifetime.Token);
+                    if (first is null)
+                    {
+                        pipe.WaitForPipeDrain();
+                        return;
+                    }
+                }
+                using var engine = new Socket(Gate.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
                 await engine.ConnectAsync(Gate, WslPaths.LinuxPort, lifetime.Token);
                 await engine.SendAsync(Encoding.ASCII.GetBytes($"{token} {service}\n"), lifetime.Token);
+                if (first is not null) await engine.SendAsync(first, lifetime.Token);
                 await TcpRelay.Carry(pipe, engine, lifetime.Token);
             }
             catch (Exception e) when (e is SocketException or IOException or ObjectDisposedException or OperationCanceledException) { }

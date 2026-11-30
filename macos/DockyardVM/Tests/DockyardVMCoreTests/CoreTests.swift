@@ -70,6 +70,37 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(clock.unixNs, 2_000_000_000)
     }
 
+    func testIdleMessagesMatchTheAgent() throws {
+        let memory = try JSONDecoder().decode(ControlMessage.self, from: Data(#"{"type":"memory","totalKb":10,"availableKb":5,"idleSeconds":300}"#.utf8))
+        XCTAssertEqual(memory.idleSeconds, 300)
+        let saver = ControlMessage.saver(IdleSettings(freeAfterSeconds: nil, stopAfterSeconds: 3600))
+        XCTAssertEqual(String(decoding: saver.line(), as: UTF8.self), "{\"freeAfterSeconds\":0,\"type\":\"saver\"}\n")
+    }
+
+    func testIdleSettingsComeFromDockyardsSettingsFile() throws {
+        XCTAssertEqual(IdleSettings.path(home: "/Users/me", environment: [:]), "/Users/me/.config/Dockyard/settings.json")
+        XCTAssertEqual(IdleSettings.path(home: "/Users/me", environment: ["XDG_CONFIG_HOME": "/x"]), "/x/Dockyard/settings.json")
+
+        let missing = IdleSettings.read(path: NSTemporaryDirectory() + "dy-none-\(UUID().uuidString).json")
+        XCTAssertEqual(missing, IdleSettings(freeAfterSeconds: 300, stopAfterSeconds: nil))
+        XCTAssertFalse(missing.stopDue(idleSeconds: 999_999))
+
+        let path = NSTemporaryDirectory() + "dy-settings-\(UUID().uuidString).json"
+        try Data(#"{"ContainerDomains": true, "FreeMemoryAfterMinutes": 0, "StopEngineAfterMinutes": 30}"#.utf8).write(to: URL(fileURLWithPath: path))
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let read = IdleSettings.read(path: path)
+        XCTAssertEqual(read, IdleSettings(freeAfterSeconds: nil, stopAfterSeconds: 1800))
+        XCTAssertFalse(read.stopDue(idleSeconds: nil))
+        XCTAssertFalse(read.stopDue(idleSeconds: 1799))
+        XCTAssertTrue(read.stopDue(idleSeconds: 1800))
+    }
+
+    func testDockyardsOwnAppsAreToldApartByUserAgent() {
+        XCTAssertTrue(RequestHead.fromDockyard(Data("GET /_ping HTTP/1.0\r\nuser-agent: Dockyard\r\n\r\n".utf8)))
+        XCTAssertFalse(RequestHead.fromDockyard(Data("HEAD /_ping HTTP/1.1\r\nUser-Agent: Docker-Client/28.5.1 (darwin)\r\n\r\n".utf8)))
+        XCTAssertFalse(RequestHead.fromDockyard(Data("GET /_ping HTTP/1.0\r\n\r\n".utf8)))
+    }
+
     func testLineBufferJoinsChunks() {
         var buffer = LineBuffer()
         XCTAssertEqual(buffer.append(Data("{\"a\"".utf8)), [])

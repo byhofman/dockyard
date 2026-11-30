@@ -25,6 +25,8 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
             if (await Task.Run(ping)) return;
             // A helper that answers while its engine does not is starting or stopping, and holds the disk images either way.
             var until = DateTime.UtcNow + HelperPatience;
+            // One that stopped its VM for being idle boots it again.
+            if (await Task.Run(helperAnswers)) await SendControl("start");
             while (await Task.Run(helperAnswers) && DateTime.UtcNow < until)
             {
                 if (await Task.Run(ping)) return;
@@ -181,7 +183,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
             using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             socket.ReceiveTimeout = 1000;
             socket.Connect(new UnixDomainSocketEndPoint(MacLayout.DockerSocket));
-            socket.Send("GET /_ping HTTP/1.0\r\nHost: docker\r\n\r\n"u8);
+            socket.Send("GET /_ping HTTP/1.0\r\nHost: docker\r\nUser-Agent: Dockyard\r\n\r\n"u8);
             var buffer = new byte[256];
             var n = socket.Receive(buffer);
             return Encoding.ASCII.GetString(buffer, 0, n).StartsWith("HTTP/1.0 200", StringComparison.Ordinal)

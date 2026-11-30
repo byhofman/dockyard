@@ -61,6 +61,40 @@ DOK-71, #224; supersedes the data loss in the 2026-11-26 upgrade entry. The clus
 - **The saved state stays until everything went back.** An upgrade that failed half way, or put back only part, goes on from it when it is run again (`dockyard cluster upgrade`, Upgrade… or making a lost cluster again), rather than saving the new, empty cluster over it. Putting back again is safe because it only creates.
 - **One minor version at a time,** as Kubernetes supports: Upgrade… and `dockyard cluster upgrade` offer a newer patch of the same minor or the newest patch of the next minor, and refuse a version further ahead with a message to upgrade step by step. Making the cluster again could jump further, but then workloads would meet several API removals at once. If kind brings no image of the next minor, Dockyard says so rather than skipping it.
 
+## 2026-11-30: An idle engine gives its memory back, and can stop until the next docker command
+
+#213 (DOK-42). WSL's VM (vmmemWSL) and the Mac's VM keep whatever Linux once used for its page cache. Dockyard never
+changes the user's `.wslconfig`, so `autoMemoryReclaim` is not an option; the engine does it itself.
+
+- **The agent decides when the engine is idle,** because it is the one place that sees both the containers and every
+  docker connection from Windows and the Mac. Idle is: no running or paused container without the `dockyard.service`
+  label, and no docker command connected. Dockyard's own service containers run all the time; a kind cluster's nodes are
+  ordinary containers, so a running cluster is use. A docker connection counts while it is open, since a pull or a build
+  has no container, unless its User-Agent starts with `Dockyard`: the tray lists containers every 5 seconds and the
+  dashboard keeps an events stream open, and counting them would mean never idle. `DockerClient` and the Mac's ping now
+  send that User-Agent.
+- **Freeing is `sync`, `drop_caches=3`, then `compact_memory`,** once per idle stretch, after **Free memory when idle**
+  (default 5 minutes; off, 5, 15, 30 or 60). WSL's kernel reports free pages to Windows itself; compacting leaves whole
+  pages to report. On the Mac, Virtualization.framework has only the traditional balloon, no free page reporting, so the
+  existing balloon policy is what gives memory back; it already follows MemAvailable, and freeing the cache lets it
+  inflate without the guest reclaiming under pressure. Not on a Linux host: there is no VM to shrink, and the caches are
+  the machine's.
+- **The host decides when to stop,** because only the host can be there while the engine is not. **Stop the engine when
+  idle** is off by default (30 minutes to 4 hours). dockyard-host on Windows asks the agent every 30 seconds through the
+  agent API (`idle`, which also carries the free-memory setting), and the Mac's dockyard-host gets the idle time with the
+  memory report every 5 seconds and sends the setting back on the control channel. Both read the two settings from
+  Dockyard's `settings.json` each time, so a change applies without a restart and without setup running.
+- **Started again by the next docker command.** On Windows the engine's named pipes stay while it is stopped for being
+  idle; on the Mac the helper keeps `docker.sock` and only the VM (and its gvproxy) goes. A connection then has its first
+  request read: a docker command starts the engine and the request goes on to it once the agent answers; Dockyard's own
+  apps get a `503` that says the engine stopped after being idle, so the tray and an open dashboard do not keep it
+  running. Stop in the tray or the dashboard is still a real stop, which also takes the pipes or the helper away, and
+  Start after an idle stop goes through the same path (`start` on the Mac's control socket).
+- **On Windows the stop is the engine's and the distro's,** as Stop in the tray: WSL then ends its VM after its own
+  `vmIdleTimeout` when no other distro runs. `wsl --shutdown` was rejected, since it would stop the user's distros too.
+- **Rejected:** counting bytes through the proxy as use (an idle events stream is silent, but
+  the tray's polling is not); a timer in the tray or the dashboard (neither has to run, 2026-11-25).
+
 ## 2026-11-29: The Mac's VM gets its network from gvproxy, not Apple's NAT
 
 #204. While a VM uses `VZNATNetworkDeviceAttachment`, macOS runs its DNS proxy in mDNSResponder on `*:53` for the vmnet

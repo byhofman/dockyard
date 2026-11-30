@@ -14,4 +14,6 @@ sealed class AgentMessage
     public List<ClusterWant>? Wants { get; set; }
     public List<ClusterStatus>? Clusters { get; set; }
     public List<string>? ClusterErrors { get; set; }
+    public int? FreeAfter { get; set; }
+    public long? IdleSeconds { get; set; }
 }

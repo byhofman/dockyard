@@ -22,7 +22,11 @@ var services = new Services(() => new DockerClient(DockerEndpoint.Parse("unix://
     Services.EntryPoints(options.Mode), log);
 var clusters = new ClusterServices(new DockerClusterEngine(() => new DockerClient(DockerEndpoint.Parse("unix:///var/run/docker.sock")), log), "/var/lib/docker/dockyard/cluster-wants.json", log);
 table.ContainersChanged += clusters.ContainersChanged;
-var api = new AgentApi(table, proxy, services, clusters);
+// Only where the engine has a VM of its own to give memory back from; on a Linux host the caches are the machine's.
+var saver = options.Mode is AgentMode.Vm or AgentMode.Wsl
+    ? ResourceSaver.ForEngine(() => new DockerClient(DockerEndpoint.Parse("unix:///var/run/docker.sock")), log)
+    : null;
+var api = new AgentApi(table, proxy, services, clusters, saver);
 
 string ReadResolvConf() => File.Exists("/etc/resolv.conf") ? File.ReadAllText("/etc/resolv.conf") : "";
 string ContainerResolvConf() => ResolvConf.ForContainers(options.Mode, File.Exists(AgentFiles.KeptDns) ? File.ReadAllText(AgentFiles.KeptDns) : null, ReadResolvConf());
@@ -60,7 +64,7 @@ switch (options.Mode)
         fallback.Add(() => Optional("domains on the Mac", () => new DnsServer(IPAddress.Loopback, HostView(() => GuestAddresses.HostLoopback), ReadResolvConf, log, ownedZone: DomainNames.InZone).Run(cts.Token)));
         fallback.Add(() => Optional("HTTP on domains from the Mac", () => proxy.Serve(DomainProxy.Listen(IPAddress.Loopback, GuestAddresses.RelayHttpPort), tls: false, guarded: false, cts.Token)));
         fallback.Add(() => Optional("HTTPS on domains from the Mac", () => proxy.Serve(DomainProxy.Listen(IPAddress.Loopback, GuestAddresses.RelayHttpsPort), tls: true, guarded: false, cts.Token)));
-        tasks.Add(new Agent(transport, log, api).Run(cts.Token));
+        tasks.Add(new Agent(transport, log, api, saver).Run(cts.Token));
         break;
     case AgentMode.Wsl:
         dialer = new TcpHostDialer(WslHost.Address(Directory.Exists("/sys/class/net/loopback0"), File.ReadAllText("/proc/net/route")), GuestAddresses.RefusedOnHost);
@@ -78,6 +82,7 @@ switch (options.Mode)
         tasks.Add(AgentApiServer.Unix(api, "/run/dockyard/agent.sock", cts.Token));
         break;
 }
+if (saver is not null) tasks.Add(saver.Run(cts.Token));
 tasks.Add(NameServices());
 tasks.Add(new HostProxy(dialer, HostProxy.OriginalDestination, log).Run(cts.Token));
 
@@ -124,13 +129,13 @@ async Task ServeWindows()
     if (Directory.Exists("/sys/class/net/loopback0"))
     {
         log($"the engine for Windows on 127.0.0.1:{Ports.Docker}");
-        await WindowsEngine.Serve(WindowsEngine.Listen(IPAddress.Loopback), IPAddress.IsLoopback, WindowsEngine.ReadToken, Agent.DockerSocket, api, cts.Token);
+        await WindowsEngine.Serve(WindowsEngine.Listen(IPAddress.Loopback), IPAddress.IsLoopback, WindowsEngine.ReadToken, Agent.DockerSocket, api, cts.Token, saver);
         return;
     }
     var address = InterfaceAddress.Of("eth0") ?? throw new InvalidOperationException("eth0 has no IPv4 address");
     var windows = WslHost.DefaultGateway(File.ReadAllText("/proc/net/route")) ?? throw new InvalidOperationException("no default gateway");
     log($"the engine for Windows on {address}:{Ports.Docker}, for {windows} only");
-    await WindowsEngine.Serve(WindowsEngine.Listen(address), windows.Equals, WindowsEngine.ReadToken, Agent.DockerSocket, api, cts.Token);
+    await WindowsEngine.Serve(WindowsEngine.Listen(address), windows.Equals, WindowsEngine.ReadToken, Agent.DockerSocket, api, cts.Token, saver);
 }
 
 async Task ExitWithEngine()

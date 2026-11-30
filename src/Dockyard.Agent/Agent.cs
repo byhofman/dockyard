@@ -9,7 +9,7 @@ using Dockyard.Engine.Transport;
 
 namespace Dockyard.Agent;
 
-sealed partial class Agent(ITransport transport, Action<string> log, AgentApi? api = null)
+sealed partial class Agent(ITransport transport, Action<string> log, AgentApi? api = null, ResourceSaver? saver = null)
 {
     internal const string DockerSocket = "/var/run/docker.sock";
     static readonly TimeSpan MemoryInterval = TimeSpan.FromSeconds(5);
@@ -63,9 +63,22 @@ sealed partial class Agent(ITransport transport, Action<string> log, AgentApi? a
         }
     }
 
-    static Task ProxyDocker(IConnection client, CancellationToken ct) => ProxyDocker(client, DockerSocket, ct);
+    Task ProxyDocker(IConnection client, CancellationToken ct) => ProxyDocker(client, DockerSocket, ct, saver: saver);
 
-    internal static async Task ProxyDocker(IConnection client, string dockerSocket, CancellationToken ct, bool windowsPaths = false)
+    internal static async Task ProxyDocker(IConnection client, string dockerSocket, CancellationToken ct, bool windowsPaths = false, ResourceSaver? saver = null)
+    {
+        if (saver is null)
+        {
+            await ProxyDocker(client, dockerSocket, windowsPaths, ct);
+            return;
+        }
+        var head = await RequestHead.Read(client.Stream, ct);
+        if (head.Length == 0) return;
+        using (RequestHead.FromDockyard(head) ? null : saver.Command())
+            await ProxyDocker(new PrefixedConnection(client, head), dockerSocket, windowsPaths, ct);
+    }
+
+    static async Task ProxyDocker(IConnection client, string dockerSocket, bool windowsPaths, CancellationToken ct)
     {
         for (var attempt = 0; ; attempt++)
         {
@@ -174,6 +187,9 @@ sealed partial class Agent(ITransport transport, Action<string> log, AgentApi? a
                     case "clock" when message.UnixNs is { } ns:
                         SetClock(ns);
                         break;
+                    case "saver" when saver is not null:
+                        saver.FreeAfter = message.FreeAfterSeconds is > 0 and var seconds ? TimeSpan.FromSeconds(seconds) : null;
+                        break;
                     case "stop":
                         await Stop();
                         return;
@@ -258,7 +274,7 @@ sealed partial class Agent(ITransport transport, Action<string> log, AgentApi? a
         while (!ct.IsCancellationRequested)
         {
             var info = MemoryInfo.Parse(await File.ReadAllTextAsync("/proc/meminfo", ct));
-            Send(new ControlMessage { Type = "memory", TotalKb = info.TotalKb, AvailableKb = info.AvailableKb });
+            Send(new ControlMessage { Type = "memory", TotalKb = info.TotalKb, AvailableKb = info.AvailableKb, IdleSeconds = (long?)saver?.Idle?.TotalSeconds });
             await Task.Delay(MemoryInterval, ct);
         }
     }
