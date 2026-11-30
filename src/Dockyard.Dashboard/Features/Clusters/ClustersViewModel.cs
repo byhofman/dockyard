@@ -22,6 +22,8 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         CreateCommand = new Command(() => { AskCreate(); return Task.CompletedTask; }, () => !IsBusy && HasKind && !NeedsLinuxEngine);
         DeleteCommand = new Command(() => { AskDelete(Picked); return Task.CompletedTask; }, () => !IsBusy && HasKind && !NeedsLinuxEngine && SelectionCount > 0);
         DeleteRowCommand = new Command<KindCluster>(c => { if (!IsBusy) AskDelete([c]); return Task.CompletedTask; });
+        RemakeLostCommand = new Command(() => { AskRemakeLost(); return Task.CompletedTask; }, () => !IsBusy && HasKind && !NeedsLinuxEngine);
+        ForgetLostCommand = new Command(() => { ForgetLost(); return Task.CompletedTask; });
 
         EditCommand = new Command(() => Selected is { } c ? AskEdit(c) : Task.CompletedTask, () => !IsBusy && HasKind && !NeedsLinuxEngine && Selected is { IsRunning: true });
         OpenHeadlampCommand = new Command(() =>
@@ -175,6 +177,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         all = NeedsLinuxEngine ? [] : KindClusters.From(Session.Containers.Items);
         ApplyFilter();
         ShowLoadBalancers();
+        ShowLost();
         Raise(nameof(HasKind), nameof(MissingKind), nameof(Hint), nameof(HasHint), nameof(HintLink));
         RefreshCommands();
         return RefreshForwards();
@@ -259,6 +262,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
     void RefreshCommands()
     {
         CreateCommand.Refresh();
+        RemakeLostCommand.Refresh();
         DeleteCommand.Refresh();
         CopyKubeconfigCommand.Refresh();
         UseContextCommand.Refresh();
@@ -317,10 +321,10 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
 
     // What to put in comes first, kind's config that follows from it last: the form writes it until it is changed by
     // hand. A duplicate starts from the other cluster's.
-    void AskCreate(ClusterDefinition? from = null, string? fromName = null)
+    void AskCreate(ClusterDefinition? from = null, string? fromName = null, bool lost = false)
     {
         var helm = CliLocator.Locate("helm");
-        var name = new DialogField("Name", placeholder: "dev");
+        var name = new DialogField("Name", lost ? fromName! : "", placeholder: "dev");
         var workers = new DialogField("Worker nodes", choices: WorkerChoices);
         var version = new DialogField("Kubernetes version", choices: KindImages.All.Select(i => i.Version).ToList())
         {
@@ -342,7 +346,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         headlamp.Changed += () => { if (headlamp.IsChecked) traefik.IsChecked = true; };
         string? generated = from is null ? KindCli.Config(0) : null;
         var definition = DialogField.Code("Definition: kind's cluster config, from the choices above until you change it", from?.Yaml ?? generated!, Shared.CodeLanguage.Yaml, ClusterDefinitions.Problem);
-        var message = (fromName is null ? "Each node is a container on the Linux engine. The first cluster pulls kind's node image, which takes a few minutes. " : $"From {fromName}'s definition. ")
+        var message = (lost ? "From the definition kept when making it again failed. " : fromName is null ? "Each node is a container on the Linux engine. The first cluster pulls kind's node image, which takes a few minutes. " : $"From {fromName}'s definition. ")
             + "Its context goes into your kubeconfig and becomes the current one."
             + (helm is null ? " Add Helm in Dockyard's window for metrics-server, Traefik and NFS storage." : "");
         List<DialogField> fields =
@@ -358,7 +362,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         }
         workers.Changed += Regenerate;
         storage.Changed += Regenerate;
-        Shell.Open(new Dialog(fromName is null ? "Create a kind cluster" : $"Duplicate {fromName}", message, "Create",
+        Shell.Open(new Dialog(lost ? $"Make {fromName} again" : fromName is null ? "Create a kind cluster" : $"Duplicate {fromName}", message, "Create",
             d => Create(d, name.Value, new ClusterDefinition(definition.Text, StorageOf(storage.Value), Addons(metrics, traefik, certManager, victoria, headlamp, helm).Select(a => a.Release).ToList(),
                 balancer.IsChecked, ClusterDefinitions.ParsePorts(ports.Text) ?? ClusterDefinition.DefaultPorts, version.Value), helm),
             fields: fields,
@@ -390,6 +394,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
             await pushWants();
             throw;
         }
+        ClusterDefinitions.Remove(name, LostFolder);
         Shell.ShowInfo($"kubectl now uses {KindKubeconfig.Key(name)}, from {file}");
     });
 
@@ -438,8 +443,45 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         }
         catch (Exception ex) when (!HasNodes(cluster.Name))
         {
-            throw new InvalidOperationException($"{cluster.Name} was deleted, and making it again failed: {ex.Message} Make it again with Create, once the cause is fixed.", ex);
+            // Kept where the agent does not look, so nothing runs for a cluster that is not there.
+            ClusterDefinitions.Remove(cluster.Name);
+            ClusterDefinitions.Save(cluster.Name, remade, LostFolder);
+            await pushWants();
+            throw new InvalidOperationException($"{cluster.Name} was deleted, and making it again failed: {ex.Message} Its definition is kept: Clusters offers to make it again once the cause is fixed.", ex);
         }
+    }
+
+    // Definitions of clusters that were deleted to be made again, which then failed.
+    internal static string LostFolder => Path.Combine(ClusterDefinitions.Folder, "lost");
+
+    internal static IReadOnlyList<string> LostNames(string folder, IEnumerable<string> existing) =>
+        ClusterDefinitions.Names(folder).Except(existing).ToList();
+
+    IReadOnlyList<string> lost = [];
+
+    public string? Lost => lost.FirstOrDefault();
+    public bool HasLost => Lost is not null && !NeedsLinuxEngine;
+    public string LostText => Lost is { } name ? $"{name} was deleted to be made again, and making it again failed. Its definition is kept." : "";
+    public Command RemakeLostCommand { get; }
+    public Command ForgetLostCommand { get; }
+
+    void ShowLost()
+    {
+        lost = LostNames(LostFolder, all.Select(c => c.Name));
+        Raise(nameof(Lost), nameof(HasLost), nameof(LostText));
+        RemakeLostCommand.Refresh();
+    }
+
+    void AskRemakeLost()
+    {
+        if (Lost is { } name && ClusterDefinitions.Load(name, LostFolder) is { } definition) AskCreate(definition, name, lost: true);
+    }
+
+    void ForgetLost()
+    {
+        if (Lost is not { } name) return;
+        ClusterDefinitions.Remove(name, LostFolder);
+        ShowLost();
     }
 
     async Task EnsureImage(Dialog dialog, string reference)
