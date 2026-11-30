@@ -37,13 +37,7 @@ sealed class TrayApp : Application
         controller.Changed += () =>
         {
             native.Sync(controller.Menu);
-            var image = controller.Menu.Icon;
-            tray.Icon = TrayIconRenderer.Render(image.Level switch
-            {
-                TrayLevel.Busy => TrayColors.Busy,
-                TrayLevel.Running => TrayColors.Running,
-                _ => TrayColors.Stopped,
-            }, image.Badge, image.Update, running: image.Level == TrayLevel.Running);
+            tray.Icon = TrayIconRenderer.Render(controller.Menu.Icon);
             tray.ToolTipText = controller.Menu.Tooltip;
         };
         TrayIcon.SetIcons(this, [tray]);

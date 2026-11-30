@@ -6,7 +6,7 @@ using Avalonia.Media.Imaging;
 
 namespace Dockyard.Tray;
 
-// The app icon's crane and container (branding/app-icon/icon.svg, 100x100 units) tinted by engine state, with a context badge, a green dot while running and a down arrow for an update.
+// The app icon's crane and container (branding/app-icon/icon.svg, 100x100 units) tinted by engine state, with a context badge, a green dot while running, a ring while busy and a down arrow for an update.
 static class TrayIconRenderer
 {
     const int Size = 64;
@@ -17,22 +17,27 @@ static class TrayIconRenderer
         string.Concat(new[] { 35, 43, 51, 59, 67 }.Select(x => FormattableString.Invariant($"M{x - 1.2} 56A1.2 1.2 0 0 1 {x + 1.2} 56V67A1.2 1.2 0 0 1 {x - 1.2} 67Z "))));
     static readonly Matrix MarkToIcon =
         Matrix.CreateTranslation(-50, -47.5) * Matrix.CreateScale(Size / 54.0, Size / 54.0) * Matrix.CreateTranslation(Size / 2.0, Size / 2.0);
-    static readonly Dictionary<(Color, string, bool, bool), WindowIcon> Cache = [];
+    static readonly Dictionary<TrayImage, WindowIcon> Cache = [];
 
-    static readonly IBrush BadgeBrush = new SolidColorBrush(Color.Parse("#4B5563"));
-    static readonly IBrush UpdateBrush = new SolidColorBrush(Color.Parse("#3B9EFF"));
+    static readonly IBrush BadgeBrush = new SolidColorBrush(TrayColors.Badge);
+    static readonly IBrush BadgeTextBrush = new SolidColorBrush(TrayColors.BadgeText);
+    static readonly IBrush UpdateBrush = new SolidColorBrush(TrayColors.Update);
     static readonly IBrush RunningBrush = new SolidColorBrush(TrayColors.RunningDot);
+    static readonly IPen BusyPen = new Pen(new SolidColorBrush(TrayColors.Busy), Size * 0.1);
 
-    public static WindowIcon Render(Color mark, string? badge, bool update = false, bool running = false)
+    public static WindowIcon Render(TrayImage image)
     {
-        if (Cache.TryGetValue((mark, badge ?? "", update, running), out var cached)) return cached;
-        var icon = new WindowIcon(Draw(mark, badge, update, running));
-        Cache[(mark, badge ?? "", update, running)] = icon;
+        if (Cache.TryGetValue(image, out var cached)) return cached;
+        var icon = new WindowIcon(Draw(image));
+        Cache[image] = icon;
         return icon;
     }
 
-    internal static RenderTargetBitmap Draw(Color mark, string? badge, bool update, bool running)
+    internal static RenderTargetBitmap Draw(TrayImage image)
     {
+        var (mark, badge, update) = (TrayColors.For(image.Level), image.Badge, image.Update);
+        var running = image.Level == TrayLevel.Running;
+        var busy = image.Level == TrayLevel.Busy;
         var bitmap = new RenderTargetBitmap(new PixelSize(Size, Size), new Vector(96, 96));
         using (var ctx = bitmap.CreateDrawingContext())
         {
@@ -48,7 +53,7 @@ static class TrayIconRenderer
             Geometry clip = new RectangleGeometry(bounds);
             if (badge is not null) clip = new CombinedGeometry(GeometryCombineMode.Exclude, clip, new EllipseGeometry(cutout));
             if (update) clip = new CombinedGeometry(GeometryCombineMode.Exclude, clip, DownArrow(arrowRect.Inflate(Size / 16.0)));
-            if (running) clip = new CombinedGeometry(GeometryCombineMode.Exclude, clip, new EllipseGeometry(runningRect.Inflate(Size / 16.0)));
+            if (running || busy) clip = new CombinedGeometry(GeometryCombineMode.Exclude, clip, new EllipseGeometry(runningRect.Inflate(Size / 16.0)));
             using (ctx.PushGeometryClip(clip))
             using (ctx.PushTransform(MarkToIcon))
                 ctx.DrawGeometry(new SolidColorBrush(mark), null, Mark);
@@ -57,11 +62,12 @@ static class TrayIconRenderer
             {
                 ctx.DrawEllipse(BadgeBrush, null, badgeRect);
                 var text = new FormattedText(badge, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                    new Typeface("Segoe UI", FontStyle.Normal, FontWeight.Bold), d * 0.78, Brushes.White);
+                    new Typeface("Segoe UI", FontStyle.Normal, FontWeight.Bold), d * 0.78, BadgeTextBrush);
                 ctx.DrawText(text, new Point(badgeRect.Center.X - text.Width / 2, badgeRect.Center.Y - text.Height / 2));
             }
             if (update) ctx.DrawGeometry(UpdateBrush, null, DownArrow(arrowRect));
             if (running) ctx.DrawEllipse(RunningBrush, null, runningRect);
+            if (busy) ctx.DrawEllipse(null, BusyPen, runningRect.Deflate(BusyPen.Thickness / 2));
         }
         return bitmap;
     }

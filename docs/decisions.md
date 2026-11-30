@@ -2,6 +2,15 @@
 
 Non-obvious choices, newest first.
 
+## 2026-11-30: The tray's Update Dockyard item opens the updates rather than running them
+
+Audit finding usability-26. The 2026-11-24 entry's **Update Dockyard to <version>** item opened the old one window and
+updated everything. The tray has no window now, and an update can replace the tray's own files while it runs, so the
+item does not update in the tray's process: with the dashboard it opens **Settings › Updates & components**, where
+**Update all** is one click and each update names its version; without it, a terminal runs `dockyard update`. The
+version in the item is the CLI's, known after the tray's own check; from the shared update state alone it reads
+**Update Dockyard…**.
+
 ## 2026-11-30: Settings keep the sidebar, as its last entry
 
 Audit findings styling-39, usability-13/21. This replaces #241's Settings that covered the whole window and closed back to
