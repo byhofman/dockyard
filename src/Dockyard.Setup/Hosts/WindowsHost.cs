@@ -78,7 +78,7 @@ sealed class WindowsHost : IEngineHost
 
     public Task UseContext(string engine) => runner.Check(Paths.DockerCli, "context", "use", engine == Windows ? "win" : "linux");
 
-    public Task<Version?> Installed(string component) =>
+    public Task<SemVer?> Installed(string component) =>
         Tools.Find(component) is { } tool ? tools.Installed(tool) : Updates.Installed(Enum.Parse<Component>(component));
     public Task<Release?> Latest(string component) =>
         Tools.Find(component) is { } tool ? tools.Latest(tool) : Updates.Latest(Enum.Parse<Component>(component));

@@ -5,7 +5,7 @@ namespace Dockyard.Hosts;
 // The Dockyard source: Dockyard's pinned download of a tool, for where no package manager brings it, or when the source is Dockyard.
 interface IDockyardSource
 {
-    Task<Version?> Installed(CliTool tool);
+    Task<SemVer?> Installed(CliTool tool);
     Release? Pinned(CliTool tool);
     Task Install(Action<string> log, CliTool tool);
     Task Remove(Action<string> log, CliTool tool);
@@ -28,7 +28,7 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
     public async Task<string?> Source(CliTool tool) =>
         await IsManaged(tool) ? packages!.Name : await dockyard.Installed(tool) is not null ? "Dockyard" : null;
 
-    public async Task<Version?> Installed(CliTool tool) => (Carries(tool) ? await packages!.Installed(tool) : null) ?? await dockyard.Installed(tool);
+    public async Task<SemVer?> Installed(CliTool tool) => (Carries(tool) ? await packages!.Installed(tool) : null) ?? await dockyard.Installed(tool);
 
     // What the package manager would upgrade to, for a tool it manages; otherwise the pinned version.
     public async Task<Release?> Latest(CliTool tool)

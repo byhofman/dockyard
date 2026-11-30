@@ -18,6 +18,19 @@ public sealed class SettingsCommandTests
     }
 
     [Fact]
+    public void Prereleases_are_a_setting_that_is_off_until_turned_on()
+    {
+        using var h = new CliHarness();
+
+        Assert.Equal(0, h.Run("settings", "ls"));
+        Assert.Matches($"(?m)^{SettingDefinitions.IncludePrereleases} +off +on, off +Include prereleases", h.Output);
+
+        Assert.Equal(0, h.Run("settings", "set", SettingDefinitions.IncludePrereleases, "on"));
+        Assert.Equal(0, h.Run("settings", "get", SettingDefinitions.IncludePrereleases));
+        Assert.EndsWith("on", h.Output.TrimEnd());
+    }
+
+    [Fact]
     public void Settings_get_prints_the_value_and_set_changes_it()
     {
         using var h = new CliHarness();

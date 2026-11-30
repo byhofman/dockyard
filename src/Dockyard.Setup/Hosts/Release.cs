@@ -1,3 +1,5 @@
+using Dockyard.Core;
+
 namespace Dockyard.Hosts;
 
-sealed record Release(Version Version, string Tag, string? DownloadUrl);
+sealed record Release(SemVer Version, string Tag, string? DownloadUrl);

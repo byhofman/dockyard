@@ -25,10 +25,17 @@ draft="$(gh release view "$tag" --repo "$repo" --json isDraft -q .isDraft 2>/dev
 gh release upload "$tag" --repo "$repo" --clobber "$own"/*
 sh "$here/check-release-assets.sh" "$component" "$version" "$(gh release view "$tag" --repo "$repo" --json assets -q '.assets[].name')"
 if [ "$draft" != false ]; then
-  # GitHub has one latest release per repository; it stays with the CLI, whose files the downloads point at.
+  # GitHub has one latest release per repository; it stays with the CLI's newest release, whose files the downloads point
+  # at, so a fix released on an older line does not take it.
   case "$version" in
     *-*) flags="--prerelease --latest=false" ;;
-    *) if [ "$component" = cli ]; then flags="--prerelease=false --latest"; else flags="--prerelease=false --latest=false"; fi ;;
+    *)
+      newest=true
+      if [ "$component" = cli ]; then
+        current="$(gh release download index --repo "$repo" --pattern components.json --output - 2>/dev/null | jq -r '.cli.version // empty')" || current=""
+        [ -n "$current" ] && newest="$(jq -n -L "$here" --arg v "$version" --arg c "$current" 'include "semver"; newer($v; $c) or $v == $c')"
+      fi
+      if [ "$component" = cli ] && [ "$newest" = true ]; then flags="--prerelease=false --latest"; else flags="--prerelease=false --latest=false"; fi ;;
   esac
   # shellcheck disable=SC2086 # two flags in one word on purpose
   gh release edit "$tag" --repo "$repo" --draft=false $flags

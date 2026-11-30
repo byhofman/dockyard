@@ -32,7 +32,7 @@ public sealed class SettingsScreenTests
                 Dispatcher.UIThread.RunJobs();
                 titles.AddRange(window.GetVisualDescendants().OfType<SettingRow>().Select(r => r.Title!));
             }
-            var shown = setup.SettingDefinitions.Where(d => d.Key != SettingDefinitions.Source).Select(d => d.Title).ToList();
+            var shown = setup.SettingDefinitions.Where(d => d.Key is not (SettingDefinitions.Source or SettingDefinitions.IncludePrereleases)).Select(d => d.Title).ToList();
             Assert.Equal(shown, titles);
 
             shell.SettingsPage.SelectedTab = shell.SettingsPage.Tabs[0];

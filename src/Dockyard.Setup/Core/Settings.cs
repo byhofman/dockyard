@@ -18,6 +18,8 @@ sealed class Settings
     public bool KubectlShell { get; set; }
     // dockctx in the shell's profile while the dockyard command is installed.
     public bool Dockctx { get; set; } = true;
+    // Updates offer Dockyard's own prereleases too, when they are newer than its newest release.
+    public bool IncludePrereleases { get; set; }
 
     string file = Paths.SettingsFile;
     internal string Folder => Path.GetDirectoryName(file)!;
@@ -51,6 +53,9 @@ sealed class Settings
         Reload();
     }
 
+    // What is on disk now, without what this copy holds unsaved.
+    public Settings OnDisk() => Load(file);
+
     // What is on disk now, which another process may have changed.
     public void Reload()
     {
@@ -63,6 +68,7 @@ sealed class Settings
         Source = current.Source;
         KubectlShell = current.KubectlShell;
         Dockctx = current.Dockctx;
+        IncludePrereleases = current.IncludePrereleases;
         loaded = current.loaded;
     }
 
