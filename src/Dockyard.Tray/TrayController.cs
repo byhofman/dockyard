@@ -18,6 +18,8 @@ sealed class TrayController : ITrayActions
     bool problemFromDuty;
     bool activeRunning;
     bool updateAvailable;
+    string? updateVersion;
+    (string What, Func<Task> Action)? failed;
     IReadOnlyList<TrayContainer> containers = [];
     KubeContexts kube = new([], null);
     bool refreshingContainers;
@@ -44,6 +46,7 @@ sealed class TrayController : ITrayActions
     public void UpdatesFound(IReadOnlyList<ComponentRow> rows)
     {
         updateAvailable = rows.Count > 0;
+        updateVersion = rows.FirstOrDefault(r => r.Flag == "cli")?.Newest?.TrimStart('v');
         _ = Refresh();
     }
 
@@ -52,6 +55,7 @@ sealed class TrayController : ITrayActions
         if (progress.Kind != SetupProgressKind.Error) return;
         problem = progress.Line;
         problemFromDuty = !activeRunning;
+        failed = null;
         _ = Refresh();
     }
 
@@ -75,8 +79,9 @@ sealed class TrayController : ITrayActions
             problemFromDuty = false;
         }
         if (setup.KnownUpdates() is { } updates) updateAvailable = updates.Count > 0;
+        if (!updateAvailable) updateVersion = null;
         kube = ReadKubeContexts();
-        Menu.Update(new TrayState(engines, setup.HasDashboard, containers, busy, updateAvailable, problem, kube.Names, kube.Current));
+        Menu.Update(new TrayState(engines, setup.HasDashboard, containers, busy, updateAvailable, problem, kube.Names, kube.Current, updateVersion, failed is not null));
         Changed?.Invoke();
         _ = RefreshContainers(engines.FirstOrDefault(e => e.Active && e.Running));
     }
@@ -118,16 +123,21 @@ sealed class TrayController : ITrayActions
 
     string Name(string engine) => setup.Engines.FirstOrDefault(e => e.Id == engine)?.Name ?? engine;
 
-    // One thing at a time: while it runs the menu says so, and a failure stays in the tooltip until the next thing runs.
+    // One thing at a time: while it runs the menu says so, and a failure stays in the menu, with Try again, until the next thing runs.
     async Task Run(string what, Func<Task> action)
     {
         if (busy is not null) return;
         busy = what;
         problem = null;
         problemFromDuty = false;
+        failed = null;
         await Refresh();
         try { await action(); }
-        catch (Exception e) when (e is not OutOfMemoryException) { problem = e.Message; }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            problem = $"{what} failed: {e.Message}";
+            failed = (what, action);
+        }
         finally
         {
             busy = null;
@@ -150,6 +160,18 @@ sealed class TrayController : ITrayActions
         }
     });
 
+    public void TryAgain()
+    {
+        if (failed is { } last) _ = Run(last.What, last.Action);
+    }
+
+    // The dashboard's Updates & components, which names each update; without the dashboard, dockyard update in a terminal.
+    public void Update()
+    {
+        if (setup.DashboardExe is { } exe && File.Exists(exe)) OpenDashboard("tools");
+        else OpenTerminal(() => ShellTerminal.Running(["update"], ShellTerminal.ThisSystem, onPath));
+    }
+
     public void UseKubeContext(string name) => _ = Run($"Switching to {name}", () => Task.Run(() => setup.UseKubeContext(name)));
 
     // A terminal running dockyard ctx, so the shell is pinned to the context the same way as from a command line.
@@ -169,6 +191,7 @@ sealed class TrayController : ITrayActions
         catch (InvalidOperationException e)
         {
             problem = e.Message;
+            failed = null;
             _ = Refresh();
         }
     }
@@ -188,6 +211,7 @@ sealed class TrayController : ITrayActions
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             problem = e.Message;
+            failed = null;
             _ = Refresh();
         }
     }

@@ -232,7 +232,7 @@ flowchart LR
 - **The Windows engine** (`dockerd.exe`, Windows containers) is a Windows service of its own. It has no container domains and no kind: both are Linux only.
 ## Using it
 
-Dockyard sits in the tray or menu bar. The icon is the Dockyard crane and container: blue when the engine runs, gray when stopped, amber while busy; on Windows a badge shows the active context (`L` or `W`). Click to open the dashboard; right-click for the rest: the engine's state with **Start** or **Stop**, **Linux** and **Windows** to switch the docker context on Windows (which starts that engine and by default stops the other one), **Containers** with start, stop, restart and open for each container, **Open dashboard**, **Tools…** and **Settings…**.
+Dockyard sits in the tray or menu bar. The icon is the Dockyard crane and container: blue with a green dot when the engine runs, gray when stopped, amber with a ring while busy, and a blue arrow when an update is ready; on Windows a badge shows the active context (`L` or `W`). Click to open the dashboard; right-click for the rest: **Update Dockyard to** the new version at the top when there is one, the engine's state with **Start** or **Stop** (and what failed last, with **Try again**), **Linux** and **Windows** to switch the docker context on Windows (which starts that engine and by default stops the other one), **Containers** grouped by Compose project and cluster, with start, stop, restart and open for each container, **Open dashboard**, **Updates & components…** and **Settings…**.
 
 In the dashboard:
 

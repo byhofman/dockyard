@@ -17,13 +17,17 @@ interface ITrayActions
     void OpenDashboard(string? section);
     void UseKubeContext(string name);
     void OpenShell(string context);
+    void Update();
+    // Runs what failed last again.
+    void TryAgain();
     void Quit();
 }
 
 sealed record TrayEngine(string Id, string Name, bool Running, bool Active, bool Available);
 
-// What the menu shows, all of it: Busy is what is running at the moment, Problem what failed last.
-sealed record TrayState(IReadOnlyList<TrayEngine> Engines, bool HasDashboard, IReadOnlyList<TrayContainer> Containers, string? Busy, bool UpdateAvailable, string? Problem, IReadOnlyList<string>? KubeContexts = null, string? KubeContext = null);
+// What the menu shows, all of it: Busy is what is running at the moment, Problem what failed last, CanRetry whether that
+// can be run again, and UpdateVersion Dockyard's newest version when the last check said.
+sealed record TrayState(IReadOnlyList<TrayEngine> Engines, bool HasDashboard, IReadOnlyList<TrayContainer> Containers, string? Busy, bool UpdateAvailable, string? Problem, IReadOnlyList<string>? KubeContexts = null, string? KubeContext = null, string? UpdateVersion = null, bool CanRetry = false);
 
 // The icon: the engine's state as a colour, the active engine's initial when there is a choice of engines, and a dot for an update.
 sealed record TrayImage(TrayLevel Level, string? Badge, bool Update);
@@ -44,13 +48,21 @@ sealed class TrayMenuItem
 // The system's menu is a thin copy of this.
 sealed class TrayMenu
 {
+    const int ProblemLength = 80;
+
     readonly ITrayActions actions;
+    readonly TrayMenuItem update;
+    readonly TrayMenuItem afterUpdate = new() { IsSeparator = true, IsVisible = false };
     readonly TrayMenuItem status = new() { IsEnabled = false };
+    readonly TrayMenuItem problem = new() { IsEnabled = false, IsVisible = false };
+    readonly TrayMenuItem tryAgain;
     readonly TrayMenuItem toggle;
     readonly TrayMenuItem afterEngines = new() { IsSeparator = true };
     readonly TrayMenuItem betweenBlocks = new() { IsSeparator = true };
     readonly TrayMenuItem beforeQuit = new() { IsSeparator = true };
     readonly TrayMenuItem[] dashboardItems;
+    readonly TrayMenuItem afterContainers = new() { IsSeparator = true };
+    readonly TrayMenuItem allContainers;
     IReadOnlyList<string> shownKubeContexts = [];
     IReadOnlyList<string> shownShellContexts = [];
     IReadOnlyList<TrayContainer> shownContainers = [];
@@ -65,9 +77,12 @@ sealed class TrayMenu
         dashboardItems =
         [
             new TrayMenuItem { Header = "Open dashboard", Click = () => actions.OpenDashboard(null) },
-            new TrayMenuItem { Header = "Tools…", Click = () => actions.OpenDashboard("tools") },
+            new TrayMenuItem { Header = "Updates & components…", Click = () => actions.OpenDashboard("tools") },
             new TrayMenuItem { Header = "Settings…", Click = () => actions.OpenDashboard("settings") },
         ];
+        update = new TrayMenuItem { IsVisible = false, Click = actions.Update };
+        tryAgain = new TrayMenuItem { Header = "Try again", IsVisible = false, Click = actions.TryAgain };
+        allContainers = new TrayMenuItem { Header = "All containers…", Click = () => actions.OpenDashboard("containers") };
         toggle = new TrayMenuItem { Click = Toggle };
         Quit = new TrayMenuItem { Header = "Quit", Click = actions.Quit };
     }
@@ -79,7 +94,7 @@ sealed class TrayMenu
     readonly List<TrayMenuItem> engines = [];
 
     // Every item in order, shown or not.
-    public IReadOnlyList<TrayMenuItem> Items => [status, toggle, .. engines, afterEngines, Containers, KubeContexts, ShellContexts, betweenBlocks, .. dashboardItems, beforeQuit, Quit];
+    public IReadOnlyList<TrayMenuItem> Items => [update, afterUpdate, status, problem, tryAgain, toggle,.. engines, afterEngines, Containers, KubeContexts, ShellContexts, betweenBlocks, .. dashboardItems, beforeQuit, Quit];
     public IReadOnlyList<TrayMenuItem> Visible => Items.Where(i => i.IsVisible).ToList();
     public TrayImage Icon { get; private set; } = new(TrayLevel.Stopped, null, false);
     public string Tooltip { get; private set; } = "Dockyard";
@@ -99,7 +114,12 @@ sealed class TrayMenu
         toggled = active;
         var idle = state.Busy is null;
 
+        update.Header = state.UpdateVersion is { } version ? $"Update Dockyard to {version}…" : "Update Dockyard…";
+        update.IsVisible = afterUpdate.IsVisible = state.UpdateAvailable;
         status.Header = state.Busy is { } busy ? $"{busy}…" : $"{active.Name} engine {(active.Running ? "running" : "stopped")}";
+        problem.IsVisible = idle && state.Problem is { Length: > 0 };
+        problem.Header = Shorten(state.Problem ?? "");
+        tryAgain.IsVisible = problem.IsVisible && state.CanRetry;
         toggle.Header = (active.Running ? "Stop" : "Start") + (choice ? $" {active.Name} engine" : " engine");
         toggle.IsEnabled = idle;
         SyncEngines(state.Engines, choice, idle);
@@ -109,9 +129,12 @@ sealed class TrayMenu
         {
             shownContainers = containers;
             Containers.Items.Clear();
-            Containers.Items.AddRange(containers.Select(ContainerItem));
+            Containers.Items.AddRange(ContainerItems(containers));
+            Containers.Items.Add(afterContainers);
+            Containers.Items.Add(allContainers);
         }
         Containers.IsVisible = containers.Count > 0;
+        afterContainers.IsVisible = allContainers.IsVisible = state.HasDashboard;
 
         SyncKubeContexts(state.KubeContexts ?? [], state.KubeContext);
         SyncShellContexts(state.KubeContexts ?? []);
@@ -125,8 +148,16 @@ sealed class TrayMenu
         Tooltip = !idle
             ? $"Dockyard: {state.Busy}…"
             : "Dockyard\n" + string.Join("\n", installed.Select(e => $"{e.Name} engine {(e.Running ? "running" : "stopped")}{(choice && e.Active ? " (active)" : "")}"))
-                + (state.UpdateAvailable ? "\nUpdate available: run dockyard update" : "");
-        if (state.Problem is { Length: > 0 } problem) Tooltip += "\n" + problem;
+                + (state.UpdateAvailable ? "\nUpdate available: choose Update Dockyard in the menu" : "");
+        if (state.Problem is { Length: > 0 } failed) Tooltip += "\n" + failed;
+    }
+
+    static string Shorten(string text)
+    {
+        text = text.ReplaceLineEndings(" ");
+        if (text.Length <= ProblemLength) return text;
+        var cut = text.LastIndexOf(' ', ProblemLength);
+        return text[..(cut > ProblemLength / 2 ? cut : ProblemLength)].TrimEnd(' ', ',', ';', ':', '.') + "…";
     }
 
     void SyncEngines(IReadOnlyList<TrayEngine> all, bool choice, bool idle)
@@ -169,9 +200,29 @@ sealed class TrayMenu
         ShellContexts.IsVisible = contexts.Count > 0;
     }
 
+    // A heading per Compose project and cluster, in the order the list has them, and the rest under "Other containers"; a
+    // list without either has no headings.
+    IEnumerable<TrayMenuItem> ContainerItems(IReadOnlyList<TrayContainer> containers)
+    {
+        var groups = containers.GroupBy(c => c.Project is { } project ? $"Compose project {project}" : c.Cluster is { } cluster ? $"Cluster {cluster}" : "").ToList();
+        if (groups is [{ Key: "" }])
+        {
+            foreach (var container in containers) yield return ContainerItem(container);
+            yield break;
+        }
+        var first = true;
+        foreach (var group in groups.OrderBy(g => g.Key == ""))
+        {
+            if (!first) yield return new TrayMenuItem { IsSeparator = true };
+            first = false;
+            yield return new TrayMenuItem { Header = group.Key == "" ? "Other containers" : group.Key, IsEnabled = false };
+            foreach (var container in group) yield return ContainerItem(container);
+        }
+    }
+
     TrayMenuItem ContainerItem(TrayContainer container)
     {
-        var item = new TrayMenuItem { Header = (container.Running ? "● " : "○ ") + (container.Project is { } project ? $"{project} / " : "") + container.Name };
+        var item = new TrayMenuItem { Header = (container.Running ? "● " : "○ ") + container.Name };
         TrayMenuItem Action(string header, ContainerCommand command) => new() { Header = header, Click = () => actions.Container(container, command) };
         if (container.Running)
         {

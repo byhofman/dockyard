@@ -135,4 +135,54 @@ public sealed class TrayControllerTests : IDisposable
         await controller.Refresh();
         Assert.Contains("Could not check for updates", controller.Menu.Tooltip);
     }
+
+    [Fact]
+    public async Task A_failed_start_says_so_in_the_menu_and_Try_again_runs_it_again()
+    {
+        var starts = 0;
+        var host = new FakeHost { Installed = true, StartedEngine = _ => { if (++starts == 1) throw new IOException("the VM did not boot"); } };
+        var controller = Controller(host);
+        await controller.Refresh();
+
+        controller.Menu.Visible.Single(i => i.Header == "Start engine").Click!();
+        await WaitFor(() => controller.Menu.Visible.Any(i => i.Header == "Try again"));
+        Assert.Contains(controller.Menu.Visible, i => i.Header.Contains("failed: the VM did not boot", StringComparison.Ordinal));
+
+        controller.Menu.Visible.Single(i => i.Header == "Try again").Click!();
+        await WaitFor(() => starts == 2 && controller.Menu.Visible.All(i => i.Header != "Try again"));
+        Assert.DoesNotContain(controller.Menu.Visible, i => i.Header.Contains("did not boot", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Update_without_a_dashboard_runs_dockyard_update_in_a_terminal()
+    {
+        List<Dockyard.Core.ShellTerminal.Command> opened = [];
+        var controller = new TrayController(Facade.For(new FakeHost { Installed = true }, settings), () => { }, _ => false, opened.Add, onPath: _ => true);
+
+        controller.Update();
+
+        Assert.Equal(Dockyard.Core.ShellTerminal.Running(["update"], Dockyard.Core.ShellTerminal.ThisSystem, _ => true), Assert.Single(opened), CommandComparer.Instance);
+    }
+
+    [Fact]
+    public void Update_with_a_dashboard_opens_its_updates()
+    {
+        var exe = Path.GetTempFileName();
+        try
+        {
+            List<string> sent = [];
+            var controller = new TrayController(Facade.For(new FakeHost { Installed = true, Dashboard = true, DashboardExe = exe }, settings), () => { }, line => { sent.Add(line); return true; });
+
+            controller.Update();
+
+            Assert.Equal(["show tools"], sent);
+        }
+        finally { File.Delete(exe); }
+    }
+
+    static async Task WaitFor(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(10, TestContext.Current.CancellationToken);
+        Assert.True(condition());
+    }
 }

@@ -30,12 +30,16 @@ public sealed partial class TrayIconTests
     }
 
     [Fact]
-    public void Every_state_and_the_running_dot_stand_out_on_a_light_and_a_dark_bar()
+    public void Every_state_the_running_dot_and_the_update_arrow_stand_out_on_a_light_and_a_dark_bar()
     {
-        foreach (var color in new[] { TrayColors.Running, TrayColors.Stopped, TrayColors.Busy, TrayColors.RunningDot })
+        foreach (var color in new[] { TrayColors.Running, TrayColors.Stopped, TrayColors.Busy, TrayColors.RunningDot, TrayColors.Update })
             foreach (var bar in new[] { LightBar, DarkBar })
                 Assert.True(Contrast(color, bar) >= 3, $"{color} on {bar} is {Contrast(color, bar):F2}:1, needs 3:1");
     }
+
+    [Fact]
+    public void The_badge_s_letter_reads_on_the_badge() =>
+        Assert.True(Contrast(TrayColors.BadgeText, TrayColors.Badge) >= 4.5, $"the badge's letter is {Contrast(TrayColors.BadgeText, TrayColors.Badge):F2}:1, needs 4.5:1");
 
     static double Contrast(Color a, Color b)
     {
