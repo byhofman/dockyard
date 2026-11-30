@@ -22,6 +22,15 @@ sealed class LogsViewModel : Observable, IDisposable
     public ObservableCollection<LogRow> Rows { get; } = [];
     public event Action? ScrollToEndRequested;
 
+    // The view brings the row nearest a moment to the top; it tells which moment its top row is at when a person scrolls.
+    public event Action<DateTimeOffset>? ScrollToTimeRequested;
+    public event Action<LogsViewModel, DateTimeOffset?, bool>? Scrolled;
+
+    public void ScrollTo(DateTimeOffset moment) => ScrollToTimeRequested?.Invoke(moment);
+
+    // moment: the time of the top row in view, null when no row there has one. atEnd: the newest row is in view.
+    public void ReportScroll(DateTimeOffset? moment, bool atEnd) => Scrolled?.Invoke(this, moment, atEnd);
+
     public bool Follow
     {
         get => follow;
@@ -102,7 +111,8 @@ sealed class LogsViewModel : Observable, IDisposable
 
     LogRow ToRow(LogLine line) => new(
         AnsiLine.From(ShowTimestamps && line.Time is { } t ? $"{t.ToLocalTime():HH:mm:ss.fff}  {line.Text}" : line.Text),
-        line.Stream == LogStream.Stderr);
+        line.Stream == LogStream.Stderr,
+        line.Time);
 
     public void Dispose()
     {
