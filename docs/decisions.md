@@ -128,7 +128,7 @@ Owner feedback (2026-11-24): three UIs felt like too many, the tray should notic
 - **After installing or updating, setup closes and the installed window opens,** unless Windows has to restart. Two processes no longer manage one install.
 - **The tray checks every six hours by itself,** not only when its window opens, without the busy state that would block its menu; after a failed check it tries again in 30 minutes. An update shows as a blue dot on the tray icon and an **Update Dockyard to <version>** item at the top of the menu, which opens the window and updates everything that has an update.
 - **Buttons name the version:** **Update to 0.7.1**, and **What's new** links Dockyard's and the dashboard's release notes. The other components are pinned per release, so their version comes with Dockyard's.
-- **Window titles differ:** "Dockyard Setup", "Dockyard" and "Dockyard Dashboard".
+- **Window titles differ:** "Dockyard Setup" and "Dockyard" (the dashboard, since 2026-11-30; the process and file stay "Dockyard Dashboard").
 
 ## 2026-11-23: kind's LoadBalancer services get an address through cloud-provider-kind in a container
 
