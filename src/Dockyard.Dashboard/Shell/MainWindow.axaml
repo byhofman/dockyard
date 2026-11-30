@@ -10,7 +10,7 @@
         xmlns:dctl="using:Dockyard.Dashboard.Controls"
         x:Class="Dockyard.Dashboard.Shell.MainWindow"
         x:DataType="shell:ShellViewModel"
-        Title="Dockyard Dashboard"
+        Title="Dockyard"
         Icon="avares://Dockyard.Dashboard/Assets/dockyard.ico"
         Width="1240" Height="760" MinWidth="720" MinHeight="480"
         WindowStartupLocation="CenterScreen">
