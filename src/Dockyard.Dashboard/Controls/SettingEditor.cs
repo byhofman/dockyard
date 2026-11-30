@@ -8,8 +8,8 @@ using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Controls;
 
-// The editor a setting's kind asks for: a switch for on and off, a list of its choices, a text box, or a button that opens
-// an engine's daemon.json. Value is the setting's value as the facade takes it.
+// The editor a setting's kind asks for: a switch for on and off, a list of its choices, a box per choice where several can be
+// picked, a text box, or a button that opens an engine's daemon.json. Value is the setting's value as the facade takes it.
 sealed class SettingEditor : ContentControl
 {
     public static readonly StyledProperty<SettingKind> KindProperty = AvaloniaProperty.Register<SettingEditor, SettingKind>(nameof(Kind));
@@ -55,6 +55,7 @@ sealed class SettingEditor : ContentControl
         {
             SettingKind.Toggle => Toggle(),
             SettingKind.Choice => Choice(),
+            SettingKind.Many => Many(),
             SettingKind.Text => Text(),
             _ => EngineFile(),
         };
@@ -75,6 +76,19 @@ sealed class SettingEditor : ContentControl
         var box = new ComboBox { ItemsSource = ChoiceTitles ?? Choices, MinWidth = 160 };
         box.SelectionChanged += (_, _) => { if (Choices is { } choices && box.SelectedIndex >= 0 && box.SelectedIndex < choices.Count) Take(choices[box.SelectedIndex]); };
         return box;
+    }
+
+    StackPanel Many()
+    {
+        var panel = new StackPanel { Spacing = 2, MinWidth = 160 };
+        var choices = Choices ?? [];
+        for (var i = 0; i < choices.Count; i++)
+        {
+            var box = new CheckBox { Content = ChoiceTitles is { } titles && i < titles.Count ? titles[i] : choices[i], Tag = choices[i] };
+            box.IsCheckedChanged += (_, _) => Take(string.Join(',', panel.Children.OfType<CheckBox>().Where(b => b.IsChecked == true).Select(b => (string)b.Tag!)));
+            panel.Children.Add(box);
+        }
+        return panel;
     }
 
     TextBox Text()
@@ -111,6 +125,10 @@ sealed class SettingEditor : ContentControl
                 case ToggleSwitch toggle: toggle.IsChecked = Value == SettingDefinitions.On; break;
                 case ComboBox box: box.SelectedIndex = Choices is { } choices && Value is not null ? IndexOf(choices, Value) : -1; break;
                 case TextBox box: box.Text = Value; break;
+                case StackPanel panel:
+                    var picked = (Value ?? "").Split(',', StringSplitOptions.TrimEntries);
+                    foreach (var box in panel.Children.OfType<CheckBox>()) box.IsChecked = picked.Contains((string)box.Tag!, StringComparer.OrdinalIgnoreCase);
+                    break;
             }
         }
         finally { showing = false; }

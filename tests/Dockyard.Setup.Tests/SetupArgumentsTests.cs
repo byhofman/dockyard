@@ -49,6 +49,14 @@ public sealed class SetupArgumentsTests
     }
 
     [Fact]
+    public void Shells_are_comma_separated_or_repeated_and_none_keeps_the_choice()
+    {
+        Assert.Equal(["pwsh", "wsl:Ubuntu", "bash"], Ok("--shells", "pwsh, wsl:Ubuntu", "--shells=bash").Shells);
+        Assert.Null(Ok().Shells);
+        Assert.Equal(["zsh", "fish"], SetupRequest.FromSettings([], [], new Dictionary<string, string> { [SettingDefinitions.Shells] = "zsh,fish" }).Shells);
+    }
+
+    [Fact]
     public void No_start_turns_start_off()
     {
         Assert.False(Ok("--no-start").Start);

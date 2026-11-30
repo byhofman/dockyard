@@ -15,7 +15,7 @@ sealed class StubSetupSource : ISetupSource
     public Task<IReadOnlyList<ComponentRow>> ComponentsAsync(CancellationToken ct) => Task.FromResult(Components());
     public string GetSetting(string key) => SettingDefinitions.FirstOrDefault(d => d.Key == key) switch
     {
-        { Kind: SettingKind.Choice, Choices: [var first, ..] } => first,
+        { Kind: SettingKind.Choice or SettingKind.Many, Choices: [var first, ..] } => first,
         { Kind: SettingKind.EngineFile } => "{}",
         _ => global::Dockyard.Setup.SettingDefinitions.Off,
     };

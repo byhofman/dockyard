@@ -17,7 +17,7 @@ class SettingKeySettings : CommandSettings
 sealed class SettingSetSettings : SettingKeySettings
 {
     [CommandArgument(1, "[value]")]
-    [Description("on or off, or one of the choices; an engine's settings open in your editor without one")]
+    [Description("on or off, one of the choices, or for shells several, separated by commas; an engine's settings open in your editor without one")]
     public string? Value { get; init; }
 }
 
@@ -45,7 +45,7 @@ sealed class SettingsListCommand(CliEnvironment env) : Command<ListSettings>
     internal static string Choices(SettingDefinition definition) => definition.Kind switch
     {
         SettingKind.Toggle => "on, off",
-        SettingKind.Choice => string.Join(", ", definition.Choices ?? []),
+        SettingKind.Choice or SettingKind.Many => string.Join(", ", definition.Choices ?? []),
         _ => "a file",
     };
 
@@ -67,7 +67,7 @@ sealed class SettingsListCommand(CliEnvironment env) : Command<ListSettings>
     internal static CliDetails Details(DockyardSetup setup, SettingDefinition definition)
     {
         var value = Value(setup, definition);
-        var choices = definition is { Kind: SettingKind.Choice, ChoiceTitles: { } titles }
+        var choices = definition is { Kind: SettingKind.Choice or SettingKind.Many, ChoiceTitles: { } titles }
             ? string.Join(", ", (definition.Choices ?? []).Zip(titles, (c, t) => $"{c} ({t})"))
             : Choices(definition);
         var engine = definition.Key.StartsWith(SettingDefinitions.EngineFilePrefix, StringComparison.Ordinal) ? definition.Key[SettingDefinitions.EngineFilePrefix.Length..] : null;

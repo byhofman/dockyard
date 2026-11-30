@@ -12,6 +12,7 @@ public static class SettingDefinitions
     public const string StopOtherEngineOnSwitch = "stop-other-engine-on-switch";
     public const string KubectlShell = "kubectl-shell";
     public const string Dockctx = "dockctx";
+    public const string Shells = "shells";
     public const string Source = "source";
     public const string IncludePrereleases = "include-prereleases";
     public const string EngineFilePrefix = "engine-file:";
@@ -23,7 +24,7 @@ public static class SettingDefinitions
     public const string ShellGroup = "Shell";
     public const string ToolsGroup = "Tools";
 
-    static readonly Lazy<IReadOnlyList<SettingDefinition>> ThisMachine = new(() => For(HostFactory.Create().Engines));
+    static readonly Lazy<IReadOnlyList<SettingDefinition>> ThisMachine = new(() => For(HostFactory.Create().Engines, ShellSetup.Available(ShellPlaces.User)));
 
     // This computer's settings.
     public static IReadOnlyList<SettingDefinition> All => ThisMachine.Value;
@@ -41,7 +42,7 @@ public static class SettingDefinitions
 
     // Grouped as a front end shows them: domains and HTTPS, then the engine, then the shell; the download source sits with
     // the tools in Tools.
-    internal static IReadOnlyList<SettingDefinition> For(IReadOnlyList<EngineInfo> engines)
+    internal static IReadOnlyList<SettingDefinition> For(IReadOnlyList<EngineInfo> engines, IReadOnlyList<ShellSetup.Target>? shells = null)
     {
         List<SettingDefinition> all =
         [
@@ -64,6 +65,9 @@ public static class SettingDefinitions
                 SettingKind.EngineFile, null, LinuxEngineOnly: false, NeedsAdmin: engine.Id == EngineSettings.Windows, EngineGroup));
         all.Add(new(KubectlShell, "Set up kubectl in my shell", KubectlShellDescription, SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ShellGroup));
         all.Add(new(Dockctx, "dockctx in my shell", DockctxDescription, SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ShellGroup));
+        if (shells is { Count: > 0 })
+            all.Add(new(Shells, "Shells", ShellsDescription, SettingKind.Many, [.. shells.Select(s => s.Id)], LinuxEngineOnly: false, NeedsAdmin: false, ShellGroup,
+                ChoiceTitles: [.. shells.Select(s => s.Title)]));
         all.Add(new(Source, "Download source", "Where docker, kind, kubectl and helm come from. Changing it moves them at once.",
             SettingKind.Choice, [ToolSource.PackageManager.Argument(), ToolSource.Dockyard.Argument()], LinuxEngineOnly: false, NeedsAdmin: false, ToolsGroup,
             ChoiceTitles: [PackageManager, DockyardSource]));
@@ -73,12 +77,13 @@ public static class SettingDefinitions
         return all;
     }
 
-    static string KubectlShellDescription => $"Adds k, completion, {ShellSetup.DoAndNowHere} to {Profiles}. Off takes them out again.";
+    static string KubectlShellDescription => $"Adds k, completion, {ShellSetup.DoAndNowHere} to the profiles of the shells chosen under Shells. Off takes them out again.";
 
-    static string DockctxDescription => $"dockctx for dockyard ctx in {Profiles}, while the dockyard command is installed. Off takes it out.";
+    static string DockctxDescription => "dockctx for dockyard ctx in the shells chosen under Shells, while the dockyard command is installed. Off takes it out.";
 
-    static string Profiles => OperatingSystem.IsWindows() ? "your PowerShell profiles and Git Bash's .bashrc"
-        : OperatingSystem.IsMacOS() ? "your .zshrc" : "your .bashrc and .zshrc";
+    static string ShellsDescription => OperatingSystem.IsWindows()
+        ? "Which shells get kubectl's setup and dockctx. A WSL distro gets kubectl's setup in its login shell (bash, zsh or fish), without dockctx, which needs the dockyard command. A shell taken off the list loses both."
+        : "Which shells get kubectl's setup and dockctx. A shell taken off the list loses both.";
 
     static string EngineFileDescription(string engine) => engine == EngineSettings.Windows
         ? "C:\\ProgramData\\docker\\config\\daemon.json. Applying asks for administrator approval and restarts the engine if it runs."

@@ -18,7 +18,8 @@ sealed class SetupViewModel : Observable
         Groups = ComponentGroup.Of(source.Components().Select(r => new ComponentItem(r, r.Id == source.SelfId)));
         SettingItem Local(string key) =>
             new(source.SettingDefinitions.First(d => d.Key == key), source.GetSetting(key));
-        Options = [Local(SettingDefinitions.Source), Local(SettingDefinitions.TrustedHttps), Local(SettingDefinitions.KubectlShell)];
+        Options = [Local(SettingDefinitions.Source), Local(SettingDefinitions.TrustedHttps), Local(SettingDefinitions.KubectlShell),
+            .. source.SettingDefinitions.Any(d => d.Key == SettingDefinitions.Shells) ? [Local(SettingDefinitions.Shells)] : Array.Empty<SettingItem>()];
         InstallCommand = new Command(Start, () => !IsRunning);
         TryAgainCommand = new Command(Start, () => !IsRunning);
         BackCommand = new Command(() => { Run = null; return Task.CompletedTask; }, () => !IsRunning);

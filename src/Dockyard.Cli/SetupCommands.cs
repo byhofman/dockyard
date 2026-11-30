@@ -39,6 +39,10 @@ sealed class SetupSettings : CommandSettings
     [Description("Set up kubectl in your shell: k, completion, $do and $now")]
     public bool KubectlShell { get; init; }
 
+    [CommandOption("--shells <ids>")]
+    [Description("The shells that get the kubectl setup and dockctx, as settings describe shells lists them; remembered")]
+    public string[] Shells { get; init; } = [];
+
     [CommandOption("--no-start")]
     [Description("Do not start Dockyard afterwards")]
     public bool NoStart { get; init; }
@@ -81,6 +85,7 @@ sealed class SetupSettings : CommandSettings
         Value("--source", Source);
         Switch(TrustHttps, "--trust-https");
         Switch(KubectlShell, "--kubectl-shell");
+        foreach (var ids in Shells) Value("--shells", ids);
         Switch(NoStart, "--no-start");
         Value("--image", Image);
         Switch(RemoveData, "--remove-data");
@@ -110,6 +115,7 @@ sealed class SetupCommand(CliEnvironment env) : AsyncCommand<SetupSettings>
         {
             var (with, without) = Ask(setup);
             request = request with { With = with, Without = without };
+            if (!setup.IsInstalled && request.Shells is null && AskShells(setup) is { } shells) request = request with { Shells = shells };
         }
         var code = await setup.Setup(request, new ProgressRenderer(env.Console, env.Error), cancellation);
         if (code == DockyardSetup.Ok && (parsed.OpenDashboard || asks && env.HasDesktop && setup.HasDashboard))
@@ -137,6 +143,23 @@ sealed class SetupCommand(CliEnvironment env) : AsyncCommand<SetupSettings>
         }
         var chosen = env.Console.Prompt(prompt).Select(c => c.Flag!).ToList();
         return (chosen, offered.Select(c => c.Flag!).Where(f => !chosen.Contains(f)).ToList());
+    }
+
+    // Only where there is more than one shell to choose from.
+    IReadOnlyList<string>? AskShells(DockyardSetup setup)
+    {
+        if (setup.SettingDefinitions.FirstOrDefault(d => d.Key == SettingDefinitions.Shells) is not { Choices: { Count: > 1 } ids, ChoiceTitles: { } titles }) return null;
+        var current = setup.GetSetting(SettingDefinitions.Shells).Split(',');
+        var prompt = new MultiSelectionPrompt<int>()
+            .Title("Which shells should get dockctx, and kubectl's setup when it is on?")
+            .InstructionsText("[grey](space toggles, enter goes on)[/]")
+            .UseConverter(i => Markup.Escape(titles[i]));
+        for (var i = 0; i < ids.Count; i++)
+        {
+            var item = prompt.AddChoice(i);
+            if (current.Contains(ids[i])) item.Select();
+        }
+        return env.Console.Prompt(prompt).Select(i => ids[i]).ToList();
     }
 }
 

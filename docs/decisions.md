@@ -34,6 +34,22 @@ volume with its claim, class, size, access modes and status, and the claims stil
 - **Linux engine only:** the Windows engine cannot run Grype's Linux image, and Grype does not read Windows packages anyway, so Scan is off there and the command uses the Linux engine as `dockyard cluster` does.
 - **`--fail-on <severity>` exits 3**, so CI tells findings apart from a scan that failed (1) and wrong arguments (2). `--severity` only shortens the list; the counts stay complete.
 
+## 2026-11-30: The shells that get kubectl's setup and dockctx are chosen, WSL distros among them
+
+#222. The blocks went into a fixed set of profiles per system. Now one setting, `shells`, lists the shells by id (`pwsh`,
+`powershell`, `bash`, `zsh`, `fish`, `wsl:<distro>`), and both blocks follow it; the two toggles still say whether each
+block is wanted at all.
+
+- **What is offered** is what is installed or has a profile; **until the user chooses**, the system's own shells and those
+  with a profile, so an install that never chose keeps what it had. WSL distros come from the registry (`Lxss`), without
+  Dockyard's own and Docker Desktop's, so listing them starts nothing, and they are never chosen by default.
+- **A WSL distro** is reached through `\\wsl$\<distro>` after asking it, with `wsl.exe -d <distro> -e sh`, for its home and
+  its user's login shell; the block goes into that shell's profile, and comes out of all three (bash, zsh, fish) in case
+  the login shell changed. It gets only kubectl's block: `dockctx` runs the dockyard command, which is Windows'.
+- **Taking a shell off the list** takes both blocks out of it at once. Otherwise every pass writes into the chosen shells
+  and takes them out of the other shells on this computer, but never starts a WSL distro that is not chosen; the pass at
+  logon leaves WSL alone altogether.
+
 ## 2026-11-29: The Mac's VM gets its network from gvproxy, not Apple's NAT
 
 #204. While a VM uses `VZNATNetworkDeviceAttachment`, macOS runs its DNS proxy in mDNSResponder on `*:53` for the vmnet
