@@ -41,7 +41,7 @@ curl -fsSL https://raw.githubusercontent.com/byhofman/dockyard/main/install-mac.
 curl -fsSL https://raw.githubusercontent.com/byhofman/dockyard/main/install.sh | sh
 ```
 
-> **Beta, not yet signed.** Dockyard's builds don't have a code-signing certificate yet, so antivirus can block a new one.
+> **Beta, not yet signed on Windows.** Dockyard's Windows builds don't have a code-signing certificate yet, so antivirus can block a new one.
 > On Windows, Defender's rule against unknown executables may stop the downloaded command with *Access is denied*. To allow
 > it, run this once in PowerShell **as administrator**, then run the one-liner again:
 >
@@ -50,8 +50,7 @@ curl -fsSL https://raw.githubusercontent.com/byhofman/dockyard/main/install.sh |
 > ```
 >
 > Setup excludes the files it installs by itself. On a work device whose security is managed (Intune), a local exclusion
-> may not count; ask your administrator to allow the file. On macOS, a browser download needs **Open Anyway** once
-> (see below); the one-liner does not.
+> may not count; ask your administrator to allow the file.
 
 The line only reads `components.json` to find the command's latest release, downloads the command, checks it against that release's `SHA256SUMS` and runs `dockyard setup`. Your system may ask for an administrator's approval during setup, and if Windows has to restart, Dockyard carries on by itself afterwards.
 
@@ -153,7 +152,7 @@ The exit code is `0` when done, `1` on failure with the reason on stderr, `2` fo
 
 Each release of the command (tagged `cli/v<version>`, and marked as the latest release) has `dockyard-windows-x64.exe` for Windows, `dockyard-macos-arm64` for macOS and `dockyard-linux-x64` for Linux: download it and run `dockyard setup`. The same release carries `dockyard-host-macos-arm64` (the signed VM helper for a Mac without the dashboard), the `dockyard` deb and rpm (the command) and `Dockyard-<version>-linux-x64.tar.gz` for distributions without apt or dnf.
 
-The dashboard has releases of its own (`dashboard/v<version>`): `Dockyard.Dashboard.zip` for Windows, `Dockyard-<version>-macos.zip` and `.dmg` (`Dockyard.app`: the dashboard and the VM helper, with neither the tray nor the command inside), `dockyard-dashboard-<version>-linux-x64.tar.gz`, and the `dockyard-dashboard` deb and rpm, which do not depend on `dockyard`. The tray has releases of its own too (`tray/v<version>`): `Dockyard.Tray.zip` for Windows, `Dockyard-Tray-<version>-macos.zip` (`Dockyard Tray.app`), `dockyard-tray-<version>-linux-x64.tar.gz`, and the `dockyard-tray` deb and rpm; neither app carries a copy, so a tray fix is a tray release alone. Set `DOCKYARD_VERSION` to have the one-liner take a particular version of the command. On macOS, a browser download needs **System Settings → Privacy & Security → Open Anyway** once, because nothing has a Developer ID yet; the one-liner does not.
+The dashboard has releases of its own (`dashboard/v<version>`): `Dockyard.Dashboard.zip` for Windows, `Dockyard-<version>-macos.zip` and `.dmg` (`Dockyard.app`: the dashboard and the VM helper, with neither the tray nor the command inside), `dockyard-dashboard-<version>-linux-x64.tar.gz`, and the `dockyard-dashboard` deb and rpm, which do not depend on `dockyard`. The tray has releases of its own too (`tray/v<version>`): `Dockyard.Tray.zip` for Windows, `Dockyard-Tray-<version>-macos.zip` (`Dockyard Tray.app`), `dockyard-tray-<version>-linux-x64.tar.gz`, and the `dockyard-tray` deb and rpm; neither app carries a copy, so a tray fix is a tray release alone. Set `DOCKYARD_VERSION` to have the one-liner take a particular version of the command. On macOS both apps, the disk image, the command and its VM helper are signed with a Developer ID and notarized, so macOS opens them without asking and keeps the permissions you gave Dockyard across updates. Setup only ever puts an app in place or removes it as a whole and never changes one that is installed, so that signature stays valid.
 
 ## What it sets up
 

@@ -67,6 +67,28 @@ narrower than both (928 px) the detail lies over the list, as Containers already
 the title when they do not fit beside it, rather than being cut off. The log panel sits right of the sidebar and leaves
 the page 240 px, so the sections stay reachable however small the window.
 
+## 2026-11-30: The Mac's downloads carry a Developer ID, and an installed bundle is never changed
+
+#243. Ad-hoc signed builds lose macOS's privacy permissions with every update, because an ad-hoc signature is a new
+identity each build; one signed with a Team ID keeps them (seen with Vaultbar). Owner 2026-11-29 chose "option 1": a
+signed bundle is never modified after install.
+
+- **Release tags sign and notarize**: `packaging/macos/signing.sh` imports the Developer ID from the repository's secrets
+  into a throwaway keychain and signs every Mach-O inside out with the hardened runtime (no `--deep`). `build-app.sh`
+  does so for both bundles, `Dockyard.app` and `Dockyard Tray.app`, notarizes and staples each before it is zipped, and
+  signs, notarizes and staples the dmg; `sign-commands.sh` notarizes the CLI and the bare dockyard-host in one zip (a
+  bare binary cannot be stapled). Runs by hand and through install-tests.yml get no secrets and sign ad hoc, as before.
+  With only `APPLE_SIGNING_IDENTITY` set, the scripts sign from the local keychain and skip notarization, to try it on a
+  Mac.
+- **Entitlements**: dockyard-host keeps `com.apple.security.virtualization` only; the CLI, a single-file .NET app that
+  JIT-compiles, gets `allow-jit` and `allow-unsigned-executable-memory`; the tray and the dashboard are Native AOT and
+  get none. Every binary has a fixed identifier (`com.byhofman.dockyard.*`), as a bare binary otherwise takes its file
+  name, which differs between the release asset and the installed copy.
+- **Setup needs no change for this**: since each app is a bundle of its own, setup only puts a whole bundle in place
+  (ditto, then a rename) or deletes it, and never writes into or re-signs an installed one. Taking the quarantine
+  attribute off a copy does not touch its signature. An earlier draft kept a removed dashboard inside a combined bundle
+  behind a marker file; the split made that unnecessary.
+
 ## 2026-11-30: A declared domain gets a root CA of its own, constrained to it, approved once
 
 #214 (DOK-43). A domain of the user's own, such as `dev.example.com`, that kind clusters publish to through external-dns

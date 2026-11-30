@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Dockyard.Core;
 
 namespace Dockyard.Setup;
@@ -16,7 +17,6 @@ public static class HandedOver
     const string ExeVariable = "DOCKYARD_REOPEN";
     const string DoneVariable = "DOCKYARD_REOPEN_DONE";
     static readonly TimeSpan Fresh = TimeSpan.FromMinutes(30);
-    static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     static string FileIn(string folder) => Path.Combine(folder, "handed-over.json");
 
@@ -38,7 +38,7 @@ public static class HandedOver
         try
         {
             Directory.CreateDirectory(folder);
-            File.WriteAllText(FileIn(folder), JsonSerializer.Serialize(new HandedOverResult(ok, message, DateTimeOffset.UtcNow), Json));
+            File.WriteAllText(FileIn(folder), JsonSerializer.Serialize(new HandedOverResult(ok, message, DateTimeOffset.UtcNow), HandedOverJson.Default.HandedOverResult));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         if (File.Exists(exe)) open(exe);
@@ -52,7 +52,7 @@ public static class HandedOver
         try
         {
             if (!File.Exists(file)) return null;
-            var result = JsonSerializer.Deserialize<HandedOverResult>(File.ReadAllText(file), Json);
+            var result = JsonSerializer.Deserialize(File.ReadAllText(file), HandedOverJson.Default.HandedOverResult);
             File.Delete(file);
             return result is not null && DateTimeOffset.UtcNow - result.At < Fresh ? result : null;
         }
@@ -68,3 +68,7 @@ public static class HandedOver
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
     }
 }
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(HandedOverResult))]
+partial class HandedOverJson : JsonSerializerContext;

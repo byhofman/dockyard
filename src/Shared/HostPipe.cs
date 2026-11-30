@@ -14,14 +14,15 @@ static class HostPipe
     public static bool IsListening => LocalPipe.Exists(Name);
 
     // Null when no dockyard-host answered.
-    public static async Task<string?> Ask(string request, TimeSpan timeout)
+    public static async Task<string?> Ask(string request, TimeSpan timeout, string? name = null)
     {
-        if (!IsListening) return null;
+        if (!LocalPipe.Exists(name ?? Name)) return null;
         try
         {
             using var cts = new CancellationTokenSource(timeout);
-            await using var pipe = new NamedPipeClientStream(".", Name, PipeDirection.InOut, PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
+            await using var pipe = new NamedPipeClientStream(".", name ?? Name, PipeDirection.InOut, LocalPipe.ClientOptions | PipeOptions.Asynchronous);
             await pipe.ConnectAsync(2000, cts.Token);
+            LocalPipe.CheckOwner(pipe);
             using var reader = new StreamReader(pipe);
             await using var writer = new StreamWriter(pipe) { AutoFlush = true };
             await writer.WriteLineAsync(request.AsMemory(), cts.Token);
