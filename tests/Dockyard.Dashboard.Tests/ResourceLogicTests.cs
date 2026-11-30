@@ -97,7 +97,7 @@ public sealed class ResourceLogicTests
     [Fact]
     public void Recents_are_newest_first_deduplicated_and_capped()
     {
-        var s = new DashboardSettings();
+        var s = DashboardSettings.InMemory();
         string File(int i) => Path.Combine(Path.GetTempPath(), $"p{i}", "compose.yaml");
         for (var i = 0; i < 12; i++) s.AddRecent(File(i), $"p{i}");
         s.AddRecent(File(5), "p5");

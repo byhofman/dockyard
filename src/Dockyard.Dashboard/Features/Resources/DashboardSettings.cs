@@ -9,7 +9,13 @@ sealed class DashboardSettings
     public List<RecentCompose> RecentCompose { get; set; } = [];
     public Dictionary<string, double> PanelSizes { get; set; } = [];
     public bool ShowSystemContainers { get; set; } = true;
+    public bool ShowLogTimestamps { get; set; }
 
+    // Kept in memory only: tests change settings without touching the person's dashboard.json.
+    bool inMemory;
+
+    internal static DashboardSettings InMemory() => new() { inMemory = true };
+    internal static void KeepInMemory() => current = InMemory();
 
     static DashboardSettings? current;
     public static DashboardSettings Current => current ??= Load();
@@ -32,6 +38,7 @@ sealed class DashboardSettings
 
     public void Save()
     {
+        if (inMemory) return;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(File)!);

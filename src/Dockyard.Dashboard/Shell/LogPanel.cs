@@ -50,6 +50,7 @@ sealed class LogPanel : Observable
     LogTab selected;
     bool sideBySide;
     bool timeLocked = true;
+    bool showTimestamps = DashboardSettings.Current.ShowLogTimestamps;
     bool syncing;
 
     public LogPanel(ActivityLog activity)
@@ -61,6 +62,7 @@ sealed class LogPanel : Observable
         CloseTabCommand = new Command<LogTab>(t => { Close(t); return Task.CompletedTask; });
         ToggleSideBySideCommand = new Command(() => { SideBySide = !SideBySide; return Task.CompletedTask; });
         ToggleTimeLockCommand = new Command(() => { TimeLocked = !TimeLocked; return Task.CompletedTask; });
+        ToggleTimestampsCommand = new Command(() => { ShowTimestamps = !ShowTimestamps; return Task.CompletedTask; });
         Tabs.CollectionChanged += (_, _) => { Raise(nameof(HasLogTabs)); RefreshShown(); };
         selected.ShownChanged += RefreshShown;
         RefreshShown();
@@ -88,6 +90,7 @@ sealed class LogPanel : Observable
     public Command<LogTab> CloseTabCommand { get; }
     public Command ToggleSideBySideCommand { get; }
     public Command ToggleTimeLockCommand { get; }
+    public Command ToggleTimestampsCommand { get; }
     public bool HasLogTabs => Tabs.Count > 1;
 
     public LogTab Selected
@@ -117,6 +120,17 @@ sealed class LogPanel : Observable
     // Whether scrolling one of the logs side by side takes the others to the same moment.
     public bool TimeLocked { get => timeLocked; set => Set(ref timeLocked, value); }
 
+    // The time each line was logged at, before it, in every log in the panel.
+    public bool ShowTimestamps
+    {
+        get => showTimestamps;
+        set
+        {
+            if (!Set(ref showTimestamps, value)) return;
+            foreach (var logs in Tabs.Select(t => t.Logs).OfType<LogsViewModel>()) logs.ShowTimestamps = value;
+        }
+    }
+
     public bool ShowsTimeLock => SideBySide && ShownTabs.Count(t => t.IsLogs) > 1;
 
     public bool ShowsOne => !SideBySide;
@@ -126,7 +140,7 @@ sealed class LogPanel : Observable
     {
         if (Tabs.FirstOrDefault(t => t.Key == key) is not { } tab)
         {
-            var logs = new LogsViewModel();
+            var logs = new LogsViewModel { ShowTimestamps = ShowTimestamps };
             logs.Start(client, sources);
             logs.Scrolled += Sync;
             tab = new LogTab(key, title, logs, null);

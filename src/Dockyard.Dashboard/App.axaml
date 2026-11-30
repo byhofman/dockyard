@@ -241,6 +241,11 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+    <Style Selector="ToggleButton.small">
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
     <Style Selector="ProgressBar">
       <Setter Property="MinHeight" Value="4" />
       <Setter Property="CornerRadius" Value="2" />
