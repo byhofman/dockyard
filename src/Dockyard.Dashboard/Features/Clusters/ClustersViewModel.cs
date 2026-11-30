@@ -387,22 +387,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
 
     Task Create(Dialog dialog, string name, ClusterDefinition definition, string? helm, bool lost = false) => RunKind(dialog, async (actions, onLine) =>
     {
-        ClusterDefinitions.Save(name, definition);
-        await pushWants();
-        string file;
-        try
-        {
-            file = await actions.Create(name, onLine, storage: definition.Storage, addons: definition.AddonList, helm: helm, definition: definition.Yaml, publishNames: definition.LoadBalancer,
-                clusterCa: ClusterCa, image: KindImages.For(definition.KubernetesVersion));
-        }
-        catch when (!HasNodes(name))
-        {
-            // Without nodes there is no cluster, and its definition would keep the agent's services up for it.
-            ClusterDefinitions.Remove(name);
-            await pushWants();
-            throw;
-        }
-        ClusterDefinitions.Remove(name, LostFolder);
+        var file = await Lifecycle(dialog, actions).Create(name, definition, helm, onLine);
         Shell.ShowInfo($"kubectl now uses {KindKubeconfig.Key(name)}, from {file}");
         if (lost && ClusterBackup.Pending(name) is not null) await PutBack(dialog, name, onLine);
     });
@@ -419,7 +404,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         else Shell.ShowError($"{result.NotApplied.Count} of what ran in {name} did not apply: the activity log lists them, and Upgrade… tries them again");
     }
 
-    bool HasNodes(string cluster) => Session.Containers.Items.Any(i => i.Labels.TryGetValue(KindClusters.ClusterLabel, out var c) && c == cluster);
+    ClusterLifecycle Lifecycle(Dialog dialog, KindActions actions) => new(actions, DockerContext, pushWants, ClusterCa) { Stage = text => dialog.Report(text) };
 
     static ClusterDefinition DefinitionOf(KindCluster cluster) => ClusterDefinitions.Load(cluster.Name) ?? ClusterDefinitions.Guess(cluster);
 
@@ -438,43 +423,18 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         Shell.Open(new Dialog($"{cluster.Name}: definition", message, "Recreate", d => RunKind(d, async (actions, onLine) =>
         {
             var helm = CliLocator.Locate("helm");
-            await Remake(d, actions, onLine, cluster, current with { Yaml = definition.Text, Addons = helm is null ? [] : current.Addons }, helm);
+            await Remake(d, actions, onLine, cluster, current with { Yaml = definition.Text }, helm);
             Shell.ShowInfo($"{cluster.Name} is made again from its definition");
         }), danger: true, fields: [definition], canConfirm: _ => definition.Problem is null));
     }
 
     internal Task<string> ClusterCa(string cluster) => Shell.SetupSource.ClusterCa(cluster);
 
-    // kind changes nothing in a cluster that exists: Recreate, a change to or from the host folder and Upgrade all delete
-    // it, with everything in it, and make it again from the definition.
-    async Task Remake(Dialog dialog, KindActions actions, Action<string> onLine, KindCluster cluster, ClusterDefinition remade, string? helm, Func<Task>? save = null)
-    {
-        // The node image first: one that cannot be had, offline or with the registry down, must fail before anything is deleted.
-        var image = KindImages.For(remade.KubernetesVersion);
-        if (image is not null) await EnsureImage(dialog, image.Reference);
-        if (save is not null) await save();
-        dialog.Report($"Deleting {cluster.Name}");
-        await actions.Delete(cluster.Name, onLine);
-        await RemoveProxies(cluster.Name);
-        ClusterDefinitions.Save(cluster.Name, remade);
-        await pushWants();
-        try
-        {
-            await actions.Create(cluster.Name, onLine, storage: remade.Storage, addons: remade.AddonList, helm: helm, definition: remade.Yaml,
-                publishNames: remade.LoadBalancer, clusterCa: ClusterCa, image: image);
-        }
-        catch (Exception ex) when (!HasNodes(cluster.Name))
-        {
-            // Kept where the agent does not look, so nothing runs for a cluster that is not there.
-            ClusterDefinitions.Remove(cluster.Name);
-            ClusterDefinitions.Save(cluster.Name, remade, LostFolder);
-            await pushWants();
-            throw new InvalidOperationException($"{cluster.Name} was deleted, and making it again failed: {ex.Message} Its definition is kept: Clusters offers to make it again once the cause is fixed.", ex);
-        }
-    }
+    Task Remake(Dialog dialog, KindActions actions, Action<string> onLine, KindCluster cluster, ClusterDefinition remade, string? helm, Func<Task>? save = null) =>
+        Lifecycle(dialog, actions).Remake(cluster.Name, remade, helm, onLine, save);
 
     // Definitions of clusters that were deleted to be made again, which then failed.
-    internal static string LostFolder => Path.Combine(ClusterDefinitions.Folder, "lost");
+    internal static string LostFolder => ClusterLifecycle.LostFolder;
 
     internal static IReadOnlyList<string> LostNames(string folder, IEnumerable<string> existing) =>
         ClusterDefinitions.Names(folder).Except(existing).ToList();
@@ -504,16 +464,6 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         if (Lost is not { } name) return;
         ClusterDefinitions.Remove(name, LostFolder);
         ShowLost();
-    }
-
-    async Task EnsureImage(Dialog dialog, string reference)
-    {
-        if (Session.Client is not { } client) return;
-        var digest = reference.Split('@') is [_, var d] ? d : null;
-        var images = await client.ListImagesAsync();
-        if (images.Any(i => digest is not null ? i.RepoDigests?.Any(r => r.EndsWith("@" + digest, StringComparison.Ordinal)) == true : i.RepoTags?.Contains(reference) == true)) return;
-        dialog.Report($"Pulling {reference.Split('@')[0]}");
-        await client.PullImageAsync(reference);
     }
 
     // No upgrade in place (kind has none): what runs in the cluster is saved, the cluster is made again from its definition
@@ -546,7 +496,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
                 Func<Task>? save = pending is null
                     ? async () => { d.Report($"Saving what runs in {cluster.Name}"); await new ClusterBackup(DockerContext, cluster.Name, onLine).Save(cluster.KubernetesVersion!, version.Value); }
                     : null;
-                await Remake(d, actions, onLine, cluster, current with { KubernetesVersion = version.Value, Addons = helm is null ? [] : current.Addons }, helm, save);
+                await Remake(d, actions, onLine, cluster, current with { KubernetesVersion = version.Value }, helm, save);
             }
             Shell.ShowInfo($"{cluster.Name} runs Kubernetes {version.Value}");
             await PutBack(d, cluster.Name, onLine);
@@ -589,26 +539,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         var title = clusters.Count == 1 ? $"Delete cluster {clusters[0].Name}?" : $"Delete {clusters.Count} clusters?";
         var message = clusters.Count == 1 ? "Its nodes, everything in it and its context in the kubeconfig go." : "Their nodes, everything in them and their contexts in the kubeconfig go.";
         Ask(title, message, "Delete", d => RunKind(d, (actions, onLine) =>
-            d.ForEach(clusters, "Deleting", c => c.Name, async c =>
-            {
-                await actions.Delete(c.Name, onLine);
-                try { await RemoveProxies(c.Name); }
-                finally
-                {
-                    ClusterDefinitions.Remove(c.Name);
-                    await pushWants();
-                }
-            })));
-    }
-
-    // The cloud provider stops looking after a cluster that is gone, so its proxies would stay behind. The agent may have
-    // removed one already.
-    async Task RemoveProxies(string cluster)
-    {
-        if (Session.Client is not { } client) return;
-        foreach (var proxy in Session.Containers.Items.Where(i => OwnedBy(i, cluster)).ToList())
-            try { await client.RemoveContainerAsync(proxy.Id, force: true); }
-            catch (Dockyard.Engine.NotFoundException) { }
+            d.ForEach(clusters, "Deleting", c => c.Name, c => Lifecycle(d, actions).Delete(c.Name, onLine))));
     }
 
     async Task RunKind(Dialog dialog, Func<KindActions, Action<string>, Task> action)

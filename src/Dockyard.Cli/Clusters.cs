@@ -8,12 +8,19 @@ namespace Dockyard.Cli;
 // kept, and the add-ons, storage and load balancer it offers.
 sealed class Clusters(Action<string> log)
 {
-    // The docker context of the Linux engine Dockyard set up: its own on Windows and macOS, the system's on Linux.
-    public static string Context => OperatingSystem.IsWindows() ? "linux" : OperatingSystem.IsMacOS() ? "dockyard" : "default";
+    static readonly Lazy<string> context = new(() =>
+    {
+        using var setup = DockyardSetup.ForThisMachine();
+        return setup.LinuxContext;
+    });
+
+    public static string Context => context.Value;
 
     static string KindExe => CliLocator.Locate("kind") ?? throw new InvalidOperationException("kind is not installed: dockyard component add kind");
 
     static KindActions Actions() => new(KindExe, Context, HostKubeconfig.FromEnvironment()) { Declared = DomainIssuers };
+
+    ClusterLifecycle Lifecycle() => new(Actions(), Context, PushWants, ClusterCa) { Stage = log };
 
     // kind runs only on the Linux engine: the Windows engine has no clusters, and kind's own error for an engine that is
     // not there says little.
@@ -98,9 +105,7 @@ sealed class Clusters(Action<string> log)
             ? CliLocator.Locate("helm") ?? throw new InvalidOperationException("The add-ons and NFS storage go in with Helm, which is not installed: dockyard component add helm")
             : null;
         var image = KindImages.Choose(kubernetes);
-        ClusterDefinitions.Save(name, new ClusterDefinition(definition, storage, addons.Select(a => a.Release).ToList(), loadBalancer, ports, image.Version));
-        await PushWants();
-        var file = await Actions().Create(name, log, storage: storage, addons: addons, helm: helm, definition: definition, publishNames: loadBalancer, clusterCa: ClusterCa, image: image);
+        var file = await Lifecycle().Create(name, new ClusterDefinition(definition, storage, addons.Select(a => a.Release).ToList(), loadBalancer, ports, image.Version), helm, log);
         log($"kubectl now uses {KindKubeconfig.Key(name)}, from {file}");
     }
 
@@ -126,7 +131,9 @@ sealed class Clusters(Action<string> log)
     public async Task Recreate(string name, string? definition)
     {
         await RequireLinuxEngine();
-        var saved = ClusterDefinitions.Load(name) ?? throw new InvalidOperationException($"Dockyard has no definition of {name}: the dashboard puts one together from its nodes, under Definition");
+        // A cluster that was deleted to be made again, which then failed, has its definition kept aside.
+        var saved = ClusterDefinitions.Load(name) ?? ClusterDefinitions.Load(name, ClusterLifecycle.LostFolder)
+            ?? throw new InvalidOperationException($"Dockyard has no definition of {name}: the dashboard puts one together from its nodes, under Definition");
         definition ??= saved.Yaml;
         if (ClusterDefinitions.Problem(definition) is { } problem) throw new InvalidOperationException(problem);
         await Remake(name, saved with { Yaml = definition });
@@ -148,7 +155,6 @@ sealed class Clusters(Action<string> log)
         {
             if (current is null) throw new UsageException($"There is no cluster {name} to upgrade: dockyard cluster recreate {name} makes it again from its definition");
             target = KindImages.UpgradeTarget(current, kubernetes).Version;
-            await backup.Save(current, target);
         }
         else
         {
@@ -157,24 +163,15 @@ sealed class Clusters(Action<string> log)
                 throw new UsageException($"An upgrade of {name} to {target} did not finish: upgrade it to {target} first. What was saved is in {pending.Folder}");
             log($"An upgrade of {name} to {target} did not finish; it goes on from what was saved in {pending.Folder}");
         }
-        if (current != target) await Remake(name, saved with { KubernetesVersion = target });
+        if (current != target) await Remake(name, saved with { KubernetesVersion = target }, pending is null ? () => backup.Save(current!, target) : null);
         var result = await backup.Restore();
         foreach (var line in result.Lines(name)) log(line);
         log($"{name} runs Kubernetes {target}");
         return result.NotApplied.Count == 0;
     }
 
-    async Task Remake(string name, ClusterDefinition wanted)
-    {
-        var helm = wanted.Addons.Count > 0 || wanted.Storage == ClusterStorage.Nfs ? CliLocator.Locate("helm") : null;
-        var actions = Actions();
-        await DeleteWithProxies(actions, name);
-        var remade = wanted with { Addons = helm is null ? [] : wanted.Addons };
-        ClusterDefinitions.Save(name, remade);
-        await PushWants();
-        await actions.Create(name, log, storage: remade.Storage, addons: remade.AddonList, helm: helm, definition: remade.Yaml, publishNames: remade.LoadBalancer,
-            clusterCa: ClusterCa, image: KindImages.For(remade.KubernetesVersion));
-    }
+    Task Remake(string name, ClusterDefinition wanted, Func<Task>? save = null) =>
+        Lifecycle().Remake(name, wanted, wanted.Addons.Count > 0 || wanted.Storage == ClusterStorage.Nfs ? CliLocator.Locate("helm") : null, log, save);
 
     // A running cluster's add-ons and NFS storage, as the dashboard's Add-ons does; the rest is its nodes' and needs recreate.
     public async Task Edit(string name, string? addons, string? storage)
@@ -202,9 +199,7 @@ sealed class Clusters(Action<string> log)
     public async Task Delete(string name)
     {
         await RequireLinuxEngine();
-        await DeleteWithProxies(Actions(), name);
-        ClusterDefinitions.Remove(name);
-        await PushWants();
+        await Lifecycle().Delete(name, log);
         log($"Deleted {name}");
     }
 
@@ -248,16 +243,6 @@ sealed class Clusters(Action<string> log)
             d.Storage switch { ClusterStorage.HostFolder => "shared host folder", ClusterStorage.Nfs => "NFS storage", _ => null },
             d.LoadBalancer ? $"ports {string.Join(',', d.LoadBalancerPorts)}" : null,
         }.Concat(d.AddonList.Select(a => a.Title)).OfType<string>()) is { Length: > 0 } extras ? extras : "-";
-
-    // The cloud provider stops looking after a cluster that is gone, so its proxies would stay behind, and the forwarder too.
-    async Task DeleteWithProxies(KindActions actions, string name)
-    {
-        await actions.Delete(name, log);
-        var ps = await Docker(["--context", Context, "ps", "-aq", "--filter", $"label={KindLabels.LoadBalancerCluster}={name}"])
-            + "\n" + await Docker(["--context", Context, "ps", "-aq", "--filter", $"label={KindLabels.ForwarderCluster}={name}"]);
-        var proxies = ps.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (proxies.Length > 0) await Docker(["--context", Context, "rm", "-f", .. proxies]);
-    }
 
     static async Task<string> Docker(IReadOnlyList<string> args)
     {
