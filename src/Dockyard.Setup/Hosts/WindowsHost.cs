@@ -214,26 +214,11 @@ sealed class WindowsHost : IEngineHost
 
     async Task<bool> SetTray(Action<string> log, bool installed)
     {
-        string? downloaded = null;
-        try
-        {
-            string? zip = null;
-            if (installed)
-            {
-                log("Downloading the Dockyard tray");
-                downloaded = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}");
-                zip = await Updates.DownloadComponentAsset(Updates.TrayComponent, Updates.TrayZipPattern, downloaded);
-            }
-            // First: a declined approval then leaves everything as it was.
-            await WindowsSetup.MachineComponent(log, nameof(Component.Tray), installed, zip);
-            UserSetup.SetTrayLogon(installed);
-            if (installed) StartApp();
-            return false;
-        }
-        finally
-        {
-            if (downloaded is not null && Directory.Exists(downloaded)) Directory.Delete(downloaded, recursive: true);
-        }
+        // First: a declined approval then leaves everything as it was.
+        await WindowsSetup.MachineComponent(log, nameof(Component.Tray), installed);
+        UserSetup.SetTrayLogon(installed);
+        if (installed) StartApp();
+        return false;
     }
 
     public IReadOnlyList<string> InstallPlan(InstallRequest request) => InstallPhases.Windows(request.Without, request.TrustHttps);
