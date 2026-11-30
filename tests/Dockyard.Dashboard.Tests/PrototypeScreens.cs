@@ -96,7 +96,81 @@ public sealed partial class PrototypeScreens
         }, TestContext.Current.CancellationToken);
     }
 
-    public static TheoryData<string> Screens => new() { "image-details", "image-files", "image-file-open", "volume-mac", "volume-windows", "volume-linux", "volume-files" };
+    const string ScanJson = """
+        {"matches":[
+          {"vulnerability":{"id":"CVE-2026-107891","severity":"High","fix":{"versions":["1.2.5-r4"],"state":"fixed"}},"artifact":{"name":"musl","version":"1.2.5-r3","type":"apk"}},
+          {"vulnerability":{"id":"GHSA-4x2p-9qv7-3m8c","severity":"Critical","fix":{"versions":["4.17.21"],"state":"fixed"}},"artifact":{"name":"lodash","version":"4.17.15","type":"npm"}},
+          {"vulnerability":{"id":"CVE-2025-60876","severity":"Medium","fix":{"versions":[],"state":""}},"artifact":{"name":"busybox","version":"1.36.1-r31","type":"apk"}},
+          {"vulnerability":{"id":"CVE-2024-5535","severity":"Low","fix":{"versions":["3.3.1-r1"],"state":"fixed"}},"artifact":{"name":"libssl3","version":"3.3.1-r0","type":"apk"}}
+        ]}
+        """;
+
+    static ImagesViewModel ScannableImages(ShellViewModel shell, List<IReadOnlyList<string>> calls, int exit = 0, string output = ScanJson, string error = "")
+    {
+        var vm = new ImagesViewModel(shell, Session("linux", "unix:///nonexistent.sock"));
+        Set(vm, "images", new List<ImageSummary>
+        {
+            new() { Id = "sha256:3f1c9a7be2d4" + new string('0', 52), RepoTags = ["contoso/web:2.4"], Size = 116_000_000, Created = When.ToUnixTimeSeconds() },
+            new() { Id = "sha256:8b20e4c1aa90" + new string('0', 52), RepoTags = ["fabrikam/worker:1.0"], Size = 74_500_000, Created = When.AddDays(-9).ToUnixTimeSeconds() },
+        });
+        Call(vm, "Recompute");
+        vm.Docker = args =>
+        {
+            calls.Add(args);
+            return Task.FromResult(args.Contains("volume") ? (0, "[]", "") : args[^1] == "update" ? (0, "", "") : (exit, output, error));
+        };
+        vm.Selected = vm.Rows[0];
+        return vm;
+    }
+
+    [Fact]
+    public async Task A_scan_shows_its_counts_filters_by_severity_and_closes_for_another_image()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PrototypeScreens).Assembly);
+        await session.Dispatch(() =>
+        {
+            List<IReadOnlyList<string>> calls = [];
+            var opened = new List<string>();
+            var vm = ScannableImages(new ShellViewModel { OpenUrl = opened.Add }, calls);
+            vm.ScanCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(VulnerabilityScanner.UpdateArgs("linux"), calls[^2]);
+            Assert.Equal(VulnerabilityScanner.ScanArgs("linux", "contoso/web:2.4"), calls[^1]);
+            var scan = vm.Scan!;
+            Assert.True(scan.HasReport);
+            Assert.Equal("1 critical, 1 high, 1 medium, 1 low", scan.Summary);
+            Assert.Equal(["All 4", "Critical 1", "High 1", "Medium 1", "Low 1"], scan.Filters.Select(f => f.Text));
+            Assert.Equal(["lodash", "musl", "busybox", "libssl3"], scan.Rows.Select(r => r.Item.Package));
+
+            var high = scan.Filters.Single(f => f.Severity == Severity.High);
+            high.Pick.Execute(high);
+            Assert.Equal(["musl"], scan.Rows.Select(r => r.Item.Package));
+            Assert.True(scan.Filters.Single(f => f.Severity == Severity.High).IsSelected);
+            Assert.Equal("1.2.5-r3 → 1.2.5-r4", scan.Rows[0].Versions);
+            scan.OpenCommand.Execute(scan.Rows[0]);
+            Assert.Equal(["https://nvd.nist.gov/vuln/detail/CVE-2026-107891"], opened);
+
+            vm.Selected = vm.Rows[1];
+            Assert.False(vm.HasScan);
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_scan_that_fails_says_the_scanners_last_line()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PrototypeScreens).Assembly);
+        await session.Dispatch(() =>
+        {
+            var vm = ScannableImages(new ShellViewModel(), [], exit: 1, output: "", error: "[0001]  WARN unrelated\n[0015] ERROR could not fetch image\n");
+            vm.ScanCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("contoso/web:2.4 could not be scanned: could not fetch image", vm.Scan!.Error);
+            Assert.False(vm.Scan.IsScanning);
+        }, TestContext.Current.CancellationToken);
+    }
+
+    public static TheoryData<string> Screens => new() { "image-details", "image-scan", "image-files", "image-file-open", "volume-mac", "volume-windows", "volume-linux", "volume-files" };
 
     [Theory]
     [MemberData(nameof(Screens))]
@@ -107,7 +181,14 @@ public sealed partial class PrototypeScreens
         {
             var shell = new ShellViewModel();
             Control view;
-            if (name.StartsWith("image", StringComparison.Ordinal))
+            if (name == "image-scan")
+            {
+                var vm = ScannableImages(shell, []);
+                vm.ScanCommand.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+                view = new ImagesView { DataContext = vm };
+            }
+            else if (name.StartsWith("image", StringComparison.Ordinal))
             {
                 var vm = new ImagesViewModel(shell, Session("dockyard", "unix:///nonexistent.sock"));
                 Set(vm, "images", new List<ImageSummary>
