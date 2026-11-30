@@ -64,6 +64,14 @@ static class CliApp
                 b.AddCommand<SettingsDescribeCommand>("describe").WithDescription("Everything about it: value, choices, what it does and how to change it.");                b.AddCommand<SettingsGetCommand>("get").WithDescription("Prints a setting's value.");
                 b.AddCommand<SettingsSetCommand>("set").WithDescription("Changes a setting; an engine's settings open in your editor.");
             });
+            c.AddBranch("domain", b =>
+            {
+                b.SetDescription("Domains of your own that clusters publish to through external-dns and Dockyard answers for, each with a certificate authority for it alone.");
+                b.AddCommand<DomainListCommand>("ls").WithAlias("list").WithDescription("The declared domains, with each one's ClusterIssuer.");
+                b.AddCommand<DomainAddCommand>("add").WithDescription("Declares a domain: asks once to trust its certificate authority and send its names to Dockyard.")
+                    .WithExample("domain", "add", "dev.example.com");
+                b.AddCommand<DomainRemoveCommand>("remove").WithAlias("rm").WithDescription("Takes it back: its certificate authority, the trust and the DNS rule go.");
+            });
             c.AddBranch("engine", b =>
             {
                 b.SetDescription("The engines: linux, and win on Windows.");

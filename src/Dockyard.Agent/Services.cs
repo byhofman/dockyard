@@ -127,7 +127,7 @@ sealed class Services(Func<DockerClient> connect, DomainTable table, string root
                 if (DateTime.UtcNow - publishedRead > TimeSpan.FromSeconds(5))
                 {
                     publishedRead = DateTime.UtcNow;
-                    try { published = await ExternalRecords.Read(etcd, ct); }
+                    try { published = await ExternalRecords.Read(etcd, table.Zones(), ct); }
                     catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested) { }
                 }
                 WriteConfig();
@@ -154,19 +154,22 @@ sealed class Services(Func<DockerClient> connect, DomainTable table, string root
         var clusters = table.Clusters();
         var current = Published(clusters);
         var proxied = current.Where(r => r.Ingress is not null).Select(r => (r.Record.Name, r.Ingress!)).ToList();
-        Write(Path.Combine(DnsDir, "Corefile"), ServiceConfig.Corefile(views));
+        var declared = table.Zones();
+        // A zone file goes in before CoreDNS is told about its zone, so it never names a file that is not there.
         foreach (var view in views)
         {
-            var zone = Path.Combine(DnsDir, ServiceConfig.ZoneFileName(view));
             var extra = Answers(current, view.Answer);
-            var records = ServiceConfig.Zone(view.Answer, names, clusters.Select(c => c.Cluster), 0, extra);
-            if (records != zoneRecords.GetValueOrDefault(view.Name))
+            foreach (var origin in ServiceConfig.Zones(declared))
             {
-                zoneRecords[view.Name] = records;
-                Write(zone, ServiceConfig.Zone(view.Answer, names, clusters.Select(c => c.Cluster), ++serial, extra));
+                var file = ServiceConfig.ZoneFileName(view, origin);
+                var records = ServiceConfig.Zone(view.Answer, names, clusters.Select(c => c.Cluster), 0, extra, origin);
+                if (records == zoneRecords.GetValueOrDefault(file)) continue;
+                zoneRecords[file] = records;
+                Write(Path.Combine(DnsDir, file), ServiceConfig.Zone(view.Answer, names, clusters.Select(c => c.Cluster), ++serial, extra, origin));
             }
             if (view.Recursive) Write(Path.Combine(DnsDir, $"{view.Name}.special"), ServiceConfig.Hosts(GuestAddresses.Host, GuestAddresses.HostNames));
         }
+        Write(Path.Combine(DnsDir, "Corefile"), ServiceConfig.Corefile(views, declared));
         Write(Path.Combine(ProxyDir, "traefik.yml"), ServiceConfig.TraefikStatic(entryPoints));
         Write(Path.Combine(ProxyDir, "dynamic", "dockyard.yml"), ServiceConfig.TraefikDynamic(entryPoints, table.Routes(), clusters, ExplainUrl, tls, proxied));
     }
@@ -183,10 +186,11 @@ sealed class Services(Func<DockerClient> connect, DomainTable table, string root
         current.Select(r => (r.Record.Name, r.Ingress is null ? r.Record.Address : proxy)).ToList();
 
     // What the host asks for itself, as dockyard-host on Windows does, instead of through dockyard-dns.
-    public List<(string Name, IPAddress Address)> HostRecords(IPAddress answer)
+    public (List<string> Zones, List<(string Name, IPAddress Address)> Records) HostNames(IPAddress answer)
     {
         var clusters = table.Clusters();
-        return ServiceConfig.Records(answer, table.Names(), clusters.Select(c => c.Cluster), Answers(Published(clusters), answer));
+        var zones = ServiceConfig.Zones(table.Zones());
+        return (zones, ServiceConfig.Records(answer, table.Names(), clusters.Select(c => c.Cluster), Answers(Published(clusters), answer), zones));
     }
 
     // Replaced whole, so a reader never sees half a file; left alone when nothing changed, so nothing reloads for nothing.

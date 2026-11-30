@@ -25,5 +25,23 @@ static partial class NrptRules
         $"foreach ($zone in $zones) {{ Add-DnsClientNrptRule -Namespace $zone -NameServers '{server}' -Comment '{Comment}' | Out-Null }}";
 
     public static string Remove(IReadOnlyCollection<string> zones) =>
-        $"$zones = @({List(zones)}); Get-DnsClientNrptRule | Where-Object {{ $_.Comment -eq '{Comment}' -or @($_.Namespace | Where-Object {{ $zones -contains $_ }}).Count -gt 0 }} | Remove-DnsClientNrptRule -Force";
+        $"$zones = @({List(zones)}); Get-DnsClientNrptRule | Where-Object {{ $_.Comment -eq '{Comment}' -or {Matches} }} | Remove-DnsClientNrptRule -Force";
+
+    // A declared domain's rule is added and removed alone, after its own approval, so it carries a comment of its own
+    // that Set and Remove leave alone.
+    public const string DeclaredComment = "Dockyard declared domain";
+
+    // A rule of the user's own for that domain is left as it is, and then answers for it instead.
+    public static string Declare(string zone, IPAddress server) =>
+        $"{Undeclare(zone)}; " +
+        $"if (-not (Get-DnsClientNrptRule | Where-Object {{ {Matches} }})) {{ Add-DnsClientNrptRule -Namespace $zones[0] -NameServers '{server}' -Comment '{DeclaredComment}' | Out-Null }}";
+
+    public static string Undeclare(string zone) =>
+        $"$zones = @({List([zone])}); Get-DnsClientNrptRule | Where-Object {{ $_.Comment -eq '{DeclaredComment}' -and {Matches} }} | Remove-DnsClientNrptRule -Force";
+
+    // Uninstall: Dockyard's zones and every declared domain's rule.
+    public static string RemoveAll(IReadOnlyCollection<string> zones) =>
+        $"$zones = @({List(zones)}); Get-DnsClientNrptRule | Where-Object {{ $_.Comment -eq '{Comment}' -or $_.Comment -eq '{DeclaredComment}' -or {Matches} }} | Remove-DnsClientNrptRule -Force";
+
+    const string Matches = "@($_.Namespace | Where-Object { $zones -contains $_ }).Count -gt 0";
 }

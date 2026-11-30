@@ -20,12 +20,16 @@ static class ServiceConfig
 
     public static string ZoneFileName(DnsView view) => $"{view.Name}.zone";
 
-    public static string Corefile(IEnumerable<DnsView> views)
+    public static string ZoneFileName(DnsView view, string zone) => zone == DomainNames.Zone ? ZoneFileName(view) : $"{view.Name}.{zone}.zone";
+
+    public static string Corefile(IEnumerable<DnsView> views, IEnumerable<string>? declared = null)
     {
         var text = new StringBuilder();
+        var zones = Zones(declared);
         foreach (var view in views)
         {
-            text.Append($"{DomainNames.Zone}:{view.Port} {{\n    bind {view.Bind}\n    reload 2s\n    file {ConfigDir}/{ZoneFileName(view)} {{\n        reload 1s\n    }}\n}}\n");
+            foreach (var zone in zones)
+                text.Append($"{zone}:{view.Port} {{\n    bind {view.Bind}\n    reload 2s\n    file {ConfigDir}/{ZoneFileName(view, zone)} {{\n        reload 1s\n    }}\n}}\n");
             if (!view.Recursive) continue;
             text.Append($".:{view.Port} {{\n    bind {view.Bind}\n    hosts {ConfigDir}/{view.Name}.special {{\n        ttl 60\n        no_reverse\n        fallthrough\n    }}\n");
             text.Append(view.Upstreams.Count > 0
@@ -39,32 +43,44 @@ static class ServiceConfig
     // Authoritative, so a name nobody has is NXDOMAIN, and a cluster's wildcard covers every host under it. The serial
     // is what makes CoreDNS read the file again.
     public static string Zone(IPAddress address, IEnumerable<string> names, IEnumerable<string> clusters, long serial,
-        IEnumerable<(string Name, IPAddress Address)>? records = null)
+        IEnumerable<(string Name, IPAddress Address)>? records = null, string origin = DomainNames.Zone)
     {
-        var origin = DomainNames.Zone;
-        var text = new StringBuilder($"$ORIGIN {origin}.\n@ 5 IN SOA ns.{origin}. hostmaster.{origin}. {serial} 60 60 60 5\n@ 5 IN NS ns.{origin}.\nns 5 IN A {address}\n");
-        foreach (var (name, recordAddress) in Records(address, names, clusters, records))
-            text.Append($"{name[..^(origin.Length + 1)]} 5 IN A {recordAddress}\n");
+        // A declared domain's server is named under dockyard.internal, so no name of the user's is taken for it.
+        var server = $"ns.{DomainNames.Zone}.";
+        var text = new StringBuilder($"$ORIGIN {origin}.\n@ 5 IN SOA {server} hostmaster.{DomainNames.Zone}. {serial} 60 60 60 5\n@ 5 IN NS {server}\n");
+        if (origin == DomainNames.Zone) text.Append($"ns 5 IN A {address}\n");
+        foreach (var (name, recordAddress) in Records(address, names, clusters, records, origin))
+            text.Append($"{(name == origin ? "@" : name[..^(origin.Length + 1)])} 5 IN A {recordAddress}\n");
         return text.ToString();
     }
 
+    // dockyard.internal first, then the declared domains: each is a zone of its own.
+    public static List<string> Zones(IEnumerable<string>? declared) =>
+        [DomainNames.Zone, .. (declared ?? []).Where(DomainNames.IsDeclarable).Distinct().Order(StringComparer.Ordinal)];
+
     // Every name in the zone with its address: the containers', a wildcard per cluster, then what clusters published
-    // under names no container has.
+    // under names no container has. A declared domain holds only what clusters published, its apex included.
     public static List<(string Name, IPAddress Address)> Records(IPAddress address, IEnumerable<string> names, IEnumerable<string> clusters,
-        IEnumerable<(string Name, IPAddress Address)>? records = null)
+        IEnumerable<(string Name, IPAddress Address)>? records = null, string origin = DomainNames.Zone)
     {
-        var origin = DomainNames.Zone;
+        var own = origin == DomainNames.Zone;
+        if (!own) (names, clusters) = ([], []);
         List<(string, IPAddress)> all = [];
         foreach (var name in names.Where(n => n.EndsWith("." + origin, StringComparison.Ordinal)).Distinct().OrderBy(n => n, StringComparer.Ordinal))
             all.Add((name, address));
         foreach (var cluster in clusters.Distinct().OrderBy(c => c, StringComparer.Ordinal))
             all.Add(($"*.{cluster}.{origin}", address));
         var taken = names.ToHashSet();
-        foreach (var (name, recordAddress) in (records ?? []).Where(r => !taken.Contains(r.Name) && r.Name.EndsWith("." + origin, StringComparison.Ordinal))
+        foreach (var (name, recordAddress) in (records ?? []).Where(r => !taken.Contains(r.Name) && (r.Name.EndsWith("." + origin, StringComparison.Ordinal) || !own && r.Name == origin))
                      .DistinctBy(r => r.Name).OrderBy(r => r.Name, StringComparer.Ordinal))
             all.Add((name, recordAddress));
         return all;
     }
+
+    // Every zone's records, as the host is to answer them.
+    public static List<(string Name, IPAddress Address)> Records(IPAddress address, IEnumerable<string> names, IEnumerable<string> clusters,
+        IEnumerable<(string Name, IPAddress Address)> records, IReadOnlyList<string> zones) =>
+        zones.SelectMany(origin => Records(address, names, clusters, records, origin)).ToList();
 
     public static string Hosts(IPAddress address, IEnumerable<string> names)
     {

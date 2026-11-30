@@ -6,14 +6,15 @@ namespace Dockyard.Dashboard.Features.Setup;
 
 // A row per setting definition but the download source and prereleases, which are set in Tools beside the tools and the
 // updates they change. A change applies at once; an engine's daemon.json is edited in a dialog and applied there. A tab
-// per group of settings, then the registries docker is logged in to, and Tools last.
+// per group of settings, then the declared domains, the registries docker is logged in to, and Tools last.
 sealed class SettingsViewModel : Observable
 {
     readonly ISetupSource source;
     readonly ShellViewModel? shell;
     SettingsTab? selectedTab;
 
-    public SettingsViewModel(ISetupSource source, ShellViewModel? shell = null, ToolsViewModel? tools = null, RegistriesViewModel? registries = null)
+    public SettingsViewModel(ISetupSource source, ShellViewModel? shell = null, ToolsViewModel? tools = null, RegistriesViewModel? registries = null,
+        DomainsViewModel? domains = null)
     {
         this.source = source;
         this.shell = shell;
@@ -27,6 +28,7 @@ sealed class SettingsViewModel : Observable
         Tabs =
         [
             .. Groups.Select(g => new SettingsTab(g.Title, g)),
+            .. domains is null ? Array.Empty<SettingsTab>() : [new SettingsTab("Declared domains", domains)],
             .. registries is null ? Array.Empty<SettingsTab>() : [new SettingsTab("Registries", registries)],
             .. tools is null ? Array.Empty<SettingsTab>() : [new SettingsTab("Tools", tools)],
         ];
@@ -46,6 +48,7 @@ sealed class SettingsViewModel : Observable
             if (value is null || !Set(ref selectedTab, value)) return;
             if (value.Content is ToolsViewModel tools) _ = tools.Load();
             if (value.Content is RegistriesViewModel registries) _ = registries.Load();
+            if (value.Content is DomainsViewModel domains) domains.Load();
         }
     }
 

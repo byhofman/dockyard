@@ -25,6 +25,8 @@ sealed class Settings
     // The resource saver, read by dockyard-host by these names (IdleSettings); 0 is never.
     public int FreeMemoryAfterMinutes { get; set; } = Dockyard.Shared.IdleSettings.DefaultFreeMinutes;
     public int StopEngineAfterMinutes { get; set; } = Dockyard.Shared.IdleSettings.DefaultStopMinutes;
+    // Domains of the user's own that clusters publish to and Dockyard answers for, each with a root CA of its own.
+    public List<string> DeclaredDomains { get; set; } = [];
 
     string file = Paths.SettingsFile;
     internal string Folder => Path.GetDirectoryName(file)!;
@@ -77,6 +79,7 @@ sealed class Settings
         IncludePrereleases = current.IncludePrereleases;
         FreeMemoryAfterMinutes = current.FreeMemoryAfterMinutes;
         StopEngineAfterMinutes = current.StopEngineAfterMinutes;
+        DeclaredDomains = current.DeclaredDomains;
         loaded = current.loaded;
     }
 

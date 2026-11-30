@@ -29,16 +29,18 @@ sealed class AgentApi(DomainTable table, DomainProxy proxy, Services? services =
                     table.Enabled = on;
                     services?.NamesChanged();
                     return new AgentReply();
+                case "zones" when request is { Zones: { } zones }:
+                    table.SetZones(zones);
+                    return new AgentReply();
                 case "tls" when request is { Cert: { } cert, Key: { } key }:
                     proxy.SetCertificate(cert, key);
                     services?.SetCertificate(cert, key);
                     return new AgentReply();
                 case "host-names":
-                    var records = services?.HostRecords(GuestAddresses.HostLoopback)
-                        ?? ServiceConfig.Records(GuestAddresses.HostLoopback, table.Names(), table.Clusters().Select(c => c.Cluster));
+                    var (hostZones, records) = services?.HostNames(GuestAddresses.HostLoopback) ?? HostNamesWithoutServices();
                     return new AgentReply
                     {
-                        Zones = [DomainNames.Zone],
+                        Zones = hostZones,
                         Records = [.. records.Select(r => new NameRecord { Name = r.Name, Address = r.Address.ToString() })],
                     };
                 case "cluster-wants" when request is { Wants: { } wants } && clusters is not null:
@@ -57,5 +59,11 @@ sealed class AgentApi(DomainTable table, DomainProxy proxy, Services? services =
         {
             return new AgentReply { Error = e.Message };
         }
+    }
+
+    (List<string> Zones, List<(string Name, System.Net.IPAddress Address)> Records) HostNamesWithoutServices()
+    {
+        var zones = ServiceConfig.Zones(table.Zones());
+        return (zones, ServiceConfig.Records(GuestAddresses.HostLoopback, table.Names(), table.Clusters().Select(c => c.Cluster), [], zones));
     }
 }

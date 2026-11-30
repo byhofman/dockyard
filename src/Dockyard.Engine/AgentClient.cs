@@ -65,6 +65,10 @@ public sealed class AgentClient(DockerEndpoint endpoint) : IClusterAgent
         return new HostNames(reply.Zones ?? [], reply.Records ?? []);
     }
 
+    // Declared domains: zones besides dockyard.internal that clusters publish to and the agent answers for.
+    public Task SetZonesAsync(IReadOnlyList<string> zones, CancellationToken ct = default) =>
+        Ask(new AgentMessage { Op = "zones", Zones = [.. zones] }, ct);
+
     public Task SetClusterWantsAsync(IReadOnlyList<ClusterWant> wants, CancellationToken ct = default) =>
         Ask(new AgentMessage { Op = "cluster-wants", Wants = [.. wants] }, ct);
 

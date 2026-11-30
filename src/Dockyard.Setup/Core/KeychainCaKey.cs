@@ -4,9 +4,9 @@ namespace Dockyard.Core;
 
 // /Users is shared with the engine's Linux, so no file under it will do, and nothing outside it is writable without
 // root. The keychain file is on that share too, but encrypted with the login password.
-sealed class KeychainCaKey(string keychain) : ICaKeyStore
+sealed class KeychainCaKey(string keychain, string service = "Dockyard Local CA key") : ICaKeyStore
 {
-    const string Service = "Dockyard Local CA key";
+    string Service => service;
     const string Account = "dockyard";
     const int NotFound = 44;
 

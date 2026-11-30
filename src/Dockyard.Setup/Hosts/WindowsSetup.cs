@@ -135,4 +135,20 @@ static class WindowsSetup
         if (Elevation.IsElevated) MachineTrust.UntrustCa(log);
         else if (File.Exists(certificateFile)) await Elevation.Run(log, "--machine-untrust-ca", "all");
     }
+
+    // The root and the NRPT rule in one administrator step, so the domain is approved once. Unlike trusted HTTPS, a step
+    // that fails leaves the domain undeclared: half of it would send names to Dockyard that browsers then refuse.
+    public static async Task<bool> DeclareDomain(Action<string> log, string domain, string certificateFile)
+    {
+        var pem = await File.ReadAllTextAsync(certificateFile);
+        if (Elevation.IsElevated) await MachineTrust.DeclareDomain(log, domain, pem);
+        else await Elevation.Run(log, "--machine-declare-domain", domain, MachineTrust.EncodeCertificate(pem));
+        return true;
+    }
+
+    public static async Task RemoveDomain(Action<string> log, string domain)
+    {
+        if (Elevation.IsElevated) await MachineTrust.RemoveDomain(log, domain);
+        else await Elevation.Run(log, "--machine-remove-domain", domain);
+    }
 }

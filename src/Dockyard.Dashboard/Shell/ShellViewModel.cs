@@ -39,7 +39,8 @@ sealed class ShellViewModel : Observable
             new Section("Disk", new DiskViewModel(this, Session), Section.Resource("IconDisk")),
         ];
         ToolsPage = new Features.Setup.ToolsViewModel(SetupSource, this);
-        SettingsPage = new Features.Setup.SettingsViewModel(SetupSource, this, ToolsPage, new Features.Setup.RegistriesViewModel(registries ?? new Features.Setup.Registries(), this));
+        SettingsPage = new Features.Setup.SettingsViewModel(SetupSource, this, ToolsPage, new Features.Setup.RegistriesViewModel(registries ?? new Features.Setup.Registries(), this),
+            new Features.Setup.DomainsViewModel(SetupSource, this));
         Settings = new Section("Settings", SettingsPage, Section.Resource("IconSettings"));
         currentSection = Sections[0];
         previousSection = currentSection;

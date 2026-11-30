@@ -54,6 +54,16 @@ interface IEngineHost
     Task<bool> TrustCa(Action<string> log, string certificateFile, bool silent) => Task.FromResult(false);
     Task UntrustCa(Action<string> log, string certificateFile, bool silent) => Task.CompletedTask;
 
+    // Beside the local CA's folder, not in it: turning trusted HTTPS off deletes that one.
+    string DomainCaRoot => Path.Combine(Path.GetDirectoryName(CaDirectory)!, "domain-ca");
+    string DomainCaDirectory(string domain) => Path.Combine(DomainCaRoot, domain);
+    Core.ICaKeyStore DomainCaKeys(string domain) => new Core.FileCaKey(DomainCaDirectory(domain));
+    // A declared domain's root in the trust store and the DNS rule that sends the domain to Dockyard, with as few approvals
+    // as the system allows. Returns false when the trust store did not take the root; a declined approval throws.
+    Task<bool> DeclareDomain(Action<string> log, string domain, string certificateFile) =>
+        throw new InvalidOperationException("Declared domains are not supported here");
+    Task RemoveDomain(Action<string> log, string domain, string certificateFile, bool silent) => Task.CompletedTask;
+
     // What only the tray keeps running, for as long as it runs.
     void StartTrayServices() { }
 
