@@ -24,15 +24,23 @@ sealed class SettingsListCommand(CliEnvironment env) : Command
     public override int Execute(CommandContext context, CancellationToken cancellation)
     {
         using var setup = env.Setup();
-        var table = new CliTable("KEY", "VALUE", "SETTING");
+        var table = new CliTable("KEY", "VALUE", "CHOICES", "SETTING");
         foreach (var definition in setup.SettingDefinitions)
             table.Add(
                 definition.Key,
                 definition.Kind == SettingKind.EngineFile ? "daemon.json" : setup.GetSetting(definition.Key),
+                Choices(definition),
                 $"{definition.Title}{(SettingDefinitions.ShowsLinuxEngineOnly(definition) ? " (Linux engine only)" : "")}: {definition.Description}");
         table.Write(env.Console);
         return 0;
     }
+
+    internal static string Choices(SettingDefinition definition) => definition.Kind switch
+    {
+        SettingKind.Toggle => "on, off",
+        SettingKind.Choice => string.Join(", ", definition.Choices ?? []),
+        _ => "a file",
+    };
 }
 
 sealed class SettingsGetCommand(CliEnvironment env) : Command<SettingKeySettings>
@@ -73,9 +81,9 @@ sealed class EngineListCommand(CliEnvironment env) : AsyncCommand
     {
         using var setup = env.Setup();
         var active = setup.ActiveEngine();
-        var table = new CliTable("  ENGINE", "NAME", "STATE", "DOCKER CONTEXT", "ENDPOINT");
+        var table = new CliTable("ENGINE", "NAME", "STATE", "DOCKER CONTEXT", "ENDPOINT");
         foreach (var engine in setup.Engines)
-            table.Add($"{(engine.Id == active ? "*" : " ")} {engine.Id}", engine.Title, await setup.IsAnswering(engine.Id) ? "running" : "stopped", engine.Context, engine.Endpoint);
+            table.Add(engine.Id == active ? $"{engine.Id} *" : engine.Id, engine.Title, await setup.IsAnswering(engine.Id) ? "running" : "stopped", engine.Context, engine.Endpoint);
         table.Write(env.Console);
         return 0;
     }

@@ -51,12 +51,8 @@ sealed class Clusters(Action<string> log)
     public async Task<IReadOnlyList<ClusterLine>> List()
     {
         await RequireLinuxEngine();
-        var r = await KindCli.Run(KindExe, Context, KindCli.Clusters);
-        if (r.ExitCode != 0) throw new InvalidOperationException(r.Error.Trim());
-        var names = r.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(n => !n.StartsWith("No kind clusters", StringComparison.Ordinal));
         List<ClusterLine> lines = [];
-        foreach (var name in names)
+        foreach (var name in await Names())
         {
             var nodes = await Docker(["--context", Context, "ps", "-a", "--filter", $"label={KindLabels.Cluster}={name}", "--format", "{{.State}}\t{{.Image}}"]);
             var definition = ClusterDefinitions.Load(name);
@@ -64,6 +60,25 @@ sealed class Clusters(Action<string> log)
         }
         return lines;
     }
+
+    async Task<IReadOnlyList<string>> Names()
+    {
+        var r = await KindCli.Run(KindExe, Context, KindCli.Clusters);
+        if (r.ExitCode != 0) throw new InvalidOperationException(r.Error.Trim());
+        return r.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(n => !n.StartsWith("No kind clusters", StringComparison.Ordinal)).ToList();
+    }
+
+    async Task RequireCluster(string name)
+    {
+        await RequireLinuxEngine();
+        var names = await Names();
+        if (!names.Contains(name)) throw new UsageException(Missing(name, names));
+    }
+
+    internal static string Missing(string name, IReadOnlyList<string> names) => names.Count == 0
+        ? $"There is no cluster {name}, nor any other: dockyard cluster create {name} makes it"
+        : $"There is no cluster {name}. Clusters: {string.Join(", ", names)}";
 
     public async Task Create(string name, int workers, IReadOnlyList<ClusterAddon> addons, ClusterStorage storage, bool loadBalancer, IReadOnlyList<int> ports, string? definition, string? kubernetes = null)
     {
@@ -131,7 +146,7 @@ sealed class Clusters(Action<string> log)
     // A running cluster's add-ons and NFS storage, as the dashboard's Add-ons does; the rest is its nodes' and needs recreate.
     public async Task Edit(string name, string? addons, string? storage)
     {
-        await RequireLinuxEngine();
+        await RequireCluster(name);
         var saved = ClusterDefinitions.Load(name) ?? throw new InvalidOperationException($"Dockyard has no definition of {name}: the dashboard puts one together from its nodes, under Definition");
         var helm = CliLocator.Locate("helm") ?? throw new InvalidOperationException("The add-ons go in with Helm, which is not installed: dockyard component add helm");
         var wanted = addons is null ? saved.AddonList : Addons(addons);
@@ -147,7 +162,7 @@ sealed class Clusters(Action<string> log)
 
     public async Task DashboardToken(string name)
     {
-        await RequireLinuxEngine();
+        await RequireCluster(name);
         log(await Headlamp.Token(Context, name));
     }
 
@@ -162,11 +177,15 @@ sealed class Clusters(Action<string> log)
 
     public async Task Use(string name)
     {
-        await RequireLinuxEngine();
+        await RequireCluster(name);
         log($"kubectl now uses {KindKubeconfig.Key(name)}, from {await Actions().UseContext(name)}");
     }
 
-    public async Task Kubeconfig(string name) => log((await Actions().Kubeconfig(name)).TrimEnd());
+    public async Task Kubeconfig(string name)
+    {
+        await RequireCluster(name);
+        log((await Actions().Kubeconfig(name)).TrimEnd());
+    }
 
     public void Definition(string name) =>
         log((ClusterDefinitions.Load(name) ?? throw new InvalidOperationException($"Dockyard has no definition of {name}")).Yaml.TrimEnd());

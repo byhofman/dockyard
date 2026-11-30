@@ -158,9 +158,9 @@ sealed class ComponentListCommand(CliEnvironment env) : AsyncCommand
     public override async Task<int> ExecuteAsync(CommandContext context, CancellationToken cancellation)
     {
         using var setup = env.Setup();
-        var table = new CliTable("FLAG", "COMPONENT", "INSTALLED", "NEWEST", "SOURCE", "NOTE");
+        var table = new CliTable("NAME", "COMPONENT", "INSTALLED", "NEWEST", "SOURCE", "NOTE");
         foreach (var row in await setup.ComponentsAsync(cancellation))
-            table.Add(row.Flag, row.Title, row.Installed ?? "not installed", row.Newest, row.Source, Note(row));
+            table.Add(row.Name, row.Title, row.Installed ?? "not installed", row.Newest, row.Source, Note(row));
         table.Write(env.Console);
         return 0;
     }
@@ -197,7 +197,7 @@ sealed class UpdateSettings : CommandSettings
     public string[] Components { get; init; } = [];
 
     [CommandOption("--check")]
-    [Description("Only list each component's version and newest version; update nothing")]
+    [Description("Only list the versions and what has an update, of all components or the ones named; update nothing")]
     public bool Check { get; init; }
 }
 
@@ -211,18 +211,22 @@ sealed class UpdateCommand(CliEnvironment env) : AsyncCommand<UpdateSettings>
             await setup.Update(Names.Split(s.Components), new ProgressRenderer(env.Console, env.Error));
             return 0;
         }
-        var checks = await setup.CheckUpdates(cancellation);
-        var table = new CliTable("COMPONENT", "INSTALLED", "NEWEST", "SOURCE", "STATUS");
+        var checks = await setup.CheckUpdates(s.Components.Length > 0 ? Names.Split(s.Components) : null, cancellation);
+        var table = new CliTable("NAME", "COMPONENT", "INSTALLED", "NEWEST", "SOURCE", "STATUS");
         foreach (var check in checks)
         {
             if (check.Error is { } problem) { env.Error.WriteLine($"{check.Row.Title}: {problem}"); continue; }
-            if (check.Row.Installed is not { } installed) continue;
-            table.Add(check.Row.Title, installed, check.Row.Newest, check.Row.Source, check.Row.CanUpdate ? "update available" : "up to date");
+            table.Add(check.Row.Name, check.Row.Title, check.Row.Installed ?? "not installed", check.Row.Newest, check.Row.Source, Status(check.Row));
         }
         table.Write(env.Console);
+        var updatable = checks.Where(c => c.Error is null && c.Row.CanUpdate).Select(c => c.Row.Name).ToList();
+        if (s.Check && updatable.Count > 0) env.Error.WriteLine($"dockyard update {string.Join(" ", updatable)} brings {(updatable.Count == 1 ? "it" : "them")} up to date");
         if (!s.Check) await setup.UpdateAvailable(checks, new ProgressRenderer(env.Console, env.Error));
         return checks.Any(c => c.Error is not null) ? DockyardSetup.Failed : DockyardSetup.Ok;
     }
+
+    internal static string Status(ComponentRow row) =>
+        row.Installed is null ? "-" : row.CanUpdate ? "update available" : row.Newest is null ? "no release found" : "up to date";
 }
 
 sealed class UninstallSettings : CommandSettings

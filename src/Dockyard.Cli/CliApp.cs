@@ -23,13 +23,13 @@ static class CliApp
             c.AddBranch("cluster", b =>
             {
                 b.SetDescription("kind clusters as the dashboard makes them: the context in your kubeconfig, the definition kept.");
-                b.AddCommand<ClusterListCommand>("ls").WithDescription("The clusters, with their storage, ports and add-ons.");
+                b.AddCommand<ClusterListCommand>("ls").WithAlias("list").WithDescription("The clusters, with their storage, ports and add-ons.");
                 b.AddCommand<ClusterCreateCommand>("create").WithDescription("Makes a cluster and adds its context to your kubeconfig.")
                     .WithExample("cluster", "create", "dev", "--workers", "2", "--addons", "metrics-server,traefik", "--storage", "nfs");
                 b.AddCommand<ClusterRecreateCommand>("recreate").WithDescription("Deletes it, with everything in it, and makes it again from its definition or the one given.");
                 b.AddCommand<ClusterUpgradeCommand>("upgrade").WithDescription("Makes it again on a newer Kubernetes: kind has no upgrade in place, so its workloads and node-local volumes go.")
                     .WithExample("cluster", "upgrade", "dev", "--kubernetes", "v1.37.0");
-                b.AddCommand<ClusterDeleteCommand>("delete").WithDescription("Deletes it and takes its context out of your kubeconfig.");
+                b.AddCommand<ClusterDeleteCommand>("delete").WithAlias("rm").WithDescription("Deletes it and takes its context out of your kubeconfig.");
         b.AddCommand<ClusterEditCommand>("edit").WithDescription("Changes the add-ons and NFS storage of a running cluster; the rest needs recreate.")
             .WithExample("cluster", "edit", "dev", "--addons", "metrics-server,traefik,headlamp", "--storage", "nfs");
         b.AddCommand<ClusterDashboardTokenCommand>("dashboard-token").WithDescription("Prints a token to sign in to Headlamp, valid for a day.");
@@ -42,23 +42,24 @@ static class CliApp
             c.AddBranch("component", b =>
             {
                 b.SetDescription("The components: what Dockyard installs and where each comes from.");
-                b.AddCommand<ComponentListCommand>("ls").WithDescription("The components, with their versions and source.");
+                b.AddCommand<ComponentListCommand>("ls").WithAlias("list").WithDescription("The components, with their versions and source.");
                 b.AddCommand<ComponentAddCommand>("add").WithDescription("Adds a component, by the flag ls shows.");
-                b.AddCommand<ComponentRemoveCommand>("remove").WithDescription("Removes it; an engine keeps its images unless --remove-data.");
+                b.AddCommand<ComponentRemoveCommand>("remove").WithAlias("rm").WithDescription("Removes it; an engine keeps its images unless --remove-data.");
             });
-            c.AddCommand<UpdateCommand>("update").WithDescription("Brings the components up to date; --check only lists them.");
+            c.AddCommand<UpdateCommand>("update").WithDescription("Brings the components up to date, or the ones named; --check only lists them.")
+                .WithExample("update", "kind", "helm");
             c.AddCommand<UninstallCommand>("uninstall").WithDescription("Removes Dockyard; images and containers stay unless --remove-data.");
             c.AddBranch("settings", b =>
             {
                 b.SetDescription("Dockyard's settings.");
-                b.AddCommand<SettingsListCommand>("ls").WithDescription("Every setting with its value.");
+                b.AddCommand<SettingsListCommand>("ls").WithAlias("list").WithDescription("Every setting with its value.");
                 b.AddCommand<SettingsGetCommand>("get").WithDescription("Prints a setting's value.");
                 b.AddCommand<SettingsSetCommand>("set").WithDescription("Changes a setting; an engine's settings open in your editor.");
             });
             c.AddBranch("engine", b =>
             {
                 b.SetDescription("The engines: linux, and win on Windows.");
-                b.AddCommand<EngineListCommand>("ls").WithDescription("The engines and whether they run; * marks the docker context's.");
+                b.AddCommand<EngineListCommand>("ls").WithAlias("list").WithDescription("The engines and whether they run; * marks the one docker uses.");
                 b.AddCommand<EngineStartCommand>("start").WithDescription("Starts an engine.");
                 b.AddCommand<EngineStopCommand>("stop").WithDescription("Stops an engine.");
                 b.AddCommand<EngineUseCommand>("use").WithDescription("Makes it the docker context.");
@@ -79,6 +80,18 @@ static class CliApp
         });
         return app;
     }
+
+    // For the help a usage error points to; a command missing here gets its group's help.
+    internal static readonly Dictionary<string, string[]> Branches = new()
+    {
+        ["cluster"] = ["ls", "list", "create", "recreate", "upgrade", "delete", "rm", "edit", "dashboard-token", "use", "kubeconfig", "definition"],
+        ["component"] = ["ls", "list", "add", "remove", "rm"],
+        ["settings"] = ["ls", "list", "get", "set"],
+        ["engine"] = ["ls", "list", "start", "stop", "use"],
+        ["config"] = ["show", "validate", "apply", "edit"],
+    };
+
+    internal static readonly string[] TopCommands = ["setup", "update", "uninstall", "https", "import", "ctx", "version"];
 }
 
 sealed class NameSettings : CommandSettings

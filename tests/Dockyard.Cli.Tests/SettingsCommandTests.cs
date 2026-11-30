@@ -46,14 +46,25 @@ public sealed class SettingsCommandTests
     }
 
     [Fact]
+    public void Settings_ls_says_what_each_setting_takes()
+    {
+        using var h = new CliHarness();
+
+        Assert.Equal(0, h.Run("settings", "ls"));
+
+        Assert.Matches("^KEY +VALUE +CHOICES +SETTING", h.Output);
+        Assert.Matches($"(?m)^{SettingDefinitions.StartEngineAtLogon} +(on|off) +on, off +", h.Output);
+    }
+
+    [Fact]
     public void Engine_ls_marks_the_active_engine()
     {
         using var h = new CliHarness();
 
         Assert.Equal(0, h.Run("engine", "ls"));
 
-        Assert.Contains("* linux", h.Output);
-        Assert.Matches("^  ENGINE +NAME +STATE +DOCKER CONTEXT +ENDPOINT", h.Output);
+        Assert.Contains("linux *", h.Output);
+        Assert.Matches("^ENGINE +NAME +STATE +DOCKER CONTEXT +ENDPOINT", h.Output);
         Assert.Contains(h.Setup.Engines[0].Endpoint, h.Output);
     }
 
