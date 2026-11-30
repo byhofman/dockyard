@@ -11,6 +11,7 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
     List<ImageSummary> images = [];
     List<ImageRow> all = [];
     FileBrowserViewModel? files;
+    ImageScanViewModel? scan;
 
     public ImagesViewModel(ShellViewModel shell, EngineSession session) : base(shell, session)
     {
@@ -33,6 +34,8 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
         TerminalCommand = new Command(() => OpenTerminal(Selected), () => Selected is not null);
         TerminalRowCommand = new Command<ImageRow>(OpenTerminal);
         LoadCommand = new Command(() => { Load(Picked); return Task.CompletedTask; }, () => CanLoad(Picked));
+        ScanCommand = new Command(() => ScanImage(Selected), () => Selected is not null && !Session.IsWindowsEngine);
+        CloseScanCommand = new Command(() => { Scan = null; return Task.CompletedTask; });
         session.Connected += () => _ = Reload();
         Usage.Changed += ApplyFilter;
         session.ResourceChanged += r => { if (r.Kind == RouteKind.Images) ScheduleReload(); };
@@ -49,8 +52,13 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
     public Command<ImageRow> TerminalRowCommand { get; }
     public Command LoadCommand { get; }
     public bool CanLoadIntoCluster => Shell.Clusters.RunningClusters.Count > 0;
-    public FileBrowserViewModel? Files { get => files; private set { if (Set(ref files, value)) Raise(nameof(HasFiles)); } }
+    public FileBrowserViewModel? Files { get => files; private set { if (Set(ref files, value)) Raise(nameof(HasFiles), nameof(HasPanel)); } }
     public bool HasFiles => files is not null;
+    public Command ScanCommand { get; }
+    public Command CloseScanCommand { get; }
+    public ImageScanViewModel? Scan { get => scan; private set { if (Set(ref scan, value)) Raise(nameof(HasScan), nameof(HasPanel)); } }
+    public bool HasScan => scan is not null;
+    public bool HasPanel => files is not null || scan is not null;
 
     protected override object Key(ImageRow row) => (row.Id, row.Reference);
 
@@ -60,8 +68,11 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
         OpenFilesCommand.Refresh();
         TerminalCommand.Refresh();
         LoadCommand.Refresh();
-        // A reload makes new rows for the same images; only another image closes the files.
-        if (before?.Id != Selected?.Id) CloseFiles();
+        ScanCommand.Refresh();
+        // A reload makes new rows for the same images; only another image closes the files and the scan.
+        if (before?.Id == Selected?.Id) return;
+        CloseFiles();
+        Scan = null;
     }
 
     public override Task Reload() => SafeReload(async c =>
@@ -104,6 +115,7 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
         {
             var holder = await client.CreateImageHolderAsync(image.Id);
             CloseFiles();
+            Scan = null;
             Files = new FileBrowserViewModel(new ImageFileSource(client, holder, image.Size), Shell.ShowError);
         }
         catch (Exception e) when (e is DockerException or EngineUnavailableException) { Shell.ShowError($"{image.Reference}: {e.Message}"); }
@@ -138,6 +150,37 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
                 throw;
             }
         });
+    }
+
+    internal Func<IReadOnlyList<string>, Task<(int Exit, string Output, string Error)>> Docker { get; set; } = CliRunner.Output;
+
+    async Task ScanImage(ImageRow? image)
+    {
+        if (image is null || Session.IsWindowsEngine) return;
+        var context = Session.ContextName;
+        var target = RemoveTarget(image);
+        CloseFiles();
+        var scan = new ImageScanViewModel(image.Reference, Shell.OpenUrl);
+        Scan = scan;
+        try
+        {
+            var (exit, _, error) = await Docker(["--context", context, "volume", "inspect", VulnerabilityScanner.DatabaseVolume]);
+            if (exit != 0) scan.Status = VulnerabilityScanner.FirstScanNote;
+            (exit, _, error) = await Docker(VulnerabilityScanner.UpdateArgs(context));
+            if (exit != 0)
+            {
+                scan.Fail($"Grype's vulnerability database could not be updated: {VulnerabilityScanner.Failure(error)}");
+                return;
+            }
+            scan.Status = $"Scanning {image.Reference}…";
+            (exit, var output, error) = await Docker(VulnerabilityScanner.ScanArgs(context, target));
+            if (exit != 0) scan.Fail($"{image.Reference} could not be scanned: {VulnerabilityScanner.Failure(error)}");
+            else scan.Show(VulnerabilityScanner.Parse(image.Reference, output));
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or FormatException or InvalidOperationException or System.ComponentModel.Win32Exception or KeyNotFoundException)
+        {
+            scan.Fail(e.Message);
+        }
     }
 
     // A cluster has to run to take an image, and kind loads it by name, so an untagged one cannot go.

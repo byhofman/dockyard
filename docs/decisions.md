@@ -21,6 +21,19 @@ volume with its claim, class, size, access modes and status, and the claims stil
   shared folder (the NFS volume is under Docker's root-only folder); on macOS none. Only a path of plain names below
   those folders gets a link, so a volume made by hand with `..` in its path gets none.
 
+## 2026-11-30: Images are scanned by Grype in a throwaway container, with its database in a volume
+
+#218 (DOK-65). **Scan** in Images and `dockyard image scan <image>` list an image's known vulnerabilities: the count per severity, and per package its installed and fixed version and the CVE or advisory with a link.
+
+- **Grype, not Trivy.** Both are open source, read images from the engine and write JSON. Grype does only this job, and its JSON says per match whether a fix exists and in which versions; `--fail-on` was the only extra the command needed. Trivy's own release channels were taken over in March 2026 (stolen publisher credentials pushed malicious 0.69.4 to 0.69.6 and `latest` to Docker Hub, GHCR and ECR), which a digest pin guards against, but it weighed in the choice between two otherwise equal tools.
+- **A container, not a Tools component** (2026-11-25: services are containers). `anchore/grype:v0.121.3` pinned by digest (2026-11-09, past the 14 days of the pin rule), run with `--rm` and `dockyard.helper` on the Linux engine's socket, the same everywhere and nothing installed on the host. It reads the image through the engine (`docker:<image>`), which is why it gets the socket, as kind's cloud provider does: it is as trusted as the pin.
+- **The database is the cost:** Grype's database unpacks to about 3.4 GB in the volume `dockyard-grype-db`, and the first download took 3.5 to 13 minutes on the owner's laptop (the second while it was busy with builds). Both the dashboard and the command say so before a first scan. After that the update check takes about 8 s and a scan of `alpine:3.20` about 9 s. Removing the volume in Volumes gives the space back; the next scan downloads it again.
+- **The database is updated in a step of its own** (`grype db update`), then the scan runs with auto-update off. Seen on the owner's laptop: a scan that had to download the database first exited 0 with no output at all, and the same scan right after gave the report.
+- **Grype pulls an image that is not on the engine** (it reads `docker:<name>` through the engine, which pulls), so `dockyard image scan nginx:1.29` works without a pull first. A failure shows Grype's own `ERROR` line.
+- **One row per package and id:** Grype lists a match once per way it matched (by distro and by CPE, say). A CVE links to NVD, a GHSA to GitHub's advisories, anything else to Grype's https data source when it has one.
+- **Linux engine only:** the Windows engine cannot run Grype's Linux image, and Grype does not read Windows packages anyway, so Scan is off there and the command uses the Linux engine as `dockyard cluster` does.
+- **`--fail-on <severity>` exits 3**, so CI tells findings apart from a scan that failed (1) and wrong arguments (2). `--severity` only shortens the list; the counts stay complete.
+
 ## 2026-11-29: The Mac's VM gets its network from gvproxy, not Apple's NAT
 
 #204. While a VM uses `VZNATNetworkDeviceAttachment`, macOS runs its DNS proxy in mDNSResponder on `*:53` for the vmnet

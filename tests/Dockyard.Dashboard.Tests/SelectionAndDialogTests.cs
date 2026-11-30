@@ -153,7 +153,7 @@ public sealed class SelectionAndDialogTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var list = window.GetVisualDescendants().OfType<ListBox>().Single();
+            var list = window.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "List");
             var bar = window.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("selectionbar"));
             Assert.False(bar.IsVisible);
 
