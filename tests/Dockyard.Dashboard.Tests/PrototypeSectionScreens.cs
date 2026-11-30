@@ -146,7 +146,7 @@ public sealed partial class PrototypeScreens
 
     public static TheoryData<string> SectionScreens => new()
     {
-        "containers", "containers-cluster", "containers-no-kind", "containers-logs", "images", "volumes", "networks", "builds", "disk",
+        "containers", "containers-cluster", "containers-cluster-logs", "containers-compose-logs", "containers-no-kind", "containers-logs", "images", "volumes", "networks", "builds", "disk",
     };
 
     [Theory]
@@ -183,6 +183,16 @@ public sealed partial class PrototypeScreens
     }
 
     // Two containers' logs side by side, one writing every 100 ms and the other every 1.3 s, locked by time.
+    // Rows as the log shows them with timestamps on, without changing the setting other tests read.
+    static void Lines(LogsViewModel logs, string text)
+    {
+        for (var i = 0; i < 30; i++)
+        {
+            var at = When.AddSeconds(i * 2.5);
+            logs.Rows.Add(new LogRow(AnsiLine.From($"{at.ToLocalTime():HH:mm:ss.fff}  {text} #{i}"), false, at));
+        }
+    }
+
     static void SideBySideLogs(ShellViewModel shell)
     {
         foreach (var (name, interval, count) in new[] { ("contoso-web-1", 0.1, 400), ("contoso-worker-1", 1.3, 40) })
@@ -230,6 +240,18 @@ public sealed partial class PrototypeScreens
                 break;
             case "containers" when screen == "containers-logs":
                 SideBySideLogs(shell);
+                break;
+            case "containers" when screen == "containers-cluster-logs":
+                shell.Containers.SelectedRow = shell.Containers.Store.Rows.OfType<ClusterRow>().First();
+                var cluster = (ClusterDetail)shell.Containers.Detail!;
+                cluster.SelectedTab = ClusterDetail.LogsTab;
+                Lines(cluster.Logs, "dev-control-plane | I1130 kubelet started");
+                break;
+            case "containers" when screen == "containers-compose-logs":
+                shell.Containers.SelectedRow = shell.Containers.Store.Rows.OfType<ProjectRow>().First();
+                var compose = (ComposeDetailViewModel)shell.Containers.Detail!;
+                compose.SelectedTab = 2;
+                Lines(compose.Logs, "web-1 | GET /health 200");
                 break;
             case "images":
                 var images = (ImagesViewModel)shell.CurrentSection.Content;

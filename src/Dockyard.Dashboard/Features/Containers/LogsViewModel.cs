@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Avalonia.Threading;
+using Dockyard.Dashboard.Features.Resources;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Engine;
 
@@ -11,7 +12,7 @@ sealed class LogsViewModel : Observable, IDisposable
     readonly List<LogLine> incoming = [];
     readonly DispatcherTimer flushTimer;
     CancellationTokenSource? cts;
-    bool follow = true, showTimestamps;
+    bool follow = true, showTimestamps = DashboardSettings.Current.ShowLogTimestamps;
     string search = "";
 
     public LogsViewModel()
@@ -40,7 +41,20 @@ sealed class LogsViewModel : Observable, IDisposable
     public bool ShowTimestamps
     {
         get => showTimestamps;
-        set { if (Set(ref showTimestamps, value)) Rebuild(); }
+        set
+        {
+            if (!Set(ref showTimestamps, value)) return;
+            Rebuild();
+            Remember(value);
+        }
+    }
+
+    // The next logs opened anywhere start the way these were left.
+    static void Remember(bool timestamps)
+    {
+        if (DashboardSettings.Current.ShowLogTimestamps == timestamps) return;
+        DashboardSettings.Current.ShowLogTimestamps = timestamps;
+        DashboardSettings.Current.Save();
     }
 
     public string Search
@@ -71,18 +85,23 @@ sealed class LogsViewModel : Observable, IDisposable
             {
                 var text = line.Text;
                 var entry = line with { Text = source.Prefix is null ? text : $"{source.Prefix} | {text}" };
-                lock (incoming) incoming.Add(entry);
+                Receive(entry);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex)
         {
             var where = source.Prefix is null ? "" : $"{source.Prefix} | ";
-            lock (incoming) incoming.Add(new LogLine(LogStream.Stderr, null, $"{where}Dockyard stopped reading these logs: {ex.Message}"));
+            Receive(new LogLine(LogStream.Stderr, null, $"{where}Dockyard stopped reading these logs: {ex.Message}"));
         }
     }
 
-    void Flush()
+    internal void Receive(LogLine line)
+    {
+        lock (incoming) incoming.Add(line);
+    }
+
+    internal void Flush()
     {
         List<LogLine> batch;
         lock (incoming)
