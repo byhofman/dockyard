@@ -39,6 +39,35 @@ public sealed class ClusterDetailViewTests
     }
 
     [Fact]
+    public async Task The_storage_tab_reads_the_volumes_when_picked_and_a_stopped_cluster_says_to_start_it()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ClusterDetailViewTests).Assembly);
+        var (rows, note, stoppedNote, reads) = await session.Dispatch(() =>
+        {
+            var shell = new ShellViewModel();
+            var reads = 0;
+            var running = new KindCluster("dev", [new KindNode("dev-control-plane", "control-plane", "running")], "v1.33.1", 6443);
+            using var detail = new ClusterDetail(shell.Clusters, running, shell.Containers, () => { })
+            {
+                ReadVolumes = () => { reads++; return Task.FromResult(ClusterVolumes.Parse(ClusterVolumesTests.Fixture)); },
+            };
+            detail.SelectedTab = ClusterDetail.StorageTab;
+            var stopped = new KindCluster("old", [new KindNode("old-control-plane", "control-plane", "exited")], "v1.33.1", null);
+            using var idle = new ClusterDetail(shell.Clusters, stopped, shell.Containers, () => { })
+            {
+                ReadVolumes = () => { reads++; return Task.FromResult<IReadOnlyList<ClusterVolume>>([]); },
+            };
+            idle.SelectedTab = ClusterDetail.StorageTab;
+            return (detail.Volumes.Select(v => v.Title).ToList(), detail.StorageNote, idle.StorageNote, reads);
+        }, CancellationToken.None);
+
+        Assert.Equal(["default/db", "shop/cache", "shop/logs", "shop/uploads", "by-hand"], rows);
+        Assert.Equal("", note);
+        Assert.Contains("Start the cluster", stoppedNote);
+        Assert.Equal(1, reads);
+    }
+
+    [Fact]
     public async Task The_detail_gives_the_copy_buttons_the_clipboard()
     {
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ClusterDetailViewTests).Assembly);

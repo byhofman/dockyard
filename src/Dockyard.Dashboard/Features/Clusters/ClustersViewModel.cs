@@ -147,7 +147,9 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
     public bool HasSharedStorage => Selected?.HasSharedStorage == true;
     public string SharedStorageText => HasSharedStorage
         ? $"Storage class \"{SharedStorage.ClassName}\": ReadWriteMany, so pods on every node use a claim at once. A claim's files are in {SharedStorage.HostPath}/<namespace>/<name> on the engine, the same for every cluster made with shared storage, and stay when the claim is deleted."
-        : "Made without shared storage, so only the node-local \"standard\" class. Shared storage can only be chosen when a cluster is created.";
+        : Selected is { } c && DefinitionFor(c.Name)?.Storage == ClusterStorage.Nfs
+            ? $"Storage class \"{NfsStorage.ClassName}\": ReadWriteMany over NFS, from {NfsStorage.ContainerName}, which serves every cluster that stores on NFS. A claim's files are in <namespace>/<name> on its export, and stay when the claim is deleted."
+        : "Made without storage every node shares, so only the node-local \"standard\" class. The shared host folder can only be chosen when a cluster is created; NFS can be added under Add-ons.";
     // On Windows through WSL's share, on a Linux host where it is; on macOS it is inside the VM, with nothing to open.
     public string? SharedFolder => !HasSharedStorage ? null
         : OperatingSystem.IsWindows() ? (Session.ContextName == "linux" ? SharedStorage.WindowsFolder(true) : null)

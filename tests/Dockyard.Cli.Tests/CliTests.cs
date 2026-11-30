@@ -56,6 +56,20 @@ public sealed class CliTests
     }
 
     [Fact]
+    public void Cluster_storage_as_json_has_each_volume_s_claim_and_folders_and_a_waiting_claim_without_a_volume()
+    {
+        var volume = new Kind.ClusterVolume("pvc-1", "shop", "uploads", "shared", "1Gi", ["ReadWriteMany"], "Bound", Kind.VolumeProvider.SharedFolder,
+            "/var/lib/dockyard/shared/shop/uploads/files", "/var/lib/dockyard/shared/shop/uploads/files");
+        var json = ClusterStorageCommand.Json(volume);
+        Assert.Equal(("pvc-1", "shop", "uploads", "host-folder", "/var/lib/dockyard/shared/shop/uploads/files"),
+            ((string?)json["volume"], (string?)json["namespace"], (string?)json["claim"], (string?)json["provider"], (string?)json["engineFolder"]));
+        Assert.Equal("ReadWriteMany", (string?)json["accessModes"]![0]);
+
+        var waiting = ClusterStorageCommand.Json(new Kind.ClusterVolume(null, "shop", "logs", "standard", "500Mi", [], "Pending", Kind.VolumeProvider.Other, "Not provisioned yet", null));
+        Assert.Equal((null, null, null, "Pending"), ((string?)waiting["volume"], (string?)waiting["provider"], (string?)waiting["location"], (string?)waiting["status"]));
+    }
+
+    [Fact]
     public void A_cluster_that_is_not_there_is_named_with_the_ones_that_are()
     {
         Assert.Equal("There is no cluster dev. Clusters: ckad, test", Clusters.Missing("dev", ["ckad", "test"]));
