@@ -15,7 +15,12 @@ public class HostPipeTests
 
         for (var i = 0; i < 50; i++)
         {
-            LocalPipe.Exists(name);
+            try
+            {
+                using var leaving = new NamedPipeClientStream(".", name, PipeDirection.InOut);
+                leaving.Connect(200);
+            }
+            catch (TimeoutException) { }
             await Task.Delay(5);
         }
 
@@ -26,6 +31,25 @@ public class HostPipeTests
         await writer.WriteLineAsync("status");
         Assert.Equal("echo status", await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.False(serving.IsFaulted);
+
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => serving);
+    }
+
+    [Fact]
+    public async Task Ask_reaches_this_users_server()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var name = $"dockyard-host-test-{Guid.NewGuid():N}";
+        using var stop = new CancellationTokenSource();
+        var serving = HostPipe.Serve(request => Task.FromResult("echo " + request), stop.Token, name);
+        for (var i = 0; i < 50 && !LocalPipe.Exists(name); i++) await Task.Delay(20);
+
+        for (var i = 0; i < 20; i++)
+        {
+            Assert.True(LocalPipe.Exists(name));
+            Assert.Equal("echo status", await HostPipe.Ask("status", TimeSpan.FromSeconds(5), name));
+        }
 
         stop.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => serving);
