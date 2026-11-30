@@ -48,8 +48,14 @@ sealed class ShellViewModel : Observable
         HasEngineSwitch = OperatingSystem.IsWindows() && DockerContext.Exists("linux") && DockerContext.Exists("win");
         SwitchLinuxCommand = new Command(() => { AskSwitch("linux"); return Task.CompletedTask; });
         SwitchWindowsCommand = new Command(() => { AskSwitch("win"); return Task.CompletedTask; });
-        SettingsCommand = new Command(() => { ShowSection("Settings"); return Task.CompletedTask; });
+        SettingsCommand = new Command(() =>
+        {
+            if (IsSettingsOpen) CurrentSection = previousSection;
+            else ShowSection("Settings");
+            return Task.CompletedTask;
+        });
         OpenToolsCommand = new Command(() => { ShowSection("Tools"); return Task.CompletedTask; });
+        OpenRegistriesCommand = new Command(() => { ShowSection("Registries"); return Task.CompletedTask; });
         CloseSettingsCommand = new Command(() => { CurrentSection = previousSection; return Task.CompletedTask; });
         ReportIssueCommand = new Command(() => { OpenUrl(Dockyard.Setup.IssueReport.Url("Dashboard", Version.TrimStart('v'))); return Task.CompletedTask; });
         StartEngineCommand = new Command(() => Session.EngineId is { } engine ? StartEngine(engine) : Task.CompletedTask);
@@ -93,6 +99,12 @@ sealed class ShellViewModel : Observable
         if (title.Equals("tools", StringComparison.OrdinalIgnoreCase))
         {
             SettingsPage.ShowTools();
+            CurrentSection = Settings;
+            return;
+        }
+        if (title.Equals("registries", StringComparison.OrdinalIgnoreCase))
+        {
+            SettingsPage.ShowRegistries();
             CurrentSection = Settings;
             return;
         }
@@ -185,6 +197,7 @@ sealed class ShellViewModel : Observable
     public Command SwitchWindowsCommand { get; }
     public Command SettingsCommand { get; }
     public Command OpenToolsCommand { get; }
+    public Command OpenRegistriesCommand { get; }
     public Command CloseSettingsCommand { get; }
     public Command ReportIssueCommand { get; }
 

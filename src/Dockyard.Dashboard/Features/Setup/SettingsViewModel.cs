@@ -54,6 +54,11 @@ sealed class SettingsViewModel : Observable
         if (Tabs.FirstOrDefault(t => t.Content is ToolsViewModel) is { } tab) SelectedTab = tab;
     }
 
+    public void ShowRegistries()
+    {
+        if (Tabs.FirstOrDefault(t => t.Content is RegistriesViewModel) is { } tab) SelectedTab = tab;
+    }
+
     // A setting can change elsewhere meanwhile, from the command line or the tray; one that is applying keeps its value.
     public void Load()
     {
