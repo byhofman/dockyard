@@ -59,6 +59,7 @@ sealed class WindowsHost : IEngineHost
     internal static bool IsInstalledWhere(Func<string, bool> exists) =>
         exists(Paths.InstalledMarker) && ThisApp.EitherInstalled(exists, Paths.DockyardCliExe, Paths.DashboardExe);
     public ICaKeyStore CaKeys => new DpapiCaKey(((IEngineHost)this).CaDirectory);
+    public ICaKeyStore DomainCaKeys(string domain) => new DpapiCaKey(((IEngineHost)this).DomainCaDirectory(domain));
 
     public Task<bool> IsRunning(string engine) => Task.Run(() => engine == Linux ? wsl.IsRunning() : WindowsServiceEngine.IsRunning());
 
@@ -148,6 +149,8 @@ sealed class WindowsHost : IEngineHost
 
     public Task<bool> TrustCa(Action<string> log, string certificateFile, bool silent) => WindowsSetup.TrustCa(log, certificateFile);
     public Task UntrustCa(Action<string> log, string certificateFile, bool silent) => WindowsSetup.UntrustCa(log, certificateFile);
+    public Task<bool> DeclareDomain(Action<string> log, string domain, string certificateFile) => WindowsSetup.DeclareDomain(log, domain, certificateFile);
+    public Task RemoveDomain(Action<string> log, string domain, string certificateFile, bool silent) => WindowsSetup.RemoveDomain(log, domain);
 
     static bool LinuxEngineWanted => !Settings.Load().RemovedComponents.Contains(nameof(Component.LinuxEngine));
 
@@ -304,6 +307,7 @@ sealed class WindowsHost : IEngineHost
         ReleaseResources();
         // Before the user's folder with the certificate goes; the machine step also removes it by name, to leave none behind.
         await LocalCa.Remove(((IEngineHost)this).CaDirectory, CaKeys);
+        if (Directory.Exists(((IEngineHost)this).DomainCaRoot)) Directory.Delete(((IEngineHost)this).DomainCaRoot, recursive: true);
         await UserSetup.Uninstall(log, removeData, keep);
         await WindowsSetup.MachineUninstall(log, keep);
     }

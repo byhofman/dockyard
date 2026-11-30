@@ -30,6 +30,18 @@ sealed class FakeHost : IEngineHost
     public string CaDirectory { get; } = Path.Combine(Path.GetTempPath(), "dockyard-tests-ca-" + Guid.NewGuid().ToString("N"));
     public Exception? TrustFailure { get; set; }
     public Task<bool> TrustCa(Action<string> log, string certificateFile, bool silent) => TrustFailure is { } failure ? Task.FromException<bool>(failure) : Task.FromResult(true);
+    public string DomainCaRoot => CaDirectory + "-domains";
+    public Task<bool> DeclareDomain(Action<string> log, string domain, string certificateFile)
+    {
+        if (TrustFailure is { } failure) return Task.FromException<bool>(failure);
+        Calls.Add($"declare {domain} {(LocalCa.IsDomainRoot(File.ReadAllText(certificateFile), domain) ? "constrained" : "unconstrained")}");
+        return Task.FromResult(true);
+    }
+    public Task RemoveDomain(Action<string> log, string domain, string certificateFile, bool silent)
+    {
+        Calls.Add($"remove-domain {domain}");
+        return Task.CompletedTask;
+    }
 
     public Func<string, Task<bool>>? Running { get; set; }
     public Task<bool> IsRunning(string engine) => Running?.Invoke(engine) ?? Task.FromResult(false);

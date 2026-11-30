@@ -14,4 +14,5 @@ sealed class AgentRequest
     public bool? On { get; set; }
     public List<ClusterWant>? Wants { get; set; }
     public int? FreeAfter { get; set; }
+    public List<string>? Zones { get; set; }
 }

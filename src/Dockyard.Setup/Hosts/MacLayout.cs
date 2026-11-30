@@ -281,8 +281,13 @@ static class MacLayout
     public static string RemoveLoopbackDaemon =>
         $"launchctl bootout system/{LoopbackDaemonLabel} 2>/dev/null; rm -f {LoopbackDaemon}; ifconfig lo0 -alias {DomainAddress} 2>/dev/null; true";
 
-    public static string InstallDomainResolver =>
-        $"mkdir -p /etc/resolver && printf 'nameserver 127.0.0.1\\nport {DomainDnsPort}\\n' > {DomainResolver}";
+    public static string InstallDomainResolver => InstallResolver(DomainResolver);
+
+    static string InstallResolver(string file) => $"mkdir -p /etc/resolver && printf 'nameserver 127.0.0.1\\nport {DomainDnsPort}\\n' > {file}";
+
+    // A declared domain's name was checked by DeclaredDomains.Problem, so it is safe as a file name and in a shell.
+    public static string DeclaredResolver(string domain) => $"/etc/resolver/{domain}";
+    public static string InstallDeclaredResolver(string domain) => InstallResolver(DeclaredResolver(domain));
 
     // One administrator prompt: AppleScript runs the shell command with administrator privileges.
     public static string[] AdminShell(string command) =>
@@ -314,11 +319,13 @@ static class MacLayout
         SharedCommands.All(c => File.Exists(Path.Combine(sharedBinDir, c)) && File.ReadAllText(Path.Combine(sharedBinDir, c)) == Wrapper(uid, binDir, c, brewBin));
 
     // The CLI comes last: it is what finishes an uninstall that stopped halfway.
-    public static List<string> AdministratorUninstall(bool pathEntry, bool resolver, bool socketDaemon, bool cliLink, string ourSocket, bool loopbackDaemon = false)
+    public static List<string> AdministratorUninstall(bool pathEntry, bool resolver, bool socketDaemon, bool cliLink, string ourSocket, bool loopbackDaemon = false,
+        IEnumerable<string>? declaredResolvers = null)
     {
         List<string> steps = [];
         if (pathEntry) steps.Add(RemovePathsEntry);
         if (resolver) steps.Add($"rm -f {DomainResolver}");
+        foreach (var file in declaredResolvers ?? []) steps.Add($"rm -f {file}");
         if (loopbackDaemon) steps.Add(RemoveLoopbackDaemon);
         if (socketDaemon) steps.Add(RemoveSocketDaemon(ourSocket));
         if (cliLink) steps.Add(RemoveCliLink);

@@ -13,7 +13,7 @@ sealed class Clusters(Action<string> log)
 
     static string KindExe => CliLocator.Locate("kind") ?? throw new InvalidOperationException("kind is not installed: dockyard component add kind");
 
-    static KindActions Actions() => new(KindExe, Context, HostKubeconfig.FromEnvironment());
+    static KindActions Actions() => new(KindExe, Context, HostKubeconfig.FromEnvironment()) { Declared = DomainIssuers };
 
     // kind runs only on the Linux engine: the Windows engine has no clusters, and kind's own error for an engine that is
     // not there says little.
@@ -115,6 +115,12 @@ sealed class Clusters(Action<string> log)
     {
         using var setup = DockyardSetup.ForThisMachine();
         return await setup.ClusterCa(cluster);
+    }
+
+    static async Task<IReadOnlyList<DomainIssuer>> DomainIssuers(string cluster)
+    {
+        using var setup = DockyardSetup.ForThisMachine();
+        return await setup.DomainIssuers(cluster);
     }
 
     public async Task Recreate(string name, string? definition)

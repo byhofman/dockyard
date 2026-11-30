@@ -2,6 +2,44 @@
 
 Non-obvious choices, newest first.
 
+## 2026-11-30: A declared domain gets a root CA of its own, constrained to it, approved once
+
+#214 (DOK-43). A domain of the user's own, such as `dev.example.com`, that kind clusters publish to through external-dns
+and Dockyard answers for, declared with `dockyard domain add` or under **Settings › Declared domains**.
+
+- **A root per domain, not Dockyard's root widened.** The local CA's constraint names `dockyard.internal` and is what
+  the 2026-11-06 entries rest on. Each declared domain gets a root of its own (`Dockyard CA for <domain>`), constrained
+  as a critical extension to that domain alone, with IP addresses excluded and server authentication only, as the local
+  CA is. Removing a domain removes its root and nothing else; turning trusted HTTPS off leaves them, as they are kept in
+  `domain-ca/` beside the local CA's folder, not in it. A cluster's cert-manager gets an intermediate for the whole
+  domain (`ClusterIssuer dockyard-<domain>`), not for `<cluster>.<domain>`: the names there are the user's to publish
+  from any cluster.
+- **Approved once, with the same rules as the local CA.** On Windows one UAC step adds the NRPT rule (to dockyard-host's
+  resolver, with the comment `Dockyard declared domain`) and the root to the machine's store; the elevated side checks
+  the name and that the certificate is that domain's constrained root, as it does for the local CA, and a failed step
+  leaves the domain undeclared. On Linux one `pkexec` step adds the systemd-resolved routing domain and the system's
+  anchor, then the user's NSS database. On macOS the resolver file needs the administrator's password and the trust
+  setting the user's approval in the login keychain, as the 2026-11-24 entry has it: two prompts, the resolver first,
+  so declining it leaves nothing trusted. The keys are kept as the local CA's are (DPAPI, the login keychain, a 0600
+  file).
+- **Checked against public DNS before any approval.** An SOA or NS record at exactly that name, asked of this
+  computer's DNS servers and then 1.1.1.1 and 8.8.8.8, means the domain exists publicly, and declaring it would hide
+  the real one on this computer and in every container. The command line refuses without `--even-if-public`; the
+  dashboard's dialog turns into **Declare anyway**. A domain nobody could check is declared with a warning. A
+  subdomain of a domain that exists, the usual case, is not warned about. Names under `.local`, `localhost`, `.arpa`,
+  `.onion` and `dockyard.internal`, and one overlapping a declared domain, are refused.
+- **The agent answers it authoritatively**, as a zone of its own in dockyard-dns for each view, holding only what
+  clusters published under it: a name nobody published is NXDOMAIN, not the public answer. On Windows dockyard-host
+  answers it (#216): `host-names` lists it as a zone with its records, from the same per-zone code that writes its zone
+  file, and as under `dockyard.internal` nothing is ever forwarded. Its NRPT rule is added and removed on its own, by
+  that comment, so setup's rewrite of the `Dockyard` rules never touches it, and a rule of the user's own for the same
+  domain is left in place. The agent keeps the list in a file, and the tray hands it over again when the agent comes
+  back. Running clusters with external-dns get the new `--domain-filter` at once, and an issuer when they have
+  cert-manager; a stopped cluster gets them when it is made again.
+- **Uninstall finds them by name**, not by the settings: on Windows the roots by their subject and the NRPT rules by
+  their comment, on Linux the anchors and drop-ins by their file names. On macOS a silent uninstall leaves the trust
+  settings as 2026-11-13 found it must.
+
 ## 2026-11-30: A cluster is read with the kubectl in its control plane, and a volume's folder is worked out from its spec
 
 #208 (the storage part, formerly #217). The cluster's Storage tab and `dockyard cluster storage` list each persistent

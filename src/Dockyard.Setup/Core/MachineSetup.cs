@@ -119,6 +119,7 @@ static class MachineSetup
         MachineApps.StopApps(keepPid);
         await UnrouteDomains();
         MachineTrust.UntrustCa(log);
+        MachineTrust.UntrustDomains(log);
         if (!Keeps(Component.Engine))
         {
             await MachineEngine.RemoveService(log);
@@ -274,7 +275,19 @@ static class MachineSetup
         log(r.ExitCode == 0 ? $"Windows asks Dockyard about names under {string.Join(", ", DomainZones)}" : $"Container domains were not set up ({r.Error.Trim()})");
     }
 
-    static async Task UnrouteDomains() => await Shell.Run("powershell.exe", "-NoProfile", "-Command", NrptRules.Remove(DomainZones));
+    // Declared domains' rules go too, found by their comment whatever domains the settings still name.
+    static async Task UnrouteDomains() => await Shell.Run("powershell.exe", "-NoProfile", "-Command", NrptRules.RemoveAll(DomainZones));
+
+    // A declared domain's names go to dockyard-host's resolver as dockyard.internal's do, under a comment of their own.
+    public static async Task RouteDeclaredDomain(Action<string> log, string domain)
+    {
+        var r = await Shell.Run("powershell.exe", "-NoProfile", "-Command", NrptRules.Declare(domain, DomainRelay.Address));
+        if (r.ExitCode != 0) throw new InvalidOperationException($"Windows was not told to ask Dockyard about names under {domain} ({r.Error.Trim()})");
+        log($"Windows asks Dockyard about names under {domain}");
+    }
+
+    public static async Task UnrouteDeclaredDomain(string domain) =>
+        await Shell.Run("powershell.exe", "-NoProfile", "-Command", NrptRules.Undeclare(domain));
 
     // Returns true when a reboot has to finish the WSL install.
     static async Task<bool> InstallWsl(Action<string> log)

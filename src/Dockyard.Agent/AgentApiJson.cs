@@ -7,5 +7,6 @@ namespace Dockyard.Agent;
 [JsonSerializable(typeof(AgentRequest))]
 [JsonSerializable(typeof(AgentReply))]
 [JsonSerializable(typeof(List<ClusterWant>))]
+[JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(Dictionary<string, int>), TypeInfoPropertyName = "DictionaryStringInt32")]
 partial class AgentApiJson : JsonSerializerContext;

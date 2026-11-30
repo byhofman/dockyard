@@ -1,6 +1,7 @@
 #!/bin/sh
 # Dockyard setup for Linux, run as root (pkexec): setup-linux.sh install <user> [agent] [daemon.json] [dns-upstreams] | uninstall "" [daemon.json] | packages
 #   | add-bin <tool> <file> | remove-bin <tool> | add-tool <tool> [kubernetes-minor] | remove-tool <tool> | daemon-json "" <file>
+#   | declare-domain <domain> <certificate> | remove-domain <domain>
 set -eu
 
 action="${1:?usage: setup-linux.sh install <user> | uninstall | packages}"
@@ -302,44 +303,99 @@ remove_network() {
   iptables -w -t filter -X DOCKYARD-INPUT 2>/dev/null || true
 }
 
-trust_ca() {
+# $1 the certificate, $2 the name of its anchor file, $3 the name of the copy kept in /etc/dockyard.
+add_anchor() {
   if [ -d /usr/local/share/ca-certificates ] && command -v update-ca-certificates >/dev/null 2>&1; then
-    install -m 0644 "$agent" /usr/local/share/ca-certificates/dockyard-local-ca.crt
+    install -m 0644 "$1" "/usr/local/share/ca-certificates/$2.crt"
     update-ca-certificates >/dev/null
   elif command -v update-ca-trust >/dev/null 2>&1; then
     # Arch has this command too, with its anchors elsewhere.
     anchors=/etc/pki/ca-trust/source/anchors
     [ -d "$anchors" ] || anchors=/etc/ca-certificates/trust-source/anchors
     install -d "$anchors"
-    install -m 0644 "$agent" "$anchors/dockyard-local-ca.crt"
+    install -m 0644 "$1" "$anchors/$2.crt"
     update-ca-trust
   elif command -v trust >/dev/null 2>&1; then
-    trust anchor --store "$agent"
+    trust anchor --store "$1"
     # What takes it out again needs the certificate itself.
     install -d /etc/dockyard
-    install -m 0644 "$agent" /etc/dockyard/local-ca.crt
+    install -m 0644 "$1" "/etc/dockyard/$3.crt"
   else
     echo "This distribution has no trust store Dockyard knows how to change" >&2
     exit 5
   fi
+}
+
+remove_anchor() {
+  if [ -f "/usr/local/share/ca-certificates/$1.crt" ]; then
+    rm -f "/usr/local/share/ca-certificates/$1.crt"
+    update-ca-certificates --fresh >/dev/null
+  fi
+  for anchors in /etc/pki/ca-trust/source/anchors /etc/ca-certificates/trust-source/anchors; do
+    if [ -f "$anchors/$1.crt" ]; then
+      rm -f "$anchors/$1.crt"
+      update-ca-trust
+    fi
+  done
+  if [ -f "/etc/dockyard/$2.crt" ]; then
+    trust anchor --remove "/etc/dockyard/$2.crt"
+    rm -f "/etc/dockyard/$2.crt"
+  fi
+}
+
+trust_ca() {
+  add_anchor "$agent" dockyard-local-ca local-ca
   echo "This machine trusts Dockyard's certificate, for names under dockyard.internal only"
 }
 
 untrust_ca() {
-  if [ -f /usr/local/share/ca-certificates/dockyard-local-ca.crt ]; then
-    rm -f /usr/local/share/ca-certificates/dockyard-local-ca.crt
-    update-ca-certificates --fresh >/dev/null
+  remove_anchor dockyard-local-ca local-ca
+}
+
+# A declared domain becomes a file name and a resolved routing domain, so only plain lower case labels, two or more.
+declared_domain() {
+  case "$user" in
+    *[!a-z0-9.-]*|.*|*.|*..*|*.-*|*-.*|-*|*-) echo "not a domain: $user" >&2; exit 2 ;;
+    *.*) echo "$user" ;;
+    *) echo "not a domain: $user" >&2; exit 2 ;;
+  esac
+}
+
+# The routing first: a declined or failed step leaves nothing trusted.
+declare_domain() {
+  domain="$(declared_domain)"
+  if [ -d /run/systemd/resolve ]; then
+    mkdir -p /etc/systemd/resolved.conf.d
+    printf '[Resolve]\nDNS=127.0.0.1:2353\nDomains=~%s\n' "$domain" > "/etc/systemd/resolved.conf.d/dockyard-domain-$domain.conf"
+    systemctl restart systemd-resolved
+    echo "This machine asks Dockyard about names under $domain"
+  else
+    echo "No systemd-resolved: names under $domain do not resolve to Dockyard here"
   fi
-  for anchors in /etc/pki/ca-trust/source/anchors /etc/ca-certificates/trust-source/anchors; do
-    if [ -f "$anchors/dockyard-local-ca.crt" ]; then
-      rm -f "$anchors/dockyard-local-ca.crt"
-      update-ca-trust
-    fi
+  add_anchor "$agent" "dockyard-domain-$domain" "domain-$domain"
+  echo "This machine trusts Dockyard's certificate for $domain, for names under $domain only"
+}
+
+remove_domain() {
+  domain="$(declared_domain)"
+  remove_anchor "dockyard-domain-$domain" "domain-$domain"
+  if [ -f "/etc/systemd/resolved.conf.d/dockyard-domain-$domain.conf" ]; then
+    rm -f "/etc/systemd/resolved.conf.d/dockyard-domain-$domain.conf"
+    systemctl restart systemd-resolved 2>/dev/null || true
+  fi
+}
+
+# Uninstall: every declared domain's anchor and routing, found by their names, whatever the settings still say.
+remove_domains() {
+  for file in /usr/local/share/ca-certificates/dockyard-domain-*.crt /etc/pki/ca-trust/source/anchors/dockyard-domain-*.crt \
+      /etc/ca-certificates/trust-source/anchors/dockyard-domain-*.crt /etc/dockyard/domain-*.crt /etc/systemd/resolved.conf.d/dockyard-domain-*.conf; do
+    [ -f "$file" ] || continue
+    name="$(basename "$file")"
+    name="${name%.*}"
+    user="${name#dockyard-}"
+    user="${user#domain-}"
+    remove_domain
   done
-  if [ -f /etc/dockyard/local-ca.crt ]; then
-    trust anchor --remove /etc/dockyard/local-ca.crt
-    rm -f /etc/dockyard/local-ca.crt
-  fi
 }
 
 # The DNS servers daemon.json named before the agent took their place; the agent asks them for containers. An empty
@@ -440,9 +496,13 @@ case "$action" in
   remove-tool) remove_tool ;;
   # $3 is the new daemon.json here.
   daemon-json) replace_daemon_json ;;
+  # $2 is the domain here, and $3 its certificate for declare-domain.
+  declare-domain) declare_domain ;;
+  remove-domain) remove_domain ;;
   install) install_packages; configure; grant_socket_access; install_tray_host; install_libsecret; install_agent; route_domains; keep_dns; apply_daemon_json ;;
   uninstall)
     untrust_ca
+    remove_domains
     if has_systemd; then systemctl disable --now dockyard-host.service >/dev/null 2>&1 || true; fi
     remove_network
     rm -f /etc/systemd/system/dockyard-host.service

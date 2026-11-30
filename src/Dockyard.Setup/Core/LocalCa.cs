@@ -19,15 +19,22 @@ static class LocalCa
     static readonly TimeSpan CaLifetime = TimeSpan.FromDays(3650);
     public static readonly TimeSpan LeafLifetime = TimeSpan.FromDays(90);
 
-    public static PemPair Create(DateTimeOffset now)
+    public static PemPair Create(DateTimeOffset now) => Root(SubjectName, Zone, now);
+
+    // A declared domain's root is its own, constrained to that domain alone, so it goes with the domain and leaves the rest.
+    public const string DomainSubjectPrefix = "Dockyard CA for ";
+    public static string DomainSubject(string domain) => DomainSubjectPrefix + domain;
+    public static PemPair CreateForDomain(string domain, DateTimeOffset now) => Root(DomainSubject(domain), domain, now);
+
+    static PemPair Root(string subject, string zone, DateTimeOffset now)
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var request = new CertificateRequest($"CN={SubjectName}, O=Dockyard on this device", key, HashAlgorithmName.SHA256);
+        var request = new CertificateRequest($"CN={subject}, O=Dockyard on this device", key, HashAlgorithmName.SHA256);
         // One level below it: the intermediate a cluster's cert-manager signs with.
         request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, true, 1, true));
         request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
         request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
-        request.CertificateExtensions.Add(new X509Extension(NameConstraintsOid, Constraints(Zone), critical: true));
+        request.CertificateExtensions.Add(new X509Extension(NameConstraintsOid, Constraints(zone), critical: true));
         // Windows and NSS take a CA's extended key usage as a limit on what it may vouch for: web servers, not code or mail.
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid(ServerAuthOid)], false));
         using var certificate = request.CreateSelfSigned(now.AddDays(-1), now + CaLifetime);
@@ -77,12 +84,18 @@ static class LocalCa
 
     // For one kind cluster's cert-manager: a CA that can only vouch for names under <cluster>.dockyard.internal, so its key
     // in the cluster cannot sign for another cluster or for a container's name, and no CA below it.
-    public static PemPair ClusterIntermediate(PemPair ca, string cluster, DateTimeOffset now)
+    public static PemPair ClusterIntermediate(PemPair ca, string cluster, DateTimeOffset now) =>
+        Intermediate(ca, $"{cluster}.{Zone}", $"Dockyard {cluster} cluster CA", now);
+
+    // A declared domain is the user's to publish to from any cluster, so each cluster's CA gets the whole domain.
+    public static PemPair ClusterIntermediateForDomain(PemPair ca, string cluster, string domain, DateTimeOffset now) =>
+        Intermediate(ca, domain, $"Dockyard {cluster} cluster CA for {domain}", now);
+
+    static PemPair Intermediate(PemPair ca, string name, string subject, DateTimeOffset now)
     {
         using var authority = X509Certificate2.CreateFromPem(ca.Certificate, ca.Key);
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var name = $"{cluster}.{Zone}";
-        var request = new CertificateRequest($"CN=Dockyard {cluster} cluster CA, O=Dockyard on this device", key, HashAlgorithmName.SHA256);
+        var request = new CertificateRequest($"CN={subject}, O=Dockyard on this device", key, HashAlgorithmName.SHA256);
         request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, true, 0, true));
         request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign | X509KeyUsageFlags.DigitalSignature, true));
         request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
@@ -102,10 +115,12 @@ static class LocalCa
             ? new PemPair(await File.ReadAllTextAsync(CertificateFile(directory)), key)
             : null;
 
-    public static async Task<PemPair> LoadOrCreate(string directory, ICaKeyStore keys)
+    public static Task<PemPair> LoadOrCreate(string directory, ICaKeyStore keys) => LoadOrCreate(directory, keys, () => Create(DateTimeOffset.UtcNow));
+
+    public static async Task<PemPair> LoadOrCreate(string directory, ICaKeyStore keys, Func<PemPair> create)
     {
         if (await Load(directory, keys) is { } existing) return existing;
-        var ca = Create(DateTimeOffset.UtcNow);
+        var ca = create();
         Directory.CreateDirectory(directory);
         if (OperatingSystem.IsWindows()) OwnerOnly(directory);
         else File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -116,14 +131,18 @@ static class LocalCa
 
     // What an elevated step adds to the machine's trust store comes in from a less trusted process, so it must be what
     // this code would have made: a root that can only vouch for the one name space.
-    public static bool IsConstrainedRoot(string certificatePem)
+    public static bool IsConstrainedRoot(string certificatePem) => IsConstrainedRoot(certificatePem, SubjectName, Zone);
+
+    public static bool IsDomainRoot(string certificatePem, string domain) => IsConstrainedRoot(certificatePem, DomainSubject(domain), domain);
+
+    static bool IsConstrainedRoot(string certificatePem, string subject, string zone)
     {
         try
         {
             using var certificate = X509Certificate2.CreateFromPem(certificatePem);
-            return certificate.GetNameInfo(X509NameType.SimpleName, forIssuer: false) == SubjectName
+            return certificate.GetNameInfo(X509NameType.SimpleName, forIssuer: false) == subject
                 && certificate.Extensions[NameConstraintsOid] is { Critical: true } constraint
-                && constraint.RawData.AsSpan().SequenceEqual(Constraints(Zone))
+                && constraint.RawData.AsSpan().SequenceEqual(Constraints(zone))
                 && certificate.Extensions.OfType<X509BasicConstraintsExtension>().SingleOrDefault() is { CertificateAuthority: true, HasPathLengthConstraint: true, PathLengthConstraint: 1 }
                 && certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().SingleOrDefault() is { } usage
                 && usage.EnhancedKeyUsages.Count == 1 && usage.EnhancedKeyUsages[0].Value == ServerAuthOid;

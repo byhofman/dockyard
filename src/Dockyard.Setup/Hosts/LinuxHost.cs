@@ -213,4 +213,6 @@ sealed class LinuxHost : IEngineHost
 
     public Task<bool> TrustCa(Action<string> log, string certificateFile, bool silent) => trust.TrustCa(log, certificateFile);
     public Task UntrustCa(Action<string> log, string certificateFile, bool silent) => trust.UntrustCa(log, certificateFile);
+    public Task<bool> DeclareDomain(Action<string> log, string domain, string certificateFile) => trust.DeclareDomain(log, domain, certificateFile);
+    public Task RemoveDomain(Action<string> log, string domain, string certificateFile, bool silent) => trust.RemoveDomain(log, domain);
 }

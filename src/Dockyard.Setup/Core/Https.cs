@@ -107,14 +107,19 @@ static class Https
         while (!ct.IsCancellationRequested)
         {
             await Task.Delay(TimeSpan.FromSeconds(10), ct);
-            if (!Settings.Load().HttpsEnabled) continue;
+            var settings = Settings.Load();
+            if (!settings.HttpsEnabled && settings.DeclaredDomains.Count == 0) continue;
             try
             {
                 await agent.DomainsAsync(ct);
                 // An agent that just started may have missed a change made while it was gone.
-                if (!reachable) await agent.SetNamesAsync(Settings.Load().ContainerDomains, ct);
+                if (!reachable)
+                {
+                    await agent.SetNamesAsync(settings.ContainerDomains, ct);
+                    await agent.SetZonesAsync(settings.DeclaredDomains, ct);
+                }
                 // Only when a certificate is due: the key can be in the OS's store, which is not for asking every 10 seconds.
-                if ((!reachable || DateTime.UtcNow - given > TimeSpan.FromDays(1)) && await LocalCa.Load(host.CaDirectory, host.CaKeys) is { } ca)
+                if (settings.HttpsEnabled && (!reachable || DateTime.UtcNow - given > TimeSpan.FromDays(1)) && await LocalCa.Load(host.CaDirectory, host.CaKeys) is { } ca)
                 {
                     var leaf = LocalCa.Leaf(ca, DateTimeOffset.UtcNow);
                     await agent.SetCertificateAsync(leaf.Certificate, leaf.Key, ct);

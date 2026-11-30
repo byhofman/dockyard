@@ -103,6 +103,7 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
             await runner.Run(MacLayout.Docker, "context", "rm", "-f", MacLayout.Context);
         }
         await Https.Disable(host, Settings.Load(), log, silent);
+        await DeclaredDomains.RemoveCas(host, (domain, file) => new MacTrust(runner).UntrustCa(log, file, silent, domain));
         await CredentialStore.Forget(MacLayout.CredentialStoreMarker, MacLayout.CredentialHelper, log);
         await EngineConfig.ApplyClientProxy("unix://" + MacLayout.DockerSocket, null);
         UnlinkUserSocket();
@@ -119,7 +120,8 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
             socketDaemon: File.Exists(MacLayout.SocketDaemon) || SystemSocketUse() == MacLayout.SocketUse.Ours,
             cliLink: new FileInfo(MacLayout.CliLink).LinkTarget is not null,
             MacLayout.DockerSocket,
-            loopbackDaemon: File.Exists(MacLayout.LoopbackDaemon));
+            loopbackDaemon: File.Exists(MacLayout.LoopbackDaemon),
+            declaredResolvers: Settings.Load().DeclaredDomains.Select(MacLayout.DeclaredResolver).Where(File.Exists));
         if (steps.Count == 0) return;
         var script = string.Join(" ; ", steps);
         if ((await runner.Run("sudo", "-n", "/bin/sh", "-c", script)).ExitCode != 0

@@ -108,6 +108,42 @@ sealed class DomainTable(Func<DockerClient> connect, string choicesFile, Action<
         lock (gate) return clusters.Values.ToList();
     }
 
+    string ZonesFile => Path.Combine(Path.GetDirectoryName(choicesFile)!, "declared-zones.json");
+    List<string>? zones;
+
+    // Declared domains, answered only while container domains are on, as dockyard.internal is.
+    public List<string> Zones()
+    {
+        if (!Enabled) return [];
+        lock (gate)
+        {
+            if (zones is null)
+            {
+                try { zones = (JsonSerializer.Deserialize(File.ReadAllText(ZonesFile), AgentApiJson.Default.ListString) ?? []).Where(DomainNames.IsDeclarable).ToList(); }
+                catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { zones = []; }
+            }
+            return [.. zones];
+        }
+    }
+
+    public void SetZones(IEnumerable<string> next)
+    {
+        var list = next.Distinct().ToList();
+        if (list.FirstOrDefault(z => !DomainNames.IsDeclarable(z)) is { } bad) throw new ArgumentException($"{bad} is not a domain the agent answers for");
+        lock (gate)
+        {
+            zones = list;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(ZonesFile)!);
+                File.WriteAllText(ZonesFile + ".new", JsonSerializer.Serialize(list, AgentApiJson.Default.ListString));
+                File.Move(ZonesFile + ".new", ZonesFile, overwrite: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"cannot keep the declared domains: {e.Message}"); }
+        }
+        Changed();
+    }
+
     public List<ProxyRoute> Routes()
     {
         if (!Enabled) return [];

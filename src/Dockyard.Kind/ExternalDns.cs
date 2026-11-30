@@ -11,7 +11,7 @@ static class ExternalDns
     // dockyard-etcd on the engine's own address, which kind's nodes reach through their gateway.
     public const string EtcdUrl = "http://198.19.250.1:2379";
 
-    public static string Manifest(string cluster) => $$"""
+    public static string Manifest(string cluster, IReadOnlyList<string>? declared = null) => $$"""
         apiVersion: v1
         kind: Namespace
         metadata:
@@ -77,7 +77,7 @@ static class ExternalDns
                 - --source=service
                 - --provider=coredns
                 - --coredns-prefix=/dockyard/{{cluster}}/
-                - --domain-filter={{Zone}}
+                {{string.Join("\n        ", new[] { Zone }.Concat(declared ?? []).Select(d => $"- --domain-filter={d}"))}}
                 - --registry=noop
                 - --policy=sync
                 - --interval=10s
@@ -90,10 +90,10 @@ static class ExternalDns
     public static Task Forget(string context, string cluster) =>
         SharedStorage.Docker(["--context", context, "exec", "dockyard-etcd", "etcdctl", "--endpoints", EtcdUrl, "del", "--prefix", $"/dockyard/{cluster}/"]);
 
-    public static async Task Install(string context, string cluster, Action<string>? onLine)
+    public static async Task Install(string context, string cluster, Action<string>? onLine, IReadOnlyList<string>? declared = null)
     {
-        onLine?.Invoke($"Adding external-dns: Ingress hosts under {Zone} resolve everywhere");
-        var (exit, output, error) = await SharedStorage.Docker(SharedStorage.ApplyArgs(context, cluster + "-control-plane", Manifest(cluster)));
+        onLine?.Invoke($"Adding external-dns: Ingress hosts under {string.Join(", ", new[] { Zone }.Concat(declared ?? []))} resolve everywhere");
+        var (exit, output, error) = await SharedStorage.Docker(SharedStorage.ApplyArgs(context, cluster + "-control-plane", Manifest(cluster, declared)));
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) onLine?.Invoke(line);
         if (exit != 0) throw new InvalidOperationException($"Could not add external-dns to {cluster}: {error.Trim()}");
     }

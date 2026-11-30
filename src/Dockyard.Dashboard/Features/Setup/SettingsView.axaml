@@ -16,6 +16,9 @@
     <DataTemplate DataType="setup:ToolsViewModel">
       <setup:ToolsView />
     </DataTemplate>
+    <DataTemplate DataType="setup:DomainsViewModel">
+      <setup:DomainsView />
+    </DataTemplate>
     <DataTemplate DataType="setup:RegistriesViewModel">
       <setup:RegistriesView />
     </DataTemplate>
