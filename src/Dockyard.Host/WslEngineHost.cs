@@ -59,7 +59,7 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
         if (Answers()) return true;
         var running = await Run("wsl.exe", "-l", "--running", "-q");
         if (!running.Split('\n').Select(l => l.Trim().Trim('\0')).Contains(WslPaths.DistroName, StringComparer.OrdinalIgnoreCase)) return false;
-        var ip = await Run("wsl.exe", "-d", WslPaths.DistroName, "-u", "root", "--", "sh", "-c", "[ -d /sys/class/net/loopback0 ] && echo mirrored || ip -4 -o addr show eth0");
+        var ip = await Run("wsl.exe", "-d", WslPaths.DistroName, "-u", "root", "-e", "sh", "-c", "[ -d /sys/class/net/loopback0 ] && echo mirrored || ip -4 -o addr show eth0");
         if (WslEngineGate.AddressFromIp(ip) is not { } address || !WslEngineRelay.Answers(address, WslPaths.LinuxPort, 500)) return false;
         if (relay is { } kept)
         {
@@ -107,7 +107,7 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
     async Task<string> Stop(bool idle = false)
     {
         if (keepAlive is { HasExited: false } || Answers())
-            await Run("wsl.exe", "-d", WslPaths.DistroName, "-u", "root", "--", "sh", "-c",
+            await Run("wsl.exe", "-d", WslPaths.DistroName, "-u", "root", "-e", "sh", "-c",
                 "pid=$(pidof dockerd) || exit 0; kill -TERM $pid; i=0; while pidof dockerd >/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done; ! pidof dockerd >/dev/null");
         if (idle && relay is not null)
         {
