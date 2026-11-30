@@ -44,7 +44,7 @@ public sealed class DomainsTests
         _ = dialog.Confirm();
         Assert.Equal(["check example.com"], setup.Calls);
         Assert.Equal("example.com exists in public DNS.", dialog.Error);
-        Assert.Equal("Declare anyway", dialog.ConfirmText);
+        Assert.Equal("Add anyway", dialog.ConfirmText);
         Assert.True(dialog.IsDanger);
 
         _ = dialog.Confirm();
@@ -62,7 +62,7 @@ public sealed class DomainsTests
         _ = dialog.Confirm();
 
         dialog.Field("Domain").Text = "example.org";
-        Assert.Equal("Declare", dialog.ConfirmText);
+        Assert.Equal("Add", dialog.ConfirmText);
         _ = dialog.Confirm();
 
         Assert.Equal(["check example.com", "check example.org"], setup.Calls);

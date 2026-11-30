@@ -23,10 +23,10 @@ sealed class ToolCheck : Observable
     public bool HasHint => Hint.Length > 0;
 
     public static string Missing(bool docker, bool compose, bool buildx) =>
-        !docker ? "The docker command is not installed, so compose projects, terminals and builds are unavailable. Add the Docker CLI in Tools."
-        : !compose && !buildx ? "Docker Compose and Docker Buildx are not installed. Add them in Tools."
-        : !compose ? "Docker Compose is not installed, so compose projects cannot be started or changed. Add it in Tools."
-        : !buildx ? "Docker Buildx is not installed, so the build history is unavailable. Add it in Tools."
+        !docker ? "The docker command is not installed, so compose projects, terminals and builds are unavailable. Add the Docker CLI in Settings › Updates & components."
+        : !compose && !buildx ? "Docker Compose and Docker Buildx are not installed. Add them in Settings › Updates & components."
+        : !compose ? "Docker Compose is not installed, so compose projects cannot be started or changed. Add it in Settings › Updates & components."
+        : !buildx ? "Docker Buildx is not installed, so the build history is unavailable. Add it in Settings › Updates & components."
         : "";
 
     public Task Refresh() => running is { IsCompleted: false } ? running : running = Check();

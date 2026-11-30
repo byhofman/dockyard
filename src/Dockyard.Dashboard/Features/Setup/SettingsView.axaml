@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:setup="using:Dockyard.Dashboard.Features.Setup"
-             xmlns:shell="using:Dockyard.Dashboard.Shell"
              xmlns:dctl="using:Dockyard.Dashboard.Controls"
              x:Class="Dockyard.Dashboard.Features.Setup.SettingsView"
              x:DataType="setup:SettingsViewModel">
@@ -22,38 +21,46 @@
     <DataTemplate DataType="setup:RegistriesViewModel">
       <setup:RegistriesView />
     </DataTemplate>
+    <DataTemplate DataType="setup:SettingItem">
+      <dctl:SettingRow Classes="cardrow" Title="{Binding Definition.Title}" Description="{Binding Definition.Description}"
+                       IsLinuxEngineOnly="{Binding ShowsLinuxEngineOnly}" NeedsAdmin="{Binding Definition.NeedsAdmin}"
+                       Status="{Binding Status}" Error="{Binding Error}">
+        <dctl:SettingEditor Kind="{Binding Definition.Kind}" Choices="{Binding Definition.Choices}" ChoiceTitles="{Binding Definition.ChoiceTitles}" Value="{Binding Value}"
+                            Label="{Binding Definition.Title}" EditText="{Binding EditText}" EditCommand="{Binding EditCommand}"
+                            IsHitTestVisible="{Binding !IsWorking}" />
+      </dctl:SettingRow>
+    </DataTemplate>
     <DataTemplate DataType="setup:SettingGroup">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Classes="page">
           <TextBlock Classes="muted small" Text="A change applies at once." TextWrapping="Wrap" />
           <Border Classes="card">
-            <ItemsControl Classes="hairlines" ItemsSource="{Binding Items}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="setup:SettingItem">
-                  <dctl:SettingRow Classes="cardrow" Title="{Binding Definition.Title}" Description="{Binding Definition.Description}"
-                                   IsLinuxEngineOnly="{Binding ShowsLinuxEngineOnly}" NeedsAdmin="{Binding Definition.NeedsAdmin}"
-                                   Status="{Binding Status}" Error="{Binding Error}">
-                    <dctl:SettingEditor Kind="{Binding Definition.Kind}" Choices="{Binding Definition.Choices}" ChoiceTitles="{Binding Definition.ChoiceTitles}" Value="{Binding Value}"
-                                        Label="{Binding Definition.Title}" EditText="{Binding EditText}" EditCommand="{Binding EditCommand}"
-                                        IsHitTestVisible="{Binding !IsWorking}" />
-                  </dctl:SettingRow>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <ItemsControl Classes="hairlines" ItemsSource="{Binding Items}" />
           </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </DataTemplate>
+    <DataTemplate DataType="setup:DomainsPage">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="page">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="section" Text="DOCKYARD.INTERNAL" Margin="2,0" />
+            <TextBlock Classes="muted small" Text="{x:Static setup:DomainsPage.BuiltInText}" TextWrapping="Wrap" Margin="2,0" />
+            <Border Classes="card">
+              <ItemsControl Classes="hairlines" ItemsSource="{Binding BuiltIn.Items}" />
+            </Border>
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Classes="section" Text="YOUR OWN DOMAINS" Margin="2,0" />
+            <ContentControl Content="{Binding Own}" />
+          </StackPanel>
         </StackPanel>
       </ScrollViewer>
     </DataTemplate>
   </UserControl.DataTemplates>
 
   <DockPanel>
-    <Panel DockPanel.Dock="Top" Margin="0,14,0,0">
-      <TextBlock Classes="title" Text="Settings" VerticalAlignment="Center" Margin="20,0" MaxWidth="1080" />
-      <Button HorizontalAlignment="Right" Margin="0,0,12,0" Classes="iconbtn" ToolTip.Tip="Close settings" AutomationProperties.Name="Close settings"
-              Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).CloseSettingsCommand, FallbackValue={x:Null}}">
-        <PathIcon Data="{StaticResource IconClose}" Width="14" Height="14" />
-      </Button>
-    </Panel>
+    <TextBlock DockPanel.Dock="Top" Classes="title" Text="Settings" Margin="20,14,20,0" MaxWidth="1080" />
     <TabControl Margin="4,6,4,0" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}">
       <TabControl.Styles>
         <Style Selector="TabItem" x:DataType="setup:SettingsTab">

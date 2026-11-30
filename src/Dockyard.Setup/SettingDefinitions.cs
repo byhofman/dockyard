@@ -21,10 +21,10 @@ public static class SettingDefinitions
     public const string On = "on";
     public const string Off = "off";
     public const string DockyardSource = "Dockyard";
-    public const string DomainsGroup = "Domains & HTTPS";
+    public const string DomainsGroup = "Domains";
     public const string EngineGroup = "Engine";
     public const string ShellGroup = "Shell";
-    public const string ToolsGroup = "Tools";
+    public const string ToolsGroup = "Updates & components";
 
     static readonly Lazy<IReadOnlyList<SettingDefinition>> ThisMachine = new(() => For(HostFactory.Create().Engines, ShellSetup.Available(ShellPlaces.User)));
 
@@ -77,11 +77,13 @@ public static class SettingDefinitions
         foreach (var engine in engines)
             all.Add(new(EngineFilePrefix + engine.Id, $"{engine.Name} engine settings", EngineFileDescription(engine.Id),
                 SettingKind.EngineFile, null, LinuxEngineOnly: false, NeedsAdmin: engine.Id == EngineSettings.Windows, EngineGroup));
-        all.Add(new(KubectlShell, "Set up kubectl in my shell", KubectlShellDescription, SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ShellGroup));
-        all.Add(new(Dockctx, "dockctx in my shell", DockctxDescription, SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ShellGroup));
-        if (shells is { Count: > 0 })
-            all.Add(new(Shells, "Shells", ShellsDescription, SettingKind.Many, [.. shells.Select(s => s.Id)], LinuxEngineOnly: false, NeedsAdmin: false, ShellGroup,
-                ChoiceTitles: [.. shells.Select(s => s.Title)]));
+        // The shells first: the two settings after them say they apply there.
+        var chooses = shells is { Count: > 0 };
+        if (chooses)
+            all.Add(new(Shells, "Shells", ShellsDescription, SettingKind.Many, [.. shells!.Select(s => s.Id)], LinuxEngineOnly: false, NeedsAdmin: false, ShellGroup,
+                ChoiceTitles: [.. shells!.Select(s => s.Title)]));
+        all.Add(new(KubectlShell, "kubectl shortcuts in my shell", KubectlShellDescription(chooses), SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ShellGroup));
+        all.Add(new(Dockctx, "One cluster per terminal (dockctx)", DockctxDescription(chooses), SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ShellGroup));
         all.Add(new(Source, "Download source", "Where docker, kind, kubectl and helm come from. Changing it moves them at once.",
             SettingKind.Choice, [ToolSource.PackageManager.Argument(), ToolSource.Dockyard.Argument()], LinuxEngineOnly: false, NeedsAdmin: false, ToolsGroup,
             ChoiceTitles: [PackageManager, DockyardSource]));
@@ -98,13 +100,17 @@ public static class SettingDefinitions
     internal static readonly IReadOnlyList<(string Value, string Title, int Minutes)> StopEngineChoices =
         [(Off, "Never", 0), ("30", "After 30 minutes", 30), ("60", "After 1 hour", 60), ("120", "After 2 hours", 120), ("240", "After 4 hours", 240)];
 
-    static string KubectlShellDescription => $"Adds k, completion, {ShellSetup.DoAndNowHere} to the profiles of the shells chosen under Shells. Off takes them out again.";
+    static string Where(bool chooses) => chooses ? "In the shells ticked above." : "In your shell's profile.";
 
-    static string DockctxDescription => "dockctx for dockyard ctx in the shells chosen under Shells, while the dockyard command is installed. Off takes it out.";
+    static string KubectlShellDescription(bool chooses) =>
+        $"Type k for kubectl, with Tab completing its commands, and {ShellSetup.DoAndNowHere} for dry runs and forced deletes. {Where(chooses)}";
+
+    static string DockctxDescription(bool chooses) =>
+        $"dockctx dev opens a terminal on the dev cluster alone and leaves your other terminals as they were. {Where(chooses)}";
 
     static string ShellsDescription => OperatingSystem.IsWindows()
-        ? "Which shells get kubectl's setup and dockctx. A WSL distro gets kubectl's setup in its login shell (bash, zsh or fish), without dockctx, which needs the dockyard command. A shell taken off the list loses both."
-        : "Which shells get kubectl's setup and dockctx. A shell taken off the list loses both.";
+        ? "Where the two settings below apply. A WSL distro gets kubectl's shortcuts in its login shell (bash, zsh or fish), not dockctx, which needs the dockyard command. A shell taken off the list loses both."
+        : "Where the two settings below apply. A shell taken off the list loses both.";
 
     static string EngineFileDescription(string engine) => engine == EngineSettings.Windows
         ? "C:\\ProgramData\\docker\\config\\daemon.json. Applying asks for administrator approval and restarts the engine if it runs."

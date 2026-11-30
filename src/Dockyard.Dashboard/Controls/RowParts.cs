@@ -369,7 +369,7 @@ sealed class ToolNotice : Border
 {
     public static readonly StyledProperty<string?> TextProperty = AvaloniaProperty.Register<ToolNotice, string?>(nameof(Text));
     public static readonly StyledProperty<System.Windows.Input.ICommand?> CommandProperty = AvaloniaProperty.Register<ToolNotice, System.Windows.Input.ICommand?>(nameof(Command));
-    public static readonly StyledProperty<string> LinkTextProperty = AvaloniaProperty.Register<ToolNotice, string>(nameof(LinkText), "Open Tools");
+    public static readonly StyledProperty<string> LinkTextProperty = AvaloniaProperty.Register<ToolNotice, string>(nameof(LinkText), "Open Updates & components");
     public static readonly StyledProperty<string?> SecondLinkTextProperty = AvaloniaProperty.Register<ToolNotice, string?>(nameof(SecondLinkText));
     public static readonly StyledProperty<System.Windows.Input.ICommand?> SecondCommandProperty = AvaloniaProperty.Register<ToolNotice, System.Windows.Input.ICommand?>(nameof(SecondCommand));
 
@@ -382,7 +382,7 @@ sealed class ToolNotice : Border
     protected override Type StyleKeyOverride => typeof(Border);
 
     readonly TextBlock text = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-    readonly Button link = new() { Content = "Open Tools", Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    readonly Button link = new() { Content = "Open Updates & components", Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     readonly Button second = new() { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
 
     public ToolNotice()

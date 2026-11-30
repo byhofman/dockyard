@@ -132,7 +132,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
     // The engine first: on the Windows engine kind cannot run, whether it is installed or not.
     public string Hint =>
         NeedsLinuxEngine ? "kind runs on the Linux engine. Switch to Linux to see and create clusters."
-        : !HasKind ? "kind is not installed, so clusters cannot be made or shown. Add it in Tools."
+        : !HasKind ? "kind is not installed, so clusters cannot be made or shown. Add it in Settings › Updates & components."
         : Rows.Count == 0 ? "No clusters yet. kind runs each node as a container on this engine."
         : "";
 
@@ -140,7 +140,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
     // Above the containers, with Tools as its link, as the banner for a missing docker tool has. Not on the Windows
     // engine, where kind cannot run whether it is installed or not.
     public bool MissingKind => !HasKind && !NeedsLinuxEngine;
-    public string? HintLink => MissingKind ? "Open Tools" : null;
+    public string? HintLink => MissingKind ? "Open Updates & components" : null;
     public Command HintCommand => Shell.OpenToolsCommand;
     public string KubectlHint => Selected is { } c ? $"kubectl --context {c.Context} get nodes" : "";
 
@@ -336,19 +336,19 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         {
             Choice = StorageChoices[from?.Storage switch { ClusterStorage.HostFolder => 1, ClusterStorage.Nfs when helm is not null => 2, _ => 0 }],
         };
-        var balancer = DialogField.Check("Load balancer: LoadBalancer services get an address, an ingress controller's hosts are reachable as <host>.<name>.dockyard.internal, and external-dns publishes Ingress hosts under dockyard.internal", from?.LoadBalancer ?? true);
+        var balancer = DialogField.Check("Reach its apps from this computer, by name: a load balancer gives LoadBalancer services an address, ingress hosts answer as <host>.<name>.dockyard.internal, and external-dns publishes them", from?.LoadBalancer ?? true);
         var ports = PortsField(from?.Ports ?? ClusterDefinition.DefaultPorts, null);
         ports.IsShown = balancer.IsChecked;
         balancer.Changed += () => ports.IsShown = balancer.IsChecked;
-        var metrics = DialogField.Check($"metrics-server {ClusterAddons.MetricsServer.Version}: kubectl top and pod autoscaling", isChecked: from?.Addons.Contains(ClusterAddons.MetricsServer.Release) ?? true);
-        var traefik = DialogField.Check($"Traefik {ClusterAddons.Traefik.Version}: an ingress controller, reachable through the load balancer", isChecked: from?.Addons.Contains(ClusterAddons.Traefik.Release) ?? false);
-        var certManager = DialogField.Check($"cert-manager {CertManager.Addon.Version}: certificates for <host>.<name>.dockyard.internal from the ClusterIssuer dockyard, trusted on this computer when trusted HTTPS is on", isChecked: from?.Addons.Contains(CertManager.Addon.Release) ?? false);
-        var victoria = DialogField.Check($"VictoriaMetrics {VictoriaMetrics.Addon.Version}: metrics history for Headlamp's charts, light on memory", isChecked: from?.Addons.Contains(VictoriaMetrics.Addon.Release) ?? false);
-        var headlamp = DialogField.Check($"Headlamp {Headlamp.Addon.Version}: the Kubernetes UI at dashboard.<name>.dockyard.internal, with Traefik", isChecked: from?.Addons.Contains(Headlamp.Addon.Release) ?? false);
+        var metrics = DialogField.Check(MetricsLabel, isChecked: from?.Addons.Contains(ClusterAddons.MetricsServer.Release) ?? true);
+        var traefik = DialogField.Check(TraefikLabel, isChecked: from?.Addons.Contains(ClusterAddons.Traefik.Release) ?? false);
+        var certManager = DialogField.Check(CertManagerLabel, isChecked: from?.Addons.Contains(CertManager.Addon.Release) ?? false);
+        var victoria = DialogField.Check(VictoriaLabel, isChecked: from?.Addons.Contains(VictoriaMetrics.Addon.Release) ?? false);
+        var headlamp = DialogField.Check(HeadlampLabel("dashboard.<name>.dockyard.internal"), isChecked: from?.Addons.Contains(Headlamp.Addon.Release) ?? false);
         headlamp.Changed += () => { if (headlamp.IsChecked) traefik.IsChecked = true; };
         string? generated = from is null ? KindCli.Config(0) : null;
         var definition = DialogField.Code("Definition: kind's cluster config, from the choices above until you change it", from?.Yaml ?? generated!, Shared.CodeLanguage.Yaml, ClusterDefinitions.Problem);
-        var message = (lost ? "From the definition kept when making it again failed. " : fromName is null ? "Each node is a container on the Linux engine. The first cluster pulls kind's node image, which takes a few minutes. " : $"From {fromName}'s definition. ")
+        var message = (lost ? "From the definition kept when making it again failed. " : fromName is null ? "What is ticked is a good start. Each node is a container on the Linux engine. The first cluster pulls kind's node image, which takes a few minutes. " : $"From {fromName}'s definition. ")
             + "Its context goes into your kubeconfig and becomes the current one."
             + (helm is null ? " Add Helm in Dockyard's window for metrics-server, Traefik and NFS storage." : "");
         List<DialogField> fields =
@@ -370,6 +370,12 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
             fields: fields,
             canConfirm: _ => KindClusters.IsValidName(name.Value) && all.All(c => c.Name != name.Value) && definition.Problem is null && (!balancer.IsChecked || ports.Problem is null)));
     }
+
+    static string MetricsLabel => $"CPU and memory use, for kubectl top and pod autoscaling: metrics-server {ClusterAddons.MetricsServer.Version}";
+    static string TraefikLabel => $"Web apps by host name, through the load balancer: Traefik {ClusterAddons.Traefik.Version}, an ingress controller";
+    static string CertManagerLabel => $"HTTPS for its apps, trusted on this computer when trusted HTTPS is on: cert-manager {CertManager.Addon.Version}, with the ClusterIssuer dockyard";
+    static string VictoriaLabel => $"Metrics history for Headlamp's charts, light on memory: VictoriaMetrics {VictoriaMetrics.Addon.Version}";
+    static string HeadlampLabel(string host) => $"A web UI for the cluster at {host}, with Traefik: Headlamp {Headlamp.Addon.Version}";
 
     static List<ClusterAddon> Addons(DialogField metrics, DialogField traefik, DialogField certManager, DialogField victoria, DialogField headlamp, string? helm) => helm is null ? [] :
         [
@@ -556,7 +562,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         kind = KindCli.Locate();
         if (kind is null)
         {
-            Shell.ShowError("kind is not installed. Add it in Tools.");
+            Shell.ShowError("kind is not installed. Add it in Settings › Updates & components.");
             return;
         }
         var clusters = RunningClusters;
@@ -634,7 +640,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
     {
         if (CliLocator.Locate("helm") is not { } helm)
         {
-            Shell.ShowError("The add-ons go in with Helm, which is not installed. Add it in Tools.");
+            Shell.ShowError("The add-ons go in with Helm, which is not installed. Add it in Settings › Updates & components.");
             return;
         }
         var saved = DefinitionOf(cluster);
@@ -656,11 +662,11 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
             RefreshCommands();
         }
         bool Has(ClusterAddon a) => current.Addons.Contains(a.Release);
-        var metrics = DialogField.Check($"metrics-server {ClusterAddons.MetricsServer.Version}: kubectl top and pod autoscaling", Has(ClusterAddons.MetricsServer));
-        var traefik = DialogField.Check($"Traefik {ClusterAddons.Traefik.Version}: an ingress controller, reachable through the load balancer", Has(ClusterAddons.Traefik));
-        var certManager = DialogField.Check($"cert-manager {CertManager.Addon.Version}: certificates from the ClusterIssuer dockyard", Has(CertManager.Addon));
-        var victoria = DialogField.Check($"VictoriaMetrics {VictoriaMetrics.Addon.Version}: metrics history for Headlamp's charts, light on memory", Has(VictoriaMetrics.Addon));
-        var headlamp = DialogField.Check($"Headlamp {Headlamp.Addon.Version}: the Kubernetes UI at {Headlamp.Host(cluster.Name)}, with Traefik", Has(Headlamp.Addon));
+        var metrics = DialogField.Check(MetricsLabel, Has(ClusterAddons.MetricsServer));
+        var traefik = DialogField.Check(TraefikLabel, Has(ClusterAddons.Traefik));
+        var certManager = DialogField.Check(CertManagerLabel, Has(CertManager.Addon));
+        var victoria = DialogField.Check(VictoriaLabel, Has(VictoriaMetrics.Addon));
+        var headlamp = DialogField.Check(HeadlampLabel(Headlamp.Host(cluster.Name)), Has(Headlamp.Addon));
         headlamp.Changed += () => { if (headlamp.IsChecked) traefik.IsChecked = true; };
         var storage = new DialogField("Storage that every node can use at once", choices: StorageChoices)
         {

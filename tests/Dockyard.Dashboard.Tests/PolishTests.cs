@@ -45,7 +45,7 @@ public sealed class PolishTests
     }
 
     [Fact]
-    public void A_failed_setup_opens_at_the_failing_step_with_its_lines()
+    public void A_failed_setup_marks_the_failing_step_with_its_lines_folded_under_it()
     {
         var run = new SetupRun("Installing Dockyard");
         run.Report(new SetupProgress("Installing Dockyard", Step: 1, Steps: 3) { Plan = ["Installing Dockyard", "Adding kind", "Adding Helm"] });
@@ -55,10 +55,53 @@ public sealed class PolishTests
         run.Finish("The setup did not finish.");
 
         Assert.Equal([SetupStepState.Done, SetupStepState.Failed, SetupStepState.ToDo], States(run));
+        Assert.Same(run.Checklist[1], run.FailedStep);
+        Assert.False(run.Checklist[1].IsExpanded);
+        run.Checklist[1].ToggleCommand.Execute(null);
         Assert.True(run.Checklist[1].IsExpanded);
-        Assert.False(run.Checklist[0].IsExpanded);
+        Assert.Equal("Hide what it printed", run.Checklist[1].ToggleText);
         Assert.Equal(["brew install kind", "Permission denied"], run.Checklist[1].Lines.Select(l => l.Line));
         Assert.Equal("Permission denied", run.Error);
+    }
+
+    [Fact]
+    public Task A_setup_that_failed_adding_an_optional_part_says_why_in_words_and_can_go_on_without_it() => Ui(() =>
+    {
+        var setup = new RecordingSetup
+        {
+            Lines =
+            [
+                new("Dockyard", Step: 1, Steps: 2) { Plan = ["Dockyard", "Adding Helm"] },
+                new("Adding Helm", Step: 2, Steps: 2),
+                new("brew install helm failed (exit code 1): Error: Permission denied @ apply2files - /opt/homebrew/share/zsh/_helm", SetupProgressKind.Error),
+            ],
+        };
+        var page = new SetupViewModel(setup);
+        page.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Helm").IsPicked = true;
+        page.InstallCommand.Execute(null);
+        setup.Fail("brew install helm failed");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(page.IsFailed);
+        Assert.Equal("The setup stopped at “Adding Helm”", page.FailureTitle);
+        Assert.StartsWith("Your account was not allowed to change a file", page.FailureAdvice);
+        Assert.Equal("Set up without Helm", page.SkipText);
+        Assert.True(page.CanSkip);
+
+        page.SkipCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(page.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Helm").IsPicked);
+        Assert.Equal(2, setup.Calls.Count);
+        Assert.Contains("helm", setup.Calls[0]);
+        Assert.DoesNotContain("helm", setup.Calls[1]);
+        setup.Release();
+    });
+
+    [Fact]
+    public void A_failure_that_was_passing_asks_to_try_again_and_one_without_an_optional_part_offers_Back()
+    {
+        Assert.StartsWith("A download did not get through", SetupViewModel.Advice("dial tcp: i/o timeout", null));
+        Assert.EndsWith("Back lets you change what is installed.", SetupViewModel.Advice("exit code 2", null));
     }
 
     [Fact]
@@ -69,7 +112,7 @@ public sealed class PolishTests
         Assert.Equal([SetupStepState.Running], States(run));
         run.Finish("The setup was cancelled.");
         Assert.Equal([SetupStepState.Failed], States(run));
-        Assert.True(run.Checklist[0].IsExpanded);
+        Assert.Same(run.Checklist[0], run.FailedStep);
     }
 
     [Fact]
@@ -119,23 +162,26 @@ public sealed class PolishTests
     });
 
     [Fact]
-    public Task Settings_cover_the_window_with_a_tab_per_group_and_tools_and_close_back_to_where_you_were() => Ui(() =>
+    public Task Settings_have_a_tab_per_group_with_your_domains_beside_dockyard_internal_and_updates_last() => Ui(() =>
     {
         var shell = new ShellViewModel(new RecordingSetup());
         Assert.DoesNotContain(shell.Sections, s => s.Title == "Tools");
         var settings = shell.SettingsPage;
-        Assert.Equal([.. settings.Groups.Select(g => g.Title), "Declared domains", "Registries", "Tools"], settings.Tabs.Select(t => t.Title));
+        Assert.Equal([.. settings.Groups.Select(g => g.Title), "Registries", SettingDefinitions.ToolsGroup], settings.Tabs.Select(t => t.Title));
+        var domains = Assert.IsType<DomainsPage>(settings.Tabs.Single(t => t.Title == SettingDefinitions.DomainsGroup).Content);
+        Assert.All(domains.BuiltIn.Items, i => Assert.Equal(SettingDefinitions.DomainsGroup, i.Definition.Group));
 
         shell.ShowSection("Images");
         Assert.False(shell.IsSettingsOpen);
         shell.ShowSection("Tools");
         Assert.True(shell.IsSettingsOpen);
         Assert.Same(shell.ToolsPage, settings.SelectedTab!.Content);
+        Assert.Null(shell.SidebarSection);
+        Assert.Same(shell.Settings, shell.SettingsEntry);
 
-        settings.SelectedTab = settings.Tabs[0];
-        shell.CloseSettingsCommand.Execute(null);
-        Assert.Equal("Images", shell.CurrentSection.Title);
+        shell.SidebarSection = shell.Sections[0];
         Assert.False(shell.IsSettingsOpen);
+        Assert.Null(shell.SettingsEntry);
     });
 
     [Fact]

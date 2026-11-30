@@ -66,7 +66,8 @@ sealed class ComponentRowView : Grid
 
     static Button Action(string text, string? style)
     {
-        var b = new Button { Content = text, MinHeight = 28, Padding = new Thickness(12, 3), MinWidth = 72, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var b = new Button { Content = text, MinWidth = 72, HorizontalContentAlignment = HorizontalAlignment.Center };
+        b.Classes.Add("compact");
         if (style is not null) b.Classes.AddRange(style.Split(' '));
         return b;
     }
@@ -93,7 +94,9 @@ sealed class ComponentRowView : Grid
         busyText.Classes.Add("small");
         required.Classes.Add("badge");
         var lockIcon = new PathIcon { Width = 12, Height = 12 };
-        required.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Children = { lockIcon, new TextBlock { Text = "Required" } } };
+        var requiredLabel = new StackPanel { Children = { lockIcon, new TextBlock { Text = "Required" } } };
+        requiredLabel.Classes.Add("label");
+        required.Content = requiredLabel;
         // A tooltip opens on hover only: focus and a tap open it as well.
         required.GotFocus += (_, _) => ToolTip.SetIsOpen(required, true);
         required.LostFocus += (_, _) => ToolTip.SetIsOpen(required, false);
@@ -167,7 +170,7 @@ sealed class ComponentRowView : Grid
         available.IsVisible = hasUpdate;
         update.IsVisible = hasUpdate && !ShowsPick;
         update.Opacity = isBusy ? 0 : 1;
-        update.IsHitTestVisible = !isBusy;
+        update.IsEnabled = !isBusy;
         ToolTip.SetTip(update, hasUpdate ? $"Update {Title} to {Newest}" : null);
 
         source.Source = ShowsPick ? null : Source;
@@ -176,7 +179,7 @@ sealed class ComponentRowView : Grid
         busyText.Text = BusyText;
         // Kept in layout while busy, so the columns of every row stay where they are.
         actions.Opacity = isBusy ? 0 : 1;
-        actions.IsHitTestVisible = !isBusy;
+        actions.IsEnabled = !isBusy;
         actions.IsVisible = !ShowsPick;
         add.IsVisible = CanAdd;
         remove.IsVisible = CanRemove;
