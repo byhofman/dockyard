@@ -30,13 +30,20 @@ static class HostPipe
         catch (Exception e) when (e is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException) { return null; }
     }
 
-    public static async Task Serve(Func<string, Task<string>> handle, CancellationToken ct)
+    public static async Task Serve(Func<string, Task<string>> handle, CancellationToken ct, string? name = null)
     {
         while (!ct.IsCancellationRequested)
         {
-            var pipe = new NamedPipeServerStream(Name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+            var pipe = new NamedPipeServerStream(name ?? Name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
                 PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
-            await pipe.WaitForConnectionAsync(ct);
+            // A client that leaves before its connection is taken, as LocalPipe.Exists does by opening the name, fails only
+            // this instance; letting it escape would end dockyard-host.
+            try { await pipe.WaitForConnectionAsync(ct); }
+            catch (IOException)
+            {
+                await pipe.DisposeAsync();
+                continue;
+            }
             _ = Task.Run(async () =>
             {
                 await using (pipe)
