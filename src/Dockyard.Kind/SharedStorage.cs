@@ -23,8 +23,10 @@ static partial class SharedStorage
         return real.Count > 0 && real.All(n => n.Mounts.Contains(NodePath));
     }
 
-    public static string? WindowsFolder(bool linuxEngineOnWsl) =>
-        linuxEngineOnWsl ? $@"\\wsl.localhost\{WslDistro}" + HostPath.Replace('/', '\\') : null;
+    public static string? WindowsFolder(bool linuxEngineOnWsl) => linuxEngineOnWsl ? WslFolder(HostPath) : null;
+
+    // A folder of the WSL engine's own Linux as Windows reaches it.
+    public static string WslFolder(string linuxPath) => $@"\\wsl.localhost\{WslDistro}" + linuxPath.Replace('/', '\\');
 
     public static string[] ImagesArgs(string context, string node) =>
     [

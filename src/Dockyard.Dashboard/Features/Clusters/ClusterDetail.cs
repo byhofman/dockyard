@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Dockyard.Dashboard.Features.Containers;
 using Dockyard.Dashboard.Shell;
@@ -10,12 +11,15 @@ namespace Dockyard.Dashboard.Features.Clusters;
 // close button clears the clusters' pick, which closes this too.
 sealed class ClusterDetail : Observable, IDisposable
 {
+    public const int StorageTab = 2;
     public const int LogsTab = 4;
 
     readonly Action close;
     readonly ContainersViewModel owner;
     readonly KindCluster cluster;
     int selectedTab;
+    string storageNote = "";
+    bool readingStorage;
 
     public ClusterDetail(ClustersViewModel clusters, KindCluster cluster, ContainersViewModel owner, Action close)
     {
@@ -23,6 +27,7 @@ sealed class ClusterDetail : Observable, IDisposable
         this.cluster = cluster;
         this.owner = owner;
         this.close = close;
+        ReadVolumes = () => ClusterVolumes.Read(owner.Session.ContextName, cluster.Name);
         clusters.PropertyChanged += Closed;
         OpenLogsCommand = new Command(async () =>
         {
@@ -30,12 +35,29 @@ sealed class ClusterDetail : Observable, IDisposable
             var sources = await Sources(client);
             owner.OpenLogsSideBySide(sources.Select(s => (s.Id, s with { Prefix = null })).ToList());
         });
+        RefreshStorageCommand = new Command(ReadStorage, () => !readingStorage);
+        OpenVolumeFolderCommand = new Command<ClusterVolumeRow>(row =>
+        {
+            if (row.HostFolder is { } folder)
+                try { Files.FileManager.Open(folder); }
+                catch (Exception ex) { StorageNote = $"Could not open {folder}: {ex.Message}"; }
+            return Task.CompletedTask;
+        });
     }
 
     public ClustersViewModel Clusters { get; }
     public string Name => cluster.Name;
     public LogsViewModel Logs { get; } = new();
     public Command OpenLogsCommand { get; }
+    public Command RefreshStorageCommand { get; }
+    public Command<ClusterVolumeRow> OpenVolumeFolderCommand { get; }
+    public ObservableCollection<ClusterVolumeRow> Volumes { get; } = [];
+    public bool HasVolumes => Volumes.Count > 0;
+    public string StorageNote { get => storageNote; private set { if (Set(ref storageNote, value)) Raise(nameof(HasStorageNote)); } }
+    public bool HasStorageNote => storageNote.Length > 0;
+
+    // Through the kubectl in the cluster's control plane; the prototype gives it fictive volumes.
+    internal Func<Task<IReadOnlyList<ClusterVolume>>> ReadVolumes { get; set; }
 
     public int SelectedTab
     {
@@ -45,6 +67,41 @@ sealed class ClusterDetail : Observable, IDisposable
             if (!Set(ref selectedTab, value)) return;
             if (value == LogsTab) _ = StartLogs();
             else Logs.Dispose();
+            if (value == StorageTab) _ = ReadStorage();
+        }
+    }
+
+    async Task ReadStorage()
+    {
+        if (readingStorage) return;
+        if (!cluster.IsRunning)
+        {
+            Volumes.Clear();
+            Raise(nameof(HasVolumes));
+            StorageNote = "Start the cluster to see the volumes its storage provisioned.";
+            return;
+        }
+        readingStorage = true;
+        RefreshStorageCommand.Refresh();
+        if (Volumes.Count == 0) StorageNote = "Reading the cluster's volumes…";
+        try
+        {
+            var volumes = await ReadVolumes();
+            var wsl = OperatingSystem.IsWindows() && owner.Session.ContextName == "linux";
+            Volumes.Clear();
+            foreach (var v in volumes) Volumes.Add(new ClusterVolumeRow(v, ClusterVolumes.HostFolder(v, wsl, OperatingSystem.IsLinux())));
+            StorageNote = volumes.Count == 0 ? "No volumes yet: a persistent volume claim gets one from the storage class it names, or from the default class." : "";
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Text.Json.JsonException or Win32Exception or IOException)
+        {
+            Volumes.Clear();
+            StorageNote = ex.Message;
+        }
+        finally
+        {
+            readingStorage = false;
+            RefreshStorageCommand.Refresh();
+            Raise(nameof(HasVolumes));
         }
     }
 

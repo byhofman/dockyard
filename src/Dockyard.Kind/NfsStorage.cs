@@ -7,6 +7,8 @@ static class NfsStorage
 {
     public const string ContainerName = Engine.KindNfsServer.ContainerName;
     public const string ClassName = "nfs";
+    // The dockyard-nfs volume, which the server exports as its root, in the engine's own Docker.
+    public const string EngineFolder = "/var/lib/docker/volumes/" + Engine.KindNfsServer.VolumeName + "/_data";
 
     public static readonly ClusterAddon Driver = new("the NFS CSI driver", "csi-driver-nfs", "csi-driver-nfs",
         "https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts", "v4.10.0", "kube-system", []);
