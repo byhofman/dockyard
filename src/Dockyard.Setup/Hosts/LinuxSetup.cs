@@ -21,12 +21,12 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
     {
         log(InstallPhases.Start(InstallPhases.Dockyard));
         if (LinuxComponents.HasDashboard && !request.Dashboard) await components.StopDashboard();
-        await components.InstallApps(log, cli: !request.Without.Contains(nameof(Component.DockyardCli)), request.Dashboard);
+        await components.InstallApps(log, cli: !request.Without.Contains(nameof(Component.DockyardCli)), request.Dashboard, request.Tray);
         log(InstallPhases.Start(InstallPhases.DockerEngine));
         await InstallWithAgent(log);
         if (Environment.UserName == "root")
             log("Running as root: the tray autostart is set up the first time you run setup as your own user");
-        else await SetTray(log, request.Tray);
+        else await SetAutostart(log, request.Tray);
         await SetUpCredentialStore(log);
         if (Core.Tools.Standalone.Any(t => !request.Without.Contains(t.Id))) log(InstallPhases.Start(InstallPhases.KubernetesTools));
         foreach (var tool in Core.Tools.Standalone)
@@ -54,7 +54,15 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
         }
     }
 
+    // The tray's package or tarball, with its autostart.
     public async Task SetTray(Action<string> log, bool installed)
+    {
+        if (!installed) await SetAutostart(log, installed: false);
+        await components.SetTray(log, installed);
+        if (installed && Environment.UserName != "root") await SetAutostart(log, installed: true);
+    }
+
+    async Task SetAutostart(Action<string> log, bool installed)
     {
         if (installed)
         {
@@ -68,23 +76,15 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
         }
     }
 
-    // The autostart runs the tray of an app that is there: after one app goes, the other's.
-    public async Task FollowTray(Action<string> log)
-    {
-        if (!File.Exists(AutostartFile) || Environment.UserName == "root") return;
-        if (await File.ReadAllTextAsync(AutostartFile) == DesktopEntry.Autostart(LinuxLayout.InstalledExe)) return;
-        await WriteAutostart();
-        log($"{Paths.AppName} autostarts {LinuxLayout.InstalledExe} at login");
-    }
-
     public async Task Uninstall(Action<string> log, bool removeData, bool silent, IEngineHost host, IReadOnlyCollection<string> keep)
     {
         if (File.Exists(AutostartFile)) File.Delete(AutostartFile);
+        await components.StopTray();
         await CredentialStore.Forget(Paths.CredentialStoreMarker, LinuxLayout.CredentialHelper, log);
         await Https.Disable(host, Settings.Load(), log, silent);
         if (Directory.Exists(Paths.SettingsDir)) Directory.Delete(Paths.SettingsDir, recursive: true);
         if (removeData) log("Images and containers belong to the system's Docker and were kept; docker system prune removes them");
-        // Both apps' packages in the script, then the tarballs' folders, the running app's last: it is what finishes an
+        // The apps' packages in the script, then the tarballs' folders, the running app's last: it is what finishes an
         // uninstall that stopped halfway.
         await UninstallWithConfig(log, keep);
         if (new FileInfo(LinuxLayout.HomeLink).LinkTarget is not null) File.Delete(LinuxLayout.HomeLink);

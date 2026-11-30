@@ -41,6 +41,14 @@ public sealed class LinuxUpdateTests
             LinuxHost.AppUpdates([(ComponentRules.DashboardId, Dashboard), (nameof(Component.DockyardCli), Cli)]));
         Assert.Empty(LinuxHost.AppUpdates([(ComponentRules.DashboardId, null)]));
     }
+
+    [Fact]
+    public void The_tray_updates_from_its_own_release_alone()
+    {
+        var tray = new Release(new Version(2, 2, 0), "tray/v2.2.0", null);
+        Assert.Equal([(ComponentRules.TrayId, "tray/v2.2.0")], LinuxHost.AppUpdates([(ComponentRules.TrayId, tray), ("Kind", null)]));
+        Assert.Empty(LinuxHost.AppUpdates([(ComponentRules.TrayId, null)]));
+    }
 }
 
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]

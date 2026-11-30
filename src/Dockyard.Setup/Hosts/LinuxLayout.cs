@@ -3,14 +3,16 @@ using Dockyard.Core;
 namespace Dockyard.Hosts;
 
 // Where the apps live: each in a folder of its own, packaged in /usr/lib or, without apt or dnf, from its tarball in the
-// user's home. The tray, with the Skia and HarfBuzz libraries, ships with either app, so neither needs the other.
+// user's home. The tray is an app of its own too, with the Skia and HarfBuzz libraries next to it.
 static class LinuxLayout
 {
     public const string PackageDir = "/usr/lib/dockyard";
     public const string DashboardPackageDir = "/usr/lib/dockyard-dashboard";
+    public const string TrayPackageDir = "/usr/lib/dockyard-tray";
     static string HomeLib => Path.Combine(Paths.UserProfile, ".local", "lib");
     public static string HomeDir => Path.Combine(HomeLib, "dockyard");
     public static string DashboardHomeDir => Path.Combine(HomeLib, "dockyard-dashboard");
+    public static string TrayHomeDir => Path.Combine(HomeLib, "dockyard-tray");
     public static string HomeLink => Path.Combine(Paths.UserProfile, ".local", "bin", "dockyard");
     public const string TrayName = "dockyard-tray";
     public const string DashboardName = "dockyard-dashboard";
@@ -22,17 +24,12 @@ static class LinuxLayout
         exists(Path.Combine(packageDir, exe)) ? packageDir : homeDir;
     public static string CliDirWhere(Func<string, bool> exists) => AppDirWhere(exists, PackageDir, HomeDir, Cli);
     public static string DashboardDirWhere(Func<string, bool> exists) => AppDirWhere(exists, DashboardPackageDir, DashboardHomeDir, DashboardName);
-
-    // The dashboard's tray first, as the tray goes by the dashboard first for Dockyard itself.
-    public static string TrayWhere(Func<string, bool> exists)
-    {
-        var dashboards = Path.Combine(DashboardDirWhere(exists), TrayName);
-        return exists(dashboards) ? dashboards : Path.Combine(CliDirWhere(exists), TrayName);
-    }
+    public static string TrayDirWhere(Func<string, bool> exists) => AppDirWhere(exists, TrayPackageDir, TrayHomeDir, TrayName);
 
     public static string CliDir => CliDirWhere(File.Exists);
     public static string DashboardDir => DashboardDirWhere(File.Exists);
-    public static string InstalledExe => TrayWhere(File.Exists);
+    public static string TrayDir => TrayDirWhere(File.Exists);
+    public static string InstalledExe => Path.Combine(TrayDir, TrayName);
     public static string Dashboard => Path.Combine(DashboardDir, DashboardName);
     public static string CliExe => Path.Combine(CliDir, Cli);
     public const string InstalledMarker = "/etc/dockyard/installed";
@@ -46,28 +43,44 @@ static class LinuxLayout
     // A tarball's version, next to the app it belongs to.
     public static string VersionFileIn(string appDir) => Path.Combine(appDir, "version");
 
+    // What a tarball's folder holds that the new tarball does not, such as the tray an app carried before it was a tarball
+    // of its own.
+    public static IEnumerable<string> FilesNotIn(IEnumerable<string> installed, IEnumerable<string> incoming)
+    {
+        var names = incoming.Select(Path.GetFileName).Append("version").ToHashSet(StringComparer.Ordinal);
+        return installed.Where(f => !names.Contains(Path.GetFileName(f)));
+    }
+
+    // The trays the two apps carried before the tray was a package of its own: one still running from them would run from
+    // files their new package or tarball no longer has.
+    public static string EmbeddedTrays => $"^({string.Join('|', new[] { PackageDir, DashboardPackageDir, HomeDir, DashboardHomeDir }.Select(System.Text.RegularExpressions.Regex.Escape))})/{TrayName}$";
+
     // Setup puts in place the apps chosen that are not there yet, and the app it runs as, from a download, brings its own
     // version along; an app left out goes.
-    public static (bool PlaceCli, bool PlaceDashboard, bool RemoveCli, bool RemoveDashboard) AppsToChange(
-        RunningApp running, bool runsFromInstall, bool cli, bool cliThere, bool dashboard, bool dashboardThere) =>
-    (
-        cli && (!cliThere || running == RunningApp.Cli && !runsFromInstall),
-        dashboard && (!dashboardThere || running == RunningApp.Dashboard && !runsFromInstall),
-        !cli && cliThere,
-        !dashboard && dashboardThere
-    );
+    public static AppChanges AppsToChange(RunningApp running, bool runsFromInstall, AppChoice cli, AppChoice dashboard, AppChoice tray)
+    {
+        bool Place(AppChoice app, RunningApp own) => app.Wanted && (!app.There || running == own && !runsFromInstall);
+        return new(Place(cli, RunningApp.Cli), Place(dashboard, RunningApp.Dashboard), Place(tray, RunningApp.Tray),
+            !cli.Wanted && cli.There, !dashboard.Wanted && dashboard.There, !tray.Wanted && tray.There);
+    }
+
+    public readonly record struct AppChoice(bool Wanted, bool There);
+    public readonly record struct AppChanges(bool PlaceCli, bool PlaceDashboard, bool PlaceTray, bool RemoveCli, bool RemoveDashboard, bool RemoveTray);
 
     // The running app's folder last: it is what finishes an uninstall that stopped halfway.
     public static IReadOnlyList<string> HomeDirsToRemove(string running) =>
-        [.. new[] { HomeDir, DashboardHomeDir }.OrderBy(dir => running.StartsWith(dir + "/", StringComparison.Ordinal))];
+        [.. new[] { TrayHomeDir, HomeDir, DashboardHomeDir }.OrderBy(dir => running.StartsWith(dir + "/", StringComparison.Ordinal))];
 
     public static string DashboardPackage(string? packageManager) =>
         packageManager == "dnf" ? @"^dockyard-dashboard-[\d.]+-1\.x86_64\.rpm$" : @"^dockyard-dashboard_[\d.]+_amd64\.deb$";
+    public static string TrayPackage(string? packageManager) =>
+        packageManager == "dnf" ? @"^dockyard-tray-[\d.]+-1\.x86_64\.rpm$" : @"^dockyard-tray_[\d.]+_amd64\.deb$";
     public static string AppPackage(string? packageManager) =>
         packageManager == "dnf" ? @"^dockyard-[\d.]+-1\.x86_64\.rpm$" : @"^dockyard_[\d.]+_amd64\.deb$";
-    // Each app's tarball holds one folder: the app, the tray and the libraries.
+    // Each app's tarball holds one folder: the app and the libraries it loads.
     public const string Tarball = @"^Dockyard-[\d.]+-linux-x64\.tar\.gz$";
     public const string DashboardTarball = @"^dockyard-dashboard-[\d.]+-linux-x64\.tar\.gz$";
+    public const string TrayTarball = @"^dockyard-tray-[\d.]+-linux-x64\.tar\.gz$";
     public const string CredentialHelper = "/usr/local/bin/docker-credential-secretservice";
 
     public static bool HasDisplay(string? display, string? waylandDisplay) =>

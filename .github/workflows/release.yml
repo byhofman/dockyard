@@ -148,6 +148,7 @@ jobs:
         env:
           VERSION: ${{ needs.plan.outputs.version }}
           CLI: ${{ needs.plan.outputs.cli }}
+          TRAY: ${{ needs.plan.outputs.tray }}
           DASHBOARD: ${{ needs.plan.outputs.dashboard }}
         run: |
           nfpm() {
@@ -155,14 +156,15 @@ jobs:
               pkg --config "packaging/linux/$1.yaml" --packager "$2" --target out/
           }
           mkdir -p out
-          # Each app has its own tray and libraries on Linux: a folder, a package and a tarball of its own.
-          if [ "$CLI" = true ] || [ "$DASHBOARD" = true ]; then
+          # Each app is a folder, a package and a tarball of its own; the tray is built for a CLI release too, for the
+          # install tests.
+          if [ "$CLI" = true ] || [ "$TRAY" = true ]; then
             dotnet publish src/Dockyard.Tray/Dockyard.Tray.csproj -c Release -r linux-x64 -o dist/linux/tray -p:Version="$VERSION" -warnaserror
           fi
           if [ "$CLI" = true ]; then
             dotnet publish src/Dockyard.Cli/Dockyard.Cli.csproj -c Release -r linux-x64 -o dist/linux/cli -p:Version="$VERSION" -p:GuestBundle="$PWD/guest/dockyard-guest-guest-x86_64.tar.gz" -warnaserror
           fi
-          if [ "$CLI" = true ] || [ "$DASHBOARD" = true ]; then
+          if [ "$DASHBOARD" = true ]; then
             dotnet publish src/Dockyard.Dashboard/Dockyard.Dashboard.csproj -c Release -r linux-x64 -o dist/linux/dashboard -p:Version="$VERSION" -p:GuestBundle="$PWD/guest/dockyard-guest-guest-x86_64.tar.gz" -warnaserror
           fi
           rm -f dist/linux/*/*.pdb
@@ -170,13 +172,19 @@ jobs:
             cp dist/linux/cli/dockyard-cli out/dockyard-linux-x64
             # setup links ~/.local/bin/dockyard to Dockyard/dockyard-cli.
             mkdir -p out/Dockyard
-            cp dist/linux/cli/dockyard-cli dist/linux/tray/dockyard-tray dist/linux/tray/libSkiaSharp.so dist/linux/tray/libHarfBuzzSharp.so out/Dockyard/
+            cp dist/linux/cli/dockyard-cli out/Dockyard/
             tar -czf "out/Dockyard-$VERSION-linux-x64.tar.gz" -C out Dockyard
             for packager in deb rpm; do nfpm dockyard "$packager"; done
           fi
+          if [ "$CLI" = true ] || [ "$TRAY" = true ]; then
+            mkdir -p out/dockyard-tray
+            cp dist/linux/tray/dockyard-tray dist/linux/tray/libSkiaSharp.so dist/linux/tray/libHarfBuzzSharp.so out/dockyard-tray/
+            tar -czf "out/dockyard-tray-$VERSION-linux-x64.tar.gz" -C out dockyard-tray
+            for packager in deb rpm; do nfpm dockyard-tray "$packager"; done
+          fi
           if [ "$DASHBOARD" = true ]; then
             mkdir -p out/dockyard-dashboard
-            cp dist/linux/dashboard/dockyard-dashboard dist/linux/tray/dockyard-tray dist/linux/tray/libSkiaSharp.so dist/linux/tray/libHarfBuzzSharp.so out/dockyard-dashboard/
+            cp dist/linux/dashboard/dockyard-dashboard dist/linux/dashboard/libSkiaSharp.so dist/linux/dashboard/libHarfBuzzSharp.so out/dockyard-dashboard/
             tar -czf "out/dockyard-dashboard-$VERSION-linux-x64.tar.gz" -C out dockyard-dashboard
             for packager in deb rpm; do nfpm dockyard-dashboard "$packager"; done
           fi
@@ -189,6 +197,7 @@ jobs:
             out/dockyard-linux-x64
             out/Dockyard-*-linux-x64.tar.gz
             out/dockyard-dashboard-*-linux-x64.tar.gz
+            out/dockyard-tray-*-linux-x64.tar.gz
             out/*.deb
             out/*.rpm
 
@@ -227,7 +236,7 @@ jobs:
 
   macos:
     needs: [plan, vm-image]
-    if: ${{ !cancelled() && (needs.plan.outputs.cli == 'true' || needs.plan.outputs.dashboard == 'true') }}
+    if: ${{ !cancelled() && (needs.plan.outputs.cli == 'true' || needs.plan.outputs.tray == 'true' || needs.plan.outputs.dashboard == 'true') }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -248,35 +257,44 @@ jobs:
 
       # A release without an engine bundles the VM of the latest engine release.
       - name: The engine's VM image
-        if: needs.vm-image.result != 'success'
+        if: needs.vm-image.result != 'success' && (needs.plan.outputs.cli == 'true' || needs.plan.outputs.dashboard == 'true')
         env:
           GH_TOKEN: ${{ github.token }}
         run: sh scripts/component-assets.sh engine vm-image 'dockyard-vm-*-aarch64.tar.gz'
 
+      # Each app is a bundle of its own: Dockyard.app is the dashboard's, Dockyard Tray.app the tray's, and the CLI is its
+      # own asset. A CLI release builds both bundles too, for the install tests.
       - name: Publish and bundle
         env:
           VERSION: ${{ needs.plan.outputs.version }}
           CLI: ${{ needs.plan.outputs.cli }}
+          TRAY: ${{ needs.plan.outputs.tray }}
+          DASHBOARD: ${{ needs.plan.outputs.dashboard }}
         run: |
           mkdir -p out
           if [ "$CLI" = true ]; then
             dotnet publish src/Dockyard.Cli/Dockyard.Cli.csproj -c Release -r osx-arm64 -o dist/cli -p:Version="$VERSION" -warnaserror
             cp dist/cli/dockyard-cli out/dockyard-macos-arm64
           fi
-          # The bundle is the dashboard's: the CLI is its own asset and is not inside.
-          dotnet publish src/Dockyard.Tray/Dockyard.Tray.csproj -c Release -r osx-arm64 -o dist/macos -p:Version="$VERSION" -warnaserror
-          dotnet publish src/Dockyard.Dashboard/Dockyard.Dashboard.csproj -c Release -r osx-arm64 -o dist/macos -p:Version="$VERSION" -warnaserror
-          swift build -c release --package-path macos/DockyardVM
-          cp macos/DockyardVM/.build/release/dockyard-host dist/macos/
+          if [ "$CLI" = true ] || [ "$TRAY" = true ]; then
+            dotnet publish src/Dockyard.Tray/Dockyard.Tray.csproj -c Release -r osx-arm64 -o dist/macos-tray -p:Version="$VERSION" -warnaserror
+            rm -f dist/macos-tray/*.pdb
+            sh packaging/macos/build-app.sh tray "$VERSION" dist/macos-tray out
+          fi
+          if [ "$CLI" = true ] || [ "$DASHBOARD" = true ]; then
+            dotnet publish src/Dockyard.Dashboard/Dockyard.Dashboard.csproj -c Release -r osx-arm64 -o dist/macos -p:Version="$VERSION" -warnaserror
+            swift build -c release --package-path macos/DockyardVM
+            cp macos/DockyardVM/.build/release/dockyard-host dist/macos/
+            mkdir -p dist/macos/vm && tar -xzf vm-image/dockyard-vm-*-aarch64.tar.gz -C dist/macos/vm
+            rm -f dist/macos/*.pdb
+            sh packaging/macos/build-app.sh dashboard "$VERSION" dist/macos out
+          fi
           if [ "$CLI" = true ]; then
             # A plain signed file runs the VM outside a bundle, for a CLI without the dashboard.
             cp dist/macos/dockyard-host out/dockyard-host-macos-arm64
             codesign --force --sign - --entitlements macos/DockyardVM/dockyard-host.entitlements out/dockyard-host-macos-arm64
             codesign -d --entitlements - out/dockyard-host-macos-arm64 | grep -q com.apple.security.virtualization
           fi
-          mkdir -p dist/macos/vm && tar -xzf vm-image/dockyard-vm-*-aarch64.tar.gz -C dist/macos/vm
-          rm -f dist/macos/*.pdb
-          sh packaging/macos/build-app.sh "$VERSION" dist/macos out
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
