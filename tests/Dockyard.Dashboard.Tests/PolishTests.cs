@@ -94,6 +94,8 @@ public sealed class PolishTests
 
         shell.ShowSection("Tools");
         shell.SettingsCommand.Execute(null);
+        Assert.False(shell.IsSettingsOpen);
+        shell.SettingsCommand.Execute(null);
         Assert.Same(shell.Settings, shell.CurrentSection);
     });
 

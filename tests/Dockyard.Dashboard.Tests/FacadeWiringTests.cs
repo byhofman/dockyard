@@ -69,6 +69,8 @@ public sealed class FacadeWiringTests
             Assert.Same(shell.Settings, shell.CurrentSection);
             Assert.Same(shell.ToolsPage, shell.SettingsPage.SelectedTab!.Content);
             shell.SettingsCommand.Execute(null);
+            Assert.False(shell.IsSettingsOpen);
+            shell.SettingsCommand.Execute(null);
             Assert.Equal("Settings", shell.CurrentSection.Title);
             Assert.Contains("in Tools", ToolCheck.Missing(docker: true, compose: false, buildx: true));
 
