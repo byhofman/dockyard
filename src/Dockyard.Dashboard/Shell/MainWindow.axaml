@@ -200,7 +200,7 @@
             </StackPanel>
           </Border>
 
-          <Button x:Name="Gear" Grid.Column="4" Classes="iconbtn" Command="{Binding SettingsCommand}" ToolTip.Tip="Engines, updates and settings" IsVisible="{Binding !ShowsSetup}">
+          <Button x:Name="Gear" Grid.Column="4" Classes="iconbtn" Classes.selected="{Binding IsSettingsOpen}" Command="{Binding SettingsCommand}" ToolTip.Tip="Engines, updates and settings" IsVisible="{Binding !ShowsSetup}">
             <PathIcon Data="{StaticResource IconSettings}" Width="18" Height="18" />
           </Button>
         </Grid>
