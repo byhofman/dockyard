@@ -13,6 +13,9 @@ interface IDashboardLauncher
 // What a command runs against: the library, the terminal and the session it runs in. The tests bring their own.
 sealed record CliEnvironment(Func<DockyardSetup> Setup, IAnsiConsole Console, TextWriter Error, bool HasTerminal, bool HasDesktop, IDashboardLauncher Dashboard, IShellLauncher Shell)
 {
+    // Opens the address in the person's browser; false when there is none to open it in.
+    public Func<string, bool> Browser { get; init; } = SystemBrowser.Open;
+
     public static CliEnvironment ForThisMachine() => new(
         DockyardSetup.ForThisMachine,
         AnsiConsole.Console,
@@ -70,4 +73,17 @@ sealed class SystemShellLauncher : IShellLauncher
         OperatingSystem.IsWindows()
             ? Dockyard.Core.ShellTerminal.OnPath("pwsh") ? "pwsh" : "powershell"
             : Environment.GetEnvironmentVariable("SHELL") is { Length: > 0 } shell ? shell : "/bin/sh";
+}
+
+static class SystemBrowser
+{
+    public static bool Open(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+            return true;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; }
+    }
 }
