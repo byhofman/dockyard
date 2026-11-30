@@ -31,7 +31,7 @@ static class CliApp
                 b.AddCommand<ClusterCreateCommand>("create").WithDescription("Makes a cluster and adds its context to your kubeconfig.")
                     .WithExample("cluster", "create", "dev", "--workers", "2", "--addons", "metrics-server,traefik", "--storage", "nfs");
                 b.AddCommand<ClusterRecreateCommand>("recreate").WithDescription("Deletes it, with everything in it, and makes it again from its definition or the one given.");
-                b.AddCommand<ClusterUpgradeCommand>("upgrade").WithDescription("Makes it again on a newer Kubernetes: kind has no upgrade in place, so its workloads and node-local volumes go.")
+                b.AddCommand<ClusterUpgradeCommand>("upgrade").WithDescription("Makes it again on the next Kubernetes minor version, one at a time: its objects, Helm releases and node-local volumes are saved first and put back after.")
                     .WithExample("cluster", "upgrade", "dev", "--kubernetes", "v1.37.0");
                 b.AddCommand<ClusterDeleteCommand>("delete").WithAlias("rm").WithDescription("Deletes it and takes its context out of your kubeconfig.");
         b.AddCommand<ClusterEditCommand>("edit").WithDescription("Changes the add-ons and NFS storage of a running cluster; the rest needs recreate.")
@@ -174,7 +174,7 @@ sealed class UpgradeSettings : CommandSettings
     public string Name { get; init; } = "";
 
     [CommandOption("--kubernetes <version>")]
-    [Description("The version to go to; the newest this kind brings when not given")]
+    [Description("The version to go to: a newer patch or the next minor version, which is taken when not given")]
     public string? Kubernetes { get; init; }
 }
 
@@ -182,8 +182,7 @@ sealed class ClusterUpgradeCommand : AsyncCommand<UpgradeSettings>
 {
     public override async Task<int> ExecuteAsync(CommandContext context, UpgradeSettings s, CancellationToken cancellation)
     {
-        await new Clusters(Console.WriteLine).Upgrade(Clusters.ValidName(s.Name), s.Kubernetes);
-        return 0;
+        return await new Clusters(Console.WriteLine).Upgrade(Clusters.ValidName(s.Name), s.Kubernetes) ? 0 : 1;
     }
 }
 

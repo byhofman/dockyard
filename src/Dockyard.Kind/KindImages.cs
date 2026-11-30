@@ -36,14 +36,31 @@ static partial class KindImages
         : For(version.StartsWith('v') ? version : "v" + version)
           ?? throw new InvalidOperationException($"Kubernetes {version} is not one this kind brings: {string.Join(", ", All.Select(i => i.Version))}");
 
-    // Where an upgrade goes: the newest without a version asked for, and never the same or an older one.
-    public static NodeImage UpgradeTarget(string? current, string? wanted)
+    // Kubernetes upgrades one minor version at a time: a newer patch of the same minor, or the newest patch of the next.
+    // Making the cluster again could jump further; Dockyard does not, so workloads meet each API removal one at a time.
+    public static IReadOnlyList<NodeImage> UpgradeTargets(string? current)
     {
+        if (current is null || !System.Version.TryParse(current.TrimStart('v'), out var from))
+            throw new InvalidOperationException("The cluster's Kubernetes version is not known, and Kubernetes upgrades one minor version at a time, so there is nothing to choose");
         var newer = NewerThan(current);
         if (newer.Count == 0) throw new InvalidOperationException($"Kubernetes {current} is the newest this kind brings");
-        if (wanted is null) return newer[0];
+        var targets = newer.Where(i => i.Number.Major == from.Major && i.Number.Minor == from.Minor).ToList();
+        if (newer.FirstOrDefault(i => i.Number.Major == from.Major && i.Number.Minor == from.Minor + 1) is { } next) targets.Insert(0, next);
+        return targets.Count > 0 ? targets
+            : throw new InvalidOperationException($"Kubernetes upgrades one minor version at a time, and this kind brings no {from.Major}.{from.Minor + 1} to go to from {current}. " +
+                $"It brings {string.Join(", ", All.Select(i => i.Version))}");
+    }
+
+    // Where an upgrade goes: the next minor version without a version asked for, and never further, the same or an older one.
+    public static NodeImage UpgradeTarget(string? current, string? wanted)
+    {
+        var targets = UpgradeTargets(current);
+        if (wanted is null) return targets[0];
         var image = Choose(wanted);
-        return newer.Contains(image) ? image : throw new InvalidOperationException($"Kubernetes {image.Version} is not newer than {current}");
+        if (targets.Contains(image)) return image;
+        return image.Number > targets[0].Number
+            ? throw new InvalidOperationException($"Kubernetes upgrades one minor version at a time: upgrade to {targets[0].Version} first, then to {image.Version}")
+            : throw new InvalidOperationException($"Kubernetes {image.Version} is not newer than {current}");
     }
 
     // The version in a node's image reference, such as kindest/node:v1.37.0@sha256:…
