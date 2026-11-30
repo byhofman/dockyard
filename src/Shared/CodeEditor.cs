@@ -23,6 +23,7 @@ sealed class CodeEditor : UserControl
         AvaloniaProperty.Register<CodeEditor, Func<IReadOnlyList<CodeCompletion>>?>(nameof(Completions));
 
     readonly TextEditor editor;
+    readonly Border frame;
     CodeColorizer? colorizer;
     bool syncing;
 
@@ -49,15 +50,17 @@ sealed class CodeEditor : UserControl
         };
         ActualThemeVariantChanged += (_, _) => editor.TextArea.TextView.Redraw();
         editor.TextArea.TextView.BackgroundRenderers.Add(new ProblemMarker(this));
+        foreach (var margin in editor.TextArea.LeftMargins.OfType<AvaloniaEdit.Editing.LineNumberMargin>()) margin.Margin = new Thickness(8, 0, 6, 0);
+        editor.TextArea.LeftMargins.Add(new ProblemGutter(this));
         editor.TextArea.KeyDown += (_, e) =>
         {
             if (e.Key != Avalonia.Input.Key.Space || !e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control) || Completions is not { } completions) return;
             e.Handled = true;
             ShowCompletions(completions());
         };
-        var frame = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Child = editor, ClipToBounds = true };
-        frame.Bind(Border.BorderBrushProperty, frame.GetResourceObservable("Line"));
+        frame = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Child = editor, ClipToBounds = true };
         frame.Bind(Border.BackgroundProperty, frame.GetResourceObservable("TextControlBackground"));
+        UpdateFrame();
         Content = frame;
         UseColorizer();
     }
@@ -102,6 +105,41 @@ sealed class CodeEditor : UserControl
         }
     }
 
+    // The gap between the line numbers and the code, with a bar in the error colour beside each line with a problem.
+    sealed class ProblemGutter : AvaloniaEdit.Editing.AbstractMargin
+    {
+        const double Gap = 10;
+        readonly CodeEditor owner;
+
+        public ProblemGutter(CodeEditor owner) => this.owner = owner;
+
+        protected override Size MeasureOverride(Size availableSize) => new(Gap, 0);
+
+        protected override void OnTextViewChanged(AvaloniaEdit.Rendering.TextView oldTextView, AvaloniaEdit.Rendering.TextView newTextView)
+        {
+            if (oldTextView is not null) oldTextView.VisualLinesChanged -= Redraw;
+            base.OnTextViewChanged(oldTextView, newTextView);
+            if (newTextView is not null) newTextView.VisualLinesChanged += Redraw;
+            InvalidateVisual();
+        }
+
+        void Redraw(object? sender, EventArgs e) => InvalidateVisual();
+
+        public override void Render(DrawingContext context)
+        {
+            if (TextView is not { VisualLinesValid: true } textView || owner.ProblemLines is not { Count: > 0 } lines || owner.Brush("Bad") is not { } brush) return;
+            foreach (var line in textView.VisualLines)
+                if (lines.Contains(line.FirstDocumentLine.LineNumber))
+                    context.FillRectangle(brush, new Rect(2, line.VisualTop - textView.ScrollOffset.Y, 3, line.Height));
+        }
+    }
+
+    void UpdateFrame()
+    {
+        var key = IsKeyboardFocusWithin ? "TextControlBorderBrushFocused" : IsPointerOver ? "TextControlBorderBrushPointerOver" : "TextControlBorderBrush";
+        frame.Bind(Border.BorderBrushProperty, frame.GetResourceObservable(key));
+    }
+
     IBrush? Brush(string key) => this.TryFindResource(key, ActualThemeVariant, out var value) ? value as IBrush : null;
 
     void UseColorizer()
@@ -122,7 +160,12 @@ sealed class CodeEditor : UserControl
         }
         else if (change.Property == LanguageProperty) UseColorizer();
         else if (change.Property == IsReadOnlyProperty) editor.IsReadOnly = IsReadOnly;
-        else if (change.Property == ProblemLinesProperty) editor.TextArea.TextView.InvalidateLayer(AvaloniaEdit.Rendering.KnownLayer.Background);
+        else if (change.Property == ProblemLinesProperty)
+        {
+            editor.TextArea.TextView.InvalidateLayer(AvaloniaEdit.Rendering.KnownLayer.Background);
+            foreach (var gutter in editor.TextArea.LeftMargins.OfType<ProblemGutter>()) gutter.InvalidateVisual();
+        }
+        else if (change.Property == IsPointerOverProperty || change.Property == IsKeyboardFocusWithinProperty) UpdateFrame();
     }
 }
 
