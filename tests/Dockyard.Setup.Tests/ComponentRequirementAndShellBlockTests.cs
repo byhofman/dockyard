@@ -4,6 +4,9 @@ namespace Dockyard.Setup.Tests;
 
 public class ShellBlockTests
 {
+    static ShellPlaces Places(string home) =>
+        new(ShellTerminal.Os.Linux, home, Path.Combine(home, "Documents"), _ => false, () => [], d => throw new IOException(d));
+
     [Fact]
     public void A_block_without_its_end_is_recognised_and_not_added_to()
     {
@@ -19,13 +22,14 @@ public class ShellBlockTests
         var home = Directory.CreateTempSubdirectory().FullName;
         try
         {
-            var documents = Path.Combine(home, "Documents");
-            Assert.NotEmpty(ShellSetup.Missing(ShellSetup.Part.Kubectl, home, documents));
-            ShellSetup.Apply(ShellSetup.Part.Kubectl, true, _ => { }, home, documents);
-            Assert.Empty(ShellSetup.Missing(ShellSetup.Part.Kubectl, home, documents));
-            var first = ShellSetup.Profiles(home, documents).First().File;
-            File.WriteAllText(first, $"{ShellSetup.Begin(ShellSetup.Part.Kubectl)}\nalias k=kubectl\n");
-            Assert.Equal([first], ShellSetup.Missing(ShellSetup.Part.Kubectl, home, documents));
+            var places = Places(home);
+            string[] shells = ["bash", "zsh"];
+            Assert.Equal(2, ShellSetup.Missing(ShellSetup.Part.Kubectl, shells, places).Count());
+            ShellSetup.Apply(ShellSetup.Part.Kubectl, true, shells, _ => { }, places);
+            Assert.Empty(ShellSetup.Missing(ShellSetup.Part.Kubectl, shells, places));
+            var zshrc = Path.Combine(home, ".zshrc");
+            File.WriteAllText(zshrc, $"{ShellSetup.Begin(ShellSetup.Part.Kubectl)}\nalias k=kubectl\n");
+            Assert.Equal([zshrc], ShellSetup.Missing(ShellSetup.Part.Kubectl, shells, places));
         }
         finally { Directory.Delete(home, recursive: true); }
     }
@@ -40,7 +44,7 @@ public class ShellBlockTests
             var broken = $"before\n{ShellSetup.Begin(ShellSetup.Part.Kubectl)}\nalias k=kubectl\n";
             File.WriteAllText(bashrc, broken);
             var lines = new List<string>();
-            ShellSetup.Apply(ShellSetup.Part.Kubectl, true, lines.Add, home, Path.Combine(home, "Documents"));
+            ShellSetup.Apply(ShellSetup.Part.Kubectl, true, ["bash"], lines.Add, Places(home));
             Assert.Equal(broken, File.ReadAllText(bashrc));
             Assert.Contains(lines, l => l.Contains("without its end"));
         }

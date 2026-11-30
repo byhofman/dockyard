@@ -12,7 +12,7 @@ public sealed record AppCommand(AppAction Action, SetupRequest Setup, IReadOnlyL
 public static class SetupArguments
 {
     static readonly HashSet<string> Switches = ["--silent", "--trust-https", "--kubectl-shell", "--resume", "--no-start", "--open-dashboard", "--remove-data"];
-    static readonly HashSet<string> Valued = ["--with", "--without", "--source", "--image", "--assets"];
+    static readonly HashSet<string> Valued = ["--with", "--without", "--source", "--image", "--assets", "--shells"];
 
     public static SetupRequest Parse(IReadOnlyList<string> args, out IReadOnlyList<string> problems)
     {
@@ -21,6 +21,7 @@ public static class SetupArguments
         var with = new List<string>();
         var without = new List<string>();
         string? source = null, image = null, assets = null;
+        List<string>? shells = null;
 
         for (var i = 0; i < args.Count; i++)
         {
@@ -44,6 +45,7 @@ public static class SetupArguments
                     case "--without": without.AddRange(Split(value)); break;
                     case "--source": source = value; break;
                     case "--image": image = value; break;
+                    case "--shells": (shells ??= []).AddRange(Split(value)); break;
                     default: assets = value; break;
                 }
             }
@@ -63,6 +65,7 @@ public static class SetupArguments
             RemoveData = flags.Contains("--remove-data"),
             OpenDashboard = flags.Contains("--open-dashboard"),
             Assets = assets is null ? null : Path.GetFullPath(assets),
+            Shells = shells,
         };
     }
 

@@ -28,7 +28,7 @@ sealed class RecordingSetup(bool installed = true) : ISetupSource
     public string GetSetting(string key) => values.TryGetValue(key, out var v) ? v
         : SettingDefinitions.First(d => d.Key == key) switch
         {
-            { Kind: SettingKind.Choice, Choices: [var first, ..] } => first,
+            { Kind: SettingKind.Choice or SettingKind.Many, Choices: [var first, ..] } => first,
             { Kind: SettingKind.EngineFile } => "{}",
             _ => global::Dockyard.Setup.SettingDefinitions.Off,
         };

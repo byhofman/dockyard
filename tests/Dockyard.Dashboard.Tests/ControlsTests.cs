@@ -49,6 +49,7 @@ public sealed class ControlsTests
             {
                 [SettingKind.Toggle] = typeof(ToggleSwitch),
                 [SettingKind.Choice] = typeof(ComboBox),
+                [SettingKind.Many] = typeof(StackPanel),
                 [SettingKind.Text] = typeof(TextBox),
                 [SettingKind.EngineFile] = typeof(Button),
             };
@@ -71,6 +72,14 @@ public sealed class ControlsTests
             Assert.Equal("Homebrew", ((ComboBox)titled.Content!).SelectedItem);
             ((ComboBox)titled.Content!).SelectedItem = "Dockyard";
             Assert.Equal("dockyard", titled.Value);
+
+            var many = Shown(new SettingEditor { Kind = SettingKind.Many, Choices = ["pwsh", "bash", "wsl:Ubuntu"], ChoiceTitles = ["PowerShell 7", "Git Bash", "WSL: Ubuntu"], Value = "pwsh,wsl:Ubuntu" });
+            var boxes = ((StackPanel)many.Content!).Children.OfType<CheckBox>().ToList();
+            Assert.Equal(["PowerShell 7", "Git Bash", "WSL: Ubuntu"], boxes.Select(b => (string)b.Content!));
+            Assert.Equal([true, false, true], boxes.Select(b => b.IsChecked == true));
+            boxes[1].IsChecked = true;
+            boxes[0].IsChecked = false;
+            Assert.Equal("bash,wsl:Ubuntu", many.Value);
         }, TestContext.Current.CancellationToken);
     }
 }

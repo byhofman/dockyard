@@ -6,7 +6,7 @@ namespace Dockyard.Setup;
 
 public sealed partial class DockyardSetup
 {
-    public IReadOnlyList<SettingDefinition> SettingDefinitions => global::Dockyard.Setup.SettingDefinitions.For(host.Engines);
+    public IReadOnlyList<SettingDefinition> SettingDefinitions => global::Dockyard.Setup.SettingDefinitions.For(host.Engines, shell.Available());
 
     SettingDefinition Definition(string key) => SettingDefinitions.FirstOrDefault(d => d.Key == key)
         ?? throw new ArgumentException($"There is no setting {key}. Settings: {string.Join(", ", SettingDefinitions.Select(d => d.Key))}");
@@ -24,6 +24,7 @@ public sealed partial class DockyardSetup
             StopOtherEngineOnSwitch => Toggle(settings.StopOtherOnSwitch),
             KubectlShell => Toggle(settings.KubectlShell),
             Dockctx => Toggle(settings.Dockctx),
+            Shells => string.Join(",", ChosenShells(shell.Available())),
             IncludePrereleases => Toggle(settings.IncludePrereleases),
             Source => settings.Source.Argument(),
             _ => Task.Run(() => host.ReadEngineSettings(EngineOf(key))).GetAwaiter().GetResult()
@@ -87,6 +88,10 @@ public sealed partial class DockyardSetup
                 ApplyShell(log);
                 if (settings.Dockctx) log("dockctx is set up in your shell: open a new terminal for it");
                 break;
+            case Shells:
+                ChooseShells(Picked(definition, value), log);
+                if (host.IsInstalled) ApplyShell(log);
+                break;
             case IncludePrereleases:
                 settings.IncludePrereleases = on;
                 settings.Save();
@@ -116,8 +121,16 @@ public sealed partial class DockyardSetup
     {
         SettingKind.Toggle when value is not (On or Off) => $"{definition.Key} is {On} or {Off}",
         SettingKind.Choice when !definition.Choices!.Contains(value, StringComparer.OrdinalIgnoreCase) => $"{definition.Key} is one of: {string.Join(", ", definition.Choices!)}",
+        SettingKind.Many when Split(value) is var picked && (picked.Length == 0 || picked.Any(p => !definition.Choices!.Contains(p, StringComparer.OrdinalIgnoreCase))) =>
+            $"{definition.Key} is one or more of: {string.Join(", ", definition.Choices!)}, separated by commas",
         _ => null,
     };
+
+    static string[] Split(string value) => value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    // As the choices spell them, each once, in their order.
+    static IReadOnlyList<string> Picked(SettingDefinition definition, string value) =>
+        definition.Choices!.Where(c => Split(value).Contains(c, StringComparer.OrdinalIgnoreCase)).ToList();
 
     string? StateProblem(SettingDefinition definition, string value)
     {

@@ -9,10 +9,13 @@ using Dockyard.Kind;
 
 namespace Dockyard.Setup;
 
-// Dockyard's blocks in the shell's profiles: written or taken out, and which profiles did not get one.
-internal sealed record ShellProfiles(Action<ShellSetup.Part, bool, Action<string>> Apply, Func<ShellSetup.Part, IReadOnlyList<string>> Missing)
+// Dockyard's blocks in the shells' profiles: the shells there are, the blocks written into or taken out of some of them, by
+// id, and which of their profiles did not get one.
+internal sealed record ShellProfiles(Func<IReadOnlyList<ShellSetup.Target>> Available, Action<ShellSetup.Part, bool, IReadOnlyList<string>, Action<string>> Apply,
+    Func<ShellSetup.Part, IReadOnlyList<string>, IReadOnlyList<string>> Missing)
 {
-    public static ShellProfiles User { get; } = new(ShellSetup.TryApply, part => ShellSetup.Missing(part).ToList());
+    public static ShellProfiles User { get; } = new(() => ShellSetup.Available(ShellPlaces.User),
+        (part, on, ids, log) => ShellSetup.Apply(part, on, ids, log, ShellPlaces.User), (part, ids) => ShellSetup.Missing(part, ids, ShellPlaces.User).ToList());
 }
 
 public sealed record UpdateStatus(ComponentRow Row, string? Error);
@@ -430,6 +433,8 @@ public sealed partial class DockyardSetup : IDisposable
         bool? dashboardAsked = with.Contains(DashboardFlag) ? true : without.Contains(DashboardFlag) || request.Headless && !host.IsInstalled ? false : null;
         var dashboard = DashboardChoice.Resolve(dashboardAsked, host.IsInstalled, host.HasDashboard, Catalog.FirstOrDefault(c => c.Id == ComponentRules.DashboardId)?.Default ?? true);
         problems.AddRange(ComponentRules.Problems(Catalog, with, without, [.. settings.RemovedComponents, .. dashboard ? [] : new[] { ComponentRules.DashboardId }]));
+        var shellDefinition = request.Shells is null ? null : Definition(global::Dockyard.Setup.SettingDefinitions.Shells);
+        if (shellDefinition is not null && ValueProblem(shellDefinition, string.Join(',', request.Shells!)) is { } wrongShells) problems.Add(wrongShells);
         if (problems.Count > 0)
         {
             foreach (var problem in problems) progress.Report(new SetupProgress(problem, SetupProgressKind.Error));
@@ -444,6 +449,7 @@ public sealed partial class DockyardSetup : IDisposable
         settings.RemovedComponents = removed;
         settings.Source = request.Source ?? settings.Source;
         if (request.KubectlShell) settings.KubectlShell = true;
+        if (shellDefinition is not null) ChooseShells(Picked(shellDefinition, string.Join(',', request.Shells!)), log);
         // The hosts read these from the file while they install.
         settings.Save();
 
@@ -533,8 +539,9 @@ public sealed partial class DockyardSetup : IDisposable
         var kept = (keep ?? []).Select(name => Named(name).Id).Distinct().ToList();
         if (kept.FirstOrDefault(id => !host.KeepableOnUninstall.Contains(id)) is { } other)
             throw new ArgumentException($"{Find(other).Title} cannot stay without Dockyard here. It can keep: {string.Join(", ", host.KeepableOnUninstall.Select(id => Find(id) is var c ? c.Flag ?? c.RequiredFlag ?? id : id))}");
+        var shells = Everywhere(shell.Available());
         foreach (var part in Enum.GetValues<ShellSetup.Part>().Where(p => !(p == ShellSetup.Part.Kubectl && kept.Contains(nameof(Component.Kubectl)))))
-            shell.Apply(part, false, log);
+            shell.Apply(part, false, shells, log);
         await host.Uninstall(log, removeData, silent, kept);
         if (kept.Count > 0) log($"Kept {string.Join(", ", kept.Select(id => Find(id).Title))}");
         log(removeData ? "Dockyard was removed, with its images and containers." : "Dockyard was removed. Images and containers were kept.");
@@ -565,23 +572,48 @@ public sealed partial class DockyardSetup : IDisposable
 
     // Checks the profiles afterwards: a profile that did not get a block (Controlled Folder Access, a read-only file) turns
     // its setting off again, so it never says on while k or dockctx does not work. Never into root's profile from a setup
-    // run with sudo.
-    internal void ApplyShell(Action<string> log)
+    // run with sudo. Without wsl the chosen WSL distros are left as they are, so that nothing starts them.
+    internal void ApplyShell(Action<string> log, bool wsl = true)
     {
         if (Environment.UserName == "root") return;
-        ApplyShell(ShellSetup.Part.Kubectl, settings.KubectlShell && !settings.RemovedComponents.Contains(nameof(Component.Kubectl)), () => settings.KubectlShell = false, log);
-        ApplyShell(ShellSetup.Part.Dockctx, settings.Dockctx && !settings.RemovedComponents.Contains(nameof(Component.DockyardCli)), () => settings.Dockctx = false, log);
+        var available = shell.Available();
+        var chosen = ChosenShells(available).Where(id => wsl || !ShellSetup.IsWsl(id)).ToList();
+        ApplyShell(ShellSetup.Part.Kubectl, settings.KubectlShell && !settings.RemovedComponents.Contains(nameof(Component.Kubectl)), available, chosen, () => settings.KubectlShell = false, log);
+        ApplyShell(ShellSetup.Part.Dockctx, settings.Dockctx && !settings.RemovedComponents.Contains(nameof(Component.DockyardCli)), available, chosen, () => settings.Dockctx = false, log);
     }
 
-    void ApplyShell(ShellSetup.Part part, bool enabled, Action turnOff, Action<string> log)
+    // On: into the chosen shells and out of the others on this computer. Off: out of those and the chosen WSL distros. A WSL
+    // distro that is not chosen is never started to look.
+    void ApplyShell(ShellSetup.Part part, bool enabled, IReadOnlyList<ShellSetup.Target> available, IReadOnlyList<string> chosen, Action turnOff, Action<string> log)
     {
-        shell.Apply(part, enabled, log);
+        var into = enabled ? chosen.Where(id => ShellSetup.Carries(id, part)).ToList() : [];
+        var outOf = available.Select(s => s.Id).Where(id => !ShellSetup.IsWsl(id)).Concat(enabled ? [] : chosen).Except(into).Distinct().ToList();
+        if (into.Count > 0) shell.Apply(part, true, into, log);
+        if (outOf.Count > 0) shell.Apply(part, false, outOf, log);
         if (!enabled) return;
-        var missing = shell.Missing(part);
+        var missing = shell.Missing(part, into);
         if (missing.Count == 0) return;
         log($"{ShellSetup.Name(part)} could not be set up in {string.Join(" and ", missing)}, so the setting is off again");
         turnOff();
         settings.Save();
+    }
+
+    // The shells the user chose that are still here, or until they choose, the system's own and those with a profile.
+    IReadOnlyList<string> ChosenShells(IReadOnlyList<ShellSetup.Target> available) => settings.Shells is { } chosen
+        ? available.Where(s => chosen.Contains(s.Id, StringComparer.OrdinalIgnoreCase)).Select(s => s.Id).ToList()
+        : available.Where(s => s.Default).Select(s => s.Id).ToList();
+
+    IReadOnlyList<string> Everywhere(IReadOnlyList<ShellSetup.Target> available) =>
+        available.Select(s => s.Id).Where(id => !ShellSetup.IsWsl(id)).Concat(ChosenShells(available)).Distinct().ToList();
+
+    // The blocks come out of the shells no longer chosen at once; the chosen ones get theirs from the next ApplyShell.
+    void ChooseShells(IReadOnlyList<string> picked, Action<string> log)
+    {
+        var dropped = ChosenShells(shell.Available()).Except(picked, StringComparer.OrdinalIgnoreCase).ToList();
+        settings.Shells = [.. picked];
+        settings.Save();
+        if (dropped.Count == 0 || Environment.UserName == "root") return;
+        foreach (var part in Enum.GetValues<ShellSetup.Part>()) shell.Apply(part, false, dropped, log);
     }
 
     static Action<string> Log(IProgress<SetupProgress> progress) => line => progress.Report(new SetupProgress(line));
