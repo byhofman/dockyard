@@ -225,107 +225,110 @@
         </Grid>
       </Border>
 
-      <Border DockPanel.Dock="Bottom" Height="{Binding Logs.Height}" IsVisible="{Binding Activity.IsOpen}" Background="{DynamicResource Bg}"
-              BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
-        <DockPanel>
-          <Thumb DockPanel.Dock="Top" Classes="resizer" Height="5" Cursor="SizeNorthSouth" DragDelta="ResizeLogs" ToolTip.Tip="Drag to resize" />
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" Margin="8,0,8,2">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <ItemsControl ItemsSource="{Binding Logs.Tabs}">
+      <dctl:ToolNotice DockPanel.Dock="Top" Classes="bar" Text="{Binding Tools.Hint}" Command="{Binding OpenToolsCommand}" IsVisible="{Binding Tools.HasHint}" />
+
+      <DockPanel x:Name="Body">
+        <Panel DockPanel.Dock="Left" IsVisible="{Binding !ShowsSetup}">
+          <Border Width="170" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" IsVisible="{Binding !IsSettingsOpen}">
+            <ListBox Classes="sidebar" Margin="0,10" ItemsSource="{Binding Sections}" SelectedItem="{Binding CurrentSection}">
+              <!-- Otherwise an item is named after the record's ToString, so screen readers and UI Automation never find "Clusters". -->
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem" x:DataType="shell:Section">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate DataType="shell:Section">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <PathIcon Data="{Binding Icon}" Width="16" Height="16" />
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Border>
+        </Panel>
+
+        <Border x:Name="LogDock" DockPanel.Dock="Bottom" Height="{Binding Logs.Height}" IsVisible="{Binding Activity.IsOpen}" Background="{DynamicResource Bg}"
+                BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+          <DockPanel>
+            <Thumb DockPanel.Dock="Top" Classes="resizer" Height="5" Cursor="SizeNorthSouth" DragDelta="ResizeLogs" ToolTip.Tip="Drag to resize" />
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" Margin="8,0,8,2">
+              <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,8,0">
+                <ItemsControl ItemsSource="{Binding Logs.Tabs}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="2" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="shell:LogTab">
+                      <Border Classes="logtab" Classes.selected="{Binding IsSelected}">
+                        <StackPanel Orientation="Horizontal">
+                          <CheckBox IsChecked="{Binding IsShown}" IsVisible="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Logs.SideBySide}" MinWidth="0" Padding="0" Margin="6,0,0,0"
+                                    ToolTip.Tip="Show this one side by side" AutomationProperties.Name="{Binding Title}" />
+                          <Button Classes="logtab" Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Logs.SelectCommand}" CommandParameter="{Binding}">
+                            <StackPanel Classes="label" Spacing="6">
+                              <PathIcon Data="{StaticResource IconLogs}" Width="12" Height="12" />
+                              <TextBlock Text="{Binding Title}" />
+                            </StackPanel>
+                          </Button>
+                          <Button Classes="iconbtn" Padding="4" IsVisible="{Binding CanClose}" ToolTip.Tip="Close" AutomationProperties.Name="Close tab"
+                                  Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Logs.CloseTabCommand}" CommandParameter="{Binding}">
+                            <PathIcon Data="{StaticResource IconClose}" Width="9" Height="9" />
+                          </Button>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+              <Button Grid.Column="1" Classes="iconbtn" Classes.selected="{Binding Logs.SideBySide}" Command="{Binding Logs.ToggleSideBySideCommand}"
+                      IsVisible="{Binding Logs.HasLogTabs}" ToolTip.Tip="Side by side, or one at a time" AutomationProperties.Name="Side by side" Margin="0,0,6,0">
+                <PathIcon Data="{StaticResource IconSideBySide}" Width="14" Height="14" />
+              </Button>
+              <Button Grid.Column="2" Classes="iconbtn" Classes.selected="{Binding Logs.TimeLocked}" Command="{Binding Logs.ToggleTimeLockCommand}"
+                      IsVisible="{Binding Logs.ShowsTimeLock}" ToolTip.Tip="Scroll together by time: scrolling one log takes the others to the same moment"
+                      AutomationProperties.Name="Scroll together by time" Margin="0,0,6,0">
+                <PathIcon Data="{StaticResource IconLock}" Width="14" Height="14" />
+              </Button>
+              <ToggleButton Grid.Column="3" Classes="small" Content="Timestamps" IsChecked="{Binding Logs.ShowTimestamps}" IsVisible="{Binding Logs.HasLogTabs}"
+                            ToolTip.Tip="The time each line was logged at, in every log here" AutomationProperties.Name="Timestamps" Margin="0,0,6,0" />
+              <Button Grid.Column="4" Classes="link" Content="Copy" Click="CopyActivity" ToolTip.Tip="Copy what this tab shows" />
+              <Button Grid.Column="5" Classes="link" Content="Clear" Command="{Binding Activity.ClearCommand}" IsVisible="{Binding Logs.SelectedIsActivity}"
+                      IsEnabled="{Binding Activity.HasLines}" Margin="10,0,6,0" />
+              <Button Grid.Column="6" Classes="iconbtn" Command="{Binding Activity.ToggleCommand}" ToolTip.Tip="Close" Margin="6,0,0,0">
+                <PathIcon Data="{StaticResource IconClose}" Width="12" Height="12" />
+              </Button>
+            </Grid>
+            <Panel>
+              <ContentControl Content="{Binding Logs.Selected}" IsVisible="{Binding Logs.ShowsOne}" />
+              <ItemsControl ItemsSource="{Binding Logs.ShownTabs}" IsVisible="{Binding Logs.SideBySide}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
-                    <StackPanel Orientation="Horizontal" Spacing="2" />
+                    <UniformGrid Rows="1" />
                   </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="shell:LogTab">
-                    <Border Classes="logtab" Classes.selected="{Binding IsSelected}">
-                      <StackPanel Orientation="Horizontal">
-                        <CheckBox IsChecked="{Binding IsShown}" IsVisible="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Logs.SideBySide}" MinWidth="0" Padding="0" Margin="6,0,0,0"
-                                  ToolTip.Tip="Show this one side by side" AutomationProperties.Name="{Binding Title}" />
-                        <Button Classes="logtab" Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Logs.SelectCommand}" CommandParameter="{Binding}">
-                          <StackPanel Classes="label" Spacing="6">
-                            <PathIcon Data="{StaticResource IconLogs}" Width="12" Height="12" />
-                            <TextBlock Text="{Binding Title}" />
-                          </StackPanel>
-                        </Button>
-                        <Button Classes="iconbtn" Padding="4" IsVisible="{Binding CanClose}" ToolTip.Tip="Close" AutomationProperties.Name="Close tab"
-                                Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Logs.CloseTabCommand}" CommandParameter="{Binding}">
-                          <PathIcon Data="{StaticResource IconClose}" Width="9" Height="9" />
-                        </Button>
-                      </StackPanel>
+                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Classes="muted small" Text="{Binding Title}" Margin="14,4,8,2" TextTrimming="CharacterEllipsis" />
+                        <ContentControl Content="{Binding}" />
+                      </DockPanel>
                     </Border>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-            </ScrollViewer>
-            <Button Grid.Column="1" Classes="iconbtn" Classes.selected="{Binding Logs.SideBySide}" Command="{Binding Logs.ToggleSideBySideCommand}"
-                    IsVisible="{Binding Logs.HasLogTabs}" ToolTip.Tip="Side by side, or one at a time" AutomationProperties.Name="Side by side" Margin="0,0,6,0">
-              <PathIcon Data="{StaticResource IconSideBySide}" Width="14" Height="14" />
-            </Button>
-            <Button Grid.Column="2" Classes="iconbtn" Classes.selected="{Binding Logs.TimeLocked}" Command="{Binding Logs.ToggleTimeLockCommand}"
-                    IsVisible="{Binding Logs.ShowsTimeLock}" ToolTip.Tip="Scroll together by time: scrolling one log takes the others to the same moment"
-                    AutomationProperties.Name="Scroll together by time" Margin="0,0,6,0">
-              <PathIcon Data="{StaticResource IconLock}" Width="14" Height="14" />
-            </Button>
-            <ToggleButton Grid.Column="3" Classes="small" Content="Timestamps" IsChecked="{Binding Logs.ShowTimestamps}" IsVisible="{Binding Logs.HasLogTabs}"
-                          ToolTip.Tip="The time each line was logged at, in every log here" AutomationProperties.Name="Timestamps" Margin="0,0,6,0" />
-            <Button Grid.Column="4" Classes="link" Content="Copy" Click="CopyActivity" ToolTip.Tip="Copy what this tab shows" />
-            <Button Grid.Column="5" Classes="link" Content="Clear" Command="{Binding Activity.ClearCommand}" IsVisible="{Binding Logs.SelectedIsActivity}"
-                    IsEnabled="{Binding Activity.HasLines}" Margin="10,0,6,0" />
-            <Button Grid.Column="6" Classes="iconbtn" Command="{Binding Activity.ToggleCommand}" ToolTip.Tip="Close" Margin="6,0,0,0">
-              <PathIcon Data="{StaticResource IconClose}" Width="12" Height="12" />
-            </Button>
-          </Grid>
-          <Panel>
-            <ContentControl Content="{Binding Logs.Selected}" IsVisible="{Binding Logs.ShowsOne}" />
-            <ItemsControl ItemsSource="{Binding Logs.ShownTabs}" IsVisible="{Binding Logs.SideBySide}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <UniformGrid Rows="1" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="shell:LogTab">
-                  <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
-                    <DockPanel>
-                      <TextBlock DockPanel.Dock="Top" Classes="muted small" Text="{Binding Title}" Margin="14,4,8,2" TextTrimming="CharacterEllipsis" />
-                      <ContentControl Content="{Binding}" />
-                    </DockPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </Panel>
-        </DockPanel>
-      </Border>
-
-      <dctl:ToolNotice DockPanel.Dock="Top" Classes="bar" Text="{Binding Tools.Hint}" Command="{Binding OpenToolsCommand}" IsVisible="{Binding Tools.HasHint}" />
-
-      <Panel>
-      <ContentControl Content="{Binding Setup}" IsVisible="{Binding ShowsSetup}" />
-      <DockPanel IsVisible="{Binding !ShowsSetup}">
-        <Border DockPanel.Dock="Left" Width="170" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" IsVisible="{Binding !IsSettingsOpen}">
-          <ListBox Classes="sidebar" Margin="0,10" ItemsSource="{Binding Sections}" SelectedItem="{Binding CurrentSection}">
-            <!-- Otherwise an item is named after the record's ToString, so screen readers and UI Automation never find "Clusters". -->
-            <ListBox.Styles>
-              <Style Selector="ListBoxItem" x:DataType="shell:Section">
-                <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
-              </Style>
-            </ListBox.Styles>
-            <ListBox.ItemTemplate>
-              <DataTemplate DataType="shell:Section">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                  <PathIcon Data="{Binding Icon}" Width="16" Height="16" />
-                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-                </StackPanel>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
+            </Panel>
+          </DockPanel>
         </Border>
-        <ContentControl Content="{Binding CurrentSection.Content}" />
+
+        <Panel>
+          <ContentControl Content="{Binding Setup}" IsVisible="{Binding ShowsSetup}" />
+          <ContentControl Content="{Binding CurrentSection.Content}" IsVisible="{Binding !ShowsSetup}" />
+        </Panel>
       </DockPanel>
-      </Panel>
     </DockPanel>
 
     <ItemsControl ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16" MaxWidth="420">

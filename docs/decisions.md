@@ -2,6 +2,15 @@
 
 Non-obvious choices, newest first.
 
+## 2026-11-30: The list screens keep their list readable; the detail gives way
+
+Audit findings styling-02/03, usability-01/04/17. The five list screens (Containers, Images, Volumes, Networks, Builds)
+share one layout (`PanelLayout`): the detail opens at 420 px (320 at least) and the list keeps 600 px, enough for its
+names, metadata and header. A saved detail width is fitted to that when the window shrinks, and when the screen is
+narrower than both (928 px) the detail lies over the list, as Containers already did. The header's actions move under
+the title when they do not fit beside it, rather than being cut off. The log panel sits right of the sidebar and leaves
+the page 240 px, so the sections stay reachable however small the window.
+
 ## 2026-11-30: A declared domain gets a root CA of its own, constrained to it, approved once
 
 #214 (DOK-43). A domain of the user's own, such as `dev.example.com`, that kind clusters publish to through external-dns

@@ -18,6 +18,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         UseChrome(chrome);
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        Body.SizeChanged += (_, _) => LogDock.MaxHeight = LogPanel.MaxHeightFor(Body.Bounds.Height);
         DataContextChanged += (_, _) =>
         {
             if (DataContext is ShellViewModel vm)
@@ -56,7 +57,7 @@ public partial class MainWindow : Window
     void ResizeLogs(object? sender, VectorEventArgs e)
     {
         if (DataContext is ShellViewModel shell)
-            shell.Logs.Height = Math.Clamp(shell.Logs.Height - e.Vector.Y, 120, Math.Max(120, Bounds.Height - 220));
+            shell.Logs.Height = Math.Clamp(LogDock.Bounds.Height - e.Vector.Y, LogPanel.MinHeight, LogPanel.MaxHeightFor(Body.Bounds.Height));
     }
 
     async void CopyActivity(object? sender, RoutedEventArgs e)

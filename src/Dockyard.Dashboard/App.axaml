@@ -474,7 +474,23 @@
         </ControlTemplate>
       </Setter>
     </Style>
-    <Style Selector="Thumb.resizer:pointerover">
+    <Style Selector="Thumb.resizer:pointerover, Thumb.resizer:pressed">
+      <Setter Property="Background" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="GridSplitter[ResizeDirection=Columns]">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Focusable" Value="True" />
+      <Setter Property="Cursor" Value="SizeWestEast" />
+      <Setter Property="ToolTip.Tip" Value="Drag to resize" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel Background="Transparent">
+            <Border Width="2" HorizontalAlignment="Center" Background="{TemplateBinding Background}" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="GridSplitter[ResizeDirection=Columns]:pointerover, GridSplitter[ResizeDirection=Columns]:pressed, GridSplitter[ResizeDirection=Columns]:focus-visible">
       <Setter Property="Background" Value="{DynamicResource Accent}" />
     </Style>
     <Style Selector="Grid.system">

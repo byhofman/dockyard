@@ -8,8 +8,7 @@ public partial class BuildsView : UserControl
     public BuildsView()
     {
         InitializeComponent();
-        var layout = new PanelLayout(Layout, Splitter, Panel, "builds.detail", 460, minimum: 320);
-        layout.Apply(false);
+        var layout = new PanelLayout(Layout, Splitter, Panel, "builds.detail");
         ListKeys.RemoveOnDelete(List, () => (DataContext as BuildsViewModel)?.RemoveCommand);
         DataContextChanged += (_, _) =>
         {
