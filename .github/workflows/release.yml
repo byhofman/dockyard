@@ -270,6 +270,14 @@ jobs:
           CLI: ${{ needs.plan.outputs.cli }}
           TRAY: ${{ needs.plan.outputs.tray }}
           DASHBOARD: ${{ needs.plan.outputs.dashboard }}
+          # Only a pushed release tag signs with Developer ID and notarizes; a run by hand or through install-tests.yml
+          # signs ad hoc, as packaging/macos/signing.sh does without these.
+          APPLE_CERTIFICATE_P12: ${{ github.event_name == 'push' && github.ref_type == 'tag' && secrets.APPLE_CERTIFICATE_P12 || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ github.event_name == 'push' && github.ref_type == 'tag' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_SIGNING_IDENTITY: ${{ github.event_name == 'push' && github.ref_type == 'tag' && secrets.APPLE_SIGNING_IDENTITY || '' }}
+          APPLE_ID: ${{ github.event_name == 'push' && github.ref_type == 'tag' && secrets.APPLE_ID || '' }}
+          APPLE_TEAM_ID: ${{ github.event_name == 'push' && github.ref_type == 'tag' && secrets.APPLE_TEAM_ID || '' }}
+          APPLE_APP_PASSWORD: ${{ github.event_name == 'push' && github.ref_type == 'tag' && secrets.APPLE_APP_PASSWORD || '' }}
         run: |
           mkdir -p out
           if [ "$CLI" = true ]; then
@@ -290,10 +298,8 @@ jobs:
             sh packaging/macos/build-app.sh dashboard "$VERSION" dist/macos out
           fi
           if [ "$CLI" = true ]; then
-            # A plain signed file runs the VM outside a bundle, for a CLI without the dashboard.
             cp dist/macos/dockyard-host out/dockyard-host-macos-arm64
-            codesign --force --sign - --entitlements macos/DockyardVM/dockyard-host.entitlements out/dockyard-host-macos-arm64
-            codesign -d --entitlements - out/dockyard-host-macos-arm64 | grep -q com.apple.security.virtualization
+            sh packaging/macos/sign-commands.sh out/dockyard-macos-arm64 out/dockyard-host-macos-arm64
           fi
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

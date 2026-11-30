@@ -1,15 +1,17 @@
 #!/bin/sh
-# build-app.sh <app> <version> <dist> <out>: an app bundle from the published files in <dist>, ad-hoc signed (no
-# certificate needed).
+# build-app.sh <app> <version> <dist> <out>: an app bundle from the published files in <dist>, signed as signing.sh
+# says (ad hoc without a Developer ID).
 #   dashboard: Dockyard.app (dockyard-dashboard and the Avalonia and Skia dylibs, dockyard-host, vm/) as
 #              Dockyard-<version>-macos.zip and Dockyard-<version>-macos.dmg, assets of the dashboard's release.
 #   tray:      Dockyard Tray.app (dockyard-tray and the same dylibs) as Dockyard-Tray-<version>-macos.zip, the tray's.
-# The CLI is in neither: it is its own asset, and dockyard setup puts it in ~/.dockyard/cli.
+# The CLI is in neither: it is its own asset, and dockyard setup puts it in ~/.dockyard/cli. Setup only ever replaces
+# or removes a bundle as a whole, so its signature stays valid on users' Macs.
 set -eu
 app_kind="$1"; version="$2"; dist="$3"; out="$4"
 here="$(cd "$(dirname "$0")" && pwd)"; root="$here/../.."
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+trap 'signing_cleanup; rm -rf "$work"' EXIT
+. "$here/signing.sh"
 
 case "$app_kind" in
   dashboard) name=Dockyard; id=com.byhofman.dockyard; exe="Dockyard Dashboard"; published=dockyard-dashboard; zip="Dockyard-$version-macos.zip" ;;
@@ -36,30 +38,49 @@ if [ "$app_kind" = dashboard ]; then
   cp -R "$dist/vm" "$app/Contents/Resources/vm"
 fi
 
-for f in "$app"/Contents/MacOS/*; do
-  [ "$(basename "$f")" = dockyard-host ] && continue
-  codesign --force --sign - "$f"
+# Inside out and without --deep: notarization wants every nested executable signed with the hardened runtime. Both
+# apps are Native AOT, so their executables need no JIT entitlements; signing the bundle signs its main executable.
+for f in "$app"/Contents/MacOS/*.dylib; do
+  sign "$f" "com.byhofman.dockyard.$(basename "$f" .dylib)"
 done
 if [ "$app_kind" = dashboard ]; then
-  codesign --force --sign - --entitlements "$root/macos/DockyardVM/dockyard-host.entitlements" "$app/Contents/MacOS/dockyard-host"
+  sign "$app/Contents/MacOS/dockyard-host" com.byhofman.dockyard.host "$root/macos/DockyardVM/dockyard-host.entitlements"
 fi
-codesign --force --sign - "$app"
-codesign --verify --strict "$app"
+sign "$app" "$id"
+codesign --verify --deep --strict "$app"
+if [ "$app_kind" = dashboard ]; then
+  codesign -d --entitlements - "$app/Contents/MacOS/dockyard-host" | grep -q com.apple.security.virtualization
+fi
 
+if [ "$notarizes" -eq 1 ]; then
+  ditto -c -k --keepParent "$app" "$work/submit.zip"
+  notarize "$work/submit.zip"
+  # Stapled, so Gatekeeper accepts the app offline too; the zip is made after, so it carries the ticket.
+  xcrun stapler staple "$app"
+fi
 mkdir -p "$out"
 ditto -c -k --keepParent "$app" "$out/$zip"
 
 if [ "$app_kind" = dashboard ]; then
-  codesign -d --entitlements - "$app/Contents/MacOS/dockyard-host" | grep -q com.apple.security.virtualization
   # Disk image for manual download: Dockyard.app next to an Applications link.
   mkdir -p "$work/dmg"
-  cp -R "$app" "$work/dmg/"
+  ditto "$app" "$work/dmg/$name.app"
   ln -s /Applications "$work/dmg/Applications"
+  dmg="$out/Dockyard-$version-macos.dmg"
   # hdiutil fails intermittently on CI runners ("Resource busy"), so it gets a few attempts.
   for attempt in 1 2 3 4 5; do
-    if hdiutil create -volname Dockyard -srcfolder "$work/dmg" -format UDZO -ov "$out/Dockyard-$version-macos.dmg"; then break; fi
+    if hdiutil create -volname Dockyard -srcfolder "$work/dmg" -format UDZO -ov "$dmg"; then break; fi
     [ "$attempt" -eq 5 ] && exit 1
     sleep 5
   done
+  if [ -n "$identity" ]; then
+    codesign --force --timestamp --sign "$identity" "$dmg"
+    if [ "$notarizes" -eq 1 ]; then
+      notarize "$dmg"
+      xcrun stapler staple "$dmg"
+      spctl --assess --type open --context context:primary-signature "$dmg"
+    fi
+  fi
 fi
+signing_note
 ls -la "$out"
