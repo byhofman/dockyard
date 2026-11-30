@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Text.Json.Nodes;
+using Dockyard.Hosts;
 using Dockyard.Setup;
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -19,18 +21,84 @@ sealed class SettingSetSettings : SettingKeySettings
     public string? Value { get; init; }
 }
 
-sealed class SettingsListCommand(CliEnvironment env) : Command
+sealed class SettingsListCommand(CliEnvironment env) : Command<ListSettings>
 {
-    public override int Execute(CommandContext context, CancellationToken cancellation)
+    public override int Execute(CommandContext context, ListSettings s, CancellationToken cancellation)
     {
         using var setup = env.Setup();
-        var table = new CliTable("KEY", "VALUE", "SETTING");
+        var list = new CliList("KEY", "VALUE", "CHOICES", "SETTING");
         foreach (var definition in setup.SettingDefinitions)
-            table.Add(
-                definition.Key,
-                definition.Kind == SettingKind.EngineFile ? "daemon.json" : setup.GetSetting(definition.Key),
-                $"{definition.Title}{(SettingDefinitions.ShowsLinuxEngineOnly(definition) ? " (Linux engine only)" : "")}: {definition.Description}");
-        table.Write(env.Console);
+        {
+            var value = Value(setup, definition);
+            list.Add(definition.Key, [definition.Key, value ?? "daemon.json", Choices(definition), $"{Title(definition)}: {definition.Description}"], Json(definition, value));
+        }
+        list.Write(env.Console, s);
+        return 0;
+    }
+
+    static string? Value(DockyardSetup setup, SettingDefinition definition) =>
+        definition.Kind == SettingKind.EngineFile ? null : setup.GetSetting(definition.Key);
+
+    static string Title(SettingDefinition definition) =>
+        $"{definition.Title}{(SettingDefinitions.ShowsLinuxEngineOnly(definition) ? " (Linux engine only)" : "")}";
+
+    internal static string Choices(SettingDefinition definition) => definition.Kind switch
+    {
+        SettingKind.Toggle => "on, off",
+        SettingKind.Choice => string.Join(", ", definition.Choices ?? []),
+        _ => "a file",
+    };
+
+    static JsonArray? ChoiceList(SettingDefinition definition) =>
+        definition.Kind == SettingKind.EngineFile ? null : CliList.Strings(Choices(definition).Split(", "));
+
+    static JsonObject Json(SettingDefinition definition, string? value) => new()
+    {
+        ["key"] = definition.Key,
+        ["value"] = value,
+        ["choices"] = ChoiceList(definition),
+        ["title"] = definition.Title,
+        ["description"] = definition.Description,
+        ["group"] = definition.Group,
+        ["linuxEngineOnly"] = SettingDefinitions.ShowsLinuxEngineOnly(definition),
+        ["needsAdmin"] = definition.NeedsAdmin,
+    };
+
+    internal static CliDetails Details(DockyardSetup setup, SettingDefinition definition)
+    {
+        var value = Value(setup, definition);
+        var choices = definition is { Kind: SettingKind.Choice, ChoiceTitles: { } titles }
+            ? string.Join(", ", (definition.Choices ?? []).Zip(titles, (c, t) => $"{c} ({t})"))
+            : Choices(definition);
+        var engine = definition.Key.StartsWith(SettingDefinitions.EngineFilePrefix, StringComparison.Ordinal) ? definition.Key[SettingDefinitions.EngineFilePrefix.Length..] : null;
+        return new CliDetails()
+            .Add("Key", "key", definition.Key)
+            .Add("Setting", "title", Title(definition))
+            .Add("Value", "value", value, value ?? $"a daemon.json: dockyard config show --engine {engine}")
+            .Add("Choices", "choices", ChoiceList(definition), choices)
+            .Add("Group", "group", definition.Group)
+            .Add("Linux engine only", "linuxEngineOnly", SettingDefinitions.ShowsLinuxEngineOnly(definition))
+            .Add("Asks for administrator approval", "needsAdmin", definition.NeedsAdmin)
+            .Add("Description", "description", definition.Description)
+            .Add("Change it", "change", engine is null ? $"dockyard settings set {definition.Key} <value>" : $"dockyard config edit --engine {engine}");
+    }
+}
+
+sealed class SettingDescribeSettings : DescribeSettings
+{
+    [CommandArgument(0, "<key>")]
+    [Description("A setting, by the key settings ls shows")]
+    public string Key { get; init; } = "";
+}
+
+sealed class SettingsDescribeCommand(CliEnvironment env) : Command<SettingDescribeSettings>
+{
+    public override int Execute(CommandContext context, SettingDescribeSettings s, CancellationToken cancellation)
+    {
+        using var setup = env.Setup();
+        var definition = setup.SettingDefinitions.FirstOrDefault(d => d.Key == s.Key)
+            ?? throw new UsageException($"There is no setting {s.Key}. Settings: {string.Join(", ", setup.SettingDefinitions.Select(d => d.Key))}");
+        SettingsListCommand.Details(setup, definition).Write(env.Console, s);
         return 0;
     }
 }
@@ -67,16 +135,71 @@ sealed class EngineSettings : CommandSettings
     public string Engine { get; init; } = "";
 }
 
-sealed class EngineListCommand(CliEnvironment env) : AsyncCommand
+sealed class EngineListCommand(CliEnvironment env) : AsyncCommand<ListSettings>
 {
-    public override async Task<int> ExecuteAsync(CommandContext context, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, ListSettings s, CancellationToken cancellation)
     {
         using var setup = env.Setup();
         var active = setup.ActiveEngine();
-        var table = new CliTable("  ENGINE", "NAME", "STATE", "DOCKER CONTEXT", "ENDPOINT");
+        var list = new CliList("ENGINE", "NAME", "STATE", "VERSION", "CONTAINERS", "DOCKER CONTEXT", "ENDPOINT");
         foreach (var engine in setup.Engines)
-            table.Add($"{(engine.Id == active ? "*" : " ")} {engine.Id}", engine.Title, await setup.IsAnswering(engine.Id) ? "running" : "stopped", engine.Context, engine.Endpoint);
-        table.Write(env.Console);
+        {
+            var status = await setup.Status(engine.Id);
+            list.Add(engine.Id, [engine.Id == active ? $"{engine.Id} *" : engine.Id, engine.Title, State(status), status.Version, Containers(status), engine.Context, engine.Endpoint],
+                Json(engine, status, engine.Id == active));
+        }
+        list.Write(env.Console, s);
+        return 0;
+    }
+
+    static string State(EngineStatus status) => status.Running ? "running" : "stopped";
+
+    static string? Containers(EngineStatus status) =>
+        status.Containers is { } all ? $"{status.RunningContainers} of {all} running" : null;
+
+    static JsonObject Json(EngineInfo engine, EngineStatus status, bool active) => new()
+    {
+        ["engine"] = engine.Id,
+        ["title"] = engine.Title,
+        ["active"] = active,
+        ["running"] = status.Running,
+        ["version"] = status.Version,
+        ["platform"] = status.Platform,
+        ["containers"] = status.Containers,
+        ["runningContainers"] = status.RunningContainers,
+        ["dockerContext"] = engine.Context,
+        ["endpoint"] = engine.Endpoint,
+    };
+
+    internal static CliDetails Details(EngineInfo engine, EngineStatus status, bool active) => new CliDetails()
+        .Add("Engine", "engine", engine.Id)
+        .Add("Name", "title", engine.Title)
+        .Add("About", "subtitle", engine.Subtitle)
+        .Add("State", "running", status.Running, State(status))
+        .Add("Docker uses it", "active", active)
+        .Add("Version", "version", status.Version)
+        .Add("Platform", "platform", status.Platform)
+        .Add("Containers", "containers", status.Containers, status.Containers?.ToString())
+        .Add("Running containers", "runningContainers", status.RunningContainers, status.RunningContainers?.ToString())
+        .Add("Docker context", "dockerContext", engine.Context)
+        .Add("Endpoint", "endpoint", engine.Endpoint);
+}
+
+sealed class EngineDescribeSettings : DescribeSettings
+{
+    [CommandArgument(0, "<engine>")]
+    [Description("linux, or win on Windows")]
+    public string Engine { get; init; } = "";
+}
+
+sealed class EngineDescribeCommand(CliEnvironment env) : AsyncCommand<EngineDescribeSettings>
+{
+    public override async Task<int> ExecuteAsync(CommandContext context, EngineDescribeSettings s, CancellationToken cancellation)
+    {
+        using var setup = env.Setup();
+        var status = await setup.Status(s.Engine);
+        var engine = setup.Engines.First(e => e.Id == s.Engine);
+        EngineListCommand.Details(engine, status, engine.Id == setup.ActiveEngine()).Write(env.Console, s);
         return 0;
     }
 }
@@ -123,7 +246,7 @@ class ConfigSettings : CommandSettings
 
 sealed class ConfigFileSettings : ConfigSettings
 {
-    [CommandOption("--file <file>")]
+    [CommandOption("-f|--file <file>")]
     [Description("A daemon.json, or - for standard input")]
     public string File { get; init; } = "";
 

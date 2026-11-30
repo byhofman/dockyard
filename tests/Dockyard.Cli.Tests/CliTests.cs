@@ -29,6 +29,37 @@ public sealed class CliTests
     public void Wrong_arguments_are_refused_before_anything_runs(params string[] args) =>
         Assert.ThrowsAny<CommandAppException>(() => Run(args));
 
+    [Theory]
+    [InlineData(new[] { "frobnicate" }, "dockyard --help")]
+    [InlineData(new[] { "cluster", "use" }, "dockyard cluster use --help")]
+    [InlineData(new[] { "cluster", "frob", "dev" }, "dockyard cluster --help")]
+    [InlineData(new[] { "update", "nope", "--check" }, "dockyard update --help")]
+    [InlineData(new[] { "--typo" }, "dockyard --help")]
+    public void A_wrong_argument_points_at_the_help_of_its_own_command(string[] args, string help) =>
+        Assert.Equal(help, Commands.HelpFor(args));
+
+    [Theory]
+    [InlineData("cluster", "list", "--help")]
+    [InlineData("cluster", "rm", "--help")]
+    [InlineData("component", "rm", "--help")]
+    [InlineData("engine", "list", "--help")]
+    public void Docker_s_names_work_too(params string[] args) => Assert.Equal(0, Run(args));
+
+    [Fact]
+    public void Every_command_the_help_hint_names_has_help()
+    {
+        foreach (var (branch, commands) in CliApp.Branches)
+            foreach (var command in commands) Assert.Equal(0, Run(branch, command, "--help"));
+        foreach (var command in CliApp.TopCommands) Assert.Equal(0, Run(command, "--help"));
+    }
+
+    [Fact]
+    public void A_cluster_that_is_not_there_is_named_with_the_ones_that_are()
+    {
+        Assert.Equal("There is no cluster dev. Clusters: ckad, test", Clusters.Missing("dev", ["ckad", "test"]));
+        Assert.Contains("dockyard cluster create dev", Clusters.Missing("dev", []));
+    }
+
     [Fact]
     public void Cluster_options_are_checked_where_they_are_read()
     {

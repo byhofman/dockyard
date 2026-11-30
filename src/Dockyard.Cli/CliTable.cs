@@ -54,7 +54,7 @@ sealed class CliTable(params string[] headers)
         return lines;
     }
 
-    static List<string> Wrap(string text, int? width)
+    internal static List<string> Wrap(string text, int? width)
     {
         if (width is not { } room || text.Length <= room) return [text];
         List<string> lines = [];
