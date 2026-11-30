@@ -2,6 +2,13 @@
 
 Non-obvious choices, newest first.
 
+## 2026-11-30: An open file is for looking at; Edit makes it changeable
+
+Audit finding usability-36. A file opened in Files is shown read-only, also where the files can be written (a container,
+a volume after **Allow changes**). **Edit** next to its name makes it changeable and brings **Save** and **Cancel**;
+saving or cancelling makes it read-only again, and so does opening another file. 2026-11-17's read-only volume and
+**Allow changes** stay as they are: they decide whether files can be written at all, Edit only whether this one is being.
+
 ## 2026-11-30: The list screens keep their list readable; the detail gives way
 
 Audit findings styling-02/03, usability-01/04/17. The five list screens (Containers, Images, Volumes, Networks, Builds)

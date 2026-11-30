@@ -228,6 +228,13 @@
     <Style Selector="TextBox /template/ TextBlock#PART_Placeholder">
       <Setter Property="Opacity" Value="1" />
     </Style>
+    <Style Selector="TextBox.small">
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBox.mono, Button.mono">
+      <Setter Property="FontFamily" Value="{StaticResource Mono}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
     <Style Selector="ComboBox">
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="MinHeight" Value="32" />
