@@ -26,6 +26,8 @@ public sealed class CliTests
     [InlineData("https", "maybe")]
     [InlineData("config", "apply")]
     [InlineData("engine", "start")]
+    [InlineData("cluster", "load", "dev")]
+    [InlineData("cluster", "load", "Not_A_Name", "myapp:1.0")]
     public void Wrong_arguments_are_refused_before_anything_runs(params string[] args) =>
         Assert.ThrowsAny<CommandAppException>(() => Run(args));
 

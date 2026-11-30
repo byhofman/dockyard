@@ -22,12 +22,15 @@
           </StackPanel>
         </Grid>
         <Border Classes="selectionbar" IsVisible="{Binding HasMany}">
-          <Grid ColumnDefinitions="*,Auto,Auto">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto">
             <TextBlock Classes="count" Text="{Binding SelectionText}" />
-            <Button Grid.Column="1" Classes="danger" Command="{Binding RemoveCommand}">
+            <Button Grid.Column="1" Command="{Binding LoadCommand}" IsVisible="{Binding CanLoadIntoCluster}" Margin="0,0,8,0">
+              <StackPanel Classes="label"><PathIcon Data="{StaticResource IconClusters}" /><TextBlock Text="Load into cluster…" /></StackPanel>
+            </Button>
+            <Button Grid.Column="2" Classes="danger" Command="{Binding RemoveCommand}">
               <StackPanel Classes="label"><PathIcon Data="{StaticResource IconDelete}" /><TextBlock Text="Remove…" /></StackPanel>
             </Button>
-            <Button Grid.Column="2" Classes="link" Content="Clear" Command="{Binding ClearSelectionCommand}" Margin="12,0,0,0" />
+            <Button Grid.Column="3" Classes="link" Content="Clear" Command="{Binding ClearSelectionCommand}" Margin="12,0,0,0" />
           </Grid>
         </Border>
         <StackPanel Spacing="4" IsVisible="{Binding IsBusy}">
@@ -92,6 +95,11 @@
             <Button Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).TerminalCommand}"
                     ToolTip.Tip="A shell in a new container of this image, removed when the terminal closes">
               <StackPanel Classes="label"><PathIcon Data="{StaticResource IconTerminal}" /><TextBlock Text="Terminal" /></StackPanel>
+            </Button>
+            <Button Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).LoadCommand}"
+                    IsVisible="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).CanLoadIntoCluster}"
+                    ToolTip.Tip="Copy it into a running kind cluster's nodes, so pods use it without a registry">
+              <StackPanel Classes="label"><PathIcon Data="{StaticResource IconClusters}" /><TextBlock Text="Load into cluster…" /></StackPanel>
             </Button>
             <Button Classes="danger" Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).RemoveCommand}" ToolTip.Tip="Remove (Del)">
               <StackPanel Classes="label"><PathIcon Data="{StaticResource IconDelete}" /><TextBlock Text="Remove…" /></StackPanel>

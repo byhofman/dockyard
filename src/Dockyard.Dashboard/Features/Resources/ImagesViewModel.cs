@@ -32,6 +32,7 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
         CloseFilesCommand = new Command(() => { CloseFiles(); return Task.CompletedTask; });
         TerminalCommand = new Command(() => OpenTerminal(Selected), () => Selected is not null);
         TerminalRowCommand = new Command<ImageRow>(OpenTerminal);
+        LoadCommand = new Command(() => { Load(Picked); return Task.CompletedTask; }, () => CanLoad(Picked));
         session.Connected += () => _ = Reload();
         Usage.Changed += ApplyFilter;
         session.ResourceChanged += r => { if (r.Kind == RouteKind.Images) ScheduleReload(); };
@@ -46,6 +47,8 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
     public Command CloseFilesCommand { get; }
     public Command TerminalCommand { get; }
     public Command<ImageRow> TerminalRowCommand { get; }
+    public Command LoadCommand { get; }
+    public bool CanLoadIntoCluster => Shell.Clusters.RunningClusters.Count > 0;
     public FileBrowserViewModel? Files { get => files; private set { if (Set(ref files, value)) Raise(nameof(HasFiles)); } }
     public bool HasFiles => files is not null;
 
@@ -56,6 +59,7 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
         RemoveCommand.Refresh();
         OpenFilesCommand.Refresh();
         TerminalCommand.Refresh();
+        LoadCommand.Refresh();
         // A reload makes new rows for the same images; only another image closes the files.
         if (before?.Id != Selected?.Id) CloseFiles();
     }
@@ -70,6 +74,8 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
     {
         all = ImageUsage.Rows(images, Session.Containers.Items);
         Usage.Count(all.Select(r => r.InUse));
+        Raise(nameof(CanLoadIntoCluster));
+        LoadCommand.Refresh();
         ApplyFilter();
     }
 
@@ -132,6 +138,19 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
                 throw;
             }
         });
+    }
+
+    // A cluster has to run to take an image, and kind loads it by name, so an untagged one cannot go.
+    bool CanLoad(IReadOnlyList<ImageRow> rows) => rows.Count > 0 && !Session.IsWindowsEngine && CanLoadIntoCluster;
+
+    void Load(IReadOnlyList<ImageRow> rows)
+    {
+        if (rows.Any(r => r.IsDangling))
+        {
+            Shell.ShowError("An untagged image has no name to load it by: tag it first, such as docker tag <id> myapp:1.0.");
+            return;
+        }
+        if (CanLoad(rows)) Shell.Clusters.AskLoad([.. rows.Select(r => r.Reference)]);
     }
 
     // A tagged row removes that tag (and the image with its last one); an untagged row removes the image by its id.

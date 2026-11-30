@@ -127,6 +127,23 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
         }
     }
 
+    // Copies images from the engine into every node, so pods can use them without a registry.
+    public async Task Load(string name, IReadOnlyList<string> images, Action<string>? onLine = null) =>
+        Check(await KindCli.Run(kind, dockerContext, KindCli.Load(name, images), onLine));
+
+    // Kubernetes pulls an image tagged latest, or not tagged at all, on every start, and a loaded image is in no registry.
+    public static string? PullPolicyNote(IEnumerable<string> images) =>
+        images.Where(IsLatest).ToList() is { Count: > 0 } latest
+            ? $"{string.Join(", ", latest)} {(latest.Count == 1 ? "is" : "are")} tagged latest, which Kubernetes pulls from a registry every time: give {(latest.Count == 1 ? "it" : "them")} a tag of {(latest.Count == 1 ? "its" : "their")} own, or set imagePullPolicy: IfNotPresent."
+            : null;
+
+    static bool IsLatest(string image)
+    {
+        if (image.Contains('@')) return false;
+        var colon = image.LastIndexOf(':');
+        return colon <= image.LastIndexOf('/') || image[(colon + 1)..] == "latest";
+    }
+
     // Puts the cluster back in the kubeconfig if it went missing, and makes its context the current one.
     public async Task<string> UseContext(string name) => await Into(name, await Kubeconfig(name), "runs");
 
