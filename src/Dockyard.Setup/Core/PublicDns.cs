@@ -6,12 +6,6 @@ using System.Text;
 
 namespace Dockyard.Core;
 
-interface IPublicDns
-{
-    // Whether DNS outside Dockyard has a zone at exactly this name: an SOA or NS record of its own. Null when nobody answered.
-    Task<bool?> HasZone(string domain, CancellationToken ct);
-}
-
 // Asks the DNS servers this computer uses, then two public ones, before the domain is routed to Dockyard. .NET has no
 // lookup for SOA or NS, so the query is put together here.
 sealed class PublicDns : IPublicDns

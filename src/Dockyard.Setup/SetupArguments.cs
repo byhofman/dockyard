@@ -2,11 +2,6 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup;
 
-public enum AppAction { Setup, Update, Add, Remove, Uninstall }
-
-// Components: what Update, Add and Remove name; none for Update is everything with an update.
-public sealed record AppCommand(AppAction Action, SetupRequest Setup, IReadOnlyList<string> Components, bool RemoveData = false, bool Silent = false);
-
 // The one reading of setup's command line, for the CLI and for the dashboard's silent install. Problems come back as
 // messages and the caller exits with DockyardSetup.WrongArguments.
 public static class SetupArguments
