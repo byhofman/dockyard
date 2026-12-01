@@ -37,7 +37,7 @@ $p.Refresh()
 $cpuPercent = ($p.TotalProcessorTime - $cpuBefore).TotalMilliseconds / ($IdleSeconds * 1000) / [Environment]::ProcessorCount * 100
 $dashboardMb = $p.PrivateMemorySize64 / 1MB
 
-$tray = Get-Process Dockyard -ErrorAction SilentlyContinue | Select-Object -First 1
+$tray = Get-Process dockyard-tray -ErrorAction SilentlyContinue | Select-Object -First 1
 $trayMb = if ($tray) { $tray.PrivateMemorySize64 / 1MB } else { $null }
 
 function Row($name, $value, $budget, $ok) {

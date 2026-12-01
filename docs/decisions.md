@@ -19,6 +19,22 @@ A save does not apply by itself: applying restarts the engine, which stops conta
 copy follows the editor one way: an edit in the dialog after opening reaches the editor on the next **Open in editor**,
 and a save in the editor replaces it.
 
+## 2026-12-01: One shell one-liner, one image build, and the README screenshot under branding
+
+Audit findings code-94, code-95 and code-02 (#320, #322).
+- **The one-liners read the `cli` entry's own `tag`**, as `install.ps1` (`.cli.tag`) and `component-assets.sh`
+  (`.[$c].tag`) do. `install.sh` took the first `"cli/v…"` string anywhere in `components.json`, which was the
+  prerelease's when the entry held only one. It has no jq to rely on, so a small awk reader walks the JSON for the
+  `cli` → `tag` path. `tests/oneliners` holds an index with only a prerelease, one with the prerelease first, and
+  another entry carrying a `cli/` tag.
+- **`install.sh` is the shell one-liner for Linux and macOS**; it picks the command by `uname`. `install-mac.sh` stays
+  as a byte-for-byte copy because the README and the website give that address for macOS; `tests/oneliners` fails when
+  the two differ.
+- **`image/build.sh` is the only image build.** `build.ps1` repeated its build arguments and target table and lacked
+  the guest target. On Windows `build.sh` runs in Git for Windows' sh with `DOCKER_CONTEXT` naming the engine.
+- **The README screenshot lives in `branding/`**, beside the icons: `docs/` holds only what the docs standard lists
+  (decisions, research, specs, audits), and a test keeps it so.
+
 ## 2026-12-01: An invalid daemon.json stops setup on Windows too, and is left as it is
 
 Audit finding code-14 (#315). Setup used to replace a Windows-engine `daemon.json` it could not read with one holding
