@@ -108,9 +108,7 @@ sealed class SetupCommand(CliEnvironment env) : AsyncCommand<SetupSettings>
             env.Error.WriteLine("Setup asks which components you want, and there is no terminal to ask in: run dockyard setup in a terminal, or add --silent to install without asking.");
             return DockyardSetup.WrongArguments;
         }
-        if (parsed.Assets is not null) DockyardSetup.LocalAssets = parsed.Assets;
-
-        using var setup = env.Setup();
+        using var setup = env.Setup(parsed.Assets);
         var request = parsed with { Headless = !env.HasDesktop };
         if (asks && env.HasTerminal && request.With.Count == 0 && request.Without.Count == 0)
         {

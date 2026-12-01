@@ -1,10 +1,10 @@
 using Dockyard.Core;
+using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
 // Each component is released on its own: an asset comes from the release of the component that owns it, at the version of
 // that component on this machine.
-[Collection(nameof(SharedHttp))]
 public sealed class ComponentVersionTests
 {
     static readonly Version Installed = new(1, 0, 0);
@@ -73,15 +73,14 @@ public sealed class ComponentVersionTests
         Assert.Equal(component, ThisApp.OwnComponent(Enum.Parse<RunningApp>(app)));
 
     [Fact]
-    public async Task The_facade_points_each_component_s_version_at_the_host()
+    public async Task A_host_s_releases_take_each_component_s_version_from_that_host()
     {
-        using var settings = new TempSettings();
-        var host = new FakeHost { Installed = true, SelfComponent = Component.Dashboard };
-        host.Missing.Add(Component.DockyardCli);
-        _ = Facade.For(host, settings);
+        IEngineHost host = new FakeHost { Installed = true, SelfComponent = Component.Dashboard, Missing = { Component.DockyardCli } };
+        var installed = ComponentReleases.InstalledOn(host.Installed);
 
-        Assert.Equal(Installed, await Updates.InstalledComponent(Updates.DashboardComponent));
-        Assert.Equal(Installed, await Updates.InstalledComponent(Updates.TrayComponent));
-        Assert.Null(await Updates.InstalledComponent(Updates.CliComponent));
+        Assert.Equal(Installed, await installed(Updates.DashboardComponent));
+        Assert.Equal(Installed, await installed(Updates.TrayComponent));
+        Assert.Null(await installed(Updates.CliComponent));
+        Assert.Null(await installed(Updates.EngineComponent));
     }
 }

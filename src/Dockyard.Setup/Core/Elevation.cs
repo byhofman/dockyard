@@ -64,12 +64,13 @@ static partial class Elevation
     [LibraryImport("kernel32.dll", EntryPoint = "GetLongPathNameW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     private static partial uint GetLongPathName(string shortPath, nint longPath, int length);
 
-    // Returns true when the worker reports a reboot is needed.
-    public static async Task<bool> Run(Action<string> log, string mode, params string[] extra)
+    // Returns true when the worker reports a reboot is needed. localAssets: the folder --assets names, for a step that
+    // installs Dockyard's own files.
+    public static async Task<bool> Run(Action<string> log, string? localAssets, string mode, params string[] extra)
     {
         var logFile = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}.log");
         await File.WriteAllTextAsync(logFile, "");
-        var worker = Start(mode, extra, logFile, Environment.ProcessId);
+        var worker = Start(mode, extra, localAssets, logFile, Environment.ProcessId);
 
         using (worker)
         using (var stream = new FileStream(logFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -92,14 +93,10 @@ static partial class Elevation
         }
     }
 
-    // For replacing this very exe: the caller exits right after, and the worker relaunches the app.
-    public static void StartDetached(string mode, params string[] extra) =>
-        Start(mode, extra, Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}.log"), keepPid: 0).Dispose();
-
-    static Process Start(string mode, string[] extra, string logFile, int keepPid)
+    static Process Start(string mode, string[] extra, string? localAssets, string logFile, int keepPid)
     {
         var (sid, name) = CurrentUser;
-        string[] assets = Updates.LocalAssets is { } dir ? ["--assets", dir] : [];
+        string[] assets = localAssets is { } dir ? ["--assets", dir] : [];
         string[] args = [mode, .. extra, .. assets, "--user-sid", sid, "--user-name", name, "--log", logFile, "--keep-pid", keepPid.ToString()];
         try
         {
@@ -160,8 +157,7 @@ static partial class Elevation
         try
         {
             var (source, assets) = WorkerOptions(args);
-            Updates.LocalAssets = assets;
-            Updates.InstalledComponent = Dockyard.Setup.DockyardSetup.InstalledComponent(new Hosts.WindowsHost(Hosts.ProcessRunner.Instance));
+            var releases = ComponentReleases.For(Updates.Installed, assets);
             var keepPid = int.Parse(Arg("--keep-pid"));
             if (args.Contains("--machine-uninstall"))
             {
@@ -171,18 +167,18 @@ static partial class Elevation
             if (args.Contains("--machine-update"))
             {
                 foreach (var name in Arg("--machine-update").Split(','))
-                    MachineSetup.Update(Log, ComponentIds.Parse(Hosts.WindowsHost.Catalog, name), Opt("--tag"), keepPid, source).GetAwaiter().GetResult();
+                    MachineSetup.Update(releases, Log, ComponentIds.Parse(Hosts.WindowsHost.Catalog, name), Opt("--tag"), keepPid, source).GetAwaiter().GetResult();
                 return 0;
             }
             if (Opt("--machine-component") is { } component)
             {
                 var change = args.SkipWhile(a => a != "--machine-component").Skip(2).First();
-                MachineSetup.SetComponent(Log, ComponentIds.Parse(Hosts.WindowsHost.Catalog, component), change == "add", Arg("--user-sid"), Arg("--user-name"), source, keepPid).GetAwaiter().GetResult();
+                MachineSetup.SetComponent(releases, Log, ComponentIds.Parse(Hosts.WindowsHost.Catalog, component), change == "add", Arg("--user-sid"), Arg("--user-name"), source, keepPid).GetAwaiter().GetResult();
                 return 0;
             }
             if (Opt("--machine-dashboard") == "update")
             {
-                MachineSetup.UpdateDashboard(Log, Opt("--tag"), keepPid).GetAwaiter().GetResult();
+                MachineSetup.UpdateDashboard(releases, Log, Opt("--tag"), keepPid).GetAwaiter().GetResult();
                 return 0;
             }
             if (Opt("--machine-trust-ca") is { } certificate)
@@ -213,10 +209,10 @@ static partial class Elevation
             }
             if (Opt("--machine-dashboard") is { } dashboard)
             {
-                MachineSetup.SetDashboard(Log, dashboard == "add", keepPid).GetAwaiter().GetResult();
+                MachineSetup.SetDashboard(releases, Log, dashboard == "add", keepPid).GetAwaiter().GetResult();
                 return 0;
             }
-            var reboot = MachineSetup.Install(Log, Arg("--user-sid"), Arg("--user-name"), keepPid, args.Contains("--engine-only"), Components(Opt("--without")), source, Opt("--cli-file")).GetAwaiter().GetResult();
+            var reboot = MachineSetup.Install(releases, Log, Arg("--user-sid"), Arg("--user-name"), keepPid, args.Contains("--engine-only"), Components(Opt("--without")), source, Opt("--cli-file")).GetAwaiter().GetResult();
             return reboot ? RebootExitCode : 0;
         }
         catch (Exception ex)
