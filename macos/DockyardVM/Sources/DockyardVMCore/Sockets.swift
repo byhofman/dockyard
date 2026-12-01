@@ -28,42 +28,21 @@ public enum Sockets {
     public static func listenUnix(path: String) throws -> Int32 {
         unlink(path)
         let fd = try check(socket(AF_UNIX, streamType, 0), "socket")
-        var address = sockaddr_un()
-        address.sun_family = sa_family_t(AF_UNIX)
-        let bytes = Array(path.utf8)
-        guard bytes.count < MemoryLayout.size(ofValue: address.sun_path) else {
+        do {
+            try withUnixAddress(path) { try check(bind(fd, $0, $1), "bind \(path)") }
+            chmod(path, 0o600)
+            try check(listen(fd, 64), "listen")
+        } catch {
             close(fd)
-            throw SocketError(operation: "socket path too long", code: ENAMETOOLONG)
+            throw error
         }
-        withUnsafeMutableBytes(of: &address.sun_path) { buffer in
-            buffer.copyBytes(from: bytes)
-            buffer[bytes.count] = 0
-        }
-        try withUnsafePointer(to: &address) {
-            try $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                _ = try check(bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)), "bind \(path)")
-            }
-        }
-        chmod(path, 0o600)
-        try check(listen(fd, 64), "listen")
         return fd
     }
 
     public static func connectUnix(path: String) throws -> Int32 {
         let fd = try check(socket(AF_UNIX, streamType, 0), "socket")
-        var address = sockaddr_un()
-        address.sun_family = sa_family_t(AF_UNIX)
-        withUnsafeMutableBytes(of: &address.sun_path) { buffer in
-            let bytes = Array(path.utf8)
-            buffer.copyBytes(from: bytes)
-            buffer[bytes.count] = 0
-        }
         do {
-            try withUnsafePointer(to: &address) {
-                try $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    _ = try check(connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)), "connect \(path)")
-                }
-            }
+            try withUnixAddress(path) { try check(connect(fd, $0, $1), "connect \(path)") }
         } catch {
             close(fd)
             throw error
@@ -95,7 +74,7 @@ public enum Sockets {
         address.sun_family = sa_family_t(AF_UNIX)
         let bytes = Array(path.utf8)
         guard bytes.count < MemoryLayout.size(ofValue: address.sun_path) else {
-            throw SocketError(operation: "socket path too long", code: ENAMETOOLONG)
+            throw SocketError(operation: "socket path too long (\(bytes.count) bytes): \(path)", code: ENAMETOOLONG)
         }
         withUnsafeMutableBytes(of: &address.sun_path) { buffer in
             buffer.copyBytes(from: bytes)
