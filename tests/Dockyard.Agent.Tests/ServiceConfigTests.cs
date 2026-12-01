@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Dockyard.Agent;
 using Xunit;
+using Dockyard.Engine;
 
 namespace Dockyard.Agent.Tests;
 

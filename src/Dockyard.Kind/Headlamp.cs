@@ -1,3 +1,5 @@
+using Dockyard.Engine;
+
 namespace Dockyard.Kind;
 
 // Headlamp, the Kubernetes UI of SIG UI, as an add-on: one plain-HTTP service behind an Ingress for
@@ -12,7 +14,7 @@ static class Headlamp
     public static readonly ClusterAddon Addon =
         new("Headlamp", "headlamp", "headlamp", "https://kubernetes-sigs.github.io/headlamp/", "0.46.0", Namespace, []);
 
-    public static string Host(string cluster) => $"dashboard.{cluster}.{ExternalDns.Zone}";
+    public static string Host(string cluster) => $"dashboard.{cluster}.{DomainNames.Zone}";
 
     public static string Manifest(string cluster, bool tls) => $$"""
         apiVersion: v1

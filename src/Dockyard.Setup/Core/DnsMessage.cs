@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using Dockyard.Engine;
 
 namespace Dockyard.Core;
 
@@ -26,7 +27,7 @@ static class DnsMessage
 
     // Every zone's server and mailbox are named under dockyard.internal, as in dockyard-dns's zone files, so no name
     // under a declared domain is made up for them.
-    const string Server = "dockyard.internal";
+    const string Server = DomainNames.Zone;
 
     // Null for anything that is not one standard query with one question, which gets no reply at all.
     public static DnsQuery? Parse(ReadOnlySpan<byte> packet)
