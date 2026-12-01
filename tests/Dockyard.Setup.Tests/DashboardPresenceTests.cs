@@ -61,7 +61,7 @@ public sealed class DashboardPresenceTests : IDisposable
 
         Assert.Equal(DockyardSetup.Ok, await setup.Setup(new SetupRequest([], ["dashboard", "compose"], null, false, false, Silent: true, Resume: false) { Start = false }, progress, CancellationToken.None));
         Assert.False(host.Dashboard);
-        Assert.Equal(["compose"], Settings.Load(settings.File).RemovedComponents);
+        Assert.Equal([ComponentIds.Name(Component.Compose)], Settings.Load(settings.File).RemovedComponents);
     }
 
     [Fact]
