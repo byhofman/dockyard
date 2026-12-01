@@ -2,6 +2,13 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: Clearing Activity keeps only the steps of work that still runs
+
+#349. Clear empties the Activity log and sets the status bar to **Ready**; finished work and errors leave both. Work that
+still runs (an `ActivityLog.Working` scope: a dialog's action, an engine start) keeps its step line in the log and in the
+status bar until it ends. Only the step line stays, not the lines noted under it before the clear: log lines are not tied
+to the work that wrote them, and what such work notes after the clear is logged as usual.
+
 ## 2026-12-01: The dashboard's container list ignores a container once docker removed it
 
 #347. Docker marks a container `dead` while it removes it, so a refresh that read the container in that window returned
