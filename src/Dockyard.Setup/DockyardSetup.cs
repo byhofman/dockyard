@@ -466,7 +466,7 @@ public sealed partial class DockyardSetup : IDisposable
         if (!host.IsInstalled)
             foreach (var c in Catalog.Where(c => c.Id != Component.Dashboard && c.Flag is not null && !with.Contains(c.Flag) && (!c.Default || request.Headless && c.Id == Component.Tray)))
                 if (!removed.Contains(c.Id)) removed.Add(c.Id);
-        settings.RemovedComponents = [.. removed.Select(ComponentIds.Name)];
+        settings.RemovedComponents = [.. removed.Select(ComponentIds.Name).Concat(settings.RemovedComponents.Where(n => ComponentIds.Find(Catalog, n) is null)).Order(StringComparer.Ordinal)];
         settings.Source = request.Source ?? settings.Source;
         if (request.KubectlShell) settings.KubectlShell = true;
         if (shellDefinition is not null) ChooseShells(Picked(shellDefinition, string.Join(',', request.Shells!)), log);
