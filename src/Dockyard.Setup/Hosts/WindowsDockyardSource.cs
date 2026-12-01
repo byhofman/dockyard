@@ -3,9 +3,10 @@ using Dockyard.Core;
 
 namespace Dockyard.Hosts;
 
-// The Dockyard source's tools in Program Files\Docker, for a Windows without winget: changing them takes the administrator step.
+// What the Dockyard source holds on Windows, in Program Files\Docker, for both sides of the administrator step: the
+// unelevated side compares against it and the elevated side installs it.
 [SupportedOSPlatform("windows")]
-sealed class WindowsDockyardSource : IDockyardSource
+abstract class WindowsDockyardTools : IDockyardSource
 {
     public Task<SemVer?> Installed(CliTool tool) => Updates.Installed(Enum.Parse<Component>(tool.Id));
 
@@ -17,6 +18,14 @@ sealed class WindowsDockyardSource : IDockyardSource
         _ => Tools.Pinned(tool),
     };
 
-    public Task Install(Action<string> log, CliTool tool) => WindowsSetup.MachineComponent(log, tool.Id, installed: true);
-    public Task Remove(Action<string> log, CliTool tool) => WindowsSetup.MachineComponent(log, tool.Id, installed: false);
+    public abstract Task Install(Action<string> log, CliTool tool);
+    public abstract Task Remove(Action<string> log, CliTool tool);
+}
+
+// For a Windows without winget: changing the tools takes the administrator step.
+[SupportedOSPlatform("windows")]
+sealed class WindowsDockyardSource : WindowsDockyardTools
+{
+    public override Task Install(Action<string> log, CliTool tool) => WindowsSetup.MachineComponent(log, tool.Id, installed: true);
+    public override Task Remove(Action<string> log, CliTool tool) => WindowsSetup.MachineComponent(log, tool.Id, installed: false);
 }

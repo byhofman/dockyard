@@ -272,9 +272,10 @@ public sealed class DaemonJsonTests
     }
 
     [Fact]
-    public void A_broken_file_does_not_stop_setup()
+    public void A_broken_file_is_reported_and_not_replaced()
     {
-        Assert.Contains("docker-users", DaemonJson.WithAccessFor("{not json", Host, null));
+        var e = Assert.Throws<InvalidOperationException>(() => DaemonJson.WithAccessFor("""{ "registry-mirrors": ["https://mirror"], }x""", Host, null));
+        Assert.Equal($"{DaemonJson.FilePath} is not valid JSON; it was left as it is", e.Message);
     }
 }
 

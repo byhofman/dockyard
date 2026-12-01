@@ -54,6 +54,7 @@ public static class SetupArguments
 
         var toolSource = ToolSourceArgument.Parse(source);
         if (source is not null && toolSource is null) found.Add("--source is dockyard or package-manager");
+        if (image is not null && !File.Exists(image)) found.Add("--image needs a file that exists");
         if (assets is not null && !Directory.Exists(assets)) found.Add("--assets needs a folder that exists");
 
         problems = found;
@@ -61,7 +62,7 @@ public static class SetupArguments
         return new SetupRequest(with, without, toolSource, flags.Contains("--trust-https"), flags.Contains("--kubectl-shell"), flags.Contains("--silent") || resume, resume)
         {
             Start = !flags.Contains("--no-start"),
-            Image = image,
+            Image = image is null ? null : Path.GetFullPath(image),
             RemoveData = flags.Contains("--remove-data"),
             OpenDashboard = flags.Contains("--open-dashboard"),
             Assets = assets is null ? null : Path.GetFullPath(assets),
