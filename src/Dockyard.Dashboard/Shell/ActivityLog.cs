@@ -20,20 +20,16 @@ sealed record ActivityEntry(DateTime Time, string Text, ActivityKind Kind)
 sealed class ActivityLog : Observable
 {
     const int Kept = 500;
-    string current = "Ready";
+    const string Ready = "Ready";
+    readonly List<ActivityEntry> running = [];
+    string current = Ready;
     bool currentIsError;
-    int running;
     bool isOpen;
 
     public ActivityLog()
     {
         ToggleCommand = new Command(() => { IsOpen = !IsOpen; return Task.CompletedTask; });
-        ClearCommand = new Command(() =>
-        {
-            Lines.Clear();
-            Raise(nameof(HasLines));
-            return Task.CompletedTask;
-        });
+        ClearCommand = new Command(() => { Clear(); return Task.CompletedTask; });
     }
 
     public ObservableCollection<ActivityEntry> Lines { get; } = [];
@@ -42,7 +38,7 @@ sealed class ActivityLog : Observable
     public Command ClearCommand { get; }
     public string Current { get => current; private set => Set(ref current, value); }
     public bool CurrentIsError { get => currentIsError; private set => Set(ref currentIsError, value); }
-    public bool IsWorking => running > 0;
+    public bool IsWorking => running.Count > 0;
     public bool IsOpen { get => isOpen; set => Set(ref isOpen, value); }
     public string Text => string.Join(Environment.NewLine, Lines);
 
@@ -55,27 +51,46 @@ sealed class ActivityLog : Observable
         }
         line = line.Trim();
         if (line.Length == 0) return;
-        Lines.Add(new ActivityEntry(DateTime.Now, line, kind));
-        if (Lines.Count == 1) Raise(nameof(HasLines));
-        while (Lines.Count > Kept) Lines.RemoveAt(0);
-        if (kind == ActivityKind.Command) return;
-        // The footer is one line; the whole message stays in the log.
-        Current = line.Split('\n', 2)[0].TrimEnd();
-        CurrentIsError = kind == ActivityKind.Error;
+        Add(new ActivityEntry(DateTime.Now, line, kind));
     }
 
-    // Until it is disposed, the footer shows that something runs.
+    // Until it is disposed, the footer shows that something runs, and clearing the log keeps its step.
     public IDisposable Working(string what)
     {
-        Note(what, ActivityKind.Step);
-        running++;
+        var step = new ActivityEntry(DateTime.Now, what.Trim(), ActivityKind.Step);
+        Add(step);
+        running.Add(step);
         Raise(nameof(IsWorking));
         return new Done(() =>
         {
-            running--;
+            running.Remove(step);
             Raise(nameof(IsWorking));
-            if (running == 0 && Lines.LastOrDefault()?.Kind is not (ActivityKind.Info or ActivityKind.Error)) Current = "Ready";
+            if (running.Count == 0 && Lines.LastOrDefault()?.Kind is not (ActivityKind.Info or ActivityKind.Error)) Current = Ready;
         });
+    }
+
+    // Finished work and errors leave the log and the footer; what still runs stays in both.
+    void Clear()
+    {
+        Lines.Clear();
+        foreach (var step in running) Lines.Add(step);
+        Raise(nameof(HasLines));
+        Show(running.LastOrDefault());
+    }
+
+    void Add(ActivityEntry entry)
+    {
+        Lines.Add(entry);
+        if (Lines.Count == 1) Raise(nameof(HasLines));
+        while (Lines.Count > Kept) Lines.RemoveAt(0);
+        if (entry.Kind != ActivityKind.Command) Show(entry);
+    }
+
+    void Show(ActivityEntry? entry)
+    {
+        // The footer is one line; the whole message stays in the log.
+        Current = entry is null ? Ready : entry.Text.Split('\n', 2)[0].TrimEnd();
+        CurrentIsError = entry?.Kind == ActivityKind.Error;
     }
 
     sealed class Done(Action done) : IDisposable
