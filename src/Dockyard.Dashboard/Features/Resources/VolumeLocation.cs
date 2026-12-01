@@ -1,10 +1,10 @@
 using System.Text.RegularExpressions;
+using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Parts.Files;
 using Dockyard.Engine.Transport;
 using Dockyard.Hosts;
 
 namespace Dockyard.Dashboard.Features.Resources;
-
-public enum HostOs { Windows, MacOS, Linux }
 
 // Where a volume's folder is as this computer sees it, or why it has none. Path is only ever built from a mountpoint
 // that has exactly the engine's own shape, <data-root>/volumes/<name>/_data with a valid volume name and no "." or ".."

@@ -2,11 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace Dockyard.Kind;
 
-sealed record NodeImage(string Version, string Reference)
-{
-    public Version Number => System.Version.Parse(Version.TrimStart('v'));
-}
-
 // The node images kind was released with, pinned by digest like every other download. They belong to the pinned kind
 // (image/versions.env): a test fails when one moves without the other.
 static partial class KindImages

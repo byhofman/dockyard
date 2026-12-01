@@ -1,4 +1,3 @@
-using Dockyard.Dashboard.Features.Clusters;
 
 namespace Dockyard.Dashboard.Tests;
 

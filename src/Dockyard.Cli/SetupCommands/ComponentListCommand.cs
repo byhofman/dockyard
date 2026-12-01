@@ -1,0 +1,38 @@
+using System.Text.Json.Nodes;
+using Dockyard.Setup;
+using Spectre.Console.Cli;
+
+namespace Dockyard.Cli;
+
+sealed class ComponentListCommand(CliEnvironment env) : AsyncCommand<ListSettings>
+{
+    public override async Task<int> ExecuteAsync(CommandContext context, ListSettings s, CancellationToken cancellation)
+    {
+        using var setup = env.Setup();
+        var list = new CliList("NAME", "COMPONENT", "INSTALLED", "NEWEST", "SOURCE", "NOTE");
+        foreach (var row in await setup.ComponentsAsync(cancellation))
+            list.Add(row.Name, [row.Name, row.Title, row.Installed ?? "not installed", row.Newest, row.Source, Note(row)], Json(row));
+        list.Write(env.Console, s);
+        return 0;
+    }
+
+    // As the dashboard's Tools says it: why a component has to stay, or what it needs.
+    internal static string? Note(ComponentRow row) =>
+        row.RequiredBecause is { Length: > 0 } why ? $"Required: {why}" : row.Needs;
+
+    internal static JsonObject Json(ComponentRow row) => new()
+    {
+        ["name"] = row.Name,
+        ["title"] = row.Title,
+        ["group"] = row.Group,
+        ["installed"] = row.Installed,
+        ["newest"] = row.Newest,
+        ["updateAvailable"] = row.CanUpdate,
+        ["source"] = row.Source,
+        ["requiredBecause"] = row.RequiredBecause,
+        ["note"] = row.Needs,
+        ["canAdd"] = row.CanAdd,
+        ["canRemove"] = row.CanRemove,
+        ["keepsData"] = row.HasData,
+    };
+}

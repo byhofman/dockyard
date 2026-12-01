@@ -243,28 +243,3 @@ sealed class Clusters(Action<string> log)
             d.LoadBalancer ? $"ports {string.Join(',', d.LoadBalancerPorts)}" : null,
         }.Concat(d.AddonList.Select(a => a.Title)).OfType<string>()) is { Length: > 0 } extras ? extras : "-";
 }
-
-// One row of dockyard cluster ls. The node containers say whether it runs and, for a cluster made elsewhere, its version.
-sealed record ClusterLine(string Name, string Kubernetes, string Nodes, string Details)
-{
-    public static ClusterLine From(string name, string? kubernetes, string? details, string nodeStates)
-    {
-        var nodes = nodeStates.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(l => l.Split('\t')).ToList();
-        var running = nodes.Count(n => n[0] == "running");
-        var version = kubernetes ?? nodes.Select(n => n.Length > 1 ? KindImages.VersionOf(n[1]) : null).FirstOrDefault(v => v is not null);
-        var state = nodes.Count == 0 ? "no nodes" : running == nodes.Count ? $"{running} running" : $"{running} of {nodes.Count} running";
-        return new(name, version ?? "-", state, details ?? "made elsewhere");
-    }
-}
-
-sealed record ClusterNode(string Name, string Role, string State, string Image)
-{
-    // docker ps lines of State, Image, Names and the kind role label, tab separated.
-    public static IReadOnlyList<ClusterNode> Parse(string lines) => lines.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-        .Select(l => l.Split('\t'))
-        .Select(p => new ClusterNode(p.ElementAtOrDefault(2) ?? "", p.ElementAtOrDefault(3) is { Length: > 0 } role ? role : "-", p[0], p.ElementAtOrDefault(1) ?? ""))
-        .OrderBy(n => n.Role != "control-plane").ThenBy(n => n.Name).ToList();
-}
-
-sealed record ClusterInfo(ClusterLine Line, ClusterDefinition? Definition, IReadOnlyList<ClusterNode> Nodes, string Context);

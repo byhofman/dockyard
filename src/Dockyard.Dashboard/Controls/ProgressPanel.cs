@@ -51,7 +51,7 @@ sealed class ProgressPanel : DockPanel
         SetDock(errorBox, Dock.Top);
         Children.Add(errorBox);
 
-        Children.Add(log);
+        Children.Add(log);
         Show();
     }
 

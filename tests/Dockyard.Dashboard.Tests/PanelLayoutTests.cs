@@ -1,8 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Controls;
-using Dockyard.Dashboard.Features.Resources;
 using Dockyard.Dashboard.Shell;
 
 namespace Dockyard.Dashboard.Tests;
