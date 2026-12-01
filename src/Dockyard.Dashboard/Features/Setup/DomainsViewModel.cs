@@ -1,5 +1,4 @@
 using Dockyard.Dashboard.Common;
-using Dockyard.Kind;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Features.Setup;
@@ -94,11 +93,4 @@ sealed class DomainsViewModel : Observable
     {
         public void Report(SetupProgress value) => dialog.Report(value.Line);
     }
-}
-
-sealed class DomainItem(string domain, Action<string> remove)
-{
-    public string Domain => domain;
-    public string Detail => $"ClusterIssuer {CertManager.DomainIssuerName(domain)} in clusters with cert-manager";
-    public Command RemoveCommand { get; } = new(() => { remove(domain); return Task.CompletedTask; });
 }
