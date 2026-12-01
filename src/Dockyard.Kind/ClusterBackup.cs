@@ -120,7 +120,6 @@ sealed class ClusterBackup(string context, string cluster, Action<string>? onLin
     // Every object of every kind that can be listed and created, one kind at a time, so a kind whose API does not answer
     // costs only that kind.
     const string ListScript = """
-        k() { kubectl --kubeconfig /etc/kubernetes/admin.conf "$@"; }
         for r in $(k api-resources --verbs=list,create -o name 2>/dev/null); do
           case "$r" in events|events.events.k8s.io|nodes|pods|leases.coordination.k8s.io|controllerrevisions.apps|replicasets.apps|endpointslices.discovery.k8s.io|csinodes.storage.k8s.io|volumeattachments.storage.k8s.io|certificatesigningrequests.certificates.k8s.io|ipaddresses.networking.k8s.io|servicecidrs.networking.k8s.io) continue;; esac
           if out=$(k get "$r" -A -o json 2>/tmp/dockyard-list-error); then printf '### ok %s\n%s\n' "$r" "$out"; else printf '### failed %s %s\n' "$r" "$(tr '\n' ' ' </tmp/dockyard-list-error)"; fi
@@ -130,7 +129,7 @@ sealed class ClusterBackup(string context, string cluster, Action<string>? onLin
 
     static async Task<(List<JsonObject> Objects, List<string> Unread)> ReadObjects(ClusterShell shell)
     {
-        var (exit, output, error) = await shell.Script(shell.ControlPlane, ListScript.ReplaceLineEndings("\n"));
+        var (exit, output, error) = await shell.KubectlScript(ListScript);
         if (exit != 0 || !output.Contains("### ok ")) throw new InvalidOperationException($"Could not read what runs in the cluster, so nothing was deleted: {error.Trim()}");
         return ParseListing(output);
     }
@@ -170,7 +169,6 @@ sealed class ClusterBackup(string context, string cluster, Action<string>? onLin
     // only under the field manager that had applied it before.
     const string CreateScript = """
         cd "$1" || exit 2
-        k() { kubectl --kubeconfig /etc/kubernetes/admin.conf "$@"; }
         while IFS='|' read -r f ns m; do
           [ -n "$f" ] || continue
           set -- -f "$f"
@@ -253,7 +251,7 @@ sealed class ClusterBackup(string context, string cluster, Action<string>? onLin
     static async Task<(int Created, int There, List<(SavedEntry Entry, string Error)> Failed)> Create(ClusterShell shell, List<SavedEntry> batch)
     {
         var index = string.Concat(batch.Select(e => $"{e.File}|{e.Namespace}|{e.Manager}\n"));
-        var (exit, output, error) = await shell.Script(shell.ControlPlane, CreateScript.ReplaceLineEndings("\n"), [NodeFolder], index);
+        var (exit, output, error) = await shell.KubectlScript(CreateScript, [NodeFolder], index);
         if (exit != 0 && output.Length == 0) return (0, 0, batch.Select(e => (e, error.Trim())).ToList());
         var results = ParseResults(output);
         int created = 0, there = 0;
