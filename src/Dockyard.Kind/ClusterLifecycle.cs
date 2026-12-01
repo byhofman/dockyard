@@ -75,7 +75,7 @@ sealed class ClusterLifecycle(KindActions actions, string context, Func<Task> pu
 
     async Task<bool> HasNodes(string name)
     {
-        var (exit, output, _) = await SharedStorage.Docker(["--context", context, "ps", "-aq", "--filter", $"label={KindLabels.Cluster}={name}"]);
+        var (exit, output, _) = await DockerCommand.Run(["--context", context, "ps", "-aq", "--filter", $"label={KindLabels.Cluster}={name}"]);
         return exit == 0 && output.Trim().Length > 0;
     }
 
@@ -85,20 +85,20 @@ sealed class ClusterLifecycle(KindActions actions, string context, Func<Task> pu
         List<string> proxies = [];
         foreach (var label in new[] { KindLabels.LoadBalancerCluster, KindLabels.ForwarderCluster })
         {
-            var (exit, output, error) = await SharedStorage.Docker(["--context", context, "ps", "-aq", "--filter", $"label={label}={name}"]);
+            var (exit, output, error) = await DockerCommand.Run(["--context", context, "ps", "-aq", "--filter", $"label={label}={name}"]);
             if (exit != 0) throw new InvalidOperationException($"Could not find the load balancer and forwarder of {name}: {error.Trim()}");
             proxies.AddRange(output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         }
         if (proxies.Count == 0) return;
-        var removed = await SharedStorage.Docker(["--context", context, "rm", "-f", .. proxies]);
+        var removed = await DockerCommand.Run(["--context", context, "rm", "-f", .. proxies]);
         if (removed.ExitCode != 0) throw new InvalidOperationException($"Could not remove the load balancer and forwarder of {name}: {removed.Error.Trim()}");
     }
 
     async Task EnsureImage(string reference)
     {
-        if ((await SharedStorage.Docker(["--context", context, "image", "inspect", "--format", "{{.Id}}", reference])).ExitCode == 0) return;
+        if ((await DockerCommand.Run(["--context", context, "image", "inspect", "--format", "{{.Id}}", reference])).ExitCode == 0) return;
         Stage($"Pulling {reference.Split('@')[0]}");
-        var (exit, _, error) = await SharedStorage.Docker(["--context", context, "pull", reference]);
+        var (exit, _, error) = await DockerCommand.Run(["--context", context, "pull", reference]);
         if (exit != 0) throw new InvalidOperationException($"Could not pull {reference.Split('@')[0]}: {error.Trim()}");
     }
 }

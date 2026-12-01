@@ -2,6 +2,18 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: Clusters and the CLI run docker, kind and helm through one runner in Dockyard.Kind
+
+Audit findings code-77 and code-87 (#310). `SharedStorage.Docker` was the docker runner of every add-on and the CLI,
+beside four more ways of starting a process (ClusterShell, KindCli, ClusterAddons' helm, KindActions' helm). Now
+`CliProcess` is the only place Kind and the CLI start a command and read its output, error and exit code, and
+`DockerCommand` runs docker through it; a test keeps any other `ProcessStartInfo` with redirected output out of both
+projects. `SharedStorage` keeps only the shared storage class; the admin kubeconfig path and the manifest apply moved to
+`ClusterShell`, which is how a cluster is reached. The runner stays in Dockyard.Kind rather than Dockyard.Engine because
+the docker CLI is found there (`DockerCli`, `CliLocator`), which the dashboard also takes; `dockyard image scan` uses
+`DockerCommand`, which has nothing to do with storage. The CLI's interactive processes (a shell, an editor, the
+dashboard, the browser) inherit the terminal and are not run through it.
+
 ## 2026-12-01: One shell one-liner, one image build, and the README screenshot under branding
 
 Audit findings code-94, code-95 and code-02 (#320, #322).

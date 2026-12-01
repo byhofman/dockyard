@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace Dockyard.Kind;
 
 static class KindCli
@@ -52,35 +50,7 @@ static class KindCli
     public static string[] Kubeconfig(string name) => ["get", "kubeconfig", "--name", name];
     public static readonly string[] Clusters = ["get", "clusters"];
 
-    public static async Task<(int ExitCode, string Output, string Error)> Run(string kind, string context, IReadOnlyList<string> args, Action<string>? onLine = null)
-    {
-        var psi = new ProcessStartInfo(kind)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = System.Text.Encoding.UTF8,
-            StandardErrorEncoding = System.Text.Encoding.UTF8,
-        };
-        foreach (var a in args) psi.ArgumentList.Add(a);
-        foreach (var (key, value) in Environment(context, DockerCli.Path(), System.Environment.GetEnvironmentVariable("PATH")))
-            psi.Environment[key] = value;
-
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start kind");
-        var output = new System.Text.StringBuilder();
-        var error = new System.Text.StringBuilder();
-        process.OutputDataReceived += (_, e) => { if (e.Data is not null) output.AppendLine(e.Data); };
-        // kind reports progress on stderr.
-        process.ErrorDataReceived += (_, e) =>
-        {
-            if (e.Data is null) return;
-            error.AppendLine(e.Data);
-            onLine?.Invoke(e.Data);
-        };
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-        await process.WaitForExitAsync();
-        return (process.ExitCode, output.ToString(), error.ToString());
-    }
+    // kind reports progress on stderr.
+    public static Task<(int ExitCode, string Output, string Error)> Run(string kind, string context, IReadOnlyList<string> args, Action<string>? onLine = null) =>
+        CliProcess.Run(kind, args, environment: Environment(context, DockerCli.Path(), System.Environment.GetEnvironmentVariable("PATH")), onErrorLine: onLine);
 }
