@@ -81,15 +81,17 @@ public sealed class BackgroundDutiesTests : IDisposable
         settings.Settings.StartActiveAtLogon = false;
         settings.Settings.Save();
         var setup = Facade.For(host, settings);
+        setup.Duties.LockFile = NewLockName();
         setup.Duties.Times = new BackgroundDuties.Timing(TimeSpan.Zero, TimeSpan.Zero, TimeSpan.FromMilliseconds(10));
         var progress = new ProgressLines();
         var looked = new TaskCompletionSource();
         setup.Duties.UpdatesFound += _ => looked.TrySetResult();
         using var stop = new CancellationTokenSource();
 
-        await setup.Duties.Start(progress, stop.Token);
+        var runs = setup.Duties.RunWhenFree(progress, startEngine: false, stop.Token);
         await looked.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         stop.Cancel();
+        await runs;
 
         Assert.Contains(progress.All.ToList(), p => p.Kind == SetupProgressKind.Warning && p.Line.Contains("the engine did not answer"));
     }
@@ -101,13 +103,47 @@ public sealed class BackgroundDutiesTests : IDisposable
         settings.Settings.StartActiveAtLogon = false;
         settings.Settings.Save();
         var setup = Facade.For(host, settings);
+        setup.Duties.LockFile = NewLockName();
         var progress = new ProgressLines();
         using var stop = new CancellationTokenSource();
 
-        await setup.Duties.Start(progress, stop.Token);
+        var runs = setup.Duties.RunWhenFree(progress, startEngine: false, stop.Token);
+        await Until(() => host.TrayServicesStarted == 1);
         stop.Cancel();
+        await runs;
 
         Assert.Contains(progress.All.ToList(), p => p.Kind == SetupProgressKind.Warning && p.Line == "Container domains are off: no relay");
+    }
+
+    [Fact]
+    public async Task The_duties_end_and_let_the_lock_go_only_once_a_running_look_for_updates_has_finished()
+    {
+        var asked = new TaskCompletionSource();
+        var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var host = new FakeHost
+        {
+            Installed = true,
+            Components = [new("LinuxEngine", "Linux engine", CheckNeedsEngine: "linux")],
+            Running = _ => { asked.TrySetResult(); return answer.Task; },
+        };
+        settings.Settings.StartActiveAtLogon = false;
+        settings.Settings.Save();
+        var setup = Facade.For(host, settings);
+        var name = NewLockName();
+        setup.Duties.LockFile = name;
+        setup.Duties.Times = new BackgroundDuties.Timing(TimeSpan.Zero, TimeSpan.Zero, TimeSpan.FromMilliseconds(10));
+        using var stop = new CancellationTokenSource();
+
+        var runs = setup.Duties.RunWhenFree(new ProgressLines(), startEngine: false, stop.Token);
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        stop.Cancel();
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+
+        Assert.False(runs.IsCompleted);
+        Assert.True(ProcessLock.IsHeld(name));
+        answer.SetResult(true);
+        await runs.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.False(ProcessLock.IsHeld(name));
     }
 
     // Two processes are two facades over one lock name.
