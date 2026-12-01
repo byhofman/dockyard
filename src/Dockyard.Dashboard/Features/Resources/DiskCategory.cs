@@ -1,4 +1,5 @@
 using Dockyard.Dashboard.Shell;
+using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Features.Resources;
 
@@ -14,7 +15,14 @@ sealed record DiskCategory(string Name, long Total, long Reclaimable, int Count,
     public double Share => Largest > 0 ? (double)Total / Largest : 0;
     public double ReclaimableShare => Largest > 0 ? (double)Reclaimable / Largest : 0;
     public bool CanRemove => Reclaimable > 0 || Unused.Count > 0;
-    public bool HasSection => Name is "Containers" or "Images" or "Volumes";
+    public SectionId? Section => Name switch
+    {
+        "Containers" => SectionId.Containers,
+        "Images" => SectionId.Images,
+        "Volumes" => SectionId.Volumes,
+        _ => null,
+    };
+    public bool HasSection => Section is not null;
     public string RemoveText => Name == "Containers" ? "Remove stopped…" : "Remove unused…";
     public string ShowText => Name == "Containers" ? "Show containers" : $"Show unused {Name.ToLowerInvariant()}";
     public string ShowTip => Name == "Containers" ? "Open Containers" : $"Open {Name} with only the unused ones";

@@ -1,3 +1,4 @@
+using Dockyard.Shared;
 using System.Reflection;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -132,10 +133,10 @@ public sealed class PolishTests
         var shell = new ShellViewModel(new RecordingSetup());
         Assert.DoesNotContain(shell.Sections, s => s.Title == "Settings");
 
-        shell.ShowSection("settings");
+        shell.ShowSection(SectionId.Settings);
         Assert.Same(shell.Settings, shell.CurrentSection);
 
-        shell.ShowSection("Tools");
+        shell.ShowSection(SectionId.Tools);
         shell.SettingsCommand.Execute(null);
         Assert.False(shell.IsSettingsOpen);
         shell.SettingsCommand.Execute(null);
@@ -171,9 +172,9 @@ public sealed class PolishTests
         var domains = Assert.IsType<DomainsPage>(settings.Tabs.Single(t => t.Title == SettingDefinitions.DomainsGroup).Content);
         Assert.All(domains.BuiltIn.Items, i => Assert.Equal(SettingDefinitions.DomainsGroup, i.Definition.Group));
 
-        shell.ShowSection("Images");
+        shell.ShowSection(SectionId.Images);
         Assert.False(shell.IsSettingsOpen);
-        shell.ShowSection("Tools");
+        shell.ShowSection(SectionId.Tools);
         Assert.True(shell.IsSettingsOpen);
         Assert.Same(shell.ToolsPage, settings.SelectedTab!.Content);
         Assert.Null(shell.SidebarSection);
@@ -195,7 +196,7 @@ public sealed class PolishTests
 
         // Changed elsewhere meanwhile, as with the CLI or the tray.
         setup.Set(SettingDefinitions.ContainerDomains, SettingDefinitions.On);
-        shell.ShowSection("Settings");
+        shell.ShowSection(SectionId.Settings);
         Assert.Equal(SettingDefinitions.On, domains.Value);
         Assert.Empty(setup.Calls);
     });
@@ -204,7 +205,7 @@ public sealed class PolishTests
     public Task An_installed_Dockyard_opened_at_setup_can_close_it() => Ui(() =>
     {
         var shell = new ShellViewModel(new RecordingSetup());
-        shell.ShowSection("setup");
+        shell.ShowSection(SectionId.Setup);
         Assert.True(shell.Setup!.CanClose);
         shell.Setup.CloseCommand.Execute(null);
         Assert.False(shell.ShowsSetup);
@@ -268,4 +269,16 @@ public sealed class SetupRunWithoutPlanTests
         Assert.Equal([SetupStepState.Done, SetupStepState.Running], run.Checklist.Select(s => s.State));
         Assert.DoesNotContain(run.Checklist, s => s.Title.Length == 0);
     }
+
+    [Fact]
+    public Task Every_section_id_opens_its_section_whatever_its_title() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PolishTests).Assembly).Dispatch(() =>
+    {
+        var shell = new ShellViewModel(new RecordingSetup());
+        foreach (var id in Enum.GetValues<SectionId>().Except([SectionId.Setup]))
+        {
+            shell.ShowSection(id);
+            Assert.Equal(id is SectionId.Tools or SectionId.Registries ? SectionId.Settings : id, shell.CurrentSection.Id);
+        }
+        Assert.Equal(shell.Sections.Select(s => s.Id).Append(shell.Settings.Id).Order(), shell.Sections.Select(s => s.Id).Append(shell.Settings.Id).Distinct().Order());
+    }, TestContext.Current.CancellationToken);
 }

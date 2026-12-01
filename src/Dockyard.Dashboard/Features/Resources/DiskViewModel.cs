@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
+using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Features.Resources;
 
@@ -91,7 +92,7 @@ sealed class DiskViewModel : SectionViewModel
 
     void Show(DiskCategory category)
     {
-        if (!category.HasSection || Shell.Sections.FirstOrDefault(s => s.Title == category.Name) is not { } section) return;
+        if (category.Section is not { } id || Shell.Sections.FirstOrDefault(s => s.Id == id) is not { } section) return;
         var usage = section.Content switch
         {
             ImagesViewModel images => images.Usage,
@@ -99,7 +100,7 @@ sealed class DiskViewModel : SectionViewModel
             _ => null,
         };
         if (usage is not null) usage.Current = UsageFilter.Kind.Unused;
-        Shell.ShowSection(category.Name);
+        Shell.ShowSection(id);
     }
 
     static string Thing(string category) => category switch
