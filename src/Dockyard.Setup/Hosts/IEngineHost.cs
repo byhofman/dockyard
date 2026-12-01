@@ -64,8 +64,8 @@ interface IEngineHost
         throw new InvalidOperationException("Declared domains are not supported here");
     Task RemoveDomain(Action<string> log, string domain, string certificateFile, bool silent) => Task.CompletedTask;
 
-    // What only the tray keeps running, for as long as it runs.
-    void StartTrayServices() { }
+    // What only the tray keeps running, for as long as it runs. warn: what did not start.
+    void StartTrayServices(Action<string> warn) { }
 
     void StartApp();
     string DoneMessage(bool reboot);

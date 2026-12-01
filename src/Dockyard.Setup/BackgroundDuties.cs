@@ -73,7 +73,7 @@ public sealed class BackgroundDuties
     async Task Start(IProgress<SetupProgress> progress, bool startEngine, CancellationToken ct)
     {
         settings.Reload();
-        host.StartTrayServices();
+        host.StartTrayServices(line => progress.Report(new SetupProgress(line, SetupProgressKind.Warning)));
         // Setup often runs from Downloads, where Controlled Folder Access keeps it out of Documents and so out of the
         // PowerShell profile; the installed Dockyard may be allowed there, and writes only what is missing.
         if (settings.KubectlShell || settings.Dockctx) setup.ApplyShell(line => progress.Report(new SetupProgress(line)), wsl: false);

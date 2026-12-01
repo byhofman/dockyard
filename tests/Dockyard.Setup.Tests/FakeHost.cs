@@ -101,7 +101,12 @@ sealed class FakeHost : IEngineHost
     }
 
     public int TrayServicesStarted;
-    public void StartTrayServices() => Interlocked.Increment(ref TrayServicesStarted);
+    public string? TrayServicesWarning;
+    public void StartTrayServices(Action<string> warn)
+    {
+        Interlocked.Increment(ref TrayServicesStarted);
+        if (TrayServicesWarning is { } warning) warn(warning);
+    }
 
     public void StartApp() => Calls.Add("start");
     public string DoneMessage(bool reboot) => reboot ? "reboot" : "done";
