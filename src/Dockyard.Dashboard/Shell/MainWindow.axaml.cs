@@ -23,14 +23,14 @@ public partial class MainWindow : Window
         DataContextChanged += (_, _) =>
         {
             if (DataContext is ShellViewModel vm)
-                vm.PropertyChanged += (_, e) =>
+                vm.Notices.PropertyChanged += (_, e) =>
                 {
-                    if (e.PropertyName == nameof(ShellViewModel.HasDialog) && vm.HasDialog) Dispatcher.UIThread.Post(FocusDialog, DispatcherPriority.Loaded);
+                    if (e.PropertyName == nameof(Notices.HasDialog) && vm.Notices.HasDialog) Dispatcher.UIThread.Post(FocusDialog, DispatcherPriority.Loaded);
                 };
             if (DataContext is ShellViewModel shell)
             {
-                shell.Activity.Lines.CollectionChanged += (_, _) => ScrollActivityToEnd();
-                shell.Activity.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ActivityLog.IsOpen) && shell.Activity.IsOpen) ScrollActivityToEnd(); };
+                shell.Notices.Activity.Lines.CollectionChanged += (_, _) => ScrollActivityToEnd();
+                shell.Notices.Activity.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ActivityLog.IsOpen) && shell.Notices.Activity.IsOpen) ScrollActivityToEnd(); };
             }
         };
     }
@@ -105,7 +105,7 @@ public partial class MainWindow : Window
 
     void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
-        if (DataContext is ShellViewModel { Dialog: { } dialog })
+        if (DataContext is ShellViewModel { Notices.Dialog: { } dialog })
         {
             if (e.Key == Key.Escape)
             {
@@ -149,6 +149,6 @@ public partial class MainWindow : Window
 
     void DismissToast(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: Toast toast } && DataContext is ShellViewModel vm) vm.DismissToast(toast);
+        if (sender is Control { DataContext: Toast toast } && DataContext is ShellViewModel vm) vm.Notices.DismissToast(toast);
     }
 }

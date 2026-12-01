@@ -1,5 +1,6 @@
 using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Parts.Files;
+using Dockyard.Dashboard.Sections;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
@@ -14,7 +15,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
     FileBrowserViewModel? files;
     int selectedTab;
 
-    public VolumesViewModel(ShellViewModel shell, EngineSession session) : base(shell, session)
+    public VolumesViewModel(INotifier notices, EngineSession session) : base(notices, session)
     {
         RemoveCommand = new Command(() => { AskRemove(Picked); return Task.CompletedTask; }, () => Picked.Any(v => v.CanRemove));
         RemoveRowCommand = new Command<VolumeRow>(v => { AskRemove([v]); return Task.CompletedTask; });
@@ -73,7 +74,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
         var removable = rows.Where(v => v.CanRemove).ToList();
         if (removable.Count == 0)
         {
-            if (rows.Count > 0) Shell.ShowError(rows.Count == 1 ? $"{rows[0].DisplayName} is in use by {rows[0].UsageText}." : "All of them are in use by a container.");
+            if (rows.Count > 0) Notices.ShowError(rows.Count == 1 ? $"{rows[0].DisplayName} is in use by {rows[0].UsageText}." : "All of them are in use by a container.");
             return;
         }
         var kept = rows.Count - removable.Count;
@@ -88,14 +89,14 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
         var unused = all.Where(v => !v.InUse).ToList();
         if (unused.Count == 0)
         {
-            Shell.ShowInfo("No unused volumes to remove: every volume is used by a container.");
+            Notices.ShowInfo("No unused volumes to remove: every volume is used by a container.");
             return;
         }
         Ask("Remove unused volumes?", UnusedMessage(unused), "Remove", async d =>
         {
             d.Report("Removing unused volumes…");
             var r = await Client.PruneVolumesAsync();
-            Shell.ShowInfo($"Freed {Format.Bytes(r.SpaceReclaimed)}");
+            Notices.ShowInfo($"Freed {Format.Bytes(r.SpaceReclaimed)}");
         });
     }
 
@@ -120,9 +121,9 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
             }
             CloseFiles();
             var source = new ContainerFileSource(client, holder, Mount, writable, release);
-            Files = new FileBrowserViewModel(source, Shell.ShowError, () => OpenFiles(writable: true));
+            Files = new FileBrowserViewModel(source, Notices.ShowError, () => OpenFiles(writable: true));
         }
-        catch (Exception e) when (e is DockerException or EngineUnavailableException) { Shell.ShowError($"{volume.DisplayName}: {Failures.Explain(e, "volume")}"); }
+        catch (Exception e) when (e is DockerException or EngineUnavailableException) { Notices.ShowError($"{volume.DisplayName}: {Failures.Explain(e, "volume")}"); }
     }
 
     static async Task<(string Holder, Func<Task> Release)> Hold(DockerClient client, string volume, bool writable)
@@ -148,13 +149,13 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
         if (!FileManager.CanOpen(path)) path = root;
         if (!FileManager.CanOpen(path))
         {
-            Shell.ShowError(Host == HostOs.Linux
+            Notices.ShowError(Host == HostOs.Linux
                 ? $"{path} belongs to root, so it cannot be opened as you. Export a copy instead."
                 : $"{path} cannot be opened as you: it is the engine's own folder. Export a copy instead.");
             return;
         }
         try { FileManager.Open(path); }
-        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { Shell.ShowError($"{volume.DisplayName}: {Failures.Explain(e, "volume")}"); }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { Notices.ShowError($"{volume.DisplayName}: {Failures.Explain(e, "volume")}"); }
     }
 
     // The folder the files viewer is in, under the volume's own folder on this computer.
@@ -182,7 +183,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
                 await using var tar = await response.Content.ReadAsStreamAsync();
                 var result = await FileExport.ExtractAsync(tar, target);
                 var skipped = result.Skipped > 0 ? $"; {result.Skipped} links or special files left out" : "";
-                Shell.ShowInfo($"Exported {result.Files} files ({Format.Bytes(result.Bytes)}) to {target}{skipped}");
+                Notices.ShowInfo($"Exported {result.Files} files ({Format.Bytes(result.Bytes)}) to {target}{skipped}");
             }
             finally { await release(); }
             FileManager.Open(target);

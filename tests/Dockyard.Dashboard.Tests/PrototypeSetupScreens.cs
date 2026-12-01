@@ -184,7 +184,7 @@ public sealed partial class PrototypeScreens
             Fails = state == "error",
         };
         var shell = new ShellViewModel(fake, registries: new ShotRegistries());
-        if (kind == "setup") shell.Setup = new SetupViewModel(fake, shell);
+        if (kind == "setup") shell.Setup = new SetupViewModel(fake, shell.Notices);
         else shell.ShowSection(DashboardPipe.Section(kind)!.Value);
 
         // The top row as the title bar. Headless draws neither macOS's traffic lights nor Windows' caption buttons, so their

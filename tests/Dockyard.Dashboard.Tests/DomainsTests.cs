@@ -15,12 +15,12 @@ public sealed class DomainsTests
     {
         var setup = new RecordingSetup();
         var shell = new ShellViewModel(setup);
-        var page = new DomainsViewModel(setup, shell);
+        var page = new DomainsViewModel(setup, shell.Notices);
         page.Load();
         Assert.True(page.IsEmpty);
 
         page.DeclareCommand.Execute(null);
-        var dialog = shell.Dialog!;
+        var dialog = shell.Notices.Dialog!;
         dialog.Field("Domain").Text = "example";
         Assert.False(dialog.ConfirmCommand.CanExecute(null));
         dialog.Field("Domain").Text = "dev.example.com";
@@ -37,7 +37,7 @@ public sealed class DomainsTests
     {
         var setup = new RecordingSetup { Public = new PublicDomainCheck(true, "example.com exists in public DNS.") };
         var shell = new ShellViewModel(setup);
-        var page = new DomainsViewModel(setup, shell);
+        var page = new DomainsViewModel(setup, shell.Notices);
         var dialog = page.AskDeclare();
         dialog.Field("Domain").Text = "example.com";
 
@@ -57,7 +57,7 @@ public sealed class DomainsTests
     {
         var setup = new RecordingSetup { Public = new PublicDomainCheck(true, "exists") };
         var shell = new ShellViewModel(setup);
-        var dialog = new DomainsViewModel(setup, shell).AskDeclare();
+        var dialog = new DomainsViewModel(setup, shell.Notices).AskDeclare();
         dialog.Field("Domain").Text = "example.com";
         _ = dialog.Confirm();
 
@@ -74,11 +74,11 @@ public sealed class DomainsTests
         var setup = new RecordingSetup();
         setup.Domains.Add("dev.example.com");
         var shell = new ShellViewModel(setup);
-        var page = new DomainsViewModel(setup, shell);
+        var page = new DomainsViewModel(setup, shell.Notices);
         page.Load();
 
         page.Items[0].RemoveCommand.Execute(null);
-        var dialog = shell.Dialog!;
+        var dialog = shell.Notices.Dialog!;
         Assert.True(dialog.IsDanger);
         _ = dialog.Confirm();
 

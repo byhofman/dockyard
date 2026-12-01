@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Features.Containers;
 using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Sections;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
@@ -41,7 +42,7 @@ public sealed class SharedListCodeTests
         Set(shell.Session, "client", new DockerClient(DockerEndpoint.Parse("unix:///nonexistent-dockyard-s14.sock")));
         Set(shell.Session, "ContextName", "linux");
         List<Call> calls = [];
-        var vm = new ContainersViewModel(shell, shell.Session, (args, onLine, _) =>
+        var vm = TestSections.Containers(shell, shell.Session, (args, onLine, _) =>
         {
             calls.Add(new Call(args));
             foreach (var line in output) onLine(line);
@@ -125,12 +126,12 @@ public sealed class SharedListCodeTests
         vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.Busy) && vm.Busy is { } b) busy = b; };
 
         vm.ToggleCommand.Execute(redis);
-        await Until(() => shell.Toasts.Count > 0);
+        await Until(() => shell.Notices.Toasts.Count > 0);
 
         Assert.Equal("Starting redis…", busy);
         Assert.False(vm.IsBusy);
-        Assert.StartsWith("redis: ", Assert.Single(shell.Toasts).Message);
-        Assert.Contains(shell.Activity.Lines, l => l.IsStep && l.Text == "Starting redis");
+        Assert.StartsWith("redis: ", Assert.Single(shell.Notices.Toasts).Message);
+        Assert.Contains(shell.Notices.Activity.Lines, l => l.IsStep && l.Text == "Starting redis");
     });
 
     [Fact]
@@ -140,20 +141,20 @@ public sealed class SharedListCodeTests
         var shop = vm.Store.FindProject("shop")!;
 
         vm.ProjectDownCommand.Execute(shop);
-        var dialog = shell.Dialog!;
+        var dialog = shell.Notices.Dialog!;
         dialog.Field("Also remove its volumes, with the data in them").IsChecked = true;
         await dialog.Confirm();
         Assert.Equal(["--context", "linux", "compose", "-p", "shop", "down", "--volumes"], calls[^1].Args);
-        Assert.Contains(shell.Activity.Lines, l => l.IsCommand && l.Text == "docker --context linux compose -p shop down --volumes");
-        Assert.Contains(shell.Activity.Lines, l => l.Text == "Container shop-api-1  Stopped");
+        Assert.Contains(shell.Notices.Activity.Lines, l => l.IsCommand && l.Text == "docker --context linux compose -p shop down --volumes");
+        Assert.Contains(shell.Notices.Activity.Lines, l => l.Text == "Container shop-api-1  Stopped");
 
         vm.SelectedRow = shop;
         var detail = Assert.IsType<ComposeDetailViewModel>(vm.Detail);
         await detail.Restart();
         Assert.Equal(["--context", "linux", "compose", "-p", "shop", "restart"], calls[^1].Args);
-        Assert.Contains(shell.Activity.Lines, l => l.IsCommand && l.Text == "docker --context linux compose -p shop restart");
-        Assert.Contains(shell.Activity.Lines, l => l.IsStep && l.Text == "Restarting shop…");
-        Assert.Empty(shell.Toasts);
+        Assert.Contains(shell.Notices.Activity.Lines, l => l.IsCommand && l.Text == "docker --context linux compose -p shop restart");
+        Assert.Contains(shell.Notices.Activity.Lines, l => l.IsStep && l.Text == "Restarting shop…");
+        Assert.Empty(shell.Notices.Toasts);
     });
 
     [Fact]
@@ -164,10 +165,10 @@ public sealed class SharedListCodeTests
 
         vm.SelectedRow = shop;
         await ((ComposeDetailViewModel)vm.Detail!).Restart();
-        Assert.Equal("docker compose restart failed for shop: no such image: shop/api", Assert.Single(shell.Toasts).Message);
+        Assert.Equal("docker compose restart failed for shop: no such image: shop/api", Assert.Single(shell.Notices.Toasts).Message);
 
         vm.ProjectDownCommand.Execute(shop);
-        var dialog = shell.Dialog!;
+        var dialog = shell.Notices.Dialog!;
         await dialog.Confirm();
         Assert.Contains("docker compose down failed for shop: no such image: shop/api", dialog.Error);
     });

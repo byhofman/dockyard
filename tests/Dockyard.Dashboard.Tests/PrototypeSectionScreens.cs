@@ -13,6 +13,7 @@ using Dockyard.Dashboard.Features.Clusters;
 using Dockyard.Dashboard.Features.Containers;
 using Dockyard.Dashboard.Features.Resources;
 using Dockyard.Dashboard.Parts.Logs;
+using Dockyard.Dashboard.Sections;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
@@ -217,7 +218,7 @@ public sealed partial class PrototypeScreens
         }
         shell.Logs.Tabs[0].IsShown = false;
         shell.Logs.SideBySide = true;
-        shell.Activity.IsOpen = true;
+        shell.Notices.Activity.IsOpen = true;
     }
 
     static void RenderSection(string screen, string file, double width, double height)

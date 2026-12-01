@@ -7,7 +7,7 @@ namespace Dockyard.Dashboard.Tests;
 public sealed partial class LayeringTests
 {
     const string Root = "Dockyard.Dashboard";
-    static readonly string[] Layers = ["Common", "Store", "Controls", "Parts"];
+    static readonly string[] Layers = ["Common", "Store", "Controls", "Parts", "Sections", "Features"];
 
     // The namespaces checked so far, and everything above them that they must not reach.
     static int Layer(string ns)

@@ -1,17 +1,16 @@
 using System.Collections.ObjectModel;
-using Avalonia.Threading;
 using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Features.Clusters;
 using Dockyard.Dashboard.Features.Containers;
 using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Sections;
 using Dockyard.Dashboard.Store;
-using Dockyard.Engine;
-using Dockyard.Hosts;
 using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Shell;
 
-sealed class ShellViewModel : Observable
+// The window's sections, which one is shown, and the search over all of them.
+sealed class ShellViewModel : Observable, INavigator
 {
     public static string Version { get; } = "v" + AppVersion.Current;
 
@@ -20,36 +19,36 @@ sealed class ShellViewModel : Observable
     string search = "";
     bool isSearchOpen;
     int hitIndex = -1;
-    Dialog? dialog;
 
     public ShellViewModel(Features.Setup.ISetupSource? setup = null, ToolCheck? tools = null, Features.Setup.IRegistries? registries = null)
     {
         Tools = tools ?? new ToolCheck();
         SetupSource = setup ?? new Features.Setup.StubSetupSource();
-        Containers = new ContainersViewModel(this, Session);
+        Engine = new EngineControl(Session, SetupSource, Notices);
+        Logs = new LogPanel(Notices.Activity);
         // No tab of its own: clusters are rows in Containers, which shows these details and actions for them.
-        Clusters = new ClustersViewModel(this, Session);
+        Clusters = new ClustersViewModel(Notices, this, Session, SetupSource);
+        Containers = new ContainersViewModel(Notices, this, Session, Tools, Logs, Clusters);
+        var images = new ImagesViewModel(Notices, this, Session, Clusters);
+        var volumes = new VolumesViewModel(Notices, Session);
         Sections =
         [
             new Section(SectionId.Containers, "Containers", Containers, Section.Resource("IconContainers")),
-            new Section(SectionId.Images, "Images", new ImagesViewModel(this, Session), Section.Resource("IconImages")),
-            new Section(SectionId.Volumes, "Volumes", new VolumesViewModel(this, Session), Section.Resource("IconVolumes")),
-            new Section(SectionId.Networks, "Networks", new NetworksViewModel(this, Session), Section.Resource("IconNetworks")),
-            new Section(SectionId.Builds, "Builds", new Features.Builds.BuildsViewModel(this, Session), Section.Resource("IconBuilds")),
-            new Section(SectionId.Disk, "Disk", new DiskViewModel(this, Session), Section.Resource("IconDisk")),
+            new Section(SectionId.Images, "Images", images, Section.Resource("IconImages")),
+            new Section(SectionId.Volumes, "Volumes", volumes, Section.Resource("IconVolumes")),
+            new Section(SectionId.Networks, "Networks", new NetworksViewModel(Notices, Session), Section.Resource("IconNetworks")),
+            new Section(SectionId.Builds, "Builds", new Features.Builds.BuildsViewModel(Notices, Session, Tools), Section.Resource("IconBuilds")),
+            new Section(SectionId.Disk, "Disk", new DiskViewModel(Notices, this, Session, images, volumes), Section.Resource("IconDisk")),
         ];
-        ToolsPage = new Features.Setup.ToolsViewModel(SetupSource, this);
-        SettingsPage = new Features.Setup.SettingsViewModel(SetupSource, this, ToolsPage, new Features.Setup.RegistriesViewModel(registries ?? new Features.Setup.Registries(), this),
-            new Features.Setup.DomainsViewModel(SetupSource, this));
+        ToolsPage = new Features.Setup.ToolsViewModel(SetupSource, Notices, Tools);
+        SettingsPage = new Features.Setup.SettingsViewModel(SetupSource, Notices, ToolsPage, new Features.Setup.RegistriesViewModel(registries ?? new Features.Setup.Registries(), Notices),
+            new Features.Setup.DomainsViewModel(SetupSource, Notices));
         Settings = new Section(SectionId.Settings, "Settings", SettingsPage, Section.Resource("IconSettings"));
         SettingsEntries = [Settings];
         currentSection = Sections[0];
         previousSection = currentSection;
         _ = Tools.Refresh();
 
-        HasEngineSwitch = OperatingSystem.IsWindows() && Enum.GetValues<EngineId>().All(e => EngineIds.Context(e) is { } context && DockerContext.Exists(context));
-        SwitchLinuxCommand = new Command(() => { AskSwitch(EngineId.Linux); return Task.CompletedTask; });
-        SwitchWindowsCommand = new Command(() => { AskSwitch(EngineId.Windows); return Task.CompletedTask; });
         SettingsCommand = new Command(() =>
         {
             if (IsSettingsOpen) CurrentSection = previousSection;
@@ -57,15 +56,12 @@ sealed class ShellViewModel : Observable
             return Task.CompletedTask;
         });
         OpenToolsCommand = new Command(() => { ShowSection(SectionId.Tools); return Task.CompletedTask; });
-        OpenRegistriesCommand = new Command(() => { ShowSection(SectionId.Registries); return Task.CompletedTask; });
         ReportIssueCommand = new Command(() => { OpenUrl(Dockyard.Setup.IssueReport.Url("Dashboard", Version.TrimStart('v'))); return Task.CompletedTask; });
-        StartEngineCommand = new Command(() => Session.Engine is { } engine ? StartEngine(engine) : Task.CompletedTask);
         ShowActivityCommand = new Command(() => { ShowActivity(); return Task.CompletedTask; });
         if (!SetupSource.IsInstalled) OpenSetup();
 
         Session.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(EngineSession.Engine)) Raise(nameof(IsLinuxActive), nameof(IsWindowsActive), nameof(CanStartEngine));
             if (e.PropertyName == nameof(EngineSession.State)) Raise(nameof(ShowsEngineDown));
         };
     }
@@ -74,21 +70,24 @@ sealed class ShellViewModel : Observable
     public bool ShowsEngineDown => Session.IsUnavailable && setup is null && Sections.Contains(currentSection);
 
     public static Avalonia.Input.KeyModifiers ShortcutModifier => OperatingSystem.IsMacOS() ? Avalonia.Input.KeyModifiers.Meta : Avalonia.Input.KeyModifiers.Control;
-    public string SearchHint => OperatingSystem.IsMacOS() ? "Search containers, images…  (\u2318K)" : "Search containers, images…  (Ctrl+K)";
+    public string SearchHint => OperatingSystem.IsMacOS() ? "Search containers, images…  (⌘K)" : "Search containers, images…  (Ctrl+K)";
     public const string SearchName = "Search containers, Compose projects, images, volumes, networks and clusters";
 
     // Settings are not searched, so the box goes while they are open.
     public bool ShowsSearch => setup is null && !IsSettingsOpen;
-    public bool ShowsEngineSwitch => HasEngineSwitch && setup is null;
+    public bool ShowsEngineSwitch => Engine.HasEngineSwitch && setup is null;
 
     public EngineSession Session { get; } = new();
     public Features.Setup.ISetupSource SetupSource { get; }
+    public Notices Notices { get; } = new();
+    public EngineControl Engine { get; }
 
     // Shown instead of the sections until Dockyard is installed.
     public Features.Setup.SetupViewModel? Setup { get => setup; set { if (Set(ref setup, value)) Raise(nameof(ShowsSetup), nameof(ShowsEngineDown), nameof(ShowsSearch), nameof(ShowsEngineSwitch)); } }
     public bool ShowsSetup => setup is not null;
     Features.Setup.SetupViewModel? setup;
     public ContainersViewModel Containers { get; }
+    public ClustersViewModel Clusters { get; }
     public IReadOnlyList<Section> Sections { get; }
 
     // Kept apart from the sections, at the foot of the sidebar, and reached from the gear as well: Tools is one of its tabs.
@@ -102,7 +101,6 @@ sealed class ShellViewModel : Observable
     public Features.Setup.ToolsViewModel ToolsPage { get; }
     public bool IsSettingsOpen => currentSection == Settings;
     Section previousSection;
-    public ObservableCollection<Toast> Toasts { get; } = [];
 
     public void ShowSection(SectionId id)
     {
@@ -124,6 +122,8 @@ sealed class ShellViewModel : Observable
                 return;
         }
     }
+
+    public bool IsShown(object section) => CurrentSection.Content == section;
 
     public static SectionId? InitialSection { get; set; }
 
@@ -183,8 +183,6 @@ sealed class ShellViewModel : Observable
         HitIndex = i;
     }
 
-    public ClustersViewModel Clusters { get; }
-
     public void Reveal(string sectionTitle, object row)
     {
         if (Sections.FirstOrDefault(s => s.Title == sectionTitle) is not { } section) return;
@@ -202,24 +200,17 @@ sealed class ShellViewModel : Observable
         if (section.Content is ISearchable searchable) searchable.Reveal(row);
     }
 
-    public bool HasEngineSwitch { get; }
-    public bool IsLinuxActive => Session.Engine == EngineId.Linux;
-    public bool IsWindowsActive => Session.Engine == EngineId.Windows;
-    public bool CanStartEngine => Session.Engine is not null;
-
-    public Command SwitchLinuxCommand { get; }
-    public Command SwitchWindowsCommand { get; }
     public Command SettingsCommand { get; }
     public Command OpenToolsCommand { get; }
-    public Command OpenRegistriesCommand { get; }
     public Command ReportIssueCommand { get; }
 
-    internal Action<string> OpenUrl { get; init; } = url =>
+    public void OpenUrl(string url) => UrlOpener(url);
+
+    internal Action<string> UrlOpener { get; init; } = url =>
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
         catch (System.ComponentModel.Win32Exception) { }
     };
-    public Command StartEngineCommand { get; }
     public Command ShowActivityCommand { get; }
 
     public void ShowActivity() => Logs.ShowActivity();
@@ -235,8 +226,8 @@ sealed class ShellViewModel : Observable
     internal void ShowHandedOver()
     {
         if (SetupSource.TakeHandedOver() is not { } result) return;
-        if (result.Ok) ShowInfo(result.Message);
-        else ShowError(result.Message);
+        if (result.Ok) Notices.ShowInfo(result.Message);
+        else Notices.ShowError(result.Message);
     }
 
     public void Stop()
@@ -246,94 +237,20 @@ sealed class ShellViewModel : Observable
         Session.Stop();
     }
 
-    public ActivityLog Activity { get; } = new();
     public ToolCheck Tools { get; }
-    public LogPanel Logs => logs ??= new LogPanel(Activity);
-    LogPanel? logs;
-
-    public Dialog? Dialog { get => dialog; private set { if (Set(ref dialog, value)) Raise(nameof(HasDialog)); } }
-    public bool HasDialog => dialog is not null;
-
-    public void Open(Dialog next)
-    {
-        if (dialog is { IsWorking: true }) return;
-        next.ShowError = ShowError;
-        IDisposable? working = null;
-        next.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(Dialog.Progress) && next.Progress is { } step) Activity.Note(step);
-            else if (e.PropertyName == nameof(Dialog.IsWorking))
-            {
-                if (next.IsWorking) working ??= Activity.Working(next.Title);
-                else { working?.Dispose(); working = null; }
-            }
-        };
-        next.Closed += () => working?.Dispose();
-        next.Closed += () => { if (Dialog == next) Dialog = null; };
-        Dialog = next;
-    }
-
-    public void AskSwitch(EngineId engine)
-    {
-        if (Session.Engine == engine) return;
-        var name = EngineSwitch.Name(engine);
-        Open(new Dialog($"Switch to {name} containers?", EngineSwitch.Message(engine, StopsOtherEngine()), "Switch",
-            d => Switch(engine, d, TimeSpan.FromMinutes(5))));
-    }
-
-    // The setting is there only where there are two engines; elsewhere there is no other engine to stop.
-    bool StopsOtherEngine()
-    {
-        try { return SetupSource.GetSetting(Dockyard.Setup.SettingDefinitions.StopOtherEngineOnSwitch) != Dockyard.Setup.SettingDefinitions.Off; }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return true; }
-    }
-
-    // Done when the dashboard is connected to the engine the context now names.
-    internal async Task Switch(EngineId engine, Dialog dialog, TimeSpan timeout)
-    {
-        var name = EngineSwitch.Name(engine);
-        dialog.Report($"Starting the {name} engine and switching the docker context…");
-        var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        void Watch(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-        {
-            if (Session.Engine != engine) return;
-            if (Session.IsConnected) connected.TrySetResult();
-            else dialog.Report($"Connecting to the {name} engine…");
-        }
-        Session.PropertyChanged += Watch;
-        try
-        {
-            await SetupSource.UseEngine(engine);
-            Watch(null, new(nameof(EngineSession.State)));
-            if (await Task.WhenAny(connected.Task, Task.Delay(timeout)) != connected.Task)
-                throw new TimeoutException($"The {name} engine did not come up within {Math.Max(1, timeout.TotalMinutes):0} minutes. The activity log shows what Dockyard did.");
-            ShowInfo($"Switched to {name} containers");
-        }
-        finally { Session.PropertyChanged -= Watch; }
-    }
-
-    internal async Task StartEngine(EngineId engine)
-    {
-        using var working = Activity.Working($"Starting the {EngineSwitch.Name(engine)} engine");
-        try
-        {
-            await SetupSource.StartEngine(engine);
-            Session.Start();
-        }
-        catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or TimeoutException) { ShowError(Failures.Explain(e, "engine start")); }
-    }
+    public LogPanel Logs { get; }
 
     // What the background duties report: warnings go to the activity, errors are shown as well.
     public void OnDuty(Dockyard.Setup.SetupProgress line)
     {
-        if (line.Kind == Dockyard.Setup.SetupProgressKind.Error) ShowError(line.Line);
-        else Activity.Note(line.Line, line.Kind == Dockyard.Setup.SetupProgressKind.Warning ? ActivityKind.Info : ActivityKind.Detail);
+        if (line.Kind == Dockyard.Setup.SetupProgressKind.Error) Notices.ShowError(line.Line);
+        else Notices.Activity.Note(line.Line, line.Kind == Dockyard.Setup.SetupProgressKind.Warning ? ActivityKind.Info : ActivityKind.Detail);
     }
 
     void OpenSetup()
     {
         if (Setup is not null) return;
-        var setup = new Features.Setup.SetupViewModel(SetupSource, this);
+        var setup = new Features.Setup.SetupViewModel(SetupSource, Notices);
         setup.Installed += () =>
         {
             Setup = null;
@@ -342,24 +259,6 @@ sealed class ShellViewModel : Observable
         setup.Closed += () => Setup = null;
         Setup = setup;
     }
-
-    public void ShowError(string message) => Show(new Toast(message, IsError: true));
-
-    public void ShowInfo(string message) => Show(new Toast(message, IsError: false));
-
-    // A failure stays until it is dismissed, the oldest giving way when more pile up; news goes by itself.
-    void Show(Toast toast)
-    {
-        Activity.Note(toast.Message, toast.IsError ? ActivityKind.Error : ActivityKind.Info);
-        Toasts.Add(toast);
-        if (!toast.IsError) DispatcherTimer.RunOnce(() => Toasts.Remove(toast), TimeSpan.FromSeconds(6));
-        else if (Toasts.Where(t => t.IsError).Skip(MaxErrorToasts).FirstOrDefault() is not null)
-            Toasts.Remove(Toasts.First(t => t.IsError));
-    }
-
-    const int MaxErrorToasts = 3;
-
-    public void DismissToast(Toast toast) => Toasts.Remove(toast);
 
     void ApplySearch()
     {

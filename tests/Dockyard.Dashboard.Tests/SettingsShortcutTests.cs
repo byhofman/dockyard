@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Features.Resources;
 using Dockyard.Dashboard.Features.Setup;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Shared;
@@ -38,7 +39,7 @@ public sealed class SettingsShortcutTests
             var shell = Shell();
             shell.ShowSection(SectionId.Images);
 
-            shell.OpenRegistriesCommand.Execute(null);
+            ((ImagesViewModel)shell.CurrentSection.Content).OpenRegistriesCommand.Execute(null);
 
             Assert.True(shell.IsSettingsOpen);
             Assert.IsType<RegistriesViewModel>(shell.SettingsPage.SelectedTab?.Content);
