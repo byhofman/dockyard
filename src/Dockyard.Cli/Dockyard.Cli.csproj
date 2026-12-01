@@ -33,6 +33,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\LocalPipe.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\AppVersion.cs" LinkBase="Shared" />
   </ItemGroup>
 
   <ItemGroup>
