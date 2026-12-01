@@ -6,24 +6,15 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
-// Pinned downloads go through Updates.Http, the one shared client, which these tests swap: they run alone.
-[CollectionDefinition(nameof(SharedHttp), DisableParallelization = true)]
-public sealed class SharedHttp;
-
-[Collection(nameof(SharedHttp))]
 public sealed class PinnedTests : IDisposable
 {
-    readonly HttpClient original = Updates.Http;
     readonly Upstream upstream = new();
+    readonly PinnedDownloads pinned;
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-pinned-tests").FullName;
 
-    public PinnedTests() => Updates.Http = new HttpClient(upstream);
+    public PinnedTests() => pinned = new PinnedDownloads(new HttpClient(upstream));
 
-    public void Dispose()
-    {
-        Updates.Http = original;
-        Directory.Delete(dir, recursive: true);
-    }
+    public void Dispose() => Directory.Delete(dir, recursive: true);
 
     sealed class Upstream : HttpMessageHandler
     {
@@ -43,8 +34,8 @@ public sealed class PinnedTests : IDisposable
 
     // Everything any host or the image build asks for, on every platform, whatever system the tests run on.
     public static TheoryData<string> Downloads => new(
-        Updates.WindowsDocker.DownloadUrl!, Updates.WindowsCompose.DownloadUrl!, Updates.WindowsBuildx.DownloadUrl!,
-        Updates.LinuxDocker.DownloadUrl!, Updates.LinuxCompose.DownloadUrl!, Updates.LinuxBuildx.DownloadUrl!,
+        DockerReleases.WindowsDocker.DownloadUrl!, DockerReleases.WindowsCompose.DownloadUrl!, DockerReleases.WindowsBuildx.DownloadUrl!,
+        DockerReleases.LinuxDocker.DownloadUrl!, DockerReleases.LinuxCompose.DownloadUrl!, DockerReleases.LinuxBuildx.DownloadUrl!,
         Pinned.Docker("linux", "aarch64", "tgz").DownloadUrl!, Pinned.Compose("docker-compose-linux-aarch64").DownloadUrl!, Pinned.Buildx("linux-arm64").DownloadUrl!,
         MacLayout.Cli.DownloadUrl!, MacLayout.Compose.DownloadUrl!, MacLayout.Buildx.DownloadUrl!, MacLayout.CredentialHelperRelease.DownloadUrl!, MacLayout.GvproxyRelease.DownloadUrl!,
         Pinned.CredentialHelper("wincred", "windows-amd64.exe").DownloadUrl!, Pinned.CredentialHelper("secretservice", "linux-amd64").DownloadUrl!,
@@ -70,24 +61,25 @@ public sealed class PinnedTests : IDisposable
     public async Task The_dockyard_source_on_windows_installs_what_updates_compare_against()
     {
         if (!OperatingSystem.IsWindows()) return;
-        var releases = new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, null);
-        IDockyardSource source = new WindowsDockyardSource(releases);
+        var http = new HttpClient(upstream);
+        var releases = new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, null, http);
+        IDockyardSource source = new WindowsDockyardSource(releases, new PinnedDownloads(http));
         foreach (var tool in Tools.All)
-            Assert.Equal(await Updates.Latest(releases, tool.Id), source.Pinned(tool));
+            Assert.Equal(await WindowsVersions.Latest(releases, tool.Id), source.Pinned(tool));
     }
 
     [Fact]
     public void A_release_is_the_pinned_version_and_never_a_newer_tag()
     {
-        Assert.Equal("https://github.com/docker/compose/releases/download/v5.6.1/docker-compose-linux-x86_64", Updates.LinuxCompose.DownloadUrl);
-        Assert.Equal("https://github.com/docker/buildx/releases/download/v0.38.1/buildx-v0.38.1.linux-amd64", Updates.LinuxBuildx.DownloadUrl);
-        Assert.Equal("https://download.docker.com/win/static/stable/x86_64/docker-29.9.2.zip", Updates.WindowsDocker.DownloadUrl);
-        Assert.Equal(new Version(29, 9, 2), Updates.WindowsDocker.Version);
+        Assert.Equal("https://github.com/docker/compose/releases/download/v5.6.1/docker-compose-linux-x86_64", DockerReleases.LinuxCompose.DownloadUrl);
+        Assert.Equal("https://github.com/docker/buildx/releases/download/v0.38.1/buildx-v0.38.1.linux-amd64", DockerReleases.LinuxBuildx.DownloadUrl);
+        Assert.Equal("https://download.docker.com/win/static/stable/x86_64/docker-29.9.2.zip", DockerReleases.WindowsDocker.DownloadUrl);
+        Assert.Equal(new Version(29, 9, 2), DockerReleases.WindowsDocker.Version);
         var kind = Tools.Pinned(Tools.Kind);
         Assert.Matches(@"^https://github.com/kubernetes-sigs/kind/releases/download/v[\d.]+/kind-(windows|darwin|linux)-(amd64|arm64)$", kind.DownloadUrl);
         Assert.Equal("https://dl.k8s.io/release/v1.37.2/bin/linux/amd64/kubectl", Pinned.Kubectl("linux/amd64/kubectl").DownloadUrl);
         Assert.Equal("https://get.helm.sh/helm-v4.3.2-windows-amd64.zip", Pinned.Helm("windows-amd64.zip").DownloadUrl);
-        Assert.Equal(kind.Version, Updates.ParseVersion(kind.Tag));
+        Assert.Equal(kind.Version, SemVer.FindPlain(kind.Tag));
     }
 
     [Fact]
@@ -113,7 +105,7 @@ public sealed class PinnedTests : IDisposable
         upstream.Files["https://example.com/kind"] = "the real kind";
         var target = Path.Combine(dir, "kind");
 
-        await Pinned.Download("https://example.com/kind", Sum("the real kind"), target);
+        await pinned.Download("https://example.com/kind", Sum("the real kind"), target);
 
         Assert.Equal("the real kind", File.ReadAllText(target));
         if (!OperatingSystem.IsWindows()) Assert.True(File.GetUnixFileMode(target).HasFlag(UnixFileMode.UserExecute));
@@ -126,7 +118,7 @@ public sealed class PinnedTests : IDisposable
         var target = Path.Combine(dir, "kind");
         File.WriteAllText(target, "the kind that was there");
 
-        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => Pinned.Download("https://example.com/kind", Sum("the real kind"), target));
+        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => pinned.Download("https://example.com/kind", Sum("the real kind"), target));
 
         Assert.Contains("Checksum mismatch", e.Message);
         Assert.Equal("the kind that was there", File.ReadAllText(target));
