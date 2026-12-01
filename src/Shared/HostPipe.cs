@@ -25,7 +25,7 @@ static class HostPipe
         {
             using var cts = new CancellationTokenSource(timeout);
             await using var pipe = new NamedPipeClientStream(".", name ?? Name, PipeDirection.InOut, LocalPipe.ClientOptions | PipeOptions.Asynchronous);
-            await pipe.ConnectAsync(2000, cts.Token);
+            await pipe.ConnectAsync(cts.Token);
             LocalPipe.CheckOwner(pipe);
             using var reader = new StreamReader(pipe);
             await using var writer = new StreamWriter(pipe) { AutoFlush = true };
@@ -35,11 +35,15 @@ static class HostPipe
         catch (Exception e) when (e is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException) { return null; }
     }
 
-    // There is always an instance waiting: the next one is made before a connected one is handed off or a failed one is
-    // let go, because the name exists only while an instance does, and Ask takes a missing name for no dockyard-host.
-    public static async Task Serve(Func<string, Task<string>> handle, CancellationToken ct, string? name = null)
+    // Several accept loops, so asks at the same time do not queue behind one; each always has an instance waiting: the next
+    // one is made before a connected one is handed off or a failed one is let go, because the name exists only while an
+    // instance does, and Ask takes a missing name for no dockyard-host.
+    public static Task Serve(Func<string, Task<string>> handle, CancellationToken ct, string? name = null) =>
+        Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Accept(handle, ct, name ?? Name)));
+
+    static async Task Accept(Func<string, Task<string>> handle, CancellationToken ct, string name)
     {
-        var waiting = Listen(name ?? Name);
+        var waiting = Listen(name);
         try
         {
             while (!ct.IsCancellationRequested)
@@ -50,11 +54,11 @@ static class HostPipe
                 try { await pipe.WaitForConnectionAsync(ct); }
                 catch (IOException)
                 {
-                    waiting = Listen(name ?? Name);
+                    waiting = Listen(name);
                     await pipe.DisposeAsync();
                     continue;
                 }
-                waiting = Listen(name ?? Name);
+                waiting = Listen(name);
                 _ = Task.Run(async () =>
                 {
                     await using (pipe)
