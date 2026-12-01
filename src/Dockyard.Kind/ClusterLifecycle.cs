@@ -20,8 +20,7 @@ sealed class ClusterLifecycle(KindActions actions, string dockerContext, Func<Ta
         string file;
         try
         {
-            file = await actions.Create(name, onLine, storage: definition.Storage, addons: definition.AddonList, helm: helm, definition: definition.Yaml,
-                publishNames: definition.LoadBalancer, clusterCa: clusterCa, image: KindImages.For(definition.KubernetesVersion));
+            file = await actions.Create(name, definition, helm, clusterCa, onLine);
         }
         catch
         {
@@ -50,8 +49,7 @@ sealed class ClusterLifecycle(KindActions actions, string dockerContext, Func<Ta
         await pushWants();
         try
         {
-            await actions.Create(name, onLine, storage: remade.Storage, addons: remade.AddonList, helm: helm, definition: remade.Yaml,
-                publishNames: remade.LoadBalancer, clusterCa: clusterCa, image: image);
+            await actions.Create(name, remade, helm, clusterCa, onLine);
         }
         catch (Exception ex)
         {

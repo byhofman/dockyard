@@ -210,6 +210,28 @@ public sealed class ClusterServicesTests : IDisposable
     }
 
     [Fact]
+    public void NFS_runs_for_a_running_cluster_on_it_is_left_until_the_host_says_and_goes_once_no_cluster_wants_it()
+    {
+        ClusterWant Dev(bool nfs) => new("dev", true, [], nfs);
+        ClusterWant other = new("other", true, [], true);
+
+        Assert.Equal(ServiceWant.Run, ClusterServices.NfsWant(running: [Dev(true)], wanted: null));
+        Assert.Equal(ServiceWant.Run, ClusterServices.NfsWant(running: [Dev(true)], wanted: [Dev(true)]));
+        Assert.Equal(ServiceWant.Leave, ClusterServices.NfsWant(running: [], wanted: null));
+        Assert.Equal(ServiceWant.Leave, ClusterServices.NfsWant(running: [Dev(false)], wanted: [Dev(false), other]));
+        Assert.Equal(ServiceWant.Remove, ClusterServices.NfsWant(running: [Dev(false)], wanted: [Dev(false)]));
+        Assert.Equal(ServiceWant.Remove, ClusterServices.NfsWant(running: [], wanted: []));
+    }
+
+    [Fact]
+    public void The_service_containers_are_kept_with_a_named_want_and_never_a_bare_flag()
+    {
+        var keep = typeof(ClusterServices).GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Single(m => m.Name == "Keep");
+        Assert.Contains(keep.GetParameters(), p => p.ParameterType == typeof(ServiceWant));
+        Assert.DoesNotContain(keep.GetParameters(), p => p.ParameterType == typeof(bool) || p.ParameterType == typeof(bool?));
+    }
+
+    [Fact]
     public async Task Wants_survive_an_agent_restart()
     {
         engine.Node("dev");

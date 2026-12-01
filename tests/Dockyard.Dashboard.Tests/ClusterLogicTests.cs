@@ -27,6 +27,27 @@ public sealed class ClusterLogicTests
     }
 
     [Fact]
+    public void Only_a_change_of_storage_adds_or_removes_NFS_on_a_running_cluster()
+    {
+        Assert.Equal(NfsChange.Leave, NfsStorage.Change(ClusterStorage.None, ClusterStorage.None));
+        Assert.Equal(NfsChange.Leave, NfsStorage.Change(ClusterStorage.Nfs, ClusterStorage.Nfs));
+        Assert.Equal(NfsChange.Leave, NfsStorage.Change(ClusterStorage.HostFolder, ClusterStorage.HostFolder));
+        Assert.Equal(NfsChange.Add, NfsStorage.Change(ClusterStorage.None, ClusterStorage.Nfs));
+        Assert.Equal(NfsChange.Remove, NfsStorage.Change(ClusterStorage.Nfs, ClusterStorage.None));
+    }
+
+    [Fact]
+    public void Creating_a_cluster_and_editing_its_add_ons_take_named_options_and_never_a_bare_flag()
+    {
+        var create = typeof(KindActions).GetMethod(nameof(KindActions.Create))!.GetParameters();
+        Assert.Contains(create, p => p.ParameterType == typeof(ClusterDefinition));
+        var edit = typeof(KindActions).GetMethod(nameof(KindActions.EditAddons))!.GetParameters();
+        Assert.Contains(edit, p => p.ParameterType == typeof(NfsChange));
+        Assert.DoesNotContain(create.Concat(edit), p => p.ParameterType == typeof(bool) || p.ParameterType == typeof(bool?));
+        Assert.True(create.Length <= 5);
+    }
+
+    [Fact]
     public void Clusters_come_from_kind_s_labels_with_their_nodes_version_and_api_server()
     {
         var clusters = KindClusters.From([Plain("web"), Node("dev", "control-plane", apiPort: 52731), Node("dev", "worker"), Node("ci", "control-plane", apiPort: 52800)]);
