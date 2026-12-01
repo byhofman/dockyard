@@ -160,6 +160,14 @@ sealed class LogPanel : Observable
         activity.IsOpen = true;
     }
 
+    // The activity by itself, also when logs were side by side, where selecting a tab changes nothing shown.
+    public void ShowActivity()
+    {
+        SideBySide = false;
+        Selected = Tabs[0];
+        activity.IsOpen = true;
+    }
+
     // A group's containers, a tab each, side by side and by themselves.
     public void OpenSideBySide(DockerClient client, IReadOnlyList<(string Title, LogSource Source)> containers)
     {

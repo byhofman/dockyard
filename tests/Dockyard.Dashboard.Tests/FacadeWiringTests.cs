@@ -170,6 +170,55 @@ public sealed class ToastAndEngineDownTests
         }, TestContext.Current.CancellationToken);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Show_in_activity_shows_the_activity_whichever_logs_were_shown_before(bool sideBySide)
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToastAndEngineDownTests).Assembly);
+        await session.Dispatch(() =>
+        {
+            var shell = new ShellViewModel(new RecordingSetup());
+            shell.Activity.Note("the activity");
+            foreach (var name in new[] { "web-1", "worker-1" })
+                shell.Logs.Tabs.Add(new LogTab(name, name, new Dockyard.Dashboard.Features.Containers.LogsViewModel(), null));
+            shell.Logs.Selected = shell.Logs.Tabs[^1];
+            if (sideBySide)
+            {
+                shell.Logs.Tabs[0].IsShown = false;
+                shell.Logs.SideBySide = true;
+            }
+            shell.Activity.IsOpen = true;
+            var window = new MainWindow(WindowChrome.For(Dockyard.Dashboard.Features.Resources.HostOs.Windows)) { DataContext = shell, Width = 1200, Height = 800 };
+            window.Show();
+            Render();
+            Assert.False(ActivityShown(window));
+
+            shell.Activity.IsOpen = false;
+            Render();
+            shell.ShowActivityCommand.Execute(null);
+            Render();
+
+            Assert.True(shell.Logs.SelectedIsActivity);
+            Assert.True(ActivityShown(window));
+            Assert.Equal([shell.Logs.Tabs[0]], shell.Logs.Tabs.Where(t => t.IsSelected));
+            window.Close();
+        }, TestContext.Current.CancellationToken);
+
+        static void Render()
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+
+        static bool ActivityShown(Avalonia.Controls.Window window) =>
+            Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.ListBox>()
+                .Any(l => l.Classes.Contains("activitylist") && l.IsEffectivelyVisible && l.Bounds.Height > 0);
+    }
+
     [Fact]
     public async Task Every_section_says_the_engine_is_down_but_settings_does_not()
     {
