@@ -27,12 +27,9 @@ static class Failures
                 Directory.CreateDirectory(Path.GetDirectoryName(LogFile)!);
                 var file = new FileInfo(LogFile);
                 if (file.Exists && file.Length > MaxLogBytes) File.Move(LogFile, LogFile + ".1", overwrite: true);
-                File.AppendAllText(LogFile, $"{DateTimeOffset.Now:O} {where} (dashboard {AppVersion}, {Environment.OSVersion})\n{ex}\n\n");
+                File.AppendAllText(LogFile, $"{DateTimeOffset.Now:O} {where} (dashboard {Shared.AppVersion.Current}, {Environment.OSVersion})\n{ex}\n\n");
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
-
-    static string AppVersion => (typeof(Failures).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
-        .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "0.0.0").Split('+')[0];
 }
