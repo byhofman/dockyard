@@ -2,6 +2,17 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: A setup run's decisions are a SetupPlan, and Apply only carries it out
+
+Audit finding code-09 (#289). `DockyardSetup.Apply` decided and acted in one 100-line method, with the dashboard choice
+and the new install's leave-outs as unnamed compound conditions. `SetupPlan.For` now decides, before anything changes,
+from the catalog, the request's flags, headless, what the host has and what settings.json removed: the problems, the
+dashboard, what stays removed and what the request adds or removes. Each rule has a name: `DashboardAsked`,
+`LeftOutOfNewInstall`, `Changed`, `RemovedSetting`, `NeedsAdding`/`NeedsRemoving` (asked of the host when the run gets
+there, as before), `Steps` and `Unfinished`. `SetupSteps` numbers the steps and reads the host's phase markers. Apply
+saves the choices, runs the install, the adds and removes and the shell, then checks the outcome. `SetupApplyTests`
+pinned the old Apply from outside before the split and still pass; `SetupPlanTests` test the rules on their own.
+
 ## 2026-12-01: Updates is split by job, and pinned downloads use the client of the host that owns them
 
 Audit finding code-11 (#289) and the rest of #290. `Updates` held titles, Windows' version probes, release pins, a shared
