@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Dockyard.Kind;
 using Dockyard.Setup;
 
@@ -26,15 +25,12 @@ sealed class Clusters(Action<string> log)
     // not there says little.
     internal static async Task RequireLinuxEngine(string what = "kind runs")
     {
-        var (exit, output, _) = await SharedStorage.Docker(["--context", Context, "version", "--format", "{{.Server.Os}}"]);
+        var (exit, output, _) = await DockerCommand.Run(["--context", Context, "version", "--format", "{{.Server.Os}}"]);
         if (exit == 0 && output.Trim() == "linux") return;
         throw new InvalidOperationException(OperatingSystem.IsWindows()
             ? $"{what} on the Linux engine, which is not running: dockyard engine start linux"
             : $"{what} on the Linux engine, which is not running: dockyard engine start");
     }
-
-    public static string ValidName(string? name) => name is not null && KindNames.IsValid(name)
-        ? name : throw new UsageException("A cluster name is needed: lower case letters, digits, . and -");
 
     public static ClusterStorage Storage(string? storage) => storage switch
     {
@@ -71,7 +67,7 @@ sealed class Clusters(Action<string> log)
 
     static async Task<ClusterInfo> Info(string name)
     {
-        var nodes = await Docker(["--context", Context, "ps", "-a", "--filter", $"label={KindLabels.Cluster}={name}", "--format", "{{.State}}\t{{.Image}}\t{{.Names}}\t{{.Label \"io.x-k8s.kind.role\"}}"]);
+        var nodes = await DockerCommand.Output($"read the nodes of {name}", ["--context", Context, "ps", "-a", "--filter", $"label={KindLabels.Cluster}={name}", "--format", "{{.State}}\t{{.Image}}\t{{.Names}}\t{{.Label \"io.x-k8s.kind.role\"}}"]);
         var definition = ClusterDefinitions.Load(name);
         return new(ClusterLine.From(name, definition?.KubernetesVersion, definition is null ? null : Summary(definition), nodes), definition, ClusterNode.Parse(nodes), KindKubeconfig.Key(name));
     }
@@ -146,7 +142,9 @@ sealed class Clusters(Action<string> log)
     {
         await RequireLinuxEngine();
         var saved = ClusterDefinitions.Load(name) ?? throw new InvalidOperationException($"Dockyard has no definition of {name}: the dashboard puts one together from its nodes, under Definition");
-        var running = await SharedStorage.Docker(["--context", Context, "inspect", "-f", "{{.Config.Image}}", name + "-control-plane"]);
+        var running = await DockerCommand.Run(["--context", Context, "inspect", "-f", "{{.Config.Image}}", name + "-control-plane"]);
+        if (running.ExitCode != 0 && !DockerCommand.NoSuchObject(running.Error))
+            throw new InvalidOperationException($"Could not read the Kubernetes version {name} runs: {running.Error.Trim()}");
         var current = running.ExitCode == 0 ? KindImages.VersionOf(running.Output.Trim()) : null;
         var backup = new ClusterBackup(Context, name, log);
         var pending = ClusterBackup.Pending(name);
@@ -214,7 +212,7 @@ sealed class Clusters(Action<string> log)
     public async Task<IReadOnlyList<ClusterVolume>> Volumes(string name)
     {
         await RequireCluster(name);
-        if ((await Docker(["--context", Context, "inspect", "-f", "{{.State.Running}}", name + "-control-plane"])).Trim() != "true")
+        if ((await DockerCommand.Output($"check whether {name} runs", ["--context", Context, "inspect", "-f", "{{.State.Running}}", name + "-control-plane"])).Trim() != "true")
             throw new InvalidOperationException($"{name} is stopped: its storage is read from the cluster, so start it first");
         return await ClusterVolumes.Read(Context, name);
     }
@@ -243,16 +241,6 @@ sealed class Clusters(Action<string> log)
             d.Storage switch { ClusterStorage.HostFolder => "shared host folder", ClusterStorage.Nfs => "NFS storage", _ => null },
             d.LoadBalancer ? $"ports {string.Join(',', d.LoadBalancerPorts)}" : null,
         }.Concat(d.AddonList.Select(a => a.Title)).OfType<string>()) is { Length: > 0 } extras ? extras : "-";
-
-    static async Task<string> Docker(IReadOnlyList<string> args)
-    {
-        var psi = new ProcessStartInfo(DockerCli.Path()) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var a in args) psi.ArgumentList.Add(a);
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start docker");
-        var output = await process.StandardOutput.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        return output;
-    }
 }
 
 // One row of dockyard cluster ls. The node containers say whether it runs and, for a cluster made elsewhere, its version.

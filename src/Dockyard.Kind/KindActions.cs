@@ -92,15 +92,8 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
             await ClusterAddons.Prefetch(helm, added.Concat(nfs == true ? [NfsStorage.Driver] : []), Path.Combine(scratch.FullName, "helm"), onLine);
             foreach (var addon in ClusterAddons.All.Reverse().Where(a => current.Contains(a) && !wanted.Contains(a)))
                 await ClusterAddons.Uninstall(helm, addon, own, name, onLine);
-            // NFS is a driver and a storage class, so it comes and goes on a running cluster; claims on it stay, and the
-            // dockyard-nfs server keeps the files.
-            if (nfs == false)
-            {
-                await ClusterAddons.Uninstall(helm, NfsStorage.Driver, own, name, onLine);
-                await SharedStorage.Docker(["--context", context, "exec", name + "-control-plane", "kubectl", "--kubeconfig", SharedStorage.AdminConfig,
-                    "delete", "storageclass", NfsStorage.ClassName, "--ignore-not-found"]);
-                await SharedStorage.KindDefault(context, name, isDefault: true);
-            }
+            // NFS is a driver and a storage class, so it comes and goes on a running cluster.
+            if (nfs == false) await NfsStorage.Remove(context, name, own, helm, onLine);
             if (nfs == true) await NfsStorage.Install(context, name, own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
             for (var i = 0; i < added.Count; i++)
                 await ClusterAddons.Install(helm, added[i], own, name, Path.Combine(scratch.FullName, "helm"), onLine, $"{i + 1} of {added.Count}");
@@ -122,18 +115,13 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
         {
             var own = Path.Combine(scratch.FullName, "config");
             await File.WriteAllTextAsync(own, await Kubeconfig(name));
-            var psi = new System.Diagnostics.ProcessStartInfo(helm) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-            foreach (var a in new[] { "list", "--all-namespaces", "--output", "json", "--kubeconfig", own, "--kube-context", KindKubeconfig.Key(name) }) psi.ArgumentList.Add(a);
-            using var process = System.Diagnostics.Process.Start(psi) ?? throw new InvalidOperationException("Could not start helm");
-            var output = await process.StandardOutput.ReadToEndAsync();
-            var error = await process.StandardError.ReadToEndAsync();
-            await process.WaitForExitAsync();
-            if (process.ExitCode != 0) throw new InvalidOperationException($"Could not read the add-ons of {name}: {error.Trim()}");
+            var (exit, output, error) = await CliProcess.Run(helm, ["list", "--all-namespaces", "--output", "json", "--kubeconfig", own, "--kube-context", KindKubeconfig.Key(name)]);
+            if (exit != 0) throw new InvalidOperationException($"Could not read the add-ons of {name}: {error.Trim()}");
             var releases = new HashSet<(string, string)>();
             foreach (var r in System.Text.Json.JsonDocument.Parse(output.Length > 0 ? output : "[]").RootElement.EnumerateArray())
                 releases.Add((r.GetProperty("name").GetString() ?? "", r.GetProperty("namespace").GetString() ?? ""));
             var context = dockerContext.Length > 0 ? dockerContext : "default";
-            var nfs = (await SharedStorage.Docker(["--context", context, "exec", name + "-control-plane", "kubectl", "--kubeconfig", SharedStorage.AdminConfig,
+            var nfs = (await DockerCommand.Run(["--context", context, "exec", name + "-control-plane", "kubectl", "--kubeconfig", ClusterShell.AdminConfig,
                 "get", "storageclass", NfsStorage.ClassName])).ExitCode == 0;
             return (ClusterAddons.All.Where(a => releases.Contains((a.Release, a.Namespace))).ToList(), nfs);
         }

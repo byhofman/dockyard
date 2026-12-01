@@ -2,6 +2,59 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: Clusters and the CLI run docker, kind and helm through one runner in Dockyard.Kind
+
+Audit findings code-77 and code-87 (#310). `SharedStorage.Docker` was the docker runner of every add-on and the CLI,
+beside four more ways of starting a process (ClusterShell, KindCli, ClusterAddons' helm, KindActions' helm). Now
+`CliProcess` is the only place Kind and the CLI start a command and read its output, error and exit code, and
+`DockerCommand` runs docker through it; a test keeps any other `ProcessStartInfo` with redirected output out of both
+projects. `SharedStorage` keeps only the shared storage class; the admin kubeconfig path and the manifest apply moved to
+`ClusterShell`, which is how a cluster is reached. The runner stays in Dockyard.Kind rather than Dockyard.Engine because
+the docker CLI is found there (`DockerCli`, `CliLocator`), which the dashboard also takes; `dockyard image scan` uses
+`DockerCommand`, which has nothing to do with storage. The CLI's interactive processes (a shell, an editor, the
+dashboard, the browser) inherit the terminal and are not run through it.
+
+## 2026-12-01: daemon.json opens in your editor as a copy, and Apply still applies it
+
+#330. **Open in editor** in an engine's daemon.json dialog writes the dialog's text to a copy in a folder only this user can
+read (`Dockyard/editing/<engine>/daemon.json` under the app data folder) and opens it with the app the system uses for
+.json files; where none is set, Windows asks which app and macOS takes the default text editor. Every save there replaces
+the dialog's text, which is checked as typing is, and **Apply** applies it through the same setting as an edit in the
+dialog. Closing the dialog removes the copy.
+
+The real file is never opened. The Linux engine's file in WSL or the Mac's VM is rendered from the user's part in
+Dockyard's settings before every start, so an edit inside the distro would be lost; that part's own file is not opened
+either, because a save there would skip the check, the engine restart and the way back to the previous file when the
+engine does not start with it. The Windows engine's file and a Linux host's `/etc/docker/daemon.json` belong to the
+administrator or root, so the editor could not save them; Apply asks for approval as it does for an edit in the dialog.
+A save does not apply by itself: applying restarts the engine, which stops containers, and an editor saves often. The
+copy follows the editor one way: an edit in the dialog after opening reaches the editor on the next **Open in editor**,
+and a save in the editor replaces it.
+
+## 2026-12-01: One shell one-liner, one image build, and the README screenshot under branding
+
+Audit findings code-94, code-95 and code-02 (#320, #322).
+- **The one-liners read the `cli` entry's own `tag`**, as `install.ps1` (`.cli.tag`) and `component-assets.sh`
+  (`.[$c].tag`) do. `install.sh` took the first `"cli/v…"` string anywhere in `components.json`, which was the
+  prerelease's when the entry held only one. It has no jq to rely on, so a small awk reader walks the JSON for the
+  `cli` → `tag` path. `tests/oneliners` holds an index with only a prerelease, one with the prerelease first, and
+  another entry carrying a `cli/` tag.
+- **`install.sh` is the shell one-liner for Linux and macOS**; it picks the command by `uname`. `install-mac.sh` stays
+  as a byte-for-byte copy because the README and the website give that address for macOS; `tests/oneliners` fails when
+  the two differ.
+- **`image/build.sh` is the only image build.** `build.ps1` repeated its build arguments and target table and lacked
+  the guest target. On Windows `build.sh` runs in Git for Windows' sh with `DOCKER_CONTEXT` naming the engine.
+- **The README screenshot lives in `branding/`**, beside the icons: `docs/` holds only what the docs standard lists
+  (decisions, research, specs, audits), and a test keeps it so.
+
+## 2026-12-01: An invalid daemon.json stops setup on Windows too, and is left as it is
+
+Audit finding code-14 (#315). Setup used to replace a Windows-engine `daemon.json` it could not read with one holding
+only `hosts` and `group`, losing everything else in it. It now stops where it configures the Windows engine, before it
+changes anything there, with "`C:\ProgramData\docker\config\daemon.json` is not valid JSON; it was left as it is", the rule a Linux host's file
+already had: both read the file through `EngineConfig.Parse`. dockerd does not start on such a file either, so setup
+carrying on would only have moved the failure. The fix is the dashboard's daemon.json editor or the file itself.
+
 ## 2026-11-30: The tray's Update Dockyard item opens the updates rather than running them
 
 Audit finding usability-26. The 2026-11-24 entry's **Update Dockyard to <version>** item opened the old one window and
