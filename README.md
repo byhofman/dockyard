@@ -29,13 +29,7 @@ Dockyard is two apps that stand on their own: the **`dockyard` command** and the
 irm https://raw.githubusercontent.com/byhofman/dockyard/main/install.ps1 | iex
 ```
 
-**macOS** (Apple silicon, macOS 14 or newer):
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/byhofman/dockyard/main/install-mac.sh | sh
-```
-
-**Linux** (x86_64):
+**macOS** (Apple silicon, macOS 14 or newer) and **Linux** (x86_64):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/byhofman/dockyard/main/install.sh | sh
@@ -138,11 +132,8 @@ Only the engine and the docker CLI, with the Dockyard command: no tray and no da
 ```
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/byhofman/dockyard/main/install-mac.sh | sh -s -- --silent --without tray --without dashboard
 curl -fsSL https://raw.githubusercontent.com/byhofman/dockyard/main/install.sh | sh -s -- --silent --without tray --without dashboard
 ```
-
-The first sh line is for macOS, the second for Linux.
 
 Without these, a new install gets everything and an existing install keeps what it has.
 
