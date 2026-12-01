@@ -32,6 +32,7 @@ public enum AgentContract {
     public static let domainRelayAddress = "127.77.0.1"
     public static let domainRelayPorts: [(host: Int, guest: Int)] = [(80, 2382), (443, 2383)]
     public static let domainDnsPort = 15353
+    public static let portRange: ClosedRange<Int> = 1...65535
     public static let refusedOnMac: Set<Int> = [2353, 2354, 2375, 2376, 2377, 2378, 2379, 2380, 2381, 2382, 2383, 2384, 15353]
     public static let runDirectory = "run"
     public static let agentSocketName = "agent.sock"
