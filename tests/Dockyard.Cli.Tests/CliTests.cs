@@ -77,6 +77,28 @@ public sealed class CliTests
         Assert.Equal(CliApp.Tree.OfType<CliBranch>().Select(b => b.Name), CliApp.Branches.Keys);
     }
 
+    public static TheoryData<string> ClusterCommands => [.. CliApp.Tree.OfType<CliBranch>().Single(b => b.Name == "cluster").Commands.Select(c => c.Name)];
+
+    [Theory]
+    [MemberData(nameof(ClusterCommands))]
+    public void Every_cluster_command_s_name_carries_the_one_cluster_name_rule(string command)
+    {
+        var settings = CliApp.Tree.OfType<CliBranch>().Single(b => b.Name == "cluster").Commands.Single(c => c.Name == command).Settings;
+        if (command == "ls") { Assert.DoesNotContain(settings.GetProperties(), p => p.GetCustomAttributes(typeof(CommandArgumentAttribute), true).Length > 0); return; }
+        var name = Assert.Single(settings.GetProperties(), p => p.GetCustomAttributes(typeof(CommandArgumentAttribute), true)
+            .OfType<CommandArgumentAttribute>().Any(a => a.ValueName == "name"));
+        Assert.NotNull(name.GetCustomAttributes(typeof(ClusterNameAttribute), true).SingleOrDefault());
+    }
+
+    [Theory]
+    [MemberData(nameof(ClusterCommands))]
+    public void A_bad_cluster_name_is_refused_with_the_same_message_by_every_cluster_command(string command)
+    {
+        if (command == "ls") return;
+        var e = Assert.ThrowsAny<CommandAppException>(() => Run(command == "load" ? ["cluster", command, "Not_A_Name", "myapp:1.0"] : ["cluster", command, "Not_A_Name"]));
+        Assert.Equal(ClusterNameAttribute.Message, e.Message);
+    }
+
     [Fact]
     public void Every_command_the_help_hint_names_has_help()
     {

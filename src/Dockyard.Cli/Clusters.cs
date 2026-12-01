@@ -32,9 +32,6 @@ sealed class Clusters(Action<string> log)
             : $"{what} on the Linux engine, which is not running: dockyard engine start");
     }
 
-    public static string ValidName(string? name) => name is not null && KindNames.IsValid(name)
-        ? name : throw new UsageException("A cluster name is needed: lower case letters, digits, . and -");
-
     public static ClusterStorage Storage(string? storage) => storage switch
     {
         null or "none" => ClusterStorage.None,
