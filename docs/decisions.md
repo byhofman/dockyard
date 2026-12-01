@@ -2,6 +2,15 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: The dashboard's container list ignores a container once docker removed it
+
+#347. Docker marks a container `dead` while it removes it, so a refresh that read the container in that window returned
+it as dead after its `destroy` event had already removed the row, and no later event removed it again: the row stayed
+for the session and opening it found nothing. `ContainerStore` remembers the ids it removed (docker never reuses a
+container id) and drops later reads of them, single or in a full list; the memory goes with an engine switch or loss.
+A container docker itself reports dead (a removal that failed) still shows as dead. The tray reads the whole list on each
+refresh and keeps no rows between reads, so it has no such state.
+
 ## 2026-12-01: Whether the dashboard is there is one rule, ComponentRules.PresentByFiles
 
 Audit finding code-05 (#285). The dashboard is there when its files are, and is never written to or read from
