@@ -42,7 +42,10 @@
     <Compile Include="..\Dockyard.Setup\Core\DomainRelay.cs" LinkBase="Relays" />
     <Compile Include="..\Dockyard.Setup\Core\DomainResolver.cs" LinkBase="Relays" />
     <Compile Include="..\Dockyard.Setup\Core\NameTable.cs" LinkBase="Relays" />
+    <Compile Include="..\Dockyard.Setup\Core\NameLookup.cs" LinkBase="Relays" />
+    <Compile Include="..\Dockyard.Setup\Core\NameOutcome.cs" LinkBase="Relays" />
     <Compile Include="..\Dockyard.Setup\Core\DnsMessage.cs" LinkBase="Relays" />
+    <Compile Include="..\Dockyard.Setup\Core\DnsQuery.cs" LinkBase="Relays" />
     <Compile Include="..\Dockyard.Setup\Core\DomainsSwitch.cs" LinkBase="Relays" />
     <Compile Include="..\Dockyard.Setup\Core\LoopbackForwarder.cs" LinkBase="Relays" />
     <Compile Include="..\Dockyard.Setup\Core\PortFollower.cs" LinkBase="Relays" />
