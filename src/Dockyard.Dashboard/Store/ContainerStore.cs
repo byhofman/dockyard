@@ -7,6 +7,8 @@ sealed class ContainerStore
 {
     readonly Dictionary<string, ContainerItem> items = new();
     readonly HashSet<string> collapsed = [];
+    // Docker never reuses a container id, and a read that raced the removal still returns it, as dead.
+    readonly HashSet<string> removed = [];
     List<Features.Resources.RecentCompose> recents = [];
     string filter = "";
     bool showSystem = true;
@@ -42,7 +44,7 @@ sealed class ContainerStore
 
     public void Reset(IEnumerable<ContainerSummary> all)
     {
-        var containers = all.Where(c => !ContainerLabels.IsHidden(c.Labels)).ToList();
+        var containers = all.Where(c => !ContainerLabels.IsHidden(c.Labels) && !removed.Contains(c.Id)).ToList();
         var seen = new HashSet<string>();
         foreach (var s in containers)
         {
@@ -56,7 +58,7 @@ sealed class ContainerStore
 
     public void Upsert(ContainerSummary s)
     {
-        if (ContainerLabels.IsHidden(s.Labels)) return;
+        if (ContainerLabels.IsHidden(s.Labels) || removed.Contains(s.Id)) return;
         var isNew = !items.TryGetValue(s.Id, out var item);
         if (isNew) items[s.Id] = item = new ContainerItem(s.Id);
         var (name, project, running) = (item!.Name, item.Project, item.IsRunning);
@@ -66,12 +68,14 @@ sealed class ContainerStore
 
     public void Remove(string id)
     {
+        removed.Add(id);
         if (items.Remove(id)) Rebuild();
     }
 
     public void Clear()
     {
         items.Clear();
+        removed.Clear();
         Rebuild();
     }
 

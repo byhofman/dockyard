@@ -141,7 +141,9 @@ sealed class EngineSession : Observable
         {
             try
             {
-                if (await c.FindContainerAsync(id) is { } summary) Containers.Upsert(summary);
+                var summary = await c.FindContainerAsync(id);
+                if (c != client) return;
+                if (summary is not null) Containers.Upsert(summary);
                 else Containers.Remove(id);
             }
             catch (Exception) when (c != client || State != SessionState.Connected)
@@ -158,7 +160,11 @@ sealed class EngineSession : Observable
         }
         // One that could not be read keeps its old state while the event stream goes on: the whole list is read again.
         if (missed)
-            try { Containers.Reset(await c.ListContainersAsync(all: true)); }
+            try
+            {
+                var all = await c.ListContainersAsync(all: true);
+                if (c == client) Containers.Reset(all);
+            }
             catch (Exception e) when (e is DockerException or HttpRequestException or IOException or TimeoutException or OperationCanceledException) { }
     }
 }
