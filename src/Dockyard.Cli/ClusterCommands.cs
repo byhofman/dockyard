@@ -9,17 +9,16 @@ namespace Dockyard.Cli;
 sealed class NameSettings : CommandSettings
 {
     [CommandArgument(0, "<name>")]
-    [Description("The cluster: lower case letters, digits, . and -")]
+    [Description(ClusterNameAttribute.Description)]
+    [ClusterName]
     public string Name { get; init; } = "";
-
-    public override ValidationResult Validate() =>
-        Kind.KindNames.IsValid(Name) ? ValidationResult.Success() : ValidationResult.Error("A cluster name is lower case letters, digits, . and -");
 }
 
 sealed class CreateSettings : CommandSettings
 {
     [CommandArgument(0, "<name>")]
-    [Description("The cluster: lower case letters, digits, . and -")]
+    [Description(ClusterNameAttribute.Description)]
+    [ClusterName]
     public string Name { get; init; } = "";
 
     [CommandOption("--workers <n>")]
@@ -49,14 +48,13 @@ sealed class CreateSettings : CommandSettings
     [CommandOption("--kubernetes <version>")]
     [Description("The Kubernetes version, one this kind brings; its default when not given")]
     public string? Kubernetes { get; init; }
-
-    public override ValidationResult Validate() =>
-        Kind.KindNames.IsValid(Name) ? ValidationResult.Success() : ValidationResult.Error("A cluster name is lower case letters, digits, . and -");
 }
 
 sealed class RecreateSettings : CommandSettings
 {
     [CommandArgument(0, "<name>")]
+    [Description(ClusterNameAttribute.Description)]
+    [ClusterName]
     public string Name { get; init; } = "";
 
     [CommandOption("-f|--file <definition>")]
@@ -67,6 +65,8 @@ sealed class RecreateSettings : CommandSettings
 sealed class UpgradeSettings : CommandSettings
 {
     [CommandArgument(0, "<name>")]
+    [Description(ClusterNameAttribute.Description)]
+    [ClusterName]
     public string Name { get; init; } = "";
 
     [CommandOption("--kubernetes <version>")]
@@ -78,7 +78,7 @@ sealed class ClusterUpgradeCommand : AsyncCommand<UpgradeSettings>
 {
     public override async Task<int> ExecuteAsync(CommandContext context, UpgradeSettings s, CancellationToken cancellation)
     {
-        return await new Clusters(Console.WriteLine).Upgrade(Clusters.ValidName(s.Name), s.Kubernetes) ? 0 : 1;
+        return await new Clusters(Console.WriteLine).Upgrade(s.Name, s.Kubernetes) ? 0 : 1;
     }
 }
 
@@ -141,7 +141,8 @@ sealed class ClusterListCommand : AsyncCommand<ListSettings>
 sealed class ClusterDescribeSettings : DescribeSettings
 {
     [CommandArgument(0, "<name>")]
-    [Description("The cluster: lower case letters, digits, . and -")]
+    [Description(ClusterNameAttribute.Description)]
+    [ClusterName]
     public string Name { get; init; } = "";
 }
 
@@ -149,7 +150,7 @@ sealed class ClusterDescribeCommand : AsyncCommand<ClusterDescribeSettings>
 {
     public override async Task<int> ExecuteAsync(CommandContext context, ClusterDescribeSettings s, CancellationToken cancellation)
     {
-        ClusterListCommand.Details(await new Clusters(Console.WriteLine).Describe(Clusters.ValidName(s.Name))).Write(AnsiConsole.Console, s);
+        ClusterListCommand.Details(await new Clusters(Console.WriteLine).Describe(s.Name)).Write(AnsiConsole.Console, s);
         return 0;
     }
 }
@@ -168,7 +169,7 @@ sealed class ClusterRecreateCommand : AsyncCommand<RecreateSettings>
 {
     public override async Task<int> ExecuteAsync(CommandContext context, RecreateSettings s, CancellationToken cancellation)
     {
-        await new Clusters(Console.WriteLine).Recreate(Clusters.ValidName(s.Name), Files.Read(s.File));
+        await new Clusters(Console.WriteLine).Recreate(s.Name, Files.Read(s.File));
         return 0;
     }
 }
@@ -185,7 +186,8 @@ sealed class ClusterDeleteCommand : AsyncCommand<NameSettings>
 sealed class EditSettings : CommandSettings
 {
     [CommandArgument(0, "<name>")]
-    [Description("The cluster: lower case letters, digits, . and -")]
+    [Description(ClusterNameAttribute.Description)]
+    [ClusterName]
     public string Name { get; init; } = "";
 
     [CommandOption("--addons <names>")]
@@ -218,7 +220,8 @@ sealed class ClusterDashboardTokenCommand : AsyncCommand<NameSettings>
 sealed class LoadSettings : CommandSettings
 {
     [CommandArgument(0, "<name>")]
-    [Description("The cluster: lower case letters, digits, . and -")]
+    [Description(ClusterNameAttribute.Description)]
+    [ClusterName]
     public string Name { get; init; } = "";
 
     [CommandArgument(1, "<image>")]
@@ -226,9 +229,7 @@ sealed class LoadSettings : CommandSettings
     public string[] Images { get; init; } = [];
 
     public override ValidationResult Validate() =>
-        !Kind.KindNames.IsValid(Name) ? ValidationResult.Error("A cluster name is lower case letters, digits, . and -")
-        : Images.Length == 0 ? ValidationResult.Error("Name at least one image")
-        : ValidationResult.Success();
+        Images.Length == 0 ? ValidationResult.Error("Name at least one image") : ValidationResult.Success();
 }
 
 sealed class ClusterLoadCommand : AsyncCommand<LoadSettings>
@@ -243,7 +244,8 @@ sealed class ClusterLoadCommand : AsyncCommand<LoadSettings>
 sealed class ClusterStorageSettings : ListSettings
 {
     [CommandArgument(0, "<name>")]
-    [Description("The cluster: lower case letters, digits, . and -")]
+    [Description(ClusterNameAttribute.Description)]
+    [ClusterName]
     public string Name { get; init; } = "";
 }
 
@@ -251,7 +253,7 @@ sealed class ClusterStorageCommand : AsyncCommand<ClusterStorageSettings>
 {
     public override async Task<int> ExecuteAsync(CommandContext context, ClusterStorageSettings s, CancellationToken cancellation)
     {
-        var volumes = await new Clusters(Console.WriteLine).Volumes(Clusters.ValidName(s.Name));
+        var volumes = await new Clusters(Console.WriteLine).Volumes(s.Name);
         if (volumes.Count == 0 && !s.Json && !s.Quiet)
         {
             Console.WriteLine("No volumes and no claims");
