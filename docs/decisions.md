@@ -2,6 +2,27 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: Errors are plain words; the exception goes to the app's log
+
+Audit findings code-06, -38, -57 (#286). The dashboard, the tray and setup showed an exception's own text, so a bug
+reached the screen as "Object reference not set to an instance of an object." and left no trace. Every failure they
+show now goes through `ErrorLog.Explain` (the dashboard's `Failures.Explain`): the whole exception is written to the
+app's log (`dashboard-errors.log`, `tray-errors.log`, `setup-errors.log` in `%LOCALAPPDATA%\Dockyard\logs`), and what is
+shown is `KnownFailures.Plain`: the message of a failure Dockyard expects (the engine's, the agent's, Dockyard's own
+`InvalidOperationException` and `ArgumentException`, files, processes), the transport's in words ("Nothing answered: the
+connection was refused.", "It did not answer in time."), and for anything else "Something went wrong inside Dockyard.
+The details are in <log>." The tray's menu line is shortened as before; its tooltip has the whole text.
+
+- **Left as their own words:** wrong arguments (`ArgumentException` from Dockyard's parsers), an endpoint
+  `DockerEndpoint` cannot use, and a compose file's YAML problem with its line. `PlainErrorRuleTests` fails on any other
+  `e.Message`/`ex.Message` in the dashboard and the tray. daemon.json's JSON check says the line and position instead of
+  System.Text.Json's text.
+- **The guest agent no longer sets `UseSystemResourceKeys`** (owner, 2026-12-01: folded into #286), which the
+  2026-11-30 entry below kept: its log lines are what dockyard-agent.log shows. No project sets it, and a test fails if
+  one does.
+- **The CLI's catch-all is not changed:** it prints the message, as the issue covers the dashboard, the tray and setup;
+  setup's own failures reach it already in words through the progress.
+
 ## 2026-12-01: A loop that retries writes the first failure of a stretch and the recovery to its log
 
 Audit findings code-15, -30, -34, -58, -64, -90, -97 (#296). The background loops kept retrying and said nothing, so a

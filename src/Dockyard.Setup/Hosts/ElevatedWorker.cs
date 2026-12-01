@@ -103,7 +103,7 @@ static class ElevatedWorker
         }
         catch (Exception ex)
         {
-            Log("ERROR: " + ex.Message);
+            Log("ERROR: " + ErrorLog.For("setup").Explain(ex, "elevated setup"));
             return 1;
         }
     }

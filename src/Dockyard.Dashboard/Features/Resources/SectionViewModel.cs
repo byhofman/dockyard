@@ -103,7 +103,7 @@ abstract class SectionViewModel : ListSection, ISearchable
         }
         catch (Exception ex) when (ex is DockerException or EngineUnavailableException or HttpRequestException or IOException)
         {
-            LoadError = $"This could not be read again, so it may be out of date. {ex.Message}";
+            LoadError = $"This could not be read again, so it may be out of date. {Failures.Explain(ex, "reload")}";
         }
     }
 }

@@ -206,8 +206,9 @@ sealed class Dialog : Observable
         }
         catch (Exception e)
         {
-            if (hidden) ShowError?.Invoke($"{Title.TrimEnd('?')}: {e.Message}");
-            else Error = e.Message;
+            var text = Failures.Explain(e, Title);
+            if (hidden) ShowError?.Invoke($"{Title.TrimEnd('?')}: {text}");
+            else Error = text;
         }
         finally
         {
@@ -232,7 +233,7 @@ sealed class Dialog : Observable
             var item = items[i];
             Report(items.Count == 1 ? $"{verb} {name(item)}…" : $"{verb} {i + 1} of {items.Count}: {name(item)}…", items.Count == 1 ? null : 100.0 * i / items.Count);
             try { await act(item); }
-            catch (Exception e) { failed.Add($"{name(item)}: {e.Message}"); }
+            catch (Exception e) { failed.Add($"{name(item)}: {Failures.Explain(e, verb)}"); }
         }
         if (failed.Count == 0) return;
         var done = items.Count - failed.Count;

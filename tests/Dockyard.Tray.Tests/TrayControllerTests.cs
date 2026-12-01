@@ -185,6 +185,22 @@ public sealed class TrayControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_start_that_fails_on_a_bug_says_so_in_words_and_keeps_the_trace_in_the_tray_s_log()
+    {
+        var host = new FakeHost { Installed = true, StartedEngine = _ => throw new InvalidCastException("Unable to cast object of type 'A' to type 'B'.") };
+        var controller = Controller(host);
+        await controller.Refresh();
+
+        controller.Menu.Visible.Single(i => i.Header == "Start engine").Click!();
+        await WaitFor(() => controller.Menu.Visible.Any(i => i.Header == "Try again"));
+
+        Assert.DoesNotContain(controller.Menu.Visible, i => i.Header.Contains("Unable to cast", StringComparison.Ordinal));
+        Assert.Contains(controller.Menu.Visible, i => i.Header.Contains("failed: Something went wrong inside Dockyard", StringComparison.Ordinal));
+        Assert.Contains($"The details are in {errors.File}.", controller.Menu.Tooltip);
+        Assert.Contains("System.InvalidCastException: Unable to cast", File.ReadAllText(errors.File));
+    }
+
+    [Fact]
     public void Update_without_a_dashboard_runs_dockyard_update_in_a_terminal()
     {
         List<Dockyard.Core.ShellTerminal.Command> opened = [];

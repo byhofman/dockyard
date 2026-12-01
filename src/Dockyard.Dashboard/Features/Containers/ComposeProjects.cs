@@ -54,7 +54,7 @@ sealed class ComposeProjects(EngineSession session, ActivityLog activity, Dashbo
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
         {
-            throw new ComposeFailedException($"Could not run docker compose: {ex.Message}");
+            throw new ComposeFailedException($"Could not run docker compose: {Failures.Explain(ex, "compose")}");
         }
         if (exit != 0) throw new ComposeFailedException($"docker compose {verb[0]} failed for {project.Name}: {(last.Length > 0 ? last : $"exit code {exit}")}");
     }

@@ -79,6 +79,32 @@ public sealed class InstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_failure_nobody_expected_says_where_its_trace_is_and_never_its_own_text()
+    {
+        var host = new FakeHost { Failure = new NullReferenceException("Object reference not set to an instance of an object.") };
+
+        Assert.Equal(DockyardSetup.Failed, await Run(host, Silent()));
+
+        var log = Path.Combine(Path.GetDirectoryName(settings.File)!, "setup-errors.log");
+        Assert.Equal([$"Something went wrong inside Dockyard. The details are in {log}."], errors);
+        var text = File.ReadAllText(log);
+        Assert.Contains("setup (", text);
+        Assert.Contains("System.NullReferenceException", text);
+        Assert.Contains("   at ", text);
+    }
+
+    [Fact]
+    public async Task A_check_that_fails_shows_words_and_keeps_the_trace()
+    {
+        var host = new FakeHost { Installed = true, LatestFailure = new HttpRequestException("An error occurred while sending the request.", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound)) };
+
+        var checks = await Facade.For(host, settings).CheckUpdates(null, CancellationToken.None);
+
+        Assert.All(checks, c => Assert.Equal("The name could not be found. Check the network connection.", c.Error));
+        Assert.Contains("System.Net.Http.HttpRequestException", File.ReadAllText(Path.Combine(Path.GetDirectoryName(settings.File)!, "setup-errors.log")));
+    }
+
+    [Fact]
     public async Task A_dashboard_that_did_not_arrive_is_a_failure()
     {
         var host = new FakeHost { IgnoresDashboard = true };

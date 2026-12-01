@@ -54,6 +54,9 @@ public sealed partial class DockyardSetup : IDisposable
     // For an app's command-line run, which does every step itself: nothing of it stays running for a step to replace.
     public static DockyardSetup ForCommandLine(string? localAssets = null) => new(HostFactory.Create(localAssets), Settings.Load()) { Caller = null };
 
+    // Where a failure setup did not expect is written in full; what it reports says where.
+    internal ErrorLog Errors { get; init; } = ErrorLog.For("setup");
+
     // Dockyard itself is being replaced, and the process that asked should exit.
     public event Action? ExitRequested;
 
@@ -216,7 +219,7 @@ public sealed partial class DockyardSetup : IDisposable
         }
         catch (Exception e)
         {
-            return new ComponentCheck(c.Id, Row(c, present, installed, null, source), present, e.Message, e is HttpRequestException http && Downloads.IsRateLimited(http));
+            return new ComponentCheck(c.Id, Row(c, present, installed, null, source), present, Errors.Explain(e, $"checking {c.Name}"), e is HttpRequestException http && Downloads.IsRateLimited(http));
         }
     }
 
@@ -420,7 +423,7 @@ public sealed partial class DockyardSetup : IDisposable
         }
         catch (Exception ex)
         {
-            progress.Report(new SetupProgress(ex.Message, SetupProgressKind.Error));
+            progress.Report(new SetupProgress(Errors.Explain(ex, "setup"), SetupProgressKind.Error));
             return Failed;
         }
     }
