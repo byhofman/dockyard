@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
-using Dockyard.Hosts;
 
 namespace Dockyard.Core;
 
@@ -90,13 +89,13 @@ static class MachineApps
     // winget's tools in Program Files: a new release would not run until Defender found it common.
     public static void ExcludeFromAsr(IReadOnlyList<string> files)
     {
-        var inProgramFiles = files.Where(f => Path.GetFullPath(f).StartsWith(Hosts.Winget.MachinePackages + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)).ToList();
+        var inProgramFiles = files.Where(f => Path.GetFullPath(f).StartsWith(Winget.MachinePackages + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)).ToList();
         if (inProgramFiles.Count == 0) return;
         Shell.Run("powershell.exe", "-NoProfile", "-Command",
             $"Add-MpPreference -AttackSurfaceReductionOnlyExclusions {string.Join(',', inProgramFiles.Select(Shell.PsQuote))}").GetAwaiter().GetResult();
     }
 
-    public static IEnumerable<string> WingetToolFiles => Tools.All.SelectMany(Hosts.Winget.MachineFiles);
+    public static IEnumerable<string> WingetToolFiles => Tools.All.SelectMany(Winget.MachineFiles);
 
     // Dockyard.Tray.zip, the tray with its native libraries, from the folder --assets names or the tray's own release: the
     // release tagged, or else the latest. Downloaded into Program Files, which only administrators can write, so nothing

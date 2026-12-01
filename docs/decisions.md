@@ -17,6 +17,24 @@ config and `apply` through an argument are spelled there alone, and the add-ons,
 `ClusterShell`. Tests fail when another file reads `EngineSession.ContextName` for a command, falls back to `default`
 by hand, or names the control plane or admin.conf.
 
+## 2026-12-01: Setup's layers depend one way: Core, then Hosts, then the facade
+
+Audit finding code-12 (#288). `Dockyard.Core` named hosts (`MacLayout`, `WindowsHost`, `WslDistro`, `Winget`) and the
+facade (`SetupArguments`, `PublicDomainCheck`), while every host used Core. Now `Dockyard.Core` uses neither,
+`Dockyard.Hosts` uses Core only, and the facade (`Dockyard.Setup`) uses both:
+- **Down to Core**, as the vocabulary and building blocks the hosts share: `EngineId`/`EngineIds`, `EngineInfo`,
+  `ComponentInfo`, `Release`, `InstallPhases`, `ICommandRunner`/`ProcessRunner`, `OsInfo`, `WslDistro`, the package
+  managers, `ToolComponents` and `ToolLedger`, `PublicDomainCheck`. Each system's engine table (context and endpoint per
+  engine) is `EngineTables`, so `EngineIds.ForContext` needs no host; the Windows contexts' names are in `Paths`.
+- **Up to Hosts**, what works on a host: `Https`, `DomainDeclaration` (declaring and removing a domain; the name rules
+  stay in `DeclaredDomains`), `ElevatedWorker` (the elevated copy's dispatch; `Elevation` keeps starting it and its log)
+  and `WindowsDockyardSource`.
+- `--source` and `--assets` are read by `SourceAndAssets` in Core, for setup's arguments and the elevated worker's.
+- `Paths.DockyardCliExe` is the Windows path only; the facade asks the host (`IEngineHost.CliExe`).
+- The dashboard and its tests import `Dockyard.Core` project-wide, as they do `Dockyard.Kind`.
+- `LayeringTests` reads every type's signatures and IL in Dockyard.Setup and fails on a reference to a higher layer, and
+  on a file whose namespace is not its folder's.
+
 ## 2026-12-01: Each host has its own ComponentReleases; nothing about update checks is process-wide
 
 Audit finding code-19 (#290). Updates held settable statics (`InstalledComponent`, `IncludePrereleases`, `LocalAssets`)

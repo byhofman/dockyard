@@ -119,5 +119,5 @@ public sealed class ComponentRulesTests
     [InlineData(null, false)]
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public void Only_a_Windows_client_gets_mirrored_networking(string? installationType, bool client) =>
-        Assert.Equal(client, WindowsHost.IsClientSku(installationType));
+        Assert.Equal(client, OsInfo.IsClientSku(installationType));
 }

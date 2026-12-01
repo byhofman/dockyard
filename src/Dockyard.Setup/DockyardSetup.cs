@@ -60,7 +60,7 @@ public sealed partial class DockyardSetup : IDisposable
     // The elevated half of an install, which Windows starts as this program with --machine-*.
     public static bool IsElevatedWorker(string[] args) => OperatingSystem.IsWindows() && Elevation.IsWorker(args);
     public static int RunElevatedWorker(string[] args) =>
-        OperatingSystem.IsWindows() ? Elevation.Worker(args) : throw new PlatformNotSupportedException("The elevated step is for Windows");
+        OperatingSystem.IsWindows() ? ElevatedWorker.Run(args) : throw new PlatformNotSupportedException("The elevated step is for Windows");
 
     public const string DashboardFlag = "dashboard";
     public const string TrayFlag = "tray";
@@ -341,7 +341,7 @@ public sealed partial class DockyardSetup : IDisposable
     {
         var running = Caller == Component.Dashboard ? RunningApp.Dashboard : RunningApp.Tray;
         var removesRunning = args is ["component", "remove", ..] && ids.Contains(Caller!.Value);
-        var (app, exe) = ThisApp.HandOffTarget(running, removesRunning, AppExists, Paths.DockyardCliExe, host.DashboardExe);
+        var (app, exe) = ThisApp.HandOffTarget(running, removesRunning, AppExists, host.CliExe, host.DashboardExe);
         var command = SetupArguments.ForApp(app, args);
         var exits = ids.Any(id => id == Caller || ReplacesDockyard(id, update: true) && host.SelfUpdateStops(Caller!.Value));
         var reopen = exits && running == RunningApp.Dashboard && !removesRunning && host.DashboardExe is { } dashboard ? new Reopen(dashboard, done) : null;
@@ -481,7 +481,7 @@ public sealed partial class DockyardSetup : IDisposable
             .. phases,
             .. adds.Select(c => $"Adding {c.Title}"),
             .. removes.Select(c => $"Removing {c.Title}"),
-            .. request.Start ? [Hosts.InstallPhases.StartingUp] : Array.Empty<string>(),
+            .. request.Start ? [InstallPhases.StartingUp] : Array.Empty<string>(),
         ];
         var steps = plan.Count;
         var step = 1;
@@ -490,8 +490,8 @@ public sealed partial class DockyardSetup : IDisposable
         // A host's phase marker moves the steps on; one it did not plan, or one it entered already, is only a line.
         void InstallLog(string line)
         {
-            if (Hosts.InstallPhases.ReadWarning(line) is { } warning) progress.Report(new SetupProgress(warning, SetupProgressKind.Warning));
-            else if (Hosts.InstallPhases.Read(line) is not { } phase) log(line);
+            if (InstallPhases.ReadWarning(line) is { } warning) progress.Report(new SetupProgress(warning, SetupProgressKind.Warning));
+            else if (InstallPhases.Read(line) is not { } phase) log(line);
             else if (plan.IndexOf(phase, step - 1) is var at and >= 0 && at < phases.Count)
             {
                 if (at + 1 == step) return;
@@ -516,7 +516,7 @@ public sealed partial class DockyardSetup : IDisposable
             progress.Report(new SetupProgress($"Removing {c.Title}", Step: ++step, Steps: steps));
             if (await host.Installed(c.Id) is not null) await host.SetComponent(log, c.Id, installed: false, request.RemoveData);
         }
-        if (request.Start) progress.Report(new SetupProgress(Hosts.InstallPhases.StartingUp, Step: ++step, Steps: steps));
+        if (request.Start) progress.Report(new SetupProgress(InstallPhases.StartingUp, Step: ++step, Steps: steps));
         ApplyShell(log);
         // The definitions are the user's: a setup run with sudo would tell the agent there are none.
         if (Environment.UserName != "root")

@@ -37,6 +37,7 @@
     <!-- Carries the install payloads as the CLI does: publish with -p:GuestBundle=… -p:HostExe=… and Dockyard.Setup embeds
          them, which Native AOT keeps. -->
     <ProjectReference Include="..\Dockyard.Setup\Dockyard.Setup.csproj" />
+    <Using Include="Dockyard.Core" />
     <Using Include="Dockyard.Kind" />
   </ItemGroup>
 

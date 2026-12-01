@@ -1,6 +1,5 @@
-using Dockyard.Core;
 
-namespace Dockyard.Hosts;
+namespace Dockyard.Core;
 
 // The steps of a host's install as a person knows them, in the order the host runs them, leaving out what the request
 // skips. A host says it enters one by logging its marker line, which the facade turns into a numbered step; the line

@@ -29,10 +29,7 @@ sealed class LinuxHost : IEngineHost
     // Docker's own pieces are the Engine package's business here; the other tools are each their own.
     static CliTool? Tool(Component component) => Core.Tools.Standalone.FirstOrDefault(t => t.Id == component);
 
-    public static IReadOnlyList<EngineInfo> EngineTable { get; } =
-        [new(EngineId.Linux, "Linux", "Docker Engine", "system dockerd, started on demand", "default", EngineEndpoints.EngineSocketUri)];
-
-    public IReadOnlyList<EngineInfo> Engines => EngineTable;
+    public IReadOnlyList<EngineInfo> Engines => EngineTables.Linux;
 
     public IReadOnlyList<ComponentInfo> Components => Catalog;
 
@@ -176,6 +173,7 @@ sealed class LinuxHost : IEngineHost
 
     public bool HasDashboard => LinuxComponents.HasDashboard;
     public string? DashboardExe => LinuxLayout.Dashboard;
+    public string CliExe => LinuxLayout.CliExe;
 
     public async Task<bool> SetDashboard(Action<string> log, bool installed)
     {

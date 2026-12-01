@@ -23,6 +23,7 @@ public sealed class BackgroundDutiesTests : IDisposable
         public bool IsInstalled => true;
         public bool RunsFromInstallLocation => false;
         public bool HasDashboard => false;
+        public string CliExe => "dockyard";
         public Task<bool> IsRunning(EngineId engine) => Task.FromResult(true);
         public Task Start(EngineId engine) => Task.CompletedTask;
         public Task Stop(EngineId engine) => Task.CompletedTask;

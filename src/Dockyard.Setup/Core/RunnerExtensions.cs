@@ -1,4 +1,4 @@
-namespace Dockyard.Hosts;
+namespace Dockyard.Core;
 
 static class RunnerExtensions
 {
