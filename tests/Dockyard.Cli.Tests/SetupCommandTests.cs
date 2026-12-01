@@ -190,11 +190,10 @@ public sealed class SetupCommandTests : IDisposable
 
             Assert.Contains("resume", h.Host.Calls);
             Assert.Equal(["tools"], h.Launcher.Sections);
-            Assert.Equal(assets, DockyardSetup.LocalAssets);
+            Assert.Equal(assets, h.SetupAssets);
         }
         finally
         {
-            DockyardSetup.LocalAssets = null;
             Directory.Delete(assets);
         }
     }

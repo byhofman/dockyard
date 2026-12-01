@@ -17,7 +17,7 @@ public sealed record SetupRequest(IReadOnlyList<string> With, IReadOnlyList<stri
     public bool Headless { get; init; }
     // Open the dashboard at Tools when done.
     public bool OpenDashboard { get; init; }
-    // Dockyard's own release files come from this folder instead of a download; the app sets DockyardSetup.LocalAssets from it.
+    // Dockyard's own release files come from this folder instead of a download; the app makes its DockyardSetup with it.
     public string? Assets { get; init; }
     // The shells that get kubectl's setup and dockctx, by id; null keeps the choice there is.
     public IReadOnlyList<string>? Shells { get; init; }

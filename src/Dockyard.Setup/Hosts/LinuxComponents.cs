@@ -6,8 +6,11 @@ namespace Dockyard.Hosts;
 // What Dockyard installs on a Linux host: its three apps (the command, the tray and the dashboard), each as a package or,
 // where there is no apt or dnf, as a tarball, and the Docker packages it keeps up to date and their plugins.
 [SupportedOSPlatform("linux")]
-sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
+sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, string? localAssets = null)
 {
+    ComponentReleases? releases;
+    ComponentReleases Releases => releases ??= ComponentReleases.For(Installed, localAssets);
+
     static readonly string[] Packages = ["docker-ce", "docker-ce-cli", "containerd.io", "docker-buildx-plugin", "docker-compose-plugin"];
 
     public static bool RunsFromInstallLocation =>
@@ -64,14 +67,14 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
         return Updates.ParseOwnVersion(version?.Replace('~', '-'));
     }
 
-    public static async Task<Release?> Latest(Component component) => component switch
+    public async Task<Release?> Latest(Component component) => component switch
     {
         Component.SystemDocker => Updates.LinuxDocker,
         Component.Compose => Updates.LinuxCompose,
         Component.Buildx => Updates.LinuxBuildx,
-        Component.DockyardCli => await Updates.LatestComponentAsset(Updates.CliComponent, LinuxLayout.AppPackage("apt")),
-        Component.Dashboard => await Updates.LatestComponentAsset(Updates.DashboardComponent, LinuxLayout.DashboardPackage("apt")),
-        Component.Tray => await Updates.LatestComponentAsset(Updates.TrayComponent, LinuxLayout.TrayPackage("apt")),
+        Component.DockyardCli => await Releases.LatestComponentAsset(Updates.CliComponent, LinuxLayout.AppPackage("apt")),
+        Component.Dashboard => await Releases.LatestComponentAsset(Updates.DashboardComponent, LinuxLayout.DashboardPackage("apt")),
+        Component.Tray => await Releases.LatestComponentAsset(Updates.TrayComponent, LinuxLayout.TrayPackage("apt")),
         _ => null,
     };
 
@@ -198,7 +201,7 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
         try
         {
             log($"Downloading {PackageName(app)}");
-            var package = await Updates.DownloadComponentAsset(ReleaseOf(app), PackagePattern(app, packageManager), dir, tag);
+            var package = await Releases.DownloadComponentAsset(ReleaseOf(app), PackagePattern(app, packageManager), dir, tag);
             // apt hands local packages to its unprivileged _apt user.
             File.SetUnixFileMode(dir, (UnixFileMode)0b111_101_101);
             File.SetUnixFileMode(package, (UnixFileMode)0b110_100_100);
@@ -224,7 +227,7 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
         try
         {
             log($"Downloading {PackageName(app)}");
-            var tarball = await Updates.DownloadComponentAsset(ReleaseOf(app), TarballPattern(app), dir, tag);
+            var tarball = await Releases.DownloadComponentAsset(ReleaseOf(app), TarballPattern(app), dir, tag);
             var extracted = Path.Combine(dir, "extracted");
             Directory.CreateDirectory(extracted);
             await runner.Check("tar", "-xzf", tarball, "-C", extracted);
