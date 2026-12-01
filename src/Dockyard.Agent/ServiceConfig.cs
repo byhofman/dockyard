@@ -5,14 +5,6 @@ using Dockyard.Engine;
 
 namespace Dockyard.Agent;
 
-// One place names are looked up from: its address and port in the engine's Linux, the address container names resolve
-// to from there, and whether it also answers everything else from upstream (containers) or only Dockyard's zone (the host).
-sealed record DnsView(string Name, IPAddress Bind, int Port, IPAddress Answer, IReadOnlyList<IPAddress> Upstreams, bool Recursive);
-
-sealed record ProxyEntryPoint(string Name, string Address, bool Tls);
-
-sealed record ProxyRoute(string Domain, string Url);
-
 // What dockyard-dns (CoreDNS) and dockyard-proxy (Traefik) are told, written by the agent into folders the containers
 // read and reload by themselves.
 static class ServiceConfig

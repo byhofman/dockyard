@@ -2,6 +2,17 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: The Mac helper's Swift files hold one top-level type each too
+
+Audit finding code-93 (#287). The rule for C# files below holds for `macos/DockyardVM`: a Swift file declares one
+top-level type (class, struct, enum, protocol, actor or typealias) and is called `Name.swift`; a file that only extends
+`Name` is `Name.Part.swift`. Free functions and constants stay with the type whose file they sat in (`check` and the
+socket constants in `Sockets.swift`, the test helpers in `SocketTests.swift`), and `main.swift` keeps only the helper's
+top-level code. The one exception is `AgentContract.swift`: `SwiftContractTests` writes it from the C# contract, and it
+keeps that generator's shape of several small enums. `SwiftOneTypePerFileTests` (Setup tests) reads the Swift sources
+with comments and strings blanked out and fails on a second top-level type or a file name that matches none, so the
+check runs with the rest of the suite on every OS rather than only where Swift is.
+
 ## 2026-12-01: The dashboard is built in layers, and a test fails on a reference back up
 
 Audit findings code-36, -40, -43, -46, -53 (#299). The shared base classes and services lived in Features/Resources and Shell, the
