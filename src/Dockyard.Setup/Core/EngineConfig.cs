@@ -10,10 +10,10 @@ static class EngineConfig
     public const string DnsAddress = "198.19.250.1";
     static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
-    static JsonObject Parse(string? json)
+    internal static JsonObject Parse(string? json, string file = "daemon.json")
     {
         try { return JsonNode.Parse(json ?? "{}") as JsonObject ?? []; }
-        catch (JsonException) { throw new InvalidOperationException("daemon.json is not valid JSON; it was left as it is"); }
+        catch (JsonException) { throw new InvalidOperationException($"{file} is not valid JSON; it was left as it is"); }
     }
 
     static bool HasOurDns(JsonObject config) =>
