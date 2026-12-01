@@ -22,9 +22,9 @@ public sealed class FacadeWiringTests
         {
             var setup = new RecordingSetup();
             var shell = new ShellViewModel(setup);
-            await shell.StartEngine(EngineId.Linux);
+            await shell.Engine.StartEngine(EngineId.Linux);
             var dialog = new Dialog("Switch", "", "Switch", _ => Task.CompletedTask);
-            await Assert.ThrowsAsync<TimeoutException>(() => shell.Switch(EngineId.Windows, dialog, TimeSpan.FromMilliseconds(50)));
+            await Assert.ThrowsAsync<TimeoutException>(() => shell.Engine.Switch(EngineId.Windows, dialog, TimeSpan.FromMilliseconds(50)));
             Assert.Equal(["start linux", "use win"], setup.Calls);
         });
     }
@@ -38,13 +38,13 @@ public sealed class FacadeWiringTests
             var setup = new RecordingSetup();
             setup.Set(SettingDefinitions.StopOtherEngineOnSwitch, SettingDefinitions.Off);
             var shell = new ShellViewModel(setup);
-            shell.AskSwitch(EngineId.Windows);
-            Assert.Contains("The Linux engine keeps running", shell.Dialog!.Message);
-            shell.Dialog.CancelCommand.Execute(null);
+            shell.Engine.AskSwitch(EngineId.Windows);
+            Assert.Contains("The Linux engine keeps running", shell.Notices.Dialog!.Message);
+            shell.Notices.Dialog.CancelCommand.Execute(null);
 
             setup.Set(SettingDefinitions.StopOtherEngineOnSwitch, SettingDefinitions.On);
-            shell.AskSwitch(EngineId.Windows);
-            Assert.Contains("The Linux engine stops", shell.Dialog!.Message);
+            shell.Engine.AskSwitch(EngineId.Windows);
+            Assert.Contains("The Linux engine stops", shell.Notices.Dialog!.Message);
         }, TestContext.Current.CancellationToken);
     }
 
@@ -119,8 +119,8 @@ public sealed class FacadeWiringTests
             var shell = new ShellViewModel(new RecordingSetup());
             shell.OnDuty(new SetupProgress("Looking for updates failed: offline", SetupProgressKind.Warning));
             shell.OnDuty(new SetupProgress("The certificate could not be renewed", SetupProgressKind.Error));
-            Assert.Contains(shell.Activity.Lines, l => l.Text == "Looking for updates failed: offline");
-            Assert.Equal(["The certificate could not be renewed"], shell.Toasts.Where(t => t.IsError).Select(t => t.Message));
+            Assert.Contains(shell.Notices.Activity.Lines, l => l.Text == "Looking for updates failed: offline");
+            Assert.Equal(["The certificate could not be renewed"], shell.Notices.Toasts.Where(t => t.IsError).Select(t => t.Message));
         }, TestContext.Current.CancellationToken);
     }
 
@@ -134,11 +134,11 @@ public sealed class FacadeWiringTests
             var shell = new ShellViewModel(setup);
             shell.ShowHandedOver();
             shell.ShowHandedOver();
-            Assert.Equal([("Updated Dashboard", false)], shell.Toasts.Select(t => (t.Message, t.IsError)));
+            Assert.Equal([("Updated Dashboard", false)], shell.Notices.Toasts.Select(t => (t.Message, t.IsError)));
 
             setup.HandedOver = new HandedOverResult(false, "The download failed", DateTimeOffset.UtcNow);
             shell.ShowHandedOver();
-            Assert.Equal(("The download failed", true), (shell.Toasts[^1].Message, shell.Toasts[^1].IsError));
+            Assert.Equal(("The download failed", true), (shell.Notices.Toasts[^1].Message, shell.Notices.Toasts[^1].IsError));
         }, TestContext.Current.CancellationToken);
     }
 
@@ -164,11 +164,11 @@ public sealed class ToastAndEngineDownTests
         await session.Dispatch(() =>
         {
             var shell = new ShellViewModel(new RecordingSetup());
-            foreach (var n in Enumerable.Range(1, 4)) shell.ShowError($"failure {n}");
-            Assert.Equal(["failure 2", "failure 3", "failure 4"], shell.Toasts.Select(t => t.Message));
+            foreach (var n in Enumerable.Range(1, 4)) shell.Notices.ShowError($"failure {n}");
+            Assert.Equal(["failure 2", "failure 3", "failure 4"], shell.Notices.Toasts.Select(t => t.Message));
 
             shell.ShowActivityCommand.Execute(null);
-            Assert.True(shell.Activity.IsOpen);
+            Assert.True(shell.Notices.Activity.IsOpen);
             Assert.True(shell.Logs.SelectedIsActivity);
         }, TestContext.Current.CancellationToken);
     }
@@ -182,7 +182,7 @@ public sealed class ToastAndEngineDownTests
         await session.Dispatch(() =>
         {
             var shell = new ShellViewModel(new RecordingSetup());
-            shell.Activity.Note("the activity");
+            shell.Notices.Activity.Note("the activity");
             foreach (var name in new[] { "web-1", "worker-1" })
                 shell.Logs.Tabs.Add(new LogTab(name, name, new LogsViewModel(), null));
             shell.Logs.Selected = shell.Logs.Tabs[^1];
@@ -191,13 +191,13 @@ public sealed class ToastAndEngineDownTests
                 shell.Logs.Tabs[0].IsShown = false;
                 shell.Logs.SideBySide = true;
             }
-            shell.Activity.IsOpen = true;
+            shell.Notices.Activity.IsOpen = true;
             var window = new MainWindow(WindowChrome.For(HostOs.Windows)) { DataContext = shell, Width = 1200, Height = 800 };
             window.Show();
             Render();
             Assert.False(ActivityShown(window));
 
-            shell.Activity.IsOpen = false;
+            shell.Notices.Activity.IsOpen = false;
             Render();
             shell.ShowActivityCommand.Execute(null);
             Render();

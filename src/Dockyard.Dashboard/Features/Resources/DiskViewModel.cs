@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Sections;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
@@ -11,8 +12,15 @@ sealed class DiskViewModel : SectionViewModel
 {
     bool loading;
 
-    public DiskViewModel(ShellViewModel shell, EngineSession session) : base(shell, session)
+    readonly INavigator navigator;
+    readonly ImagesViewModel images;
+    readonly VolumesViewModel volumes;
+
+    public DiskViewModel(INotifier notices, INavigator navigator, EngineSession session, ImagesViewModel images, VolumesViewModel volumes) : base(notices, session)
     {
+        this.navigator = navigator;
+        this.images = images;
+        this.volumes = volumes;
         RemoveCommand = new Command<DiskCategory>(c =>
         {
             var (title, message) = Confirm(c);
@@ -20,7 +28,7 @@ sealed class DiskViewModel : SectionViewModel
             {
                 d.Report($"Removing {Thing(c.Kind)}…");
                 var reclaimed = await Prune(Client, c.Kind);
-                Shell.ShowInfo($"Freed {Format.Bytes(reclaimed)}");
+                Notices.ShowInfo($"Freed {Format.Bytes(reclaimed)}");
                 await Reload();
             });
             return Task.CompletedTask;
@@ -37,7 +45,7 @@ sealed class DiskViewModel : SectionViewModel
                 }
                 d.Report("Removing unused networks…");
                 await Client.PruneNetworksAsync();
-                Shell.ShowInfo($"Freed {Format.Bytes(total)}");
+                Notices.ShowInfo($"Freed {Format.Bytes(total)}");
                 await Reload();
             });
             return Task.CompletedTask;
@@ -57,7 +65,7 @@ sealed class DiskViewModel : SectionViewModel
     public string TotalText => Format.Bytes(Categories.Sum(c => c.Total));
     public string ReclaimableText => Format.Bytes(Categories.Sum(c => c.Reclaimable));
 
-    bool IsShown => Shell.CurrentSection.Content == this;
+    bool IsShown => navigator.IsShown(this);
 
     public override void OnShown()
     {
@@ -93,15 +101,15 @@ sealed class DiskViewModel : SectionViewModel
 
     void Show(DiskCategory category)
     {
-        if (category.Section is not { } id || Shell.Sections.FirstOrDefault(s => s.Id == id) is not { } section) return;
-        var usage = section.Content switch
+        if (category.Section is not { } id) return;
+        var usage = id switch
         {
-            ImagesViewModel images => images.Usage,
-            VolumesViewModel volumes => volumes.Usage,
+            SectionId.Images => images.Usage,
+            SectionId.Volumes => volumes.Usage,
             _ => null,
         };
         if (usage is not null) usage.Current = UsageFilter.Kind.Unused;
-        Shell.ShowSection(id);
+        navigator.ShowSection(id);
     }
 
     static string Thing(DiskKind kind) => kind switch

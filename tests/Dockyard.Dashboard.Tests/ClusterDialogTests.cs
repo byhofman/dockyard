@@ -40,7 +40,7 @@ public sealed class ClusterDialogTests
     {
         var shell = await Shell("helm");
         shell.Clusters.CreateCommand.Execute(null);
-        var dialog = shell.Dialog!;
+        var dialog = shell.Notices.Dialog!;
 
         Assert.Equal(ClusterAddons.All.Select(a => a.Choice("<name>")), Boxes(dialog).Skip(1).Select(f => f.Label));
         Assert.Equal([true, false, false, false, false], Boxes(dialog).Skip(1).Select(f => f.IsChecked));
@@ -52,7 +52,7 @@ public sealed class ClusterDialogTests
         var shell = await Shell(null);
         shell.Clusters.CreateCommand.Execute(null);
 
-        Assert.DoesNotContain(shell.Dialog!.Fields, f => ClusterAddons.All.Any(a => a.Choice("<name>") == f.Label));
+        Assert.DoesNotContain(shell.Notices.Dialog!.Fields, f => ClusterAddons.All.Any(a => a.Choice("<name>") == f.Label));
     });
 
     [Fact]
@@ -60,9 +60,9 @@ public sealed class ClusterDialogTests
     {
         var shell = await Shell("helm");
         shell.Clusters.CreateCommand.Execute(null);
-        var create = shell.Dialog!;
+        var create = shell.Notices.Dialog!;
         shell.Clusters.OpenAddons(shell.Clusters.Rows.Single(), new ClusterDefinition("", ClusterStorage.None, []), "helm");
-        var edit = shell.Dialog!;
+        var edit = shell.Notices.Dialog!;
 
         foreach (var (dialog, cluster) in new[] { (create, "<name>"), (edit, "dev") })
         {
@@ -83,7 +83,7 @@ public sealed class ClusterDialogTests
     {
         var shell = await Shell("helm");
         shell.Clusters.OpenAddons(shell.Clusters.Rows.Single(), new ClusterDefinition("", ClusterStorage.Nfs, ["metrics-server", "headlamp"]), "helm");
-        var dialog = shell.Dialog!;
+        var dialog = shell.Notices.Dialog!;
 
         Assert.Equal(ClusterAddons.All.Select(a => a.Choice("dev")), Boxes(dialog).Select(f => f.Label));
         Assert.Equal([true, true, false, false, true], Boxes(dialog).Select(f => f.IsChecked));
@@ -97,7 +97,7 @@ public sealed class ClusterDialogTests
         shell.Clusters.Selected = shell.Clusters.Rows.Single();
         typeof(ClustersViewModel).GetMethod("AskCreate", Any)!.Invoke(shell.Clusters,
             [new ClusterDefinition(KindCli.Config(0, true), ClusterStorage.HostFolder, ["traefik", "cert-manager"]), "dev", false]);
-        var dialog = shell.Dialog!;
+        var dialog = shell.Notices.Dialog!;
 
         Assert.Equal("Duplicate dev", dialog.Title);
         Assert.Equal([false, true, true, false, false], Boxes(dialog).Skip(1).Select(f => f.IsChecked));

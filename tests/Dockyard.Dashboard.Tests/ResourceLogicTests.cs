@@ -1,6 +1,7 @@
 using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Features.Containers;
 using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Sections;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 

@@ -107,12 +107,12 @@ public sealed class RegistriesTests
     {
         var registries = new FakeRegistries();
         var shell = new ShellViewModel(new RecordingSetup());
-        var page = new RegistriesViewModel(registries, shell);
+        var page = new RegistriesViewModel(registries, shell.Notices);
         _ = page.Load();
         Assert.True(page.IsEmpty);
 
         page.LoginCommand.Execute(null);
-        var dialog = shell.Dialog!;
+        var dialog = shell.Notices.Dialog!;
         Assert.False(dialog.ConfirmCommand.CanExecute(null));
         dialog.Field("Registry").Text = "ghcr.io";
         dialog.Field("User name").Text = "octo";
@@ -134,10 +134,10 @@ public sealed class RegistriesTests
     {
         var registries = new FakeRegistries { LoginFailure = "unauthorized: incorrect username or password" };
         var shell = new ShellViewModel(new RecordingSetup());
-        var page = new RegistriesViewModel(registries, shell);
+        var page = new RegistriesViewModel(registries, shell.Notices);
 
         page.LoginCommand.Execute(null);
-        var dialog = shell.Dialog!;
+        var dialog = shell.Notices.Dialog!;
         dialog.Field("User name").Text = "someone";
         dialog.Field("Password or access token").Text = "wrong";
         _ = dialog.Confirm();
@@ -156,13 +156,13 @@ public sealed class RegistriesTests
         registries.Logins.Add(new RegistryLogin(Registries.DockerHub, "someone"));
         registries.Logins.Add(new RegistryLogin("ghcr.io", "octo"));
         var shell = new ShellViewModel(new RecordingSetup());
-        var page = new RegistriesViewModel(registries, shell);
+        var page = new RegistriesViewModel(registries, shell.Notices);
         _ = page.Load();
         Assert.Equal(["Docker Hub", "ghcr.io"], page.Items.Select(i => i.Title));
 
         page.Items[1].LogoutCommand.Execute(null);
         Assert.Empty(registries.Calls);
-        var dialog = shell.Dialog!;
+        var dialog = shell.Notices.Dialog!;
         Assert.True(dialog.IsDanger);
         _ = dialog.Confirm();
 
@@ -170,8 +170,8 @@ public sealed class RegistriesTests
         Assert.Equal(["Docker Hub"], page.Items.Select(i => i.Title));
 
         page.Items[0].LoginAgainCommand.Execute(null);
-        Assert.Equal("", shell.Dialog!.Field("Registry").Text);
-        Assert.Equal("someone", shell.Dialog!.Field("User name").Text);
+        Assert.Equal("", shell.Notices.Dialog!.Field("Registry").Text);
+        Assert.Equal("someone", shell.Notices.Dialog!.Field("User name").Text);
     });
 
     [Fact]

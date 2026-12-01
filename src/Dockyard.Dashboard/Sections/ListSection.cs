@@ -1,9 +1,8 @@
 using Dockyard.Dashboard.Common;
-using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 
-namespace Dockyard.Dashboard.Features.Resources;
+namespace Dockyard.Dashboard.Sections;
 
 // What every list screen shares, Containers included: its engine and the work it runs, one piece at a time, with the
 // busy bar saying what runs and a toast saying what failed.
@@ -11,13 +10,13 @@ abstract class ListSection : Observable
 {
     string? busy;
 
-    protected ListSection(ShellViewModel shell, EngineSession session)
+    protected ListSection(INotifier notices, EngineSession session)
     {
-        Shell = shell;
+        Notices = notices;
         Session = session;
     }
 
-    protected ShellViewModel Shell { get; }
+    protected INotifier Notices { get; }
     public EngineSession Session { get; }
 
     public string? Busy { get => busy; protected set { if (Set(ref busy, value)) Raise(nameof(IsBusy)); } }
@@ -29,9 +28,9 @@ abstract class ListSection : Observable
     protected async Task Run(string what, Func<Task> action)
     {
         Busy = what;
-        using var working = Shell.Activity.Working(what);
+        using var working = Notices.Activity.Working(what);
         try { await action(); }
-        catch (Exception ex) { Shell.ShowError(Failures.Explain(ex, what)); }
+        catch (Exception ex) { Notices.ShowError(Failures.Explain(ex, what)); }
         finally { Busy = null; }
     }
 
@@ -41,7 +40,7 @@ abstract class ListSection : Observable
     {
         if (Session.Client is not { } client || items.Count == 0 || IsBusy) return;
         var failed = new List<string>();
-        using var working = Shell.Activity.Working($"{verb} {SectionViewModel.Names(items.Select(name).ToList())}");
+        using var working = Notices.Activity.Working($"{verb} {SectionViewModel.Names(items.Select(name).ToList())}");
         try
         {
             for (var i = 0; i < items.Count; i++)
@@ -52,6 +51,6 @@ abstract class ListSection : Observable
             }
         }
         finally { Busy = null; }
-        if (failed.Count > 0) Shell.ShowError(string.Join("\n", failed));
+        if (failed.Count > 0) Notices.ShowError(string.Join("\n", failed));
     }
 }

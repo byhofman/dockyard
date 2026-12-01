@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Dockyard.Dashboard.Common;
-using Dockyard.Dashboard.Shell;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Features.Setup;
@@ -12,14 +11,14 @@ namespace Dockyard.Dashboard.Features.Setup;
 sealed class SettingsViewModel : Observable
 {
     readonly ISetupSource source;
-    readonly ShellViewModel? shell;
+    readonly INotifier? notices;
     SettingsTab? selectedTab;
 
-    public SettingsViewModel(ISetupSource source, ShellViewModel? shell = null, ToolsViewModel? tools = null, RegistriesViewModel? registries = null,
+    public SettingsViewModel(ISetupSource source, INotifier? notices = null, ToolsViewModel? tools = null, RegistriesViewModel? registries = null,
         DomainsViewModel? domains = null)
     {
         this.source = source;
-        this.shell = shell;
+        this.notices = notices;
         Items = source.SettingDefinitions
             .Where(d => d.Key is not (SettingDefinitions.Source or SettingDefinitions.IncludePrereleases))
             .Select(d => new SettingItem(d, d.Kind == SettingKind.EngineFile ? "" : source.GetSetting(d.Key), Change, Edit))
@@ -76,10 +75,10 @@ sealed class SettingsViewModel : Observable
     {
         item.Error = null;
         item.Status = item.Definition.NeedsAdmin ? "Waiting for your approval…" : "Applying…";
-        using var working = shell?.Activity.Working(item.Definition.Title);
+        using var working = notices?.Activity.Working(item.Definition.Title);
         try
         {
-            await source.SetSetting(item.Definition.Key, value, new Progress(item, shell));
+            await source.SetSetting(item.Definition.Key, value, new Progress(item, notices));
         }
         catch (Exception ex)
         {
@@ -93,7 +92,7 @@ sealed class SettingsViewModel : Observable
     {
         string text;
         try { text = source.GetSetting(item.Definition.Key); }
-        catch (InvalidOperationException ex) { shell?.ShowError(Failures.Explain(ex, "settings")); return Task.CompletedTask; }
+        catch (InvalidOperationException ex) { notices?.ShowError(Failures.Explain(ex, "settings")); return Task.CompletedTask; }
         ExternalEdit? external = null;
         DialogField field = null!;
         field = DialogField.Code("daemon.json", text, Dockyard.Shared.CodeLanguage.Json, JsonProblem,
@@ -119,7 +118,7 @@ sealed class SettingsViewModel : Observable
         var dialog = new Dialog(item.Definition.Title, item.Definition.Description, "Apply",
             d => source.SetSetting(item.Definition.Key, d.Fields[0].Text, new DialogProgress(d)), fields: [field]);
         dialog.Closed += () => external?.Dispose();
-        shell?.Open(dialog);
+        notices?.Open(dialog);
         return Task.CompletedTask;
     }
 
@@ -139,11 +138,11 @@ sealed class SettingsViewModel : Observable
         catch (JsonException ex) { return $"This is not valid JSON: line {ex.LineNumber + 1}, position {ex.BytePositionInLine + 1}."; }
     }
 
-    sealed class Progress(SettingItem item, ShellViewModel? shell) : IProgress<SetupProgress>
+    sealed class Progress(SettingItem item, INotifier? notices) : IProgress<SetupProgress>
     {
         public void Report(SetupProgress value)
         {
-            shell?.Activity.Note(value.Line, value.Kind == SetupProgressKind.Error ? ActivityKind.Error : ActivityKind.Detail);
+            notices?.Activity.Note(value.Line, value.Kind == SetupProgressKind.Error ? ActivityKind.Error : ActivityKind.Detail);
             if (value.Kind == SetupProgressKind.Info) item.Status = value.Line;
         }
     }
