@@ -15,7 +15,7 @@ Dockyard sets up Docker's own open-source engine on your computer and gives you 
 - **The tools, kept up to date.** The Docker CLI, Compose, Buildx, kind, kubectl and Helm come from winget, Homebrew or apt/dnf where they can. Dockyard shows every component's version and updates them all from one place.
 - **The `dockyard` command** does everything from a terminal as well: setup, updates, clusters, engines and settings, with `--format json` for scripts and `dockyard ctx` for a shell pinned to one kube context.
 
-![The dashboard: containers grouped by compose project and kind cluster, with their ports, CPU and memory](docs/images/dashboard.png)
+![The dashboard: containers grouped by compose project and kind cluster, with their ports, CPU and memory](branding/dashboard.png)
 
 ## Install
 
