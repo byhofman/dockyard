@@ -4,7 +4,9 @@ using Avalonia.Media;
 
 namespace Dockyard.Dashboard.Controls;
 
-// The last minute of a value. With Maximum set, the top of the chart is that value, so a height means the same each time;
+// The recent history of a value, newest on the right. Slots is how many samples a full chart holds (the store's history
+// length), so a history still filling up starts part way; without it the samples fill the width. With Maximum set, the
+// top of the chart is that value, so a height means the same each time;
 // Gridlines draws a faint line at the bottom and at the top.
 sealed class Sparkline : Control
 {
@@ -17,17 +19,20 @@ sealed class Sparkline : Control
     public static readonly StyledProperty<IBrush?> GridlinesProperty =
         AvaloniaProperty.Register<Sparkline, IBrush?>(nameof(Gridlines));
 
+    public static readonly StyledProperty<int> SlotsProperty =
+        AvaloniaProperty.Register<Sparkline, int>(nameof(Slots));
+
     public static readonly StyledProperty<double> MaximumProperty =
         AvaloniaProperty.Register<Sparkline, double>(nameof(Maximum));
 
-    static Sparkline() => AffectsRender<Sparkline>(ValuesProperty, StrokeProperty, GridlinesProperty, MaximumProperty);
+    static Sparkline() => AffectsRender<Sparkline>(ValuesProperty, StrokeProperty, GridlinesProperty, MaximumProperty, SlotsProperty);
 
     public double[]? Values { get => GetValue(ValuesProperty); set => SetValue(ValuesProperty, value); }
     public IBrush? Stroke { get => GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
     public IBrush? Gridlines { get => GetValue(GridlinesProperty); set => SetValue(GridlinesProperty, value); }
     public double Maximum { get => GetValue(MaximumProperty); set => SetValue(MaximumProperty, value); }
+    public int Slots { get => GetValue(SlotsProperty); set => SetValue(SlotsProperty, value); }
 
-    const int Slots = 60;
 
     public override void Render(DrawingContext context)
     {
@@ -43,8 +48,7 @@ sealed class Sparkline : Control
         if (values is not { Length: > 1 }) return;
 
         var max = Maximum > 0 ? Maximum : Math.Max(values.Max() * 1.15, 1e-9);
-        var step = size.Width / (Slots - 1);
-        var start = (Slots - values.Length) * step;
+        var (start, step) = Layout(size.Width, Slots, values.Length);
         double Y(double v) => size.Height - Math.Clamp(v / max, 0, 1) * (size.Height - 2) - 1;
 
         var line = new StreamGeometry();
@@ -69,5 +73,14 @@ sealed class Sparkline : Control
         if (Stroke is ISolidColorBrush solid)
             context.DrawGeometry(new SolidColorBrush(solid.Color, 0.15), null, fill);
         context.DrawGeometry(null, new Pen(Stroke, 1.5), line);
+    }
+
+    // Where the first sample goes and how far apart they are: right-aligned in the slots, never left of the chart when
+    // there are more samples than slots.
+    internal static (double Start, double Step) Layout(double width, int slots, int count)
+    {
+        var columns = Math.Max(slots, count);
+        var step = width / (columns - 1);
+        return ((columns - count) * step, step);
     }
 }
