@@ -81,6 +81,22 @@ public sealed class CliTests
     }
 
     [Fact]
+    public async Task A_docker_command_that_fails_is_an_error_with_dockers_message_not_an_empty_answer()
+    {
+        if (Kind.CliLocator.Locate("docker") is null) { Assert.Skip("No docker CLI"); return; }
+        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => Clusters.Docker("read the nodes of dev", ["--context", "dockyard-test-no-such-context", "ps", "-a"]));
+        Assert.StartsWith("Could not read the nodes of dev: ", e.Message);
+        Assert.Contains("dockyard-test-no-such-context", e.Message);
+    }
+
+    [Theory]
+    [InlineData("Error: No such object: dev-control-plane", true)]
+    [InlineData("error: no such object: dev-control-plane", true)]
+    [InlineData("Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?", false)]
+    public void Only_a_missing_control_plane_reads_as_no_cluster(string error, bool missing) =>
+        Assert.Equal(missing, Clusters.NoSuchObject(error));
+
+    [Fact]
     public void Cluster_options_are_checked_where_they_are_read()
     {
         Assert.Throws<UsageException>(() => Clusters.Storage("tape"));

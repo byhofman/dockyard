@@ -92,15 +92,8 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
             await ClusterAddons.Prefetch(helm, added.Concat(nfs == true ? [NfsStorage.Driver] : []), Path.Combine(scratch.FullName, "helm"), onLine);
             foreach (var addon in ClusterAddons.All.Reverse().Where(a => current.Contains(a) && !wanted.Contains(a)))
                 await ClusterAddons.Uninstall(helm, addon, own, name, onLine);
-            // NFS is a driver and a storage class, so it comes and goes on a running cluster; claims on it stay, and the
-            // dockyard-nfs server keeps the files.
-            if (nfs == false)
-            {
-                await ClusterAddons.Uninstall(helm, NfsStorage.Driver, own, name, onLine);
-                await SharedStorage.Docker(["--context", context, "exec", name + "-control-plane", "kubectl", "--kubeconfig", SharedStorage.AdminConfig,
-                    "delete", "storageclass", NfsStorage.ClassName, "--ignore-not-found"]);
-                await SharedStorage.KindDefault(context, name, isDefault: true);
-            }
+            // NFS is a driver and a storage class, so it comes and goes on a running cluster.
+            if (nfs == false) await NfsStorage.Remove(context, name, own, helm, onLine);
             if (nfs == true) await NfsStorage.Install(context, name, own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
             for (var i = 0; i < added.Count; i++)
                 await ClusterAddons.Install(helm, added[i], own, name, Path.Combine(scratch.FullName, "helm"), onLine, $"{i + 1} of {added.Count}");
