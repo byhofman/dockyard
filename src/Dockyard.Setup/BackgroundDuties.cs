@@ -85,7 +85,7 @@ public sealed class BackgroundDuties
         // Setup often runs from Downloads, where Controlled Folder Access keeps it out of Documents and so out of the
         // PowerShell profile; the installed Dockyard may be allowed there, and writes only what is missing.
         if (settings.KubectlShell || settings.Dockctx) setup.ApplyShell(line => progress.Report(new SetupProgress(line)), wsl: false);
-        loops.Add(Https.KeepCertificateCurrent(host, ct));
+        loops.Add(Https.KeepCertificateCurrent(host, line => progress.Report(new SetupProgress(line, SetupProgressKind.Warning)), ct));
         loops.Add(LookForUpdates(progress, ct));
         if (!startEngine || !settings.StartActiveAtLogon) return;
         var engine = host.Engines.FirstOrDefault(e => e.Engine == host.ActiveEngine()) ?? host.Engines[0];

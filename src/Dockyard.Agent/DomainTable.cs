@@ -185,6 +185,7 @@ sealed class DomainTable(Func<DockerClient> connect, string choicesFile, Action<
 
     public async Task Run(CancellationToken ct)
     {
+        var failures = new FailureStretch(log, "container domains: watching containers");
         while (!ct.IsCancellationRequested)
         {
             try
@@ -192,6 +193,7 @@ sealed class DomainTable(Func<DockerClient> connect, string choicesFile, Action<
                 using var docker = connect();
                 var since = DateTimeOffset.UtcNow.AddSeconds(-1);
                 await Refresh(docker, ct);
+                failures.Recovered();
                 ContainersChanged?.Invoke();
                 await foreach (var e in docker.EventsAsync(["container"], since, ct))
                     if (e.Action is "start" or "die" or "destroy" or "rename")
@@ -200,8 +202,9 @@ sealed class DomainTable(Func<DockerClient> connect, string choicesFile, Action<
                         ContainersChanged?.Invoke();
                     }
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (!ct.IsCancellationRequested)
             {
+                failures.Failed(e);
                 await Task.Delay(1000, ct);
             }
         }

@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using System.Security.Principal;
+using Dockyard.Engine;
 
 namespace Dockyard.Shared;
 
@@ -47,22 +48,34 @@ static class LocalPipe
         }
     }
 
-    public static void Serve(string name, Action<string> onLine)
+    // log: the pipe's failures, once per stretch, and each line the handler failed on, with the handler's exception.
+    public static void Serve(string name, Action<string> onLine, Action<string> log)
     {
         new Thread(() =>
         {
+            var failures = new FailureStretch(log, $"pipe {name}");
             while (true)
             {
+                string? line;
                 try
                 {
                     using var pipe = new NamedPipeServerStream(name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
                     pipe.WaitForConnection();
+                    failures.Recovered();
                     using var reader = new StreamReader(pipe);
-                    if (reader.ReadLine() is { } line) onLine(line.Trim());
+                    line = reader.ReadLine()?.Trim();
                 }
                 // On Windows a name another process still holds is UnauthorizedAccessException, not IOException; on this
                 // thread anything uncaught ends the process, so every failure waits and tries again.
-                catch (Exception) { Thread.Sleep(200); }
+                catch (Exception e)
+                {
+                    failures.Failed(e);
+                    Thread.Sleep(200);
+                    continue;
+                }
+                if (line is null) continue;
+                try { onLine(line); }
+                catch (Exception e) { log($"pipe {name}: '{line}' failed: {e}"); }
             }
         }) { IsBackground = true, Name = "Dockyard.Pipe." + name }.Start();
     }
