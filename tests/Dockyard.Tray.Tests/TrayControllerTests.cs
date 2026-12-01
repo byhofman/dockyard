@@ -113,6 +113,7 @@ public sealed class TrayControllerTests : IAsyncDisposable
         await controller.Refresh();
         Assert.Equal(1, changes);
         Assert.Equal(TrayLevel.Running, controller.Menu.Icon.Level);
+        await controller.Settled();
         var log = File.ReadAllText(errors.File);
         Assert.Equal(1, Count(log, "System.DivideByZeroException: boom"));
         Assert.Contains("   at ", log);
@@ -128,7 +129,7 @@ public sealed class TrayControllerTests : IAsyncDisposable
         for (var i = 0; i < 3; i++)
         {
             await controller.Refresh();
-            for (var wait = 0; wait < 100 && !(File.Exists(errors.File) && File.ReadAllText(errors.File).Contains("Listing containers")); wait++) await Task.Delay(50);
+            await controller.Settled();
         }
 
         var log = File.ReadAllText(errors.File);
@@ -217,6 +218,7 @@ public sealed class TrayControllerTests : IAsyncDisposable
         Assert.DoesNotContain(controller.Menu.Visible, i => i.Header.Contains("Unable to cast", StringComparison.Ordinal));
         Assert.Contains(controller.Menu.Visible, i => i.Header.Contains("failed: Something went wrong inside Dockyard", StringComparison.Ordinal));
         Assert.Contains($"The details are in {errors.File}.", controller.Menu.Tooltip);
+        await controller.Settled();
         Assert.Contains("System.InvalidCastException: Unable to cast", File.ReadAllText(errors.File));
     }
 
