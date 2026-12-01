@@ -29,7 +29,7 @@ public sealed class SwiftContractTests
             .ToDictionary(f => f, File.ReadAllText);
         string[] copies =
         [
-            "2375", "2376", "2377", "2378", "2379", "2382", "2383", "2384", "15353", NetworkRules.MacLoopbackNat, GuestAddresses.HostLoopbackAddress,
+            "2375", "2376", "2377", "2378", "2379", "2382", "2383", "2384", "15353", "65535", NetworkRules.MacLoopbackNat, GuestAddresses.HostLoopbackAddress,
             "\"FreeMemoryAfterMinutes\"", "\"StopEngineAfterMinutes\"", "\"agent.sock\"", "\"/agent.sock\"",
             $"\"{ControlTypes.Ports}\"", $"\"{ControlTypes.Memory}\"", $"\"{ControlTypes.Clock}\"", $"\"{ControlTypes.Saver}\"",
             $"\"{RequestHead.UserAgent}\"",
@@ -78,6 +78,7 @@ public sealed class SwiftContractTests
         Line($"domainRelayAddress = {Quote(GuestAddresses.HostLoopbackAddress)}");
         Line($"domainRelayPorts: [(host: Int, guest: Int)] = [{string.Join(", ", GuestAddresses.HostLoopbackRelays.Select(r => $"({r.Port}, {r.Target})"))}]");
         Line($"domainDnsPort = {GuestAddresses.MacDomainDnsPort}");
+        Line($"portRange: ClosedRange<Int> = 1...{PortNumber.Max}");
         Line($"refusedOnMac: Set<Int> = [{string.Join(", ", GuestAddresses.RefusedOnMac.Order())}]");
         Line($"runDirectory = {Quote(EngineEndpoints.MacRunDirectory)}");
         Line($"agentSocketName = {Quote(EngineEndpoints.MacAgentSocketName)}");

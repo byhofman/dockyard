@@ -16,6 +16,7 @@ public sealed class OneDefinitionTests
     [InlineData("198.19.250.254\"", "GuestAddresses.cs")]
     [InlineData("127.77.0.1\"", "GuestAddresses.cs")]
     [InlineData("\"dockyard.internal\"", "DomainNames.cs")]
+    [InlineData("65535", "PortNumber.cs")]
     [InlineData(":2379\"", null)]
     public void Is_spelled_only_where_it_is_defined(string literal, string? home)
     {
