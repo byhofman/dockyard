@@ -34,8 +34,11 @@ sealed class EngineSession : Observable
     public string ContextName
     {
         get => contextName;
-        private set { if (Set(ref contextName, value)) Raise(nameof(Engine)); }
+        private set { if (Set(ref contextName, value)) Raise(nameof(Engine), nameof(CliContext)); }
     }
+
+    // What the docker CLI, kind and kubectl run with, so they reach the engine shown here.
+    public string CliContext => DockerContext.ForCli(ContextName);
 
     // Which of Dockyard's engines the context reaches; null for any other engine.
     public EngineId? Engine => EngineIds.ForContext(ContextName);

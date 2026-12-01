@@ -56,20 +56,19 @@ static class Headlamp
                       number: 80
         """;
 
-    public static async Task Expose(string context, string cluster, bool tls, Action<string>? onLine)
+    public static async Task Expose(ClusterShell cluster, bool tls, Action<string>? onLine)
     {
-        onLine?.Invoke($"Headlamp at http{(tls ? "s" : "")}://{Host(cluster)}");
-        var (exit, output, error) = await DockerCommand.Run(ClusterShell.ApplyArgs(context, cluster + "-control-plane", Manifest(cluster, tls)));
+        onLine?.Invoke($"Headlamp at http{(tls ? "s" : "")}://{Host(cluster.Name)}");
+        var (exit, output, error) = await cluster.Apply(Manifest(cluster.Name, tls));
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) onLine?.Invoke(line);
         if (exit != 0) throw new InvalidOperationException($"Headlamp runs, but its address was not set up: {error.Trim()}");
     }
 
     // A token for signing in, valid for a day.
-    public static async Task<string> Token(string context, string cluster)
+    public static async Task<string> Token(ClusterShell cluster)
     {
-        var (exit, output, error) = await DockerCommand.Run(["--context", context, "exec", cluster + "-control-plane",
-            "kubectl", "--kubeconfig", ClusterShell.AdminConfig, "-n", Namespace, "create", "token", Account, "--duration", "24h"]);
-        if (exit != 0) throw new InvalidOperationException($"No Headlamp token for {cluster}: {error.Trim()}. Is Headlamp installed in it?");
+        var (exit, output, error) = await cluster.Kubectl("-n", Namespace, "create", "token", Account, "--duration", "24h");
+        if (exit != 0) throw new InvalidOperationException($"No Headlamp token for {cluster.Name}: {error.Trim()}. Is Headlamp installed in it?");
         return output.Trim();
     }
 }
