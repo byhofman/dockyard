@@ -15,7 +15,7 @@ public sealed class SwiftContractTests
     public void The_Swift_contract_is_the_one_generated_from_the_agents_definitions()
     {
         var path = Path.Combine(RepositoryRoot(), ContractFile);
-        var expected = Generate();
+        var expected = Generate().ReplaceLineEndings("\n");
         if (Environment.GetEnvironmentVariable("DOCKYARD_WRITE_SWIFT_CONTRACT") == "1") File.WriteAllText(path, expected);
         Assert.True(File.Exists(path), $"{ContractFile} is missing: run this test with DOCKYARD_WRITE_SWIFT_CONTRACT=1");
         Assert.Equal(expected, File.ReadAllText(path).ReplaceLineEndings("\n"));
