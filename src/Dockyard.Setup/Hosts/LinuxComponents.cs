@@ -125,7 +125,7 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, string? loca
         log($"Removed {package}");
     }
 
-    public Task StopDashboard() => runner.StopMatching("/dockyard-dashboard$");
+    public Task StopDashboard() => runner.StopMatching(LinuxLayout.DashboardProcesses);
     public Task StopTray() => runner.StopMatching("/dockyard-tray$");
     public Task StopEmbeddedTrays() => runner.StopMatching(LinuxLayout.EmbeddedTrays);
 

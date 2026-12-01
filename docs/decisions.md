@@ -21,6 +21,33 @@ an instance made with what is installed, whether prereleases count and the `--as
 - A test reflects over `Updates`, `ComponentReleases` and `DockyardSetup` for any settable static, and checks that
   `ComponentReleases`' inputs have no default.
 
+## 2026-12-01: Setup stops a Linux dashboard by its whole path, in either install folder
+
+Follow-up of #295 (the Mac rule of #353) and #294. `LinuxLayout.DashboardProcesses` matches the command line of
+`/usr/lib/dockyard-dashboard/dockyard-dashboard` or the tarball's `~/.local/lib/dockyard-dashboard/dockyard-dashboard`,
+then a space or the end, as `MacLayout.ProcessPattern` does; both share `ProcessPatterns`, which escapes for pgrep's
+POSIX regular expressions. `/dockyard-dashboard$` missed a dashboard started with `--section <name>`, which is how the
+CLI, the tray and setup start it, so an update or removal left it running. Both folders count because a package and a
+tarball can change places in one setup run. On macOS docker's CLI plugins go to `DockerContext.ConfigDir`'s
+`cli-plugins` (`$DOCKER_CONFIG/cli-plugins`, by default `~/.docker/cli-plugins`), the folder docker looks in; a test
+fails when another file than DockerContext.cs builds `.docker/config.json` or `.docker/cli-plugins`.
+
+## 2026-12-01: Clearing Activity keeps only the steps of work that still runs
+
+#349. Clear empties the Activity log and sets the status bar to **Ready**; finished work and errors leave both. Work that
+still runs (an `ActivityLog.Working` scope: a dialog's action, an engine start) keeps its step line in the log and in the
+status bar until it ends. Only the step line stays, not the lines noted under it before the clear: log lines are not tied
+to the work that wrote them, and what such work notes after the clear is logged as usual.
+
+## 2026-12-01: The dashboard's container list ignores a container once docker removed it
+
+#347. Docker marks a container `dead` while it removes it, so a refresh that read the container in that window returned
+it as dead after its `destroy` event had already removed the row, and no later event removed it again: the row stayed
+for the session and opening it found nothing. `ContainerStore` remembers the ids it removed (docker never reuses a
+container id) and drops later reads of them, single or in a full list; the memory goes with an engine switch or loss.
+A container docker itself reports dead (a removal that failed) still shows as dead. The tray reads the whole list on each
+refresh and keeps no rows between reads, so it has no such state.
+
 ## 2026-12-01: Whether the dashboard is there is one rule, ComponentRules.PresentByFiles
 
 Audit finding code-05 (#285). The dashboard is there when its files are, and is never written to or read from
