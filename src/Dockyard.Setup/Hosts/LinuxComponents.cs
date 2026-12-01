@@ -127,7 +127,7 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, HttpClient h
     }
 
     public Task StopDashboard() => runner.StopMatching(LinuxLayout.DashboardProcesses);
-    public Task StopTray() => runner.StopMatching("/dockyard-tray$");
+    public Task StopTray() => runner.StopMatching(LinuxLayout.TrayProcesses);
     public Task StopEmbeddedTrays() => runner.StopMatching(LinuxLayout.EmbeddedTrays);
 
     public Task UpdateCli(Action<string> log, string? tag) => Place(log, App.Cli, tag);
