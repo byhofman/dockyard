@@ -2,6 +2,16 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: LocalPipe always has an instance waiting, as HostPipe does
+
+Follow-up of #296 and #355. `LocalPipe.Serve` (the dashboard's `show`/`quit` pipe) made one instance, read its line,
+disposed it, then made the next. In that gap Windows has no pipe of that name, so `TrySend` reported failure and its
+caller fell back to starting the dashboard again; on Linux .NET's pipe is a unix socket that closes with its last
+instance, so a client that had connected meanwhile sat in the closing socket's backlog: its connect and write succeeded
+and its line was lost. Now the next instance is made before a connected one is read or a failed one let go (at most two:
+the one read and the one waiting), one thread still handles the lines in order, and the test that resent a line until it
+arrived sends it once; a stress test sends 240 lines from six clients at once and needs every one.
+
 ## 2026-12-01: Errors are plain words; the exception goes to the app's log
 
 Audit findings code-06, -38, -57 (#286). The dashboard, the tray and setup showed an exception's own text, so a bug
