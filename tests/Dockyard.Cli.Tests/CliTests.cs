@@ -117,6 +117,7 @@ public sealed class CliTests
 
     [Theory]
     [InlineData("Error: No such object: dev-control-plane", true)]
+    [InlineData("error: no such object: dev-control-plane", true)]
     [InlineData("Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?", false)]
     public void Only_a_missing_control_plane_reads_as_no_cluster(string error, bool missing) =>
         Assert.Equal(missing, Kind.DockerCommand.NoSuchObject(error));
