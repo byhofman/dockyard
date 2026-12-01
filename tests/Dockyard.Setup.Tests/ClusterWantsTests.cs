@@ -59,15 +59,15 @@ public sealed class ClusterWantsTests : IDisposable
     }
 
     [Fact]
-    public async Task An_agent_older_than_clusters_says_to_restart_the_engine()
+    public async Task An_agent_older_than_clusters_says_to_run_setup()
     {
         ClusterDefinitions.Save("dev", new ClusterDefinition(Yaml, ClusterStorage.None, []), folder);
 
         var e = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             For(new FakeHost(), new RecordingAgent { Failure = new InvalidOperationException("unknown request") }).PushClusterWants());
 
-        Assert.Equal("The Linux engine still runs the agent of an earlier Dockyard, which knows nothing of clusters. "
-            + "Stop and start it (dockyard engine stop linux, then dockyard engine start linux) and try again.", e.Message);
+        Assert.Equal("The Linux engine still runs the agent of an earlier Dockyard, which knows nothing of clusters: this Dockyard's setup has not run on it yet. "
+            + "Run dockyard setup, which brings the engine's part up to date, and try again.", e.Message);
     }
 
     sealed class RecordingAgent : IClusterAgent

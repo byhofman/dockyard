@@ -48,27 +48,44 @@ sealed class WslDistro(ICommandRunner runner, string name = WslDistro.DefaultNam
 
     // The image is only imported once, so everything newer than the first install's image reaches the distro from here.
     // A bundle that is already there is left alone, by its hash because development builds all have the same version.
-    public async Task ApplyGuest(Stream bundle, Action<string> log)
+    // A running engine is compared with what it started with, so one that missed a restart before still gets it.
+    // Returns what the running engine needs now; the caller restarts the engine, the agent is restarted here.
+    public async Task<GuestRestart> ApplyGuest(Stream bundle, Action<string> log)
     {
         var temp = Path.Combine(Path.GetTempPath(), $"dockyard-guest-{Guid.NewGuid():N}.tar.gz");
         await using (var file = File.Create(temp)) await bundle.CopyToAsync(file);
         try
         {
             var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(temp)));
+            Dictionary<string, string> incoming;
+            await using (var read = File.OpenRead(temp)) incoming = await GuestBundle.FileHashes(read);
             var current = await runner.Run("wsl.exe", "-d", Name, "-u", "root", "--", "cat", GuestMarker);
-            if (current.ExitCode == 0 && current.Output.Trim() == hash) return;
-            var path = await ToLinuxPath(temp);
-            await runner.Check("wsl.exe", "-d", Name, "-u", "root", "-e", "sh", "-c",
-                $"mkdir -p /etc/docker && tar -xzf {Shell.ShQuote(path)} -C / && chmod 0755 {InitPath} {UpdatePath} {AgentPath} && echo {hash} > {GuestMarker} && " +
-                // KILL, not TERM: dockyard-init brings a running agent back on its new binary only after a non-zero exit.
-                "{ pid=$(pidof dockyard-agent) && kill -KILL $pid; true; }");
-            log("Linux engine: Dockyard's part is up to date");
+            var changed = !(current.ExitCode == 0 && current.Output.Trim() == hash);
+            var started = await runner.Run("wsl.exe", "-d", Name, "-u", "root", "-e", "sh", "-c", Shared.WslPaths.EngineStartedScript);
+            var runs = started.ExitCode == 0 && started.Output.StartsWith(Shared.WslPaths.EngineRuns, StringComparison.Ordinal);
+            var record = runs ? started.Output[Shared.WslPaths.EngineRuns.Length..].Trim() : "";
+            var sinceStart = runs ? EngineRestartRule.ChangedSinceStart(incoming, record.Length == 0 ? null : record) : [];
+            var restart = EngineRestartRule.For(runs, startTimeChanged: sinceStart.Count > 0, agentChanged: changed);
+            if (changed)
+            {
+                var path = await ToLinuxPath(temp);
+                await runner.Check("wsl.exe", "-d", Name, "-u", "root", "-e", "sh", "-c",
+                    $"mkdir -p /etc/docker && tar -xzf {Shell.ShQuote(path)} -C / && chmod 0755 {InitPath} {UpdatePath} {AgentPath} && echo {hash} > {GuestMarker}" +
+                    // KILL, not TERM: dockyard-init brings a running agent back on its new binary only after a non-zero exit.
+                    (restart == GuestRestart.Agent ? " && { pid=$(pidof dockyard-agent) && kill -KILL $pid; true; }" : ""));
+                log("Linux engine: Dockyard's part is up to date");
+            }
+            if (restart == GuestRestart.Engine) log(EngineRestartRule.EngineReason(sinceStart));
+            return restart;
         }
         finally
         {
             File.Delete(temp);
         }
     }
+
+    // Everything in the distro ends, so the next start also boots it on the wsl.conf it has now.
+    public Task Terminate() => runner.Check("wsl.exe", "--terminate", Name);
 
     // Asked the way the agent reaches Windows (WslHost.Address): by loopback when networking is mirrored, else by the gateway.
     // Separate commands, because wsl.exe hands its command line to a shell first, which would expand any $ in it.

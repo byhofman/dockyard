@@ -90,9 +90,14 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
     public async Task PrepareForInstall(Action<string> log)
     {
         var bundled = Path.Combine(MacBundles.Assets, "dockyard-release");
-        var changed = File.Exists(MacLayout.RootRelease) && File.Exists(bundled) && await File.ReadAllTextAsync(MacLayout.RootRelease) != await File.ReadAllTextAsync(bundled);
-        var restart = changed && ping();
-        if (restart) await Stop();
+        var installed = File.Exists(MacLayout.RootRelease) ? await File.ReadAllTextAsync(MacLayout.RootRelease) : null;
+        var incoming = File.Exists(bundled) ? await File.ReadAllTextAsync(bundled) : null;
+        var restart = EngineRestartRule.ForImage(installed, incoming, ping()) == GuestRestart.Engine;
+        if (restart)
+        {
+            log(EngineRestartRule.ImageReason);
+            await Stop();
+        }
         await Prepare(log);
         if (restart) await Start();
     }
