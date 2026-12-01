@@ -48,7 +48,9 @@ sealed class Clusters(Action<string> log)
         var wanted = (names ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var unknown = wanted.Where(w => ClusterAddons.All.All(a => a.Release != w)).ToList();
         if (unknown.Count > 0) throw new UsageException($"Unknown add-on: {string.Join(", ", unknown)}. Add-ons: {string.Join(", ", ClusterAddons.All.Select(a => a.Release))}");
-        return ClusterAddons.All.Where(a => wanted.Contains(a.Release)).ToList();
+        var addons = ClusterAddons.All.Where(a => wanted.Contains(a.Release)).ToList();
+        if (ClusterAddons.Problem(addons) is { } problem) throw new UsageException(problem);
+        return addons;
     }
 
     public async Task<IReadOnlyList<ClusterInfo>> List()
@@ -174,13 +176,13 @@ sealed class Clusters(Action<string> log)
         Lifecycle().Remake(name, wanted, wanted.Addons.Count > 0 || wanted.Storage == ClusterStorage.Nfs ? CliLocator.Locate("helm") : null, log, save);
 
     // A running cluster's add-ons and NFS storage, as the dashboard's Add-ons does; the rest is its nodes' and needs recreate.
-    public async Task Edit(string name, string? addons, string? storage)
+    public async Task Edit(string name, IReadOnlyList<ClusterAddon>? addons, ClusterStorage? storage)
     {
         await RequireCluster(name);
         var saved = ClusterDefinitions.Load(name) ?? throw new InvalidOperationException($"Dockyard has no definition of {name}: the dashboard puts one together from its nodes, under Definition");
         var helm = CliLocator.Locate("helm") ?? throw new InvalidOperationException("The add-ons go in with Helm, which is not installed: dockyard component add helm");
-        var wanted = addons is null ? saved.AddonList : Addons(addons);
-        var wantedStorage = storage is null ? saved.Storage : Storage(storage);
+        var wanted = addons ?? saved.AddonList;
+        var wantedStorage = storage ?? saved.Storage;
         if (wantedStorage != saved.Storage && (wantedStorage == ClusterStorage.HostFolder || saved.Storage == ClusterStorage.HostFolder))
             throw new InvalidOperationException("The shared host folder is mounted on each node when kind makes it: change it with dockyard cluster recreate and --file");
         await Actions().EditAddons(name, saved.AddonList, wanted, NfsStorage.Change(saved.Storage, wantedStorage), helm, ClusterCa, log);
