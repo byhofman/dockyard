@@ -13,9 +13,9 @@ public sealed class EngineSettingsTests : IDisposable
     [Fact]
     public void What_the_user_saved_is_what_comes_back_and_Dockyard_adds_its_dns_when_it_writes_the_engine_s_file()
     {
-        EngineSettings.Save(EngineSettings.Linux, """{ "log-level": "warn", "features": { "containerd-snapshotter": true } }""", dir);
+        EngineSettings.Save(EngineId.Linux, """{ "log-level": "warn", "features": { "containerd-snapshotter": true } }""", dir);
 
-        var saved = EngineSettings.Load(EngineSettings.Linux, dir);
+        var saved = EngineSettings.Load(EngineId.Linux, dir);
         var written = JsonNode.Parse(EngineConfig.WithDockyard(saved))!.AsObject();
 
         Assert.Equal("warn", written["log-level"]!.GetValue<string>());
@@ -38,9 +38,9 @@ public sealed class EngineSettingsTests : IDisposable
     [Fact]
     public void Keys_Dockyard_writes_over_are_named()
     {
-        Assert.Equal(["dns"], EngineSettings.Overridden("linux", """{ "dns": ["1.1.1.1"], "debug": true }"""));
-        Assert.Equal(["hosts"], EngineSettings.Overridden("win", """{ "hosts": ["tcp://0.0.0.0:2375"] }"""));
-        Assert.Empty(EngineSettings.Overridden("win", """{ "group": "admins" }"""));
+        Assert.Equal(["dns"], EngineSettings.Overridden(EngineId.Linux, """{ "dns": ["1.1.1.1"], "debug": true }"""));
+        Assert.Equal(["hosts"], EngineSettings.Overridden(EngineId.Windows, """{ "hosts": ["tcp://0.0.0.0:2375"] }"""));
+        Assert.Empty(EngineSettings.Overridden(EngineId.Windows, """{ "group": "admins" }"""));
     }
 
     [Fact]

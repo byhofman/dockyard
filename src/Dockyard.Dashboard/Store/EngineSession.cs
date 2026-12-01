@@ -1,5 +1,6 @@
 using Dockyard.Dashboard.Shell;
 using Dockyard.Engine;
+using Dockyard.Hosts;
 
 namespace Dockyard.Dashboard.Store;
 
@@ -33,15 +34,11 @@ sealed class EngineSession : Observable
     public string ContextName
     {
         get => contextName;
-        private set { if (Set(ref contextName, value)) Raise(nameof(EngineId)); }
+        private set { if (Set(ref contextName, value)) Raise(nameof(Engine)); }
     }
 
-    public string? EngineId => ContextName switch
-    {
-        "linux" or "win" => ContextName,
-        "dockyard" or "default" when !OperatingSystem.IsWindows() => "linux",
-        _ => null,
-    };
+    // Which of Dockyard's engines the context reaches; null for any other engine.
+    public EngineId? Engine => EngineIds.ForContext(ContextName);
 
     public event Action? Connected;
     public event Action<RouteAction>? ResourceChanged;

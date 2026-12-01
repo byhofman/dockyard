@@ -73,14 +73,14 @@ public sealed class ToolTests : IDisposable
         var tools = new ToolComponents(packages, dockyard, () => source, ledger);
 
         await tools.Install(Log.Add, Tools.Kind);
-        Assert.True(ledger.Has(Tools.Kind.Id));
+        Assert.True(ledger.Has("Kind"));
 
         source = ToolSource.Dockyard;
         await tools.Install(Log.Add, Tools.Kind);
 
         Assert.Equal(["install kind", "remove kind"], packages.Calls);
         Assert.Equal(["install kind"], dockyard.Calls);
-        Assert.False(ledger.Has(Tools.Kind.Id));
+        Assert.False(ledger.Has("Kind"));
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class ToolTests : IDisposable
         var tools = new ToolComponents(packages, dockyard, () => source, ledger);
 
         await tools.Install(Log.Add, Tools.Kind);
-        Assert.False(ledger.Has(Tools.Kind.Id));
+        Assert.False(ledger.Has("Kind"));
 
         source = ToolSource.Dockyard;
         await tools.Install(Log.Add, Tools.Kind);
@@ -106,14 +106,14 @@ public sealed class ToolTests : IDisposable
     public async Task A_package_manager_that_is_not_there_keeps_its_package_when_Dockyard_falls_back()
     {
         var ledger = new ToolLedger(Path.Combine(dir, "package-tools.json"));
-        ledger.Add(Tools.Kind.Id);
+        ledger.Add("Kind");
         var packages = new FakePackages(available: false, installed: new Version(0, 33, 0));
         var dockyard = new FakeDockyardSource();
 
         await new ToolComponents(packages, dockyard, () => ToolSource.PackageManager, ledger).Install(Log.Add, Tools.Kind);
 
         Assert.Empty(packages.Calls);
-        Assert.True(ledger.Has(Tools.Kind.Id));
+        Assert.True(ledger.Has("Kind"));
     }
 
     [Fact]

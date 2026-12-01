@@ -7,29 +7,29 @@ public sealed class ComponentRulesTests
 {
     static readonly IReadOnlyList<ComponentInfo> Catalog =
     [
-        new("DockyardCli", "Dockyard CLI", Flag: "cli"),
-        new("DockerCli", "Docker CLI", RequiredBecause: "the rest uses it", RequiredFlag: "docker-cli"),
-        new("Engine", "Windows engine", Flag: "windows-engine", IsEngine: true),
-        new("LinuxEngine", "Linux engine", Flag: "linux-engine", IsEngine: true),
-        new("Compose", "Compose", Flag: "compose"),
-        new("Tray", "Dockyard tray", Flag: "tray"),
-        new(ComponentRules.DashboardId, "Dashboard", Flag: "dashboard"),
+        new(Component.DockyardCli, "Dockyard CLI", Flag: "cli"),
+        new(Component.DockerCli, "Docker CLI", RequiredBecause: "the rest uses it", RequiredFlag: "docker-cli"),
+        new(Component.Engine, "Windows engine", Flag: "windows-engine", IsEngine: true),
+        new(Component.LinuxEngine, "Linux engine", Flag: "linux-engine", IsEngine: true),
+        new(Component.Compose, "Compose", Flag: "compose"),
+        new(Component.Tray, "Dockyard tray", Flag: "tray"),
+        new(Component.Dashboard, "Dashboard", Flag: "dashboard"),
     ];
 
     [Fact]
     public void What_is_required_is_refused_with_the_reason()
     {
-        var why = ComponentRules.WhyNotRemovable(Catalog, "DockerCli", new HashSet<string> { "DockerCli", "Engine", "LinuxEngine" });
+        var why = ComponentRules.WhyNotRemovable(Catalog, Component.DockerCli, new HashSet<Component> { Component.DockerCli, Component.Engine, Component.LinuxEngine });
         Assert.Contains("the rest uses it", why);
     }
 
     [Fact]
     public void Either_app_can_go_while_the_other_stays_but_not_the_last_one()
     {
-        Assert.Null(ComponentRules.WhyNotRemovable(Catalog, "DockyardCli", new HashSet<string> { "DockyardCli", ComponentRules.DashboardId }));
-        Assert.Null(ComponentRules.WhyNotRemovable(Catalog, ComponentRules.DashboardId, new HashSet<string> { "DockyardCli", ComponentRules.DashboardId }));
-        Assert.Equal(ComponentRules.LastAppReason, ComponentRules.WhyNotRemovable(Catalog, "DockyardCli", new HashSet<string> { "DockyardCli", "Tray" }));
-        Assert.Equal(ComponentRules.LastAppReason, ComponentRules.WhyNotRemovable(Catalog, ComponentRules.DashboardId, new HashSet<string> { ComponentRules.DashboardId }));
+        Assert.Null(ComponentRules.WhyNotRemovable(Catalog, Component.DockyardCli, new HashSet<Component> { Component.DockyardCli, Component.Dashboard }));
+        Assert.Null(ComponentRules.WhyNotRemovable(Catalog, Component.Dashboard, new HashSet<Component> { Component.DockyardCli, Component.Dashboard }));
+        Assert.Equal(ComponentRules.LastAppReason, ComponentRules.WhyNotRemovable(Catalog, Component.DockyardCli, new HashSet<Component> { Component.DockyardCli, Component.Tray }));
+        Assert.Equal(ComponentRules.LastAppReason, ComponentRules.WhyNotRemovable(Catalog, Component.Dashboard, new HashSet<Component> { Component.Dashboard }));
     }
 
     [Fact]
@@ -38,15 +38,15 @@ public sealed class ComponentRulesTests
         Assert.Empty(ComponentRules.Problems(Catalog, [], ["cli"], []));
         Assert.Empty(ComponentRules.Problems(Catalog, [], ["dashboard"], []));
         Assert.Equal([ComponentRules.LastAppReason], ComponentRules.Problems(Catalog, [], ["cli", "dashboard"], []));
-        Assert.Equal([ComponentRules.LastAppReason], ComponentRules.Problems(Catalog, [], ["cli"], [ComponentRules.DashboardId]));
-        Assert.Empty(ComponentRules.Problems(Catalog, ["dashboard"], ["cli"], [ComponentRules.DashboardId]));
+        Assert.Equal([ComponentRules.LastAppReason], ComponentRules.Problems(Catalog, [], ["cli"], [Component.Dashboard]));
+        Assert.Empty(ComponentRules.Problems(Catalog, ["dashboard"], ["cli"], [Component.Dashboard]));
     }
 
     [Fact]
     public void One_of_two_engines_can_go_but_not_the_last()
     {
-        Assert.Null(ComponentRules.WhyNotRemovable(Catalog, "Engine", new HashSet<string> { "Engine", "LinuxEngine" }));
-        Assert.Contains("last engine", ComponentRules.WhyNotRemovable(Catalog, "LinuxEngine", new HashSet<string> { "LinuxEngine" }));
+        Assert.Null(ComponentRules.WhyNotRemovable(Catalog, Component.Engine, new HashSet<Component> { Component.Engine, Component.LinuxEngine }));
+        Assert.Contains("last engine", ComponentRules.WhyNotRemovable(Catalog, Component.LinuxEngine, new HashSet<Component> { Component.LinuxEngine }));
     }
 
     [Fact]
@@ -56,16 +56,16 @@ public sealed class ComponentRulesTests
         Assert.Contains("required", ComponentRules.Problems(Catalog, [], ["docker-cli"], [])[0]);
         Assert.Contains("does not exist", ComponentRules.Problems(Catalog, ["buildx"], [], [])[0]);
         Assert.Contains("engine", ComponentRules.Problems(Catalog, [], ["windows-engine", "linux-engine"], [])[0]);
-        Assert.Contains("engine", ComponentRules.Problems(Catalog, [], ["linux-engine"], ["Engine"])[0]);
-        Assert.Empty(ComponentRules.Problems(Catalog, ["windows-engine"], ["linux-engine"], ["Engine"]));
+        Assert.Contains("engine", ComponentRules.Problems(Catalog, [], ["linux-engine"], [Component.Engine])[0]);
+        Assert.Empty(ComponentRules.Problems(Catalog, ["windows-engine"], ["linux-engine"], [Component.Engine]));
     }
 
     [Fact]
     public void What_was_removed_stays_removed_across_reruns_until_asked_for()
     {
-        Assert.Equal(["Compose"], ComponentRules.Removed(Catalog, ["Compose"], [], []));
-        Assert.Equal(["Compose", "Engine"], ComponentRules.Removed(Catalog, ["Compose"], [], ["windows-engine"]));
-        Assert.Empty(ComponentRules.Removed(Catalog, ["Compose"], ["compose"], []));
+        Assert.Equal([Component.Compose], ComponentRules.Removed(Catalog, [Component.Compose], [], []));
+        Assert.Equal([Component.Compose, Component.Engine], ComponentRules.Removed(Catalog, [Component.Compose], [], ["windows-engine"]));
+        Assert.Empty(ComponentRules.Removed(Catalog, [Component.Compose], ["compose"], []));
     }
 
     [Fact]
@@ -76,12 +76,12 @@ public sealed class ComponentRulesTests
 #pragma warning restore CA1416
         {
             var present = catalog.Select(c => c.Id).ToHashSet();
-            var cli = catalog.Single(c => c.Id == "DockyardCli");
+            var cli = catalog.Single(c => c.Id == Component.DockyardCli);
             Assert.Null(cli.RequiredBecause);
             Assert.Equal("cli", cli.Flag);
             Assert.True(cli.Default);
 
-            foreach (var id in new[] { "DockyardCli", "Tray", ComponentRules.DashboardId })
+            foreach (var id in new[] { Component.DockyardCli, Component.Tray, Component.Dashboard })
             {
                 Assert.True(catalog.Single(c => c.Id == id).IsOptional);
                 Assert.Null(ComponentRules.WhyNotRemovable(catalog, id, present));
@@ -89,8 +89,8 @@ public sealed class ComponentRulesTests
             Assert.Empty(ComponentRules.Problems(catalog, [], ["cli"], []));
             Assert.Empty(ComponentRules.Problems(catalog, [], ["tray", "dashboard"], []));
             Assert.Equal([ComponentRules.LastAppReason], ComponentRules.Problems(catalog, [], ["cli", "dashboard"], []));
-            Assert.Equal(["Tray"], ComponentRules.Removed(catalog, [], [], ["tray"]));
-            Assert.Equal(["DockyardCli"], ComponentRules.Removed(catalog, [], [], ["cli"]));
+            Assert.Equal([Component.Tray], ComponentRules.Removed(catalog, [], [], ["tray"]));
+            Assert.Equal([Component.DockyardCli], ComponentRules.Removed(catalog, [], [], ["cli"]));
         }
         Assert.Contains("cli", ComponentRules.KnownFlags);
     }
@@ -107,8 +107,8 @@ public sealed class ComponentRulesTests
 #pragma warning restore CA1416
             foreach (var catalog in catalogs)
             {
-                Assert.All(catalog.Where(c => c.Id is "Tray" or ComponentRules.DashboardId), c => Assert.Equal(desktop, c.Default));
-                Assert.All(catalog.Where(c => c.Id is not ("Tray" or ComponentRules.DashboardId)), c => Assert.True(c.Default));
+                Assert.All(catalog.Where(c => c.Id is Component.Tray or Component.Dashboard), c => Assert.Equal(desktop, c.Default));
+                Assert.All(catalog.Where(c => c.Id is not (Component.Tray or Component.Dashboard)), c => Assert.True(c.Default));
             }
     }
 

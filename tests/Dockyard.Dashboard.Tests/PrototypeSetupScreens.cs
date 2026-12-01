@@ -8,6 +8,7 @@ using Dockyard.Dashboard.Controls;
 using Dockyard.Dashboard.Features.Resources;
 using Dockyard.Dashboard.Features.Setup;
 using Dockyard.Dashboard.Shell;
+using Dockyard.Hosts;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Tests;
@@ -19,16 +20,16 @@ public sealed partial class PrototypeScreens
     internal static IReadOnlyList<ComponentRow> MacRows(bool installed)
     {
         const string brew = "Homebrew", own = SettingDefinitions.DockyardSource;
-        ComponentRow Row(string id, string title, string group, string? at, string? newest, string source, string? required, string? needs, string? flag, bool canRemove = false) =>
+        ComponentRow Row(string id, string title, string group, string? at, string? newest, string source, string? required, string? needs, string? flag, bool canRemove = false, bool engine = false) =>
             new(id, title, group, installed ? at : null, installed ? newest : null, source, required, needs, flag,
                 CanAdd: installed && at is null && flag is not null, CanRemove: installed && canRemove && at is not null,
-                CanUpdate: installed && at is not null && newest is not null && at != newest) { Default = !installed || at is not null };
+                CanUpdate: installed && at is not null && newest is not null && at != newest) { Default = !installed || at is not null, HoldsContainers = engine };
         return
         [
             Row("DockyardCli", "Dockyard", "Dockyard", "0.14.2", "0.14.2", own, "it installs and updates everything else here. Uninstall removes it.", null, null),
             Row("Tray", "Dockyard menu bar app", "Dockyard", "0.14.2", "0.14.2", own, null, "Optional. Keeps the engine in the menu bar and starts at login.", "tray", canRemove: true),
             Row("Dashboard", "Dashboard", "Dockyard", "0.14.2", "0.14.2", own, null, "Optional. Opens from the menu bar.", "dashboard", canRemove: true),
-            Row("LinuxEngine", "Docker Engine (Linux VM)", "Docker", "29.0.2", "29.0.2", own, "it runs your containers, and it is the only engine here. Uninstall removes it.", null, null),
+            Row("LinuxEngine", "Docker Engine (Linux VM)", "Docker", "29.0.2", "29.0.2", own, "it runs your containers, and it is the only engine here. Uninstall removes it.", null, null, engine: true),
             Row("DockerCli", "Docker CLI", "Docker", "28.5.1", "29.0.2", brew, "the engine, Compose and Buildx are used through it.", null, null),
             Row("Compose", "Docker Compose", "Docker", "2.40.3", "2.40.3", brew, null, "Needs the Docker CLI. The dashboard's Compose actions use it.", "compose", canRemove: true),
             Row("Buildx", "Docker Buildx", "Docker", "0.29.1", "0.29.1", brew, null, "Needs the Docker CLI. docker build uses it.", "buildx", canRemove: true),
@@ -87,8 +88,8 @@ public sealed partial class PrototypeScreens
         public IReadOnlyList<string> KeepableOnUninstall => ["LinuxEngine", "DockerCli", "Compose", "Buildx", "Kind", "Kubectl", "Helm"];
         public Task Uninstall(bool removeData, IReadOnlyCollection<string> keep, IProgress<SetupProgress> progress) => Play(progress);
         public Task Import(IProgress<SetupProgress> progress) => Play(progress);
-        public Task StartEngine(string id) => Task.CompletedTask;
-        public Task UseEngine(string id) => Task.CompletedTask;
+        public Task StartEngine(EngineId engine) => Task.CompletedTask;
+        public Task UseEngine(EngineId engine) => Task.CompletedTask;
         public Task<string> ClusterCa(string cluster) => Task.FromResult("");
         public Task PushClusterWants() => Task.CompletedTask;
     }
