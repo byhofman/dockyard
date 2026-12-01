@@ -3,18 +3,6 @@ using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Features.Resources;
 
-sealed record VulnerabilityRow(Vulnerability Item)
-{
-    public string SeverityText => Item.Severity.ToString();
-    public bool IsSevere => Item.Severity >= Severity.High;
-    public bool IsMedium => Item.Severity == Severity.Medium;
-    public string Versions => $"{Item.Installed} → {Item.FixedText}";
-    public bool HasLink => Item.Url is not null;
-    public override string ToString() => $"{Item.Id} {Item.Package}";
-}
-
-sealed record SeverityFilter(string Text, Severity? Severity, bool IsSelected, Command<SeverityFilter> Pick);
-
 // One image's vulnerabilities on its Scan tab: the last scan's, kept from before or just made, with counts per severity
 // that filter the list.
 sealed class ImageScanViewModel : Observable

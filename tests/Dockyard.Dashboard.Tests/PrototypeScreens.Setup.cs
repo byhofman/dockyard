@@ -8,7 +8,6 @@ using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Controls;
 using Dockyard.Dashboard.Features.Setup;
 using Dockyard.Dashboard.Shell;
-using Dockyard.Hosts;
 using Dockyard.Setup;
 using Dockyard.Shared;
 

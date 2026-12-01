@@ -1,15 +1,6 @@
-using PublishedPort = Dockyard.Dashboard.Store.PublishedPort;
-using Dockyard.Dashboard.Common;
-using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Store;
-
-sealed record LoadBalancer(string Service, string Address, IReadOnlyList<PublishedPort> Ports, string Container = "")
-{
-    public bool HasAddress => Address.Length > 0;
-    public string PortsText => string.Join(", ", Ports.Select(p => $"{p.ContainerPort}/{p.Protocol.ToLowerInvariant()}"));
-}
 
 // What runs for a cluster's load balancer, which the engine's agent keeps running: kind's cloud provider's Envoy containers,
 // and the forwarder of the cluster's fixed ports.
