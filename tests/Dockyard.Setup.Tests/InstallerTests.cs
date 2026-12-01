@@ -118,11 +118,11 @@ public sealed class InstallerTests : IDisposable
         Assert.Null(setup.KnownUpdates());
 
         await setup.ComponentsAsync(TestContext.Current.CancellationToken);
-        Assert.Equal([ComponentRules.DashboardId, "DockyardCli", "Tray"], setup.KnownUpdates()!.Order());
+        Assert.Equal(["Dashboard", "DockyardCli", "Tray"], setup.KnownUpdates()!.Order());
         Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(settings.File)!, "updates.json")));
 
         await setup.Update(["Tray"], new ProgressLines());
-        Assert.Equal([ComponentRules.DashboardId, "DockyardCli"], setup.KnownUpdates()!.Order());
+        Assert.Equal(["Dashboard", "DockyardCli"], setup.KnownUpdates()!.Order());
 
         host.Newest = new Version(1, 0, 0);
         await setup.ComponentsAsync(TestContext.Current.CancellationToken);
@@ -135,9 +135,9 @@ public sealed class InstallerTests : IDisposable
         var host = new FakeHost
         {
             Installed = true,
-            Components = [new("DockyardCli", "Dockyard CLI"), new("DockerCli", "Docker CLI", RequiredFlag: "docker-cli"), new("LinuxEngine", "Linux engine", Flag: "linux-engine"),
-                new("Kind", "kind", Flag: "kind"), new("Tray", "Dockyard tray", Flag: "tray")],
-            KeepableOnUninstall = ["DockerCli", "LinuxEngine", "Kind"],
+            Components = [new(Component.DockyardCli, "Dockyard CLI"), new(Component.DockerCli, "Docker CLI", RequiredFlag: "docker-cli"), new(Component.LinuxEngine, "Linux engine", Flag: "linux-engine"),
+                new(Component.Kind, "kind", Flag: "kind"), new(Component.Tray, "Dockyard tray", Flag: "tray")],
+            KeepableOnUninstall = [Component.DockerCli, Component.LinuxEngine, Component.Kind],
         };
         var setup = Facade.For(host, settings);
 

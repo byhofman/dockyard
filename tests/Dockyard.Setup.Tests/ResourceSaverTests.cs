@@ -12,7 +12,7 @@ public sealed class ResourceSaverTests : IDisposable
 {
     readonly TempSettings settings = new();
     readonly ProgressLines progress = new();
-    static readonly EngineInfo Linux = new("linux", "Linux", "Linux containers", "", "ctx", "unix:///x");
+    static readonly EngineInfo Linux = new(EngineId.Linux, "Linux", "Linux containers", "", "ctx", "unix:///x");
 
     public void Dispose() => settings.Dispose();
 

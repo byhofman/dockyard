@@ -557,7 +557,7 @@ public sealed partial class DockyardSetup : IDisposable
         ComponentInfo Named(string name) => Catalog.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)) ?? ComponentRules.ByFlag(Catalog, name)
             ?? Catalog.FirstOrDefault(c => string.Equals(c.RequiredFlag, name, StringComparison.OrdinalIgnoreCase)) ?? Find(name);
         var kept = (keep ?? []).Select(name => Named(name).Id).Distinct().ToList();
-        if (kept.FirstOrDefault(id => !host.KeepableOnUninstall.Contains(id)) is { } other)
+        if (kept.Where(id => !host.KeepableOnUninstall.Contains(id)).Cast<Component?>().FirstOrDefault() is { } other)
             throw new ArgumentException($"{Find(other).Title} cannot stay without Dockyard here. It can keep: {string.Join(", ", host.KeepableOnUninstall.Select(id => Find(id) is var c ? c.Flag ?? c.RequiredFlag ?? c.Name : ComponentIds.Name(id)))}");
         var shells = Everywhere(shell.Available());
         foreach (var part in Enum.GetValues<ShellSetup.Part>().Where(p => !(p == ShellSetup.Part.Kubectl && kept.Contains(Component.Kubectl))))
