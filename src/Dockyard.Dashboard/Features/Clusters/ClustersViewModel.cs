@@ -393,7 +393,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         if (lost && ClusterBackup.Pending(name) is not null) await PutBack(dialog, name, onLine);
     });
 
-    string DockerContext => Session.ContextName.Length > 0 ? Session.ContextName : "default";
+    string DockerContext => Session.CliContext;
 
     // What an upgrade saved goes back in; kept on disk while anything did not apply, so upgrading again tries once more.
     async Task PutBack(Dialog dialog, string name, Action<string> onLine)
@@ -552,7 +552,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         try
         {
             // The dialog shows the step at hand and the footer's activity keeps every line, also once the dialog is hidden.
-            await action(new KindActions(exe, Session.ContextName, kubeconfig) { Declared = Shell.SetupSource.DomainIssuers }, line => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            await action(new KindActions(exe, DockerContext, kubeconfig) { Declared = Shell.SetupSource.DomainIssuers }, line => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
                 if (line.Trim().Length == 0) return;
                 if (!dialog.IsClosed) dialog.Report(line.Trim());
@@ -580,7 +580,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         // As the cluster is now: a chart taken out with helm or kubectl, or NFS removed by hand, shows as gone.
         List<ClusterAddon> actual;
         bool actualNfs;
-        try { (actual, actualNfs) = await new KindActions(exe, Session.ContextName, kubeconfig).Actual(cluster.Name, helm); }
+        try { (actual, actualNfs) = await new KindActions(exe, DockerContext, kubeconfig).Actual(cluster.Name, helm); }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or System.Text.Json.JsonException) { Shell.ShowError(ex.Message); return; }
         var current = saved with
         {
@@ -641,7 +641,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         if (CopyText is not { } copy) { Shell.ShowError("Could not reach the clipboard."); return; }
         try
         {
-            await copy(await Headlamp.Token(Session.ContextName.Length > 0 ? Session.ContextName : "default", c.Name));
+            await copy(await Headlamp.Token(new ClusterShell(DockerContext, c.Name)));
             Shell.ShowInfo($"An admin token for {c.Name} is on the clipboard, valid for a day; sign in to Headlamp with it");
         }
         catch (Exception ex) { Shell.ShowError(ex.Message); }
@@ -653,7 +653,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         if (CopyText is not { } copy) { Shell.ShowError("Could not reach the clipboard."); return; }
         try
         {
-            await copy(await new KindActions(exe, Session.ContextName, kubeconfig).Kubeconfig(c.Name));
+            await copy(await new KindActions(exe, DockerContext, kubeconfig).Kubeconfig(c.Name));
             Shell.ShowInfo($"The kubeconfig of {c.Name} is on the clipboard");
         }
         catch (Exception ex) { Shell.ShowError(ex.Message); }
@@ -664,7 +664,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         if (Selected is not { } c || kind is not { } exe) return Task.CompletedTask;
         return Run($"Making {c.Context} the current context", async () =>
         {
-            var file = await new KindActions(exe, Session.ContextName, kubeconfig).UseContext(c.Name);
+            var file = await new KindActions(exe, DockerContext, kubeconfig).UseContext(c.Name);
             Shell.ShowInfo($"kubectl now uses {c.Context}, from {file}");
         });
     }

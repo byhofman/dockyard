@@ -5,6 +5,10 @@ namespace Dockyard.Kind;
 // What the dashboard does with kind, with the host's kubeconfig following along.
 sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
 {
+    readonly string context = DockerContext.ForCli(dockerContext);
+
+    ClusterShell Cluster(string name) => new(context, name);
+
     // The declared domains, for external-dns and cert-manager in the clusters this makes.
     public Func<string, Task<IReadOnlyList<DomainIssuer>>>? Declared { get; init; }
 
@@ -19,11 +23,11 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
         }
     }
 
-    async Task AddDomainIssuers(string context, string name, IReadOnlyList<DomainIssuer> declared, Action<string>? onLine)
+    async Task AddDomainIssuers(ClusterShell cluster, IReadOnlyList<DomainIssuer> declared, Action<string>? onLine)
     {
         foreach (var issuer in declared.Where(d => d.Pem is not null))
         {
-            try { await CertManager.AddIssuer(context, name, issuer.Pem!, onLine, issuer.Domain); }
+            try { await CertManager.AddIssuer(cluster, issuer.Pem!, onLine, issuer.Domain); }
             catch (InvalidOperationException e) { onLine?.Invoke($"No ClusterIssuer for {issuer.Domain}: {e.Message}"); }
         }
     }
@@ -47,33 +51,33 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
                 config = Path.Combine(scratch.FullName, "cluster.yaml");
                 await File.WriteAllTextAsync(config, definition ?? KindCli.Config(workers, storage == ClusterStorage.HostFolder));
             }
-            try { Check(await KindCli.Run(kind, dockerContext, KindCli.Create(name, own, config, image), onLine)); }
+            try { Check(await KindCli.Run(kind, context, KindCli.Create(name, own, config, image), onLine)); }
             finally { await prefetch; }
             var text = await File.ReadAllTextAsync(own);
             var file = await Into(name, text, "was created");
-            if (storage == ClusterStorage.HostFolder) await SharedStorage.Install(dockerContext.Length > 0 ? dockerContext : "default", name, onLine);
-            if (storage == ClusterStorage.Nfs) await NfsStorage.Install(dockerContext.Length > 0 ? dockerContext : "default", name, own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
+            if (storage == ClusterStorage.HostFolder) await SharedStorage.Install(Cluster(name), onLine);
+            if (storage == ClusterStorage.Nfs) await NfsStorage.Install(Cluster(name), own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
             var declared = publishNames || addons?.Contains(CertManager.Addon) == true ? await DeclaredFor(name, onLine) : [];
             if (publishNames)
             {
-                try { await ExternalDns.Install(dockerContext.Length > 0 ? dockerContext : "default", name, onLine, declared.Select(d => d.Domain).ToList()); }
+                try { await ExternalDns.Install(Cluster(name), onLine, declared.Select(d => d.Domain).ToList()); }
                 catch (InvalidOperationException e) { onLine?.Invoke($"{e.Message}. The cluster works; its Ingress hosts under {name}.{DomainNames.Zone} still resolve."); }
             }
             var list = addons ?? [];
             for (var i = 0; i < list.Count; i++)
                 await ClusterAddons.Install(helm ?? throw new InvalidOperationException("Helm is not installed."), list[i], own, name, Path.Combine(scratch.FullName, "helm"), onLine, $"{i + 1} of {list.Count}");
-            if (addons?.Contains(VictoriaMetrics.Addon) == true) await VictoriaMetrics.Alias(dockerContext.Length > 0 ? dockerContext : "default", name, onLine);
+            if (addons?.Contains(VictoriaMetrics.Addon) == true) await VictoriaMetrics.Alias(Cluster(name), onLine);
             if (addons?.Contains(Headlamp.Addon) == true)
             {
-                try { await Headlamp.Expose(dockerContext.Length > 0 ? dockerContext : "default", name, tls: addons.Contains(CertManager.Addon), onLine); }
+                try { await Headlamp.Expose(Cluster(name), tls: addons.Contains(CertManager.Addon), onLine); }
                 catch (InvalidOperationException e) { onLine?.Invoke(e.Message); }
             }
             if (addons?.Contains(CertManager.Addon) == true && clusterCa is not null)
             {
-                try { await CertManager.AddIssuer(dockerContext.Length > 0 ? dockerContext : "default", name, await clusterCa(name), onLine); }
+                try { await CertManager.AddIssuer(Cluster(name), await clusterCa(name), onLine); }
                 catch (InvalidOperationException e) { onLine?.Invoke($"cert-manager runs, without the {CertManager.IssuerName} ClusterIssuer: {e.Message}"); }
             }
-            if (addons?.Contains(CertManager.Addon) == true) await AddDomainIssuers(dockerContext.Length > 0 ? dockerContext : "default", name, declared, onLine);
+            if (addons?.Contains(CertManager.Addon) == true) await AddDomainIssuers(Cluster(name), declared, onLine);
             return file;
         }
         finally { scratch.Delete(recursive: true); }
@@ -89,22 +93,21 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
         {
             var own = Path.Combine(scratch.FullName, "config");
             await File.WriteAllTextAsync(own, await Kubeconfig(name));
-            var context = dockerContext.Length > 0 ? dockerContext : "default";
             var added = ClusterAddons.All.Where(a => wanted.Contains(a) && !current.Contains(a)).ToList();
             await ClusterAddons.Prefetch(helm, added.Concat(nfs == true ? [NfsStorage.Driver] : []), Path.Combine(scratch.FullName, "helm"), onLine);
             foreach (var addon in ClusterAddons.All.Reverse().Where(a => current.Contains(a) && !wanted.Contains(a)))
                 await ClusterAddons.Uninstall(helm, addon, own, name, onLine);
             // NFS is a driver and a storage class, so it comes and goes on a running cluster.
-            if (nfs == false) await NfsStorage.Remove(context, name, own, helm, onLine);
-            if (nfs == true) await NfsStorage.Install(context, name, own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
+            if (nfs == false) await NfsStorage.Remove(Cluster(name), own, helm, onLine);
+            if (nfs == true) await NfsStorage.Install(Cluster(name), own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
             for (var i = 0; i < added.Count; i++)
                 await ClusterAddons.Install(helm, added[i], own, name, Path.Combine(scratch.FullName, "helm"), onLine, $"{i + 1} of {added.Count}");
-            if (added.Contains(VictoriaMetrics.Addon)) await VictoriaMetrics.Alias(context, name, onLine);
+            if (added.Contains(VictoriaMetrics.Addon)) await VictoriaMetrics.Alias(Cluster(name), onLine);
             if (added.Contains(CertManager.Addon) && clusterCa is not null)
-                await CertManager.AddIssuer(context, name, await clusterCa(name), onLine);
-            if (added.Contains(CertManager.Addon)) await AddDomainIssuers(context, name, await DeclaredFor(name, onLine), onLine);
+                await CertManager.AddIssuer(Cluster(name), await clusterCa(name), onLine);
+            if (added.Contains(CertManager.Addon)) await AddDomainIssuers(Cluster(name), await DeclaredFor(name, onLine), onLine);
             if (wanted.Contains(Headlamp.Addon) && (added.Contains(Headlamp.Addon) || added.Contains(CertManager.Addon)))
-                await Headlamp.Expose(context, name, tls: wanted.Contains(CertManager.Addon), onLine);
+                await Headlamp.Expose(Cluster(name), tls: wanted.Contains(CertManager.Addon), onLine);
         }
         finally { scratch.Delete(recursive: true); }
     }
@@ -122,9 +125,7 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
             var releases = new HashSet<(string, string)>();
             foreach (var r in System.Text.Json.JsonDocument.Parse(output.Length > 0 ? output : "[]").RootElement.EnumerateArray())
                 releases.Add((r.GetProperty("name").GetString() ?? "", r.GetProperty("namespace").GetString() ?? ""));
-            var context = dockerContext.Length > 0 ? dockerContext : "default";
-            var nfs = (await DockerCommand.Run(["--context", context, "exec", name + "-control-plane", "kubectl", "--kubeconfig", ClusterShell.AdminConfig,
-                "get", "storageclass", NfsStorage.ClassName])).ExitCode == 0;
+            var nfs = (await Cluster(name).Kubectl("get", "storageclass", NfsStorage.ClassName)).ExitCode == 0;
             return (ClusterAddons.All.Where(a => releases.Contains((a.Release, a.Namespace))).ToList(), nfs);
         }
         finally { scratch.Delete(recursive: true); }
@@ -133,9 +134,9 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
     public async Task Delete(string name, Action<string>? onLine = null)
     {
         var scratch = Directory.CreateTempSubdirectory("dockyard-kind-");
-        try { Check(await KindCli.Run(kind, dockerContext, KindCli.Delete(name, Path.Combine(scratch.FullName, "config")), onLine)); }
+        try { Check(await KindCli.Run(kind, context, KindCli.Delete(name, Path.Combine(scratch.FullName, "config")), onLine)); }
         finally { scratch.Delete(recursive: true); }
-        await ExternalDns.Forget(dockerContext.Length > 0 ? dockerContext : "default", name);
+        await ExternalDns.Forget(context, name);
         try { await Task.Run(() => host.Remove(name)); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -145,7 +146,7 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
 
     // Copies images from the engine into every node, so pods can use them without a registry.
     public async Task Load(string name, IReadOnlyList<string> images, Action<string>? onLine = null) =>
-        Check(await KindCli.Run(kind, dockerContext, KindCli.Load(name, images), onLine));
+        Check(await KindCli.Run(kind, context, KindCli.Load(name, images), onLine));
 
     // Kubernetes pulls an image tagged latest, or not tagged at all, on every start, and a loaded image is in no registry.
     public static string? PullPolicyNote(IEnumerable<string> images) =>
@@ -165,7 +166,7 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
 
     public async Task<string> Kubeconfig(string name)
     {
-        var result = await KindCli.Run(kind, dockerContext, KindCli.Kubeconfig(name));
+        var result = await KindCli.Run(kind, context, KindCli.Kubeconfig(name));
         Check(result);
         return result.Output;
     }

@@ -144,7 +144,7 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
                 return;
             }
             var id = await ImageTerminal.CreateAsync(client, image.Id, shell);
-            try { ExecCommand.BuildImageTerminal(Session.ContextName, id, image.Reference, terminal, DockerCli.Path()).Start(); }
+            try { ImageTerminalCommand(id, image.Reference, terminal).Start(); }
             catch
             {
                 await client.RemoveContainerAsync(id, force: true);
@@ -153,12 +153,15 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
         });
     }
 
+    internal ProcessCommand ImageTerminalCommand(string id, string reference, TerminalApp terminal) =>
+        ExecCommand.BuildImageTerminal(Session.CliContext, id, reference, terminal, DockerCli.Path());
+
     internal Func<IReadOnlyList<string>, Task<(int Exit, string Output, string Error)>> Docker { get; set; } = CliRunner.Output;
 
     async Task ScanImage(ImageRow? image)
     {
         if (image is null || Session.IsWindowsEngine) return;
-        var context = Session.ContextName;
+        var context = Session.CliContext;
         var target = RemoveTarget(image);
         var scan = Selected?.Id == image.Id && Scan is { } shown ? shown : new ImageScanViewModel(image.Reference, Shell.OpenUrl);
         Scan = scan;

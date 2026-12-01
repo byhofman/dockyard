@@ -1,3 +1,5 @@
+using Dockyard.Engine;
+
 namespace Dockyard.Kind;
 
 static class KindCli
@@ -17,7 +19,7 @@ static class KindCli
         var dir = System.IO.Path.GetDirectoryName(dockerCli);
         return new()
         {
-            ["DOCKER_CONTEXT"] = context,
+            ["DOCKER_CONTEXT"] = DockerContext.ForCli(context),
             ["KIND_EXPERIMENTAL_PROVIDER"] = "docker",
             ["PATH"] = string.IsNullOrEmpty(dir) ? path ?? "" : dir + System.IO.Path.PathSeparator + path,
         };
