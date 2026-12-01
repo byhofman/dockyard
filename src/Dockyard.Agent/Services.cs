@@ -4,8 +4,6 @@ using Dockyard.Engine;
 
 namespace Dockyard.Agent;
 
-sealed record ServiceContainer(string Name, string Image, string[] Command, string[] Binds);
-
 // dockyard-dns (CoreDNS), dockyard-proxy (Traefik) and dockyard-etcd, where external-dns in kind clusters publishes names:
 // containers on the engine's own network, in the Dockyard group. The agent only writes what they are to serve, from the
 // running containers and what the clusters published.
