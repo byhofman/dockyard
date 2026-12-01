@@ -123,7 +123,7 @@ public sealed class BackgroundDutiesTests : IDisposable
         var host = new FakeHost
         {
             Installed = true,
-            Components = [new("LinuxEngine", "Linux engine", CheckNeedsEngine: "linux")],
+            Components = [new(Component.LinuxEngine, "Linux engine", CheckNeedsEngine: EngineId.Linux)],
             Running = _ => { asked.TrySetResult(); return answer.Task; },
         };
         settings.Settings.StartActiveAtLogon = false;
