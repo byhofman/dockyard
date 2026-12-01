@@ -28,7 +28,7 @@ static class Program
             return 0;
         }
         var command = global::Dockyard.Setup.SetupArguments.ParseCommand(args, out var problems);
-        if (command is { Action: global::Dockyard.Setup.AppAction.Setup, Silent: false } && problems.Count == 0) return launch.Window("setup");
+        if (command is { Action: global::Dockyard.Setup.AppAction.Setup, Silent: false } && problems.Count == 0) return launch.Window(SectionId.Setup);
         if (command is not null)
         {
             launch.AttachConsole();
@@ -41,7 +41,7 @@ static class Program
         return Headless.Wrong(problems, launch);
     }
 
-    static int OpenWindow(string? section)
+    static int OpenWindow(SectionId? section)
     {
         Shell.StartupTrace.Mark("main");
         WatchFailures();
@@ -49,7 +49,7 @@ static class Program
         // could not find the Keychain helper Dockyard set it up to use.
         if (OperatingSystem.IsMacOS())
             Environment.SetEnvironmentVariable("PATH", CliLocator.WithKnownDirs(Environment.GetEnvironmentVariable("PATH"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
-        if (LocalPipe.TrySend(LocalPipe.DashboardName, section is null ? "show" : $"show {section}")) return 0;
+        if (DashboardPipe.TrySend(new DashboardCommand.Show(section))) return 0;
         Shell.ShellViewModel.InitialSection = section;
         if (!DisplayGate.WaitUntilUsable(TimeSpan.FromMinutes(10))) return 0;
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime([], ShutdownMode.OnMainWindowClose);

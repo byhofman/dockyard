@@ -1,3 +1,4 @@
+using Dockyard.Shared;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -184,7 +185,7 @@ public sealed partial class PrototypeScreens
         };
         var shell = new ShellViewModel(fake, registries: new ShotRegistries());
         if (kind == "setup") shell.Setup = new SetupViewModel(fake, shell);
-        else shell.ShowSection(kind);
+        else shell.ShowSection(DashboardPipe.Section(kind)!.Value);
 
         // The top row as the title bar. Headless draws neither macOS's traffic lights nor Windows' caption buttons, so their
         // place in the row stays empty in the shots.
