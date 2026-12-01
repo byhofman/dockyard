@@ -6,7 +6,7 @@ import AppKit
 import Virtualization
 
 // dockyard-host prepare --assets <dir> [--config <path>]   settings, root image clone, data disk
-// dockyard-host run [--config <path>]                       boots the VM in the foreground until SIGTERM or "stop"
+// dockyard-host run [--config <path>]                       boots the VM in the foreground until SIGTERM or a stop on vm.sock
 
 // $HOME first, like the .NET app that starts this helper: the two must agree on where ~/.dockyard is.
 let home = ProcessInfo.processInfo.environment["HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? FileManager.default.homeDirectoryForCurrentUser.path

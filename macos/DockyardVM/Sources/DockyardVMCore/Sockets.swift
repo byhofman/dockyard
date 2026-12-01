@@ -541,7 +541,7 @@ enum Glue {
     }
 }
 
-/// ~/.dockyard/run/vm.sock: "status", "start" (after an idle stop) and "stop" for the tray.
+/// ~/.dockyard/run/vm.sock: VmControl.status, .start (after an idle stop) and .stop for setup.
 public final class ControlServer {
     let listener: Int32
 
@@ -554,14 +554,14 @@ public final class ControlServer {
             let count = buffer.withUnsafeMutableBytes { Glue.read(client, $0.baseAddress, $0.count) }
             let command = count > 0 ? lines.append(Data(buffer.prefix(count)) + Data([0x0A])).first ?? "" : ""
             switch command.trimmingCharacters(in: .whitespaces) {
-            case "status": _ = Sockets.writeAll(client, Data((status() + "\n").utf8))
-            case "stop":
-                _ = Sockets.writeAll(client, Data("stopping\n".utf8))
+            case VmControl.status: _ = Sockets.writeAll(client, Data((status() + "\n").utf8))
+            case VmControl.stop:
+                _ = Sockets.writeAll(client, Data((VmControl.stopping + "\n").utf8))
                 stop()
-            case "start":
-                _ = Sockets.writeAll(client, Data("starting\n".utf8))
+            case VmControl.start:
+                _ = Sockets.writeAll(client, Data((VmControl.starting + "\n").utf8))
                 start()
-            default: _ = Sockets.writeAll(client, Data("unknown command\n".utf8))
+            default: _ = Sockets.writeAll(client, Data((VmControl.unknown + "\n").utf8))
             }
             close(client)
         }

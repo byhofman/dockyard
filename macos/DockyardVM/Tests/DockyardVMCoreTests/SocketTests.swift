@@ -109,6 +109,27 @@ final class SocketTests: XCTestCase {
         XCTAssertTrue(gate.asleep)
     }
 
+    func testTheControlSocketAnswersEachWordOfTheContract() throws {
+        let path = NSTemporaryDirectory() + "dy-\(UUID().uuidString.prefix(8)).sock"
+        let stopped = expectation(description: "stop")
+        let started = expectation(description: "start")
+        let server = try ControlServer(path: path, status: { "{\"state\":\"running\"}" },
+                                       stop: { stopped.fulfill() }, start: { started.fulfill() })
+        defer { server.stop(); unlink(path) }
+
+        func send(_ line: String) throws -> String {
+            let client = try Sockets.connectUnix(path: path)
+            defer { close(client) }
+            XCTAssertTrue(Sockets.writeAll(client, Data((line + "\n").utf8)))
+            return readLine(client)
+        }
+        XCTAssertEqual(try send(VmControl.status), "{\"state\":\"running\"}")
+        XCTAssertEqual(try send(VmControl.stop), VmControl.stopping)
+        XCTAssertEqual(try send(VmControl.start), VmControl.starting)
+        XCTAssertEqual(try send("reboot"), VmControl.unknown)
+        wait(for: [stopped, started], timeout: 5)
+    }
+
     func testTcpPortIsForwardedWithHeader() throws {
         let headers = Headers()
         let forwarder = PortForwarder(connector: FakeGuest { port, fd in
