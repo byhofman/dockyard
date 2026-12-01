@@ -2,6 +2,20 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: Changing add-ons and upgrading are ClusterLifecycle's, for the CLI and the dashboard alike
+
+Audit finding code-45 (#302). `ClustersViewModel` ran the add-on edit (read what the cluster has, keep it in the
+definition, edit or make it again, save, push the wants), the upgrade (save what runs, make it again, put it back) and the
+put-back after making a lost cluster again, each a copy of what the CLI did in `Clusters`. These are now
+`ClusterLifecycle.Current`, `Change` (with `NeedsRemake` for the host folder), `Upgrade`, `PutBack` and `Lost`; the view
+model opens the dialogs, keeps the busy state and shows the result, and the CLI parses and prints. The agent's
+load-balancer report is `LoadBalancerStatus`. A test fails when the view model calls kind's steps itself again.
+
+Resolved differences: `dockyard cluster edit` now starts from what the cluster has, as the dashboard did, so a chart
+removed by hand is installed again when asked for instead of being taken as there; and its upgrade prints the stages the
+dashboard showed ("Saving what runs in…", "Putting back what ran in…"). The CLI still refuses a change to or from the
+host folder in `edit` (it points at `recreate --file`), where the dashboard makes the cluster again after asking.
+
 ## 2026-12-01: The cluster commands run under three named rules, and the add-on boxes come from Kind's list
 
 Audit findings code-48 and code-47 (#302). Each of the cluster commands spelled its own chain of conditions, and some
