@@ -246,7 +246,7 @@ sealed class Clusters(Action<string> log)
         }.Concat(d.AddonList.Select(a => a.Title)).OfType<string>()) is { Length: > 0 } extras ? extras : "-";
 
     // docker inspect of a container that is not there.
-    internal static bool NoSuchObject(string error) => error.Contains("No such object", StringComparison.Ordinal);
+    internal static bool NoSuchObject(string error) => error.Contains("no such object", StringComparison.OrdinalIgnoreCase);
 
     // An empty answer from a failed docker command is no answer: it fails with docker's error.
     internal static async Task<string> Docker(string what, IReadOnlyList<string> args)
