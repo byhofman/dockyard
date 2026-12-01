@@ -87,7 +87,7 @@ sealed class ToolsViewModel : Observable
         catch (Exception ex) when (ex is InvalidOperationException or IOException or HttpRequestException)
         {
             loadFailed = true;
-            shell?.ShowError(ex.Message);
+            shell?.ShowError(Failures.Explain(ex, "tools"));
         }
         finally { IsLoading = false; }
     }
@@ -138,7 +138,7 @@ sealed class ToolsViewModel : Observable
         try { await source.SetSetting(item.Definition.Key, value, new Progress<SetupProgress>()); }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
         {
-            item.Error = ex.Message;
+            item.Error = Failures.Explain(ex, "tools");
             ShowSource();
             return;
         }
@@ -224,7 +224,7 @@ sealed class ToolsViewModel : Observable
             await act(now);
             now.Finish();
         }
-        catch (Exception ex) { now.Finish(ex.Message); }
+        catch (Exception ex) { now.Finish(Failures.Explain(ex, "tools")); }
         finally
         {
             foreach (var i in items) busy.Remove(i.Row.Id);

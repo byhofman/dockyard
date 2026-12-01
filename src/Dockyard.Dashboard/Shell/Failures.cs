@@ -1,7 +1,7 @@
 namespace Dockyard.Dashboard.Shell;
 
-// What went wrong where nothing caught it: written to a log of its own, so a crash leaves a trace to report, and shown
-// when the window is up.
+// What went wrong: written in full to the dashboard's log, so it leaves a trace to report, and shown in plain words (see
+// ErrorLog.Explain).
 static class Failures
 {
     public static string LogFile { get; set; } = ErrorLog.For("dashboard").File;
@@ -10,9 +10,14 @@ static class Failures
 
     public static void Report(Exception ex, string where, bool show = true)
     {
-        Write(ex, where);
-        if (show) Show?.Invoke($"Something went wrong: {ex.Message}. The details are in {LogFile}.");
+        var text = Explain(ex, where);
+        if (show) Show?.Invoke(text);
     }
+
+    public static string Explain(Exception ex, string where) => new ErrorLog(LogFile).Explain(ex, where);
+
+    // What to show for a failure that is written down elsewhere, such as one a loop retries.
+    public static string Text(Exception ex) => new ErrorLog(LogFile).Text(ex);
 
     public static void Write(Exception ex, string where) => new ErrorLog(LogFile).Write(ex, where);
 

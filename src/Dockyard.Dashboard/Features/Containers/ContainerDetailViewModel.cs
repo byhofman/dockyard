@@ -102,7 +102,7 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
             port = parsed;
         }
         try { Show(await agent.ChoosePortAsync(Item.Id, port)); }
-        catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or InvalidOperationException) { showError($"{Item.Name}: {e.Message}"); }
+        catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or InvalidOperationException) { showError($"{Item.Name}: {Failures.Explain(e, "container")}"); }
     }
 
     public InspectViewModel? Inspect { get => inspect; private set => Set(ref inspect, value); }
@@ -121,7 +121,7 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
         }
         catch (Exception ex) when (!disposed)
         {
-            showError($"{Item.Name}: {ex.Message}");
+            showError($"{Item.Name}: {Failures.Explain(ex, "container")}");
         }
     }
 

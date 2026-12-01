@@ -37,7 +37,7 @@ sealed class DomainsViewModel : Observable
             Items = [.. source.ListDomains().Select(d => new DomainItem(d, AskRemove))];
             Error = null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Error = ex.Message; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Error = Failures.Explain(ex, "domains"); }
     }
 
     public Dialog AskDeclare()

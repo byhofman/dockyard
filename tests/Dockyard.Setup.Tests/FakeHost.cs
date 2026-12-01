@@ -154,5 +154,6 @@ static class Facade
         new(host, settings.Settings, new ShellProfiles(() => [], (_, _, _, _) => { }, (_, _) => []))
         {
             Kubeconfig = () => new Dockyard.Kind.HostKubeconfig(kubeconfigs ?? []),
+            Errors = new ErrorLog(Path.Combine(Path.GetDirectoryName(settings.File)!, "setup-errors.log")),
         };
 }

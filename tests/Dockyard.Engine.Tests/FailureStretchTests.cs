@@ -62,5 +62,23 @@ public sealed class FailureStretchTests
     {
         var e = type == typeof(ObjectDisposedException) ? new ObjectDisposedException("x") : (Exception)Activator.CreateInstance(type, "x")!;
         Assert.Equal(known, KnownFailures.IsKnown(e));
+        Assert.Equal(known, KnownFailures.Plain(e) is not null);
     }
+
+    public static TheoryData<Exception, string> Words => new()
+    {
+        { new HttpRequestException("An error occurred while sending the request.", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionRefused)), "Nothing answered: the connection was refused." },
+        { new HttpRequestException("An error occurred while sending the request.", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound)), "The name could not be found. Check the network connection." },
+        { new HttpRequestException("The SSL connection could not be established, see inner exception.", new System.Security.Authentication.AuthenticationException("Authentication failed")), "The server could not be reached. Check the network connection." },
+        { new HttpRequestException("github.com answered 503"), "github.com answered 503" },
+        { new HttpRequestException("github.com is refusing or limiting requests from this network right now (403). Try again later.", null, System.Net.HttpStatusCode.Forbidden), "github.com is refusing or limiting requests from this network right now (403). Try again later." },
+        { new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing."), "It did not answer in time." },
+        { new TimeoutException("The operation has timed out."), "It did not answer in time." },
+        { new InvalidOperationException("Administrator approval was declined"), "Administrator approval was declined" },
+        { new NotFoundException("No such container: web"), "No such container: web" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Words))]
+    public void Known_failures_are_said_in_words(Exception e, string words) => Assert.Equal(words, KnownFailures.Plain(e));
 }

@@ -134,7 +134,7 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
         catch (Exception e) when (e is DockerException or EngineUnavailableException)
         {
             SelectedTab = 0;
-            Shell.ShowError($"{image.Reference}: {e.Message}");
+            Shell.ShowError($"{image.Reference}: {Failures.Explain(e, "image files")}");
         }
     }
 
@@ -206,7 +206,7 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
         }
         catch (Exception e) when (e is System.Text.Json.JsonException or FormatException or InvalidOperationException or System.ComponentModel.Win32Exception or KeyNotFoundException)
         {
-            scan.Fail(e.Message);
+            scan.Fail(Failures.Explain(e, "image scan"));
         }
     }
 
