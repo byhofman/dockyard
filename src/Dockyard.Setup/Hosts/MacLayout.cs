@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Dockyard.Core;
+using Dockyard.Engine;
 
 namespace Dockyard.Hosts;
 
@@ -24,7 +25,7 @@ static class MacLayout
         : Homebrew.FindPrefix() is { } prefix && File.Exists(Path.Combine(prefix, "bin", "docker")) ? Path.Combine(prefix, "bin", "docker")
         : DockerCli;
     public static string PluginDir => Path.Combine(Home, ".docker", "cli-plugins");
-    public static string DockerSocket => Path.Combine(DataDir, "docker.sock");
+    public static string DockerSocket => Path.Combine(DataDir, EngineEndpoints.MacEngineSocketName);
     public static string ControlSocket => Path.Combine(DataDir, "run", "vm.sock");
     public static string VmConfig => Path.Combine(DataDir, "vm.json");
     public static string PluginLinksDir => Path.Combine(DataDir, "plugin-links");
@@ -34,16 +35,16 @@ static class MacLayout
     public static string RootRelease => Path.Combine(DataDir, "root-release");
     public static string CredentialHelper => Path.Combine(BinDir, "docker-credential-osxkeychain");
     public static string Gvproxy => Path.Combine(BinDir, "gvproxy");
-    public const string SystemSocket = "/var/run/docker.sock";
+    public const string SystemSocket = EngineEndpoints.EngineSocket;
     public static string LoginKeychain => Path.Combine(Home, "Library", "Keychains", "login.keychain-db");
     public const string DomainResolver = "/etc/resolver/dockyard.internal";
-    public const int DomainDnsPort = 15353;
+    public const int DomainDnsPort = GuestAddresses.MacDomainDnsPort;
     public const string SocketDaemonLabel = "com.byhofman.dockyard.socket";
     public const string SocketDaemon = "/Library/LaunchDaemons/" + SocketDaemonLabel + ".plist";
     public const string LoopbackDaemonLabel = "com.byhofman.dockyard.loopback";
     public const string LoopbackDaemon = "/Library/LaunchDaemons/" + LoopbackDaemonLabel + ".plist";
     // Where container domains resolve to on this Mac; dockyard-host relays its ports 80 and 443 into the VM.
-    public const string DomainAddress = "127.77.0.1";
+    public const string DomainAddress = GuestAddresses.HostLoopbackAddress;
     public static string UserSocketLink => Path.Combine(Home, ".docker", "run", "docker.sock");
     public static string TestcontainersFile => Path.Combine(Home, ".testcontainers.properties");
     public static string TestcontainersLine => $"docker.host=unix://{DockerSocket}";
