@@ -2,6 +2,14 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: dockyard-host's pipe always has instances waiting, and an ask waits for one as long as it may
+
+From the flaky HostPipe tests (NEEDS-OWNER X1-2). `HostPipe.Serve` made the next instance only after handing a
+connected one off, so when the answer was quick the pipe name vanished for a moment and `Ask` took that for no
+dockyard-host. Now four accept loops each keep an instance waiting, making the next before letting one go, and `Ask`
+waits for a free instance until the request's own timeout instead of a fixed 2 seconds, after which a burst of asks under
+load timed out queued behind the one instance.
+
 ## 2026-12-01: A Linux host's package manager is the first os-release id that names one
 
 #293 (audit finding code-21). `OsRelease.Family` is the one mapping: `ID`, then each `ID_LIKE` in order, and the first
