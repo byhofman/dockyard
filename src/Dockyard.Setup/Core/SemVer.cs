@@ -29,6 +29,9 @@ sealed partial class SemVer : IComparable<SemVer>, IEquatable<SemVer>
             m.Groups[4].Success ? m.Groups[4].Value : null);
     }
 
+    // major.minor.patch only: a package's -1~ubuntu or another tool's -rc is no prerelease to order by.
+    public static SemVer? FindPlain(string? text) => Find(text) is { } v ? new SemVer(v.Major, v.Minor, v.Patch) : null;
+
     [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(v))]
     public static implicit operator SemVer?(Version? v) => v is null ? null : new(v.Major, v.Minor, Math.Max(v.Build, 0));
 

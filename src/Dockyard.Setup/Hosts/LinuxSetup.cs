@@ -160,7 +160,7 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
             {
                 Directory.CreateDirectory(dir);
                 var download = Path.Combine(dir, "helper");
-                await Pinned.Download(Pinned.CredentialHelper("secretservice", "linux-amd64"), download);
+                await components.Downloader.Download(Pinned.CredentialHelper("secretservice", "linux-amd64"), download);
                 await root.RunElevated(["install", "-m", "0755", download, LinuxLayout.CredentialHelper]);
             }
             if ((await root.TryRun(LinuxLayout.CredentialHelper, "list")) is { ExitCode: 0 })

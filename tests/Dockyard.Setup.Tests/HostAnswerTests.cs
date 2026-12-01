@@ -32,7 +32,7 @@ public sealed class HostAnswerTests
         var (name, stop) = await Serve("error dockerd is still running");
         using (stop)
         {
-            var engine = new WslEngine(new WslDistro(ProcessRunner.Instance), name);
+            var engine = new WslEngine(new WslDistro(ProcessRunner.Instance), new PinnedDownloads(Downloads.NewClient()), name);
             var e = await Assert.ThrowsAsync<InvalidOperationException>(engine.Stop);
             Assert.Equal("The Linux engine did not stop: dockerd is still running", e.Message);
             stop.Cancel();
@@ -46,10 +46,10 @@ public sealed class HostAnswerTests
         var (name, stop) = await Serve(HostPipe.Ok);
         using (stop)
         {
-            await new WslEngine(new WslDistro(ProcessRunner.Instance), name).Stop();
+            await new WslEngine(new WslDistro(ProcessRunner.Instance), new PinnedDownloads(Downloads.NewClient()), name).Stop();
             stop.Cancel();
         }
-        await new WslEngine(new WslDistro(ProcessRunner.Instance), $"dockyard-host-test-{Guid.NewGuid():N}").Stop();
+        await new WslEngine(new WslDistro(ProcessRunner.Instance), new PinnedDownloads(Downloads.NewClient()), $"dockyard-host-test-{Guid.NewGuid():N}").Stop();
     }
 
     [Theory]

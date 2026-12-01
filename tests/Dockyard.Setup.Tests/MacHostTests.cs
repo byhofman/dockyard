@@ -122,7 +122,7 @@ public sealed class MacUpdateTests
         Assert.Equal(tray, System.Text.RegularExpressions.Regex.IsMatch(asset, MacLayout.TrayZip));
         Assert.Equal(cli, System.Text.RegularExpressions.Regex.IsMatch(asset, MacLayout.CliAsset));
         Assert.Equal(host, System.Text.RegularExpressions.Regex.IsMatch(asset, MacLayout.HostAsset));
-        Assert.Equal(vm, System.Text.RegularExpressions.Regex.IsMatch(asset, Updates.VmAsset));
+        Assert.Equal(vm, System.Text.RegularExpressions.Regex.IsMatch(asset, ComponentIndex.VmAsset));
     }
 
     [Fact]
@@ -234,7 +234,7 @@ public sealed class MacInstallTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Symlinks need a privilege on Windows");
         var link = OtherAppPlugin();
 
-        await Updates.WriteReplacing(Bytes("dockyard"), link);
+        await Downloads.WriteReplacing(Bytes("dockyard"), link);
 
         Assert.Equal("other app", File.ReadAllText(Path.Combine(dir, "OtherApp-docker-compose")));
         Assert.Null(new FileInfo(link).LinkTarget);
@@ -248,7 +248,7 @@ public sealed class MacInstallTests : IDisposable
         var target = Path.Combine(dir, "docker");
         File.WriteAllText(target, "working");
 
-        await Assert.ThrowsAsync<IOException>(() => Updates.WriteReplacing(new FailingStream(), target));
+        await Assert.ThrowsAsync<IOException>(() => Downloads.WriteReplacing(new FailingStream(), target));
 
         Assert.Equal("working", File.ReadAllText(target));
         Assert.False(File.Exists(target + ".download"));

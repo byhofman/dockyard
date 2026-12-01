@@ -7,13 +7,13 @@ namespace Dockyard.Core;
 [SupportedOSPlatform("windows")]
 abstract class WindowsDockyardTools : IDockyardSource
 {
-    public Task<SemVer?> Installed(CliTool tool) => Updates.Installed(tool.Id);
+    public Task<SemVer?> Installed(CliTool tool) => WindowsVersions.Installed(tool.Id);
 
     public Release? Pinned(CliTool tool) => tool.Id switch
     {
-        Component.DockerCli => Updates.WindowsDocker,
-        Component.Compose => Updates.WindowsCompose,
-        Component.Buildx => Updates.WindowsBuildx,
+        Component.DockerCli => DockerReleases.WindowsDocker,
+        Component.Compose => DockerReleases.WindowsCompose,
+        Component.Buildx => DockerReleases.WindowsBuildx,
         _ => Tools.Pinned(tool),
     };
 
