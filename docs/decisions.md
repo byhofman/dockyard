@@ -2,6 +2,20 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: Containers picks and works with the lists' own code, and compose runs one way
+
+Audit findings code-49 and code-50 (#303). `Selection<TRow>` is the Explorer-style pick of 2026-11-23 once: picking,
+the header box (every row that can be picked: in Containers not Dockyard's own rows, which the other lists' copy counted
+too), and picks kept by key while the rows are made again. `SelectableSection` and `ContainersViewModel` both hold one.
+`ListSection` is the base of every list screen, Containers included: its busy bar, `Run` and `Each` (one action on
+several rows, going on past failures that come together in one toast). A container's own start, stop or restart now
+goes through `Each` too, so it shows in the busy bar and Activity like a bulk one, and waits while other work runs.
+`ComposeProjects` holds every compose action, from a project's row and from its detail, and the remembered compose
+files: compose runs on the session's context, its command and output go to Activity (or to the dialog for Remove
+containers, which the shell logs), and a failure is a `ComposeFailedException` with compose's last line. Remove
+containers used to log nothing in Activity and named the exit code with the dialog's whole progress. Tests fail when
+another dashboard file builds compose arguments, or Containers keeps picks or busy state of its own.
+
 ## 2026-12-01: docker, kind and kubectl get one context: the one the dashboard shows, or default
 
 Audit findings code-51 and code-74 (#304). `DockerContext.ForCli` is the rule: the context named, or `default` while
