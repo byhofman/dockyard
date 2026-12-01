@@ -96,9 +96,18 @@ public sealed class SetupArgumentsTests
     }
 
     [Fact]
-    public void Image_is_taken_as_given()
+    public void Image_must_be_a_file_that_exists_and_comes_back_in_full()
     {
-        Assert.Equal("engine.tar", Ok("--image", "engine.tar").Image);
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        var image = Path.Combine(folder, "engine.tar");
+        File.WriteAllText(image, "");
+        try
+        {
+            Assert.Equal(image, Ok("--image", image).Image);
+            Assert.Equal(["--image needs a file that exists"], Problems("--image", Path.Combine(folder, "missing.tar")));
+            Assert.Equal(["--image needs a file that exists"], Problems("--image", folder));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
     }
 
     [Fact]
