@@ -29,7 +29,7 @@ sealed class WindowsTrayServices
     {
         if (!await WslEngine.EnsureHost(pipe))
             throw new InvalidOperationException($"Container domains are off: {Paths.HostExe} is not installed or does not start; run dockyard setup again");
-        if (HostPipe.Failure(await HostPipe.Ask("domains on", TimeSpan.FromSeconds(10), pipe)) is { } failure)
+        if (HostPipe.Failure(await HostPipe.Ask(HostRequest.DomainsOn, TimeSpan.FromSeconds(10), pipe)) is { } failure)
             throw new InvalidOperationException($"Container domains are off: {failure}");
     }
 
@@ -37,7 +37,7 @@ sealed class WindowsTrayServices
     public static async Task StopDomainRelay(string? pipe = null)
     {
         if (!HostPipe.Listens(pipe)) return;
-        if (HostPipe.Failure(await HostPipe.Ask("domains off", TimeSpan.FromSeconds(10), pipe)) is { } failure)
+        if (HostPipe.Failure(await HostPipe.Ask(HostRequest.DomainsOff, TimeSpan.FromSeconds(10), pipe)) is { } failure)
             throw new InvalidOperationException($"Container domains may still answer on {DomainRelay.Address}: {failure}");
     }
 }

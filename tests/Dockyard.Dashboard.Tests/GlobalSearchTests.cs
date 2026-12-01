@@ -1,3 +1,4 @@
+using Dockyard.Shared;
 using Avalonia.Headless;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
@@ -25,9 +26,9 @@ public sealed class GlobalSearchTests
     {
         var sections = new[]
         {
-            new Section("Containers", new Fake(R("web-1"), R("web-2"), R("web-3"), R("web-4"), R("web-5"), R("web-6"), R("web", "Compose projects")), null),
-            new Section("Images", new Fake(R("nginx"), R("webapp:latest")), null),
-            new Section("Disk", new object(), null),
+            new Section(SectionId.Containers, "Containers", new Fake(R("web-1"), R("web-2"), R("web-3"), R("web-4"), R("web-5"), R("web-6"), R("web", "Compose projects")), null),
+            new Section(SectionId.Images, "Images", new Fake(R("nginx"), R("webapp:latest")), null),
+            new Section(SectionId.Disk, "Disk", new object(), null),
         };
 
         var hits = SearchHit.From(" web ", sections);
@@ -43,7 +44,7 @@ public sealed class GlobalSearchTests
     public Task The_keys_move_over_the_headers_and_wrap() => Ui(() =>
     {
         var shell = new ShellViewModel();
-        var section = new Section("Images", new Fake(), null);
+        var section = new Section(SectionId.Images, "Images", new Fake(), null);
         shell.Hits.Add(new SearchHit("Images", "", "", null, null, null, IsHeader: true, Total: 2));
         shell.Hits.Add(new SearchHit("Images", "a", "", section, "a", null));
         shell.Hits.Add(new SearchHit("Volumes", "", "", null, null, null, IsHeader: true, Total: 1));
@@ -63,7 +64,7 @@ public sealed class GlobalSearchTests
     {
         var shell = new ShellViewModel();
         var images = new Fake(R("nginx"));
-        var section = new Section("Images", images, null);
+        var section = new Section(SectionId.Images, "Images", images, null);
 
         shell.Search = "ngi";
         Assert.True(shell.IsSearchOpen);

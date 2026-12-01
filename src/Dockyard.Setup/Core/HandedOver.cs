@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dockyard.Core;
+using Dockyard.Shared;
 
 namespace Dockyard.Setup;
 
@@ -61,7 +62,7 @@ public static class HandedOver
 
     static void Open(string exe)
     {
-        var start = new ProcessStartInfo(exe, ["--section", "tools"]) { UseShellExecute = false };
+        var start = new ProcessStartInfo(exe, DashboardPipe.Arguments(SectionId.Tools)) { UseShellExecute = false };
         start.Environment.Remove(ExeVariable);
         start.Environment.Remove(DoneVariable);
         try { Process.Start(start)?.Dispose(); }
