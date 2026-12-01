@@ -34,7 +34,7 @@ static class VictoriaMetrics
 
     public static async Task Alias(string context, string cluster, Action<string>? onLine)
     {
-        var (exit, output, error) = await SharedStorage.Docker(SharedStorage.ApplyArgs(context, cluster + "-control-plane", Manifest));
+        var (exit, output, error) = await DockerCommand.Run(ClusterShell.ApplyArgs(context, cluster + "-control-plane", Manifest));
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) onLine?.Invoke(line);
         if (exit != 0) onLine?.Invoke($"VictoriaMetrics runs, but Headlamp may not find it by itself: set monitoring/prometheus-server:80 in its Prometheus plugin ({error.Trim()})");
     }

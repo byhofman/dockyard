@@ -57,7 +57,7 @@ static class Headlamp
     public static async Task Expose(string context, string cluster, bool tls, Action<string>? onLine)
     {
         onLine?.Invoke($"Headlamp at http{(tls ? "s" : "")}://{Host(cluster)}");
-        var (exit, output, error) = await SharedStorage.Docker(SharedStorage.ApplyArgs(context, cluster + "-control-plane", Manifest(cluster, tls)));
+        var (exit, output, error) = await DockerCommand.Run(ClusterShell.ApplyArgs(context, cluster + "-control-plane", Manifest(cluster, tls)));
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) onLine?.Invoke(line);
         if (exit != 0) throw new InvalidOperationException($"Headlamp runs, but its address was not set up: {error.Trim()}");
     }
@@ -65,8 +65,8 @@ static class Headlamp
     // A token for signing in, valid for a day.
     public static async Task<string> Token(string context, string cluster)
     {
-        var (exit, output, error) = await SharedStorage.Docker(["--context", context, "exec", cluster + "-control-plane",
-            "kubectl", "--kubeconfig", SharedStorage.AdminConfig, "-n", Namespace, "create", "token", Account, "--duration", "24h"]);
+        var (exit, output, error) = await DockerCommand.Run(["--context", context, "exec", cluster + "-control-plane",
+            "kubectl", "--kubeconfig", ClusterShell.AdminConfig, "-n", Namespace, "create", "token", Account, "--duration", "24h"]);
         if (exit != 0) throw new InvalidOperationException($"No Headlamp token for {cluster}: {error.Trim()}. Is Headlamp installed in it?");
         return output.Trim();
     }
