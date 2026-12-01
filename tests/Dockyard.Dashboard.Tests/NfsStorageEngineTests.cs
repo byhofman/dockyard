@@ -22,16 +22,16 @@ public sealed class NfsStorageEngineTests
             ClusterDefinitions.Save(name, new ClusterDefinition(KindCli.Config(1), ClusterStorage.Nfs, []));
             await PushWants();
             await actions.Create(name, workers: 1, storage: ClusterStorage.Nfs, helm: helm);
-            var helper = SharedStorage.Images((await DockerCommand.Run(SharedStorage.ImagesArgs(context, controlPlane))).Output)!.Value.Helper;
+            var helper = SharedStorage.Images((await new ClusterShell(context, name).Kubectl(SharedStorage.ImagesQuery)).Output)!.Value.Helper;
             var manifest = string.Join("\n---\n",
                 $"apiVersion: v1\nkind: Namespace\nmetadata:\n  name: {ns}",
                 $"apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: data\n  namespace: {ns}\nspec:\n  accessModes: [ReadWriteMany]\n  storageClassName: {NfsStorage.ClassName}\n  resources:\n    requests:\n      storage: 1Gi",
                 Pod("on-control-plane", controlPlane, ns, helper),
                 Pod("on-worker", name + "-worker", ns, helper));
-            var applied = await DockerCommand.Run(ClusterShell.ApplyArgs(context, controlPlane, manifest));
+            var applied = await new ClusterShell(context, name).Apply(manifest);
             Assert.True(applied.ExitCode == 0, applied.Error);
-            var wait = await DockerCommand.Run(["--context", context, "exec", controlPlane, "kubectl", "--kubeconfig", "/etc/kubernetes/admin.conf",
-                "-n", ns, "wait", "--for=condition=Ready", "pod/on-control-plane", "pod/on-worker", "--timeout=300s"]);
+            var wait = await new ClusterShell(context, name).Kubectl(
+                "-n", ns, "wait", "--for=condition=Ready", "pod/on-control-plane", "pod/on-worker", "--timeout=300s");
             Assert.True(wait.ExitCode == 0, wait.Error + wait.Output);
             var files = (ExitCode: 1, Output: "", Error: "");
             for (var i = 0; i < 30 && files.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length < 2; i++)

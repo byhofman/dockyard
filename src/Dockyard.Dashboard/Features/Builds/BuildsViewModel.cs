@@ -57,7 +57,7 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
     public string? Location => details is { Context: { } c } ? details.Dockerfile is { } f ? $"{f} in {c}" : c : null;
     public bool HasLocation => Location is not null;
 
-    string Context => Session.ContextName.Length > 0 ? Session.ContextName : "default";
+    string Context => Session.CliContext;
 
     public override void OnShown() => _ = Reload();
 

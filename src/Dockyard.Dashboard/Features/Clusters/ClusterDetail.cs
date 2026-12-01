@@ -28,7 +28,7 @@ sealed class ClusterDetail : Observable, IDisposable
         this.cluster = cluster;
         this.owner = owner;
         this.close = close;
-        ReadVolumes = () => ClusterVolumes.Read(owner.Session.ContextName, cluster.Name);
+        ReadVolumes = () => ClusterVolumes.Read(owner.Session.CliContext, cluster.Name);
         clusters.PropertyChanged += Closed;
         OpenLogsCommand = new Command(async () =>
         {

@@ -269,7 +269,7 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
         {
             await Task.Delay(800, cancel);
             FileStatus = "Checking with docker compose…";
-            var context = session.ContextName.Length > 0 ? session.ContextName : "default";
+            var context = session.CliContext;
             var (exit, output) = await CliRunner.Capture(ComposeFile.ConfigArgs(context, Project, path), text, cancel, session.IsWindowsEngine);
             if (cancel.IsCancellationRequested) return;
             FileOk = exit == 0;
@@ -286,7 +286,7 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
     async Task Cli(string what, params string[] verb)
     {
         if (IsBusy) return;
-        var context = session.ContextName.Length > 0 ? session.ContextName : "default";
+        var context = session.CliContext;
         var args = ComposeCli.Args(context, Project, verb);
         Busy = $"{what} {Project.Name}…";
         using var working = activity.Working(Busy);

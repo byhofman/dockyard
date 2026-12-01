@@ -19,16 +19,16 @@ public sealed class SharedStorageEngineTests
         try
         {
             await actions.Create(name, workers: 1, storage: ClusterStorage.HostFolder);
-            var helper = SharedStorage.Images((await DockerCommand.Run(SharedStorage.ImagesArgs(context, controlPlane))).Output)!.Value.Helper;
+            var helper = SharedStorage.Images((await new ClusterShell(context, name).Kubectl(SharedStorage.ImagesQuery)).Output)!.Value.Helper;
             var manifest = string.Join("\n---\n",
                 $"apiVersion: v1\nkind: Namespace\nmetadata:\n  name: {ns}",
                 $"apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: data\n  namespace: {ns}\nspec:\n  accessModes: [ReadWriteMany]\n  storageClassName: shared\n  resources:\n    requests:\n      storage: 1Gi",
                 Pod("on-control-plane", controlPlane, ns, helper),
                 Pod("on-worker", name + "-worker", ns, helper));
-            var applied = await DockerCommand.Run(ClusterShell.ApplyArgs(context, controlPlane, manifest));
+            var applied = await new ClusterShell(context, name).Apply(manifest);
             Assert.True(applied.ExitCode == 0, applied.Error);
-            var wait = await DockerCommand.Run(["--context", context, "exec", controlPlane, "kubectl", "--kubeconfig", "/etc/kubernetes/admin.conf",
-                "-n", ns, "wait", "--for=condition=Ready", "pod/on-control-plane", "pod/on-worker", "--timeout=180s"]);
+            var wait = await new ClusterShell(context, name).Kubectl(
+                "-n", ns, "wait", "--for=condition=Ready", "pod/on-control-plane", "pod/on-worker", "--timeout=180s");
             Assert.True(wait.ExitCode == 0, wait.Error);
             await Task.Delay(2000);
             var files = await DockerCommand.Run(["--context", context, "run", "--rm", "-v", SharedStorage.HostPath + ":/s", "alpine", "ls", $"/s/{ns}/data/files"]);
