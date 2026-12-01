@@ -10,7 +10,6 @@ namespace Dockyard.Dashboard.Features.Clusters;
 
 sealed class ClustersViewModel : SelectableSection<KindCluster>, IClusterImages, IClusterRows
 {
-    public static readonly IReadOnlyList<string> WorkerChoices = ["None", "1", "2", "3"];
     readonly DashboardSettings settings;
     List<KindCluster> all = [];
     string? kind;
@@ -233,7 +232,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>, IClusterImages,
     {
         var current = DefinitionFor(cluster.Name) ?? ClusterDefinitions.Guess(cluster);
         var on = DialogField.Check("A load balancer for this cluster", current.LoadBalancer);
-        var ports = PortsField(current.Ports ?? ClusterDefinition.DefaultPorts, cluster.Name);
+        var ports = ClusterPorts.Field(current.Ports ?? ClusterDefinition.DefaultPorts, cluster.Name, () => all);
         ports.IsShown = on.IsChecked;
         on.Changed += () => ports.IsShown = on.IsChecked;
         Notices.Open(new Dialog($"{cluster.Name}: load balancer",
@@ -246,15 +245,6 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>, IClusterImages,
             },
             fields: [on, ports], canConfirm: _ => !on.IsChecked || ports.Problem is null));
     }
-
-    DialogField PortsField(IReadOnlyList<int> ports, string? cluster) => new("Fixed ports on 127.0.0.1, if any", string.Join(", ", ports), "none, or such as 8080, 8443")
-    {
-        Validate = text => ClusterDefinitions.ParsePorts(text) is null ? "A list of ports, such as 8080, 8443, or nothing" : null,
-        Warn = text => ClusterDefinitions.ParsePorts(text) is not { } list ? null
-            : all.Where(c => c.Name != cluster).Select(c => (c.Name, Ports: DefinitionFor(c.Name)?.LoadBalancerPorts ?? []))
-                .SelectMany(o => o.Ports.Intersect(list).Select(p => $"Port {p} is also cluster {o.Name}'s: while both have a service on it, the first by name gets it and the other keeps the port Docker picks"))
-                .FirstOrDefault(),
-    };
 
     void RefreshCommands()
     {
@@ -310,50 +300,10 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>, IClusterImages,
         Notices.ShowInfo($"{cluster.Name} is starting; Kubernetes takes a minute to be ready");
     });
 
-    public static int Workers(string choice) => int.TryParse(choice, out var n) ? n : 0;
-
-    // What to put in comes first, kind's config that follows from it last: the form writes it until it is changed by
-    // hand. A duplicate starts from the other cluster's.
     void AskCreate(ClusterDefinition? from = null, string? fromName = null, bool lost = false)
     {
         var helm = LocateHelm();
-        var name = new DialogField("Name", lost ? fromName! : "", placeholder: "dev");
-        var workers = new DialogField("Worker nodes", choices: WorkerChoices);
-        var version = new DialogField("Kubernetes version", choices: KindImages.All.Select(i => i.Version).ToList())
-        {
-            Choice = KindImages.For(from?.KubernetesVersion)?.Version ?? KindImages.Default.Version,
-        };
-        var storage = AddonChoices.StorageField(from?.Storage ?? ClusterStorage.None, helm is not null);
-        var balancer = DialogField.Check("Reach its apps from this computer, by name: a load balancer gives LoadBalancer services an address, ingress hosts answer as <host>.<name>.dockyard.internal, and external-dns publishes them", from?.LoadBalancer ?? true);
-        var ports = PortsField(from?.Ports ?? ClusterDefinition.DefaultPorts, null);
-        ports.IsShown = balancer.IsChecked;
-        balancer.Changed += () => ports.IsShown = balancer.IsChecked;
-        var addons = new AddonChoices("<name>", a => from?.Addons.Contains(a.Release) ?? a == ClusterAddons.MetricsServer);
-        string? generated = from is null ? KindCli.Config(0) : null;
-        var definition = DialogField.Code("Definition: kind's cluster config, from the choices above until you change it", from?.Yaml ?? generated!, Shared.CodeLanguage.Yaml, ClusterDefinitions.Problem);
-        var message = (lost ? "From the definition kept when making it again failed. " : fromName is null ? "What is ticked is a good start. Each node is a container on the Linux engine. The first cluster pulls kind's node image, which takes a few minutes. " : $"From {fromName}'s definition. ")
-            + "Its context goes into your kubeconfig and becomes the current one."
-            + (helm is null ? " Add Helm in Dockyard's window for metrics-server, Traefik and NFS storage." : "");
-        List<DialogField> fields =
-        [
-            name, version, .. from is null ? [workers] : Array.Empty<DialogField>(), storage, balancer, ports,
-            .. helm is null ? Array.Empty<DialogField>() : addons.Fields, definition,
-        ];
-        IReadOnlyList<ClusterAddon> Chosen() => helm is null ? [] : addons.Chosen;
-        void Regenerate()
-        {
-            if (generated is null || definition.Text != generated) return;
-            generated = KindCli.Config(Workers(workers.Value), AddonChoices.StorageOf(storage.Value) == ClusterStorage.HostFolder);
-            definition.Text = generated;
-        }
-        workers.Changed += Regenerate;
-        storage.Changed += Regenerate;
-        Notices.Open(new Dialog(lost ? $"Make {fromName} again" : fromName is null ? "Create a kind cluster" : $"Duplicate {fromName}", message, "Create",
-            d => Create(d, name.Value, new ClusterDefinition(definition.Text, AddonChoices.StorageOf(storage.Value), Chosen().Select(a => a.Release).ToList(),
-                LoadBalancer: balancer.IsChecked, Ports: ClusterDefinitions.ParsePorts(ports.Text) ?? ClusterDefinition.DefaultPorts, KubernetesVersion: version.Value), helm, lost),
-            fields: fields,
-            canConfirm: _ => KindClusters.IsValidName(name.Value) && all.All(c => c.Name != name.Value) && definition.Problem is null && (!balancer.IsChecked || ports.Problem is null)
-                && ClusterAddons.Problem(Chosen()) is null));
+        Notices.Open(new ClusterCreateDialog(helm, () => all, from, fromName, lost).Build((d, name, definition) => Create(d, name, definition, helm, lost)));
     }
 
     // Where Helm is, looked up when a dialog opens; tests set it.
@@ -541,27 +491,14 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>, IClusterImages,
         OpenAddons(cluster, current, helm);
     }
 
-    // The add-ons and storage dialog over the cluster as it is now.
     internal void OpenAddons(KindCluster cluster, ClusterDefinition current, string helm)
     {
-        var addons = new AddonChoices(cluster.Name, a => current.Addons.Contains(a.Release));
-        var storage = AddonChoices.StorageField(current.Storage, hasHelm: true);
-        bool NeedsRecreate() => ClusterLifecycle.NeedsRemake(current, AddonChoices.StorageOf(storage.Value));
-        Dialog? dialog = null;
-        dialog = new Dialog($"{cluster.Name}: add-ons and storage",
-            "Add-ons and NFS change on the running cluster. A change to or from the shared host folder makes it Recreate: the cluster is deleted, with everything in it, and made again with these choices. Workers and the kind config change under Definition.", "Apply",
-            d => RunKind(d, async (actions, onLine) =>
-            {
-                var remade = await Lifecycle(d, actions).Change(cluster.Name, current, addons.Chosen, AddonChoices.StorageOf(storage.Value), helm, onLine);
-                Notices.ShowInfo(remade ? $"{cluster.Name} is made again with the add-ons and storage as chosen" : $"{cluster.Name} has the add-ons and storage as chosen");
-            }), fields: [.. addons.Fields, storage], canConfirm: _ => ClusterAddons.Problem(addons.Chosen) is null);
-        storage.Changed += () =>
+        var dialog = new ClusterAddonsDialog(cluster, current);
+        Notices.Open(dialog.Build(d => RunKind(d, async (actions, onLine) =>
         {
-            var recreate = NeedsRecreate();
-            dialog.ConfirmText = recreate ? "Recreate" : "Apply";
-            dialog.IsDanger = recreate;
-        };
-        Notices.Open(dialog);
+            var remade = await Lifecycle(d, actions).Change(cluster.Name, current, dialog.Chosen, dialog.Storage, helm, onLine);
+            Notices.ShowInfo(remade ? $"{cluster.Name} is made again with the add-ons and storage as chosen" : $"{cluster.Name} has the add-ons and storage as chosen");
+        })));
     }
 
     async Task CopyHeadlampToken()
