@@ -1,5 +1,6 @@
 #!/bin/sh
-# image/build.sh <x86_64|aarch64> <version> [vm|guest]  (same output as build.ps1, for Linux and macOS hosts)
+# image/build.sh <x86_64|aarch64> <version> [vm|guest]: the image build on every host and in release.yml. Windows runs it
+# in Git for Windows' sh with the engine named by DOCKER_CONTEXT, e.g. DOCKER_CONTEXT=linux sh image/build.sh x86_64 0.0.0
 set -eu
 arch="${1:-x86_64}"; version="${2:-0.0.0}"; kind="${3:-}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
