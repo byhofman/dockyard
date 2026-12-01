@@ -24,15 +24,15 @@ sealed class TrayController : ITrayActions
     KubeContexts kube = new([], null);
     bool refreshingContainers;
 
-    readonly Func<string, bool> sendToDashboard;
+    readonly Func<DashboardCommand, bool> sendToDashboard;
     readonly Action<ShellTerminal.Command> openTerminal;
     readonly Func<string, bool> onPath;
 
-    public TrayController(DockyardSetup setup, Action quit, Func<string, bool>? sendToDashboard = null, Action<ShellTerminal.Command>? openTerminal = null, Func<string, bool>? onPath = null)
+    public TrayController(DockyardSetup setup, Action quit, Func<DashboardCommand, bool>? sendToDashboard = null, Action<ShellTerminal.Command>? openTerminal = null, Func<string, bool>? onPath = null)
     {
         this.setup = setup;
         this.quit = quit;
-        this.sendToDashboard = sendToDashboard ?? (line => LocalPipe.TrySend(LocalPipe.DashboardName, line));
+        this.sendToDashboard = sendToDashboard ?? DashboardPipe.TrySend;
         this.openTerminal = openTerminal ?? (command => Start(new ProcessStartInfo(command.File, command.Args)));
         this.onPath = onPath ?? ShellTerminal.OnPath;
         Menu = new TrayMenu(this);
@@ -168,7 +168,7 @@ sealed class TrayController : ITrayActions
     // The dashboard's Updates & components, which names each update; without the dashboard, dockyard update in a terminal.
     public void Update()
     {
-        if (setup.DashboardExe is { } exe && File.Exists(exe)) OpenDashboard("tools");
+        if (setup.DashboardExe is { } exe && File.Exists(exe)) OpenDashboard(SectionId.Tools);
         else OpenTerminal(() => ShellTerminal.Running(["update"], ShellTerminal.ThisSystem, onPath));
     }
 
@@ -199,10 +199,10 @@ sealed class TrayController : ITrayActions
     public void OpenWeb(int port) => Start(new ProcessStartInfo($"http://127.0.0.1:{port}") { UseShellExecute = true });
 
     // The dashboard is started first when it is not running, and then asked to show the section.
-    public void OpenDashboard(string? section)
+    public void OpenDashboard(SectionId? section)
     {
-        if (sendToDashboard(section is null ? "show" : $"show {section}")) return;
-        if (setup.DashboardExe is { } exe && File.Exists(exe)) Start(new ProcessStartInfo(exe, section is null ? [] : ["--section", section]) { UseShellExecute = false });
+        if (sendToDashboard(new DashboardCommand.Show(section))) return;
+        if (setup.DashboardExe is { } exe && File.Exists(exe)) Start(new ProcessStartInfo(exe, DashboardPipe.Arguments(section)) { UseShellExecute = false });
     }
 
     void Start(ProcessStartInfo start)
@@ -227,7 +227,7 @@ sealed class TrayController : ITrayActions
     // The dashboard goes with the tray: with no tray its window would have no way to be shown or ended.
     public void Quit()
     {
-        sendToDashboard("quit");
+        sendToDashboard(new DashboardCommand.Quit());
         quit();
     }
 }

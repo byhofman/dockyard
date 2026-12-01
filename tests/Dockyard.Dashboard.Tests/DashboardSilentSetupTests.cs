@@ -1,3 +1,4 @@
+using Dockyard.Shared;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Tests;
@@ -39,8 +40,8 @@ public sealed class DashboardSilentSetupTests
         public FakeSetup Setup { get; } = new();
         public StringWriter Out { get; } = new();
         public StringWriter Error { get; } = new();
-        public List<string?> Windows { get; } = [];
-        public List<string> Opened { get; } = [];
+        public List<SectionId?> Windows { get; } = [];
+        public List<SectionId> Opened { get; } = [];
         public List<string[]> Workers { get; } = [];
         public int Attached { get; private set; }
         public bool SetupCreated { get; private set; }
@@ -128,7 +129,7 @@ public sealed class DashboardSilentSetupTests
 
         h.Run(openDashboard ? ["--setup", "--silent", "--resume", "--open-dashboard"] : ["--setup", "--silent", "--resume"]);
 
-        Assert.Equal(opens ? ["tools"] : [], h.Opened);
+        Assert.Equal(opens ? [SectionId.Tools] : [], h.Opened);
         Assert.Empty(h.Windows);
     }
 
@@ -179,7 +180,7 @@ public sealed class DashboardSilentSetupTests
 
         Assert.Equal(0, h.Run("--setup"));
 
-        Assert.Equal(["setup"], h.Windows);
+        Assert.Equal([SectionId.Setup], h.Windows);
         Assert.False(h.SetupCreated);
         Assert.Equal(0, h.Attached);
     }
@@ -190,7 +191,7 @@ public sealed class DashboardSilentSetupTests
         var h = new Harness();
         h.Run();
         h.Run("--section", "tools");
-        Assert.Equal([null, "tools"], h.Windows);
+        Assert.Equal([null, SectionId.Tools], h.Windows);
         Assert.False(h.SetupCreated);
     }
 
@@ -264,6 +265,7 @@ public sealed class DashboardSilentSetupTests
     [InlineData("Unexpected argument stray", "stray")]
     [InlineData("--section needs a value", "--section")]
     [InlineData("Unexpected argument extra", "--section", "tools", "extra")]
+    [InlineData("Unknown section Settings…: one of containers, images, volumes, networks, builds, disk, settings, tools, registries, setup", "--section", "Settings…")]
     [InlineData("Unknown option --frob", "--setup", "--frob")]
     public void Anything_else_exits_2_with_the_problem_and_no_window(string problem, params string[] args)
     {
@@ -281,7 +283,7 @@ public sealed class DashboardSilentSetupTests
     {
         var h = new Harness();
         Assert.Equal(0, h.Run("--setup", "--with", "kind"));
-        Assert.Equal(["setup"], h.Windows);
+        Assert.Equal([SectionId.Setup], h.Windows);
     }
 
     [Fact]

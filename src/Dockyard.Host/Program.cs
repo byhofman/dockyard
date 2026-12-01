@@ -18,7 +18,7 @@ static class Program
         using var stop = new CancellationTokenSource();
         Log("Started");
         await host.Attach();
-        if (DomainsSwitch.On(DomainsSwitch.OffMarker)) await host.Handle("domains on");
+        if (DomainsSwitch.On(DomainsSwitch.OffMarker)) await host.Handle(HostRequest.DomainsOn);
         _ = host.WatchIdle(stop.Token);
         try { await HostPipe.Serve(host.Handle, stop.Token); }
         catch (OperationCanceledException) { }

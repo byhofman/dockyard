@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text.Json.Nodes;
 using Dockyard.Core;
 using Dockyard.Setup;
+using Dockyard.Shared;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
@@ -119,7 +120,7 @@ sealed class SetupCommand(CliEnvironment env) : AsyncCommand<SetupSettings>
         }
         var code = await setup.Setup(request, new ProgressRenderer(env.Console, env.Error), cancellation);
         if (code == DockyardSetup.Ok && (parsed.OpenDashboard || asks && env.HasDesktop && setup.HasDashboard))
-            env.Dashboard.Open(setup.DashboardExe, "tools");
+            env.Dashboard.Open(setup.DashboardExe, SectionId.Tools);
         return code;
     }
 

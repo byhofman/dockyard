@@ -1,3 +1,4 @@
+using Dockyard.Shared;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -44,7 +45,7 @@ public sealed class SetupScreenTests
             Assert.Equal("Containers", shell.CurrentSection.Title);
 
             // Asked for by name, as --section setup does, it shows on an installed Dockyard too.
-            shell.ShowSection("setup");
+            shell.ShowSection(SectionId.Setup);
             Assert.True(shell.ShowsSetup);
             window.Close();
         }, TestContext.Current.CancellationToken);
