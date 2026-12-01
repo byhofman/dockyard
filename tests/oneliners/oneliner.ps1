@@ -64,7 +64,7 @@ $global:requests = @()
 $env:DOCKYARD_VERSION = '9.9.9'
 Run | Out-Null
 Remove-Item Env:DOCKYARD_VERSION
-if ($global:requests -like '*components.json' -or -not ($global:requests -like '*/cli/9.9.9/*')) { Fail "downloads: $($global:requests -join ', ')" }
+if ($global:requests -like '*components.json' -or -not ($global:requests -like '*/cli/v9.9.9/*')) { Fail "downloads: $($global:requests -join ', ')" }
 Ok 'no index, the cli release named'
 
 Write-Host '== a failing dockyard is a failure, a reboot is not'
@@ -96,6 +96,18 @@ $global:index = '{ "tray": { "version": "9.8.0", "tag": "tray/9.8.0" } }'
 $threw = $false; try { Run --silent | Out-Null } catch { $threw = $true }
 if (-not $threw -or (Test-Path $record)) { Fail 'ran without a cli release' }
 Ok 'not run'
+
+Write-Host '== only the cli entry''s own tag, as install.sh and component-assets.sh read it'
+$global:index = '{"cli":{"prerelease":{"version":"1.2.3-beta.1","tag":"cli/v1.2.3"},"version":"9.9.9","tag":"cli/9.9.9"}}'
+$global:requests = @()
+Run | Out-Null
+if (-not ($global:requests -like '*/cli/9.9.9/*') -or ($global:requests -like '*/cli/v1.2.3/*')) { Fail "downloads: $($global:requests -join ', ')" }
+Ok 'the stable release, wherever its prerelease stands'
+Remove-Item $record
+$global:index = '{"cli":{"prerelease":{"version":"1.2.3-beta.1","tag":"cli/v1.2.3"}}}'
+$threw = $false; try { Run --silent | Out-Null } catch { $threw = $true }
+if (-not $threw -or (Test-Path $record)) { Fail 'installed a prerelease' }
+Ok 'a prerelease alone is no release'
 
 $env:USERPROFILE = $env:USERPROFILE_REAL
 Write-Host 'All good.' -ForegroundColor Green
