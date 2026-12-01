@@ -12,8 +12,7 @@ static class Program
     {
         if (args.Contains("--version"))
         {
-            Console.WriteLine((System.Reflection.Assembly.GetEntryAssembly()?.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
-                .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "0.0.0").Split('+')[0]);
+            Console.WriteLine(AppVersion.Current);
             return 0;
         }
         using var instance = TrayInstance.TryTake();

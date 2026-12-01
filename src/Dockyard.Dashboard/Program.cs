@@ -18,7 +18,7 @@ static class Program
         if (args.Contains("--version"))
         {
             launch.AttachConsole();
-            launch.Out.WriteLine((System.Reflection.Assembly.GetEntryAssembly()?.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false).OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "0.0.0").Split('+')[0]);
+            launch.Out.WriteLine(AppVersion.Current);
             return 0;
         }
         if (args.Any(a => a is "--help" or "-h"))
