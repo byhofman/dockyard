@@ -9,7 +9,13 @@ namespace Dockyard.Dashboard.Features.Files;
 sealed class ContainerFileSource(DockerClient client, string container, string root, bool canWrite, Func<Task>? release = null,
     Func<string, CancellationToken, Task<IReadOnlyList<FileEntry>?>>? listFolder = null) : IFileSource
 {
-    Task<FileTree>? tree;
+    readonly ArchiveTree tree = new(async (status, ct) =>
+    {
+        status.Report("Reading the files…");
+        using var response = await client.GetArchiveAsync(container, root, ct);
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        return await FileTree.ReadAsync(stream, new Progress<long>(n => status.Report($"Reading the files: {Format.Bytes(n)}")), ct);
+    });
     bool folderListingFailed;
 
     public string Root => root;
@@ -22,30 +28,13 @@ sealed class ContainerFileSource(DockerClient client, string container, string r
             if (await listFolder(directory, ct) is { } entries) return entries;
             folderListingFailed = true;
         }
-        tree ??= Read(status, ct);
-        var read = await tree;
+        var read = await tree.Get(status, ct);
         return read.List(directory) ?? throw new DirectoryNotFoundException(directory);
-    }
-
-    async Task<FileTree> Read(IProgress<string> status, CancellationToken ct)
-    {
-        try
-        {
-            status.Report("Reading the files…");
-            using var response = await client.GetArchiveAsync(container, root, ct);
-            await using var stream = await response.Content.ReadAsStreamAsync(ct);
-            return await FileTree.ReadAsync(stream, new Progress<long>(n => status.Report($"Reading the files: {Format.Bytes(n)}")), ct);
-        }
-        catch
-        {
-            tree = null;
-            throw;
-        }
     }
 
     public void Forget()
     {
-        tree = null;
+        tree.Forget();
         folderListingFailed = false;
     }
 
@@ -59,11 +48,12 @@ sealed class ContainerFileSource(DockerClient client, string container, string r
     {
         if (!canWrite) throw new InvalidOperationException("These files are read-only.");
         await ContainerFiles.WriteAsync(client, container, directory, name, content, like, ct);
-        tree = null;
+        tree.Forget();
     }
 
     public async ValueTask DisposeAsync()
     {
+        tree.Dispose();
         if (release is not null) await release();
     }
 }
