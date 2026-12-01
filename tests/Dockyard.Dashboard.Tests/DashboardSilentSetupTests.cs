@@ -61,6 +61,19 @@ public sealed class DashboardSilentSetupTests
     }
 
     [Fact]
+    public void Version_prints_the_shown_version_alone_on_one_line_for_setup_to_read()
+    {
+        var h = new Harness();
+
+        Assert.Equal(0, h.Run("--version"));
+
+        Assert.Equal(Dockyard.Shared.AppVersion.Current + Environment.NewLine, h.Out.ToString());
+        Assert.Equal("v" + Dockyard.Shared.AppVersion.Current, Dockyard.Dashboard.Shell.ShellViewModel.Version);
+        Assert.Empty(h.Windows);
+        Assert.False(h.SetupCreated);
+    }
+
+    [Fact]
     public void A_worker_invocation_reaches_the_elevated_worker_before_anything_else()
     {
         var h = new Harness();
