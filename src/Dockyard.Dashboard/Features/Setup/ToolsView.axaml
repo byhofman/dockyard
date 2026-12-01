@@ -23,7 +23,7 @@
 
       <Border Classes="card" Padding="16,14" IsVisible="{Binding HasRun}">
         <StackPanel Spacing="8">
-          <dctl:ProgressPanel Height="150" Heading="{Binding Run.Heading, FallbackValue={x:Null}}" Step="{Binding Run.Step, FallbackValue={x:Null}}"
+          <dctl:ProgressPanel x:Name="Progress" Height="150" Heading="{Binding Run.Heading, FallbackValue={x:Null}}" Step="{Binding Run.Step, FallbackValue={x:Null}}"
                               Steps="{Binding Run.Steps, FallbackValue={x:Null}}" Lines="{Binding Run.Lines, FallbackValue={x:Null}}"
                               Error="{Binding Run.Error, FallbackValue={x:Null}}" IsRunning="{Binding Run.IsRunning, FallbackValue=False}" />
           <Button Classes="link" Content="Close" Command="{Binding CloseRunCommand}" HorizontalAlignment="Right"
@@ -31,25 +31,26 @@
         </StackPanel>
       </Border>
 
-      <Border Classes="card" Padding="16,10">
-        <dctl:SettingRow DataContext="{Binding SourceSetting}" x:DataType="setup:SettingItem" Title="{Binding Definition.Title}"
-                         Description="{Binding Definition.Description}" Status="{Binding Status}" Error="{Binding Error}">
-          <dctl:SettingEditor Kind="{Binding Definition.Kind}" Choices="{Binding Definition.Choices}" ChoiceTitles="{Binding Definition.ChoiceTitles}" Value="{Binding Value}"
-                              Label="{Binding Definition.Title}" IsEnabled="{Binding !$parent[UserControl].((setup:ToolsViewModel)DataContext).IsBusy}" />
-        </dctl:SettingRow>
-      </Border>
-
-      <Border Classes="card" Padding="16,10">
-        <dctl:SettingRow DataContext="{Binding PrereleaseSetting}" x:DataType="setup:SettingItem" Title="{Binding Definition.Title}"
-                         Description="{Binding Definition.Description}" Status="{Binding Status}" Error="{Binding Error}">
-          <dctl:SettingEditor Kind="{Binding Definition.Kind}" Value="{Binding Value}"
-                              Label="{Binding Definition.Title}" IsEnabled="{Binding !$parent[UserControl].((setup:ToolsViewModel)DataContext).IsBusy}" />
-        </dctl:SettingRow>
+      <Border Classes="card">
+        <StackPanel>
+          <dctl:SettingRow Classes="cardrow" DataContext="{Binding SourceSetting}" x:DataType="setup:SettingItem" Title="{Binding Definition.Title}"
+                           Description="{Binding Definition.Description}" Status="{Binding Status}" Error="{Binding Error}">
+            <dctl:SettingEditor Kind="{Binding Definition.Kind}" Choices="{Binding Definition.Choices}" ChoiceTitles="{Binding Definition.ChoiceTitles}" Value="{Binding Value}"
+                                Label="{Binding Definition.Title}" IsEnabled="{Binding !$parent[UserControl].((setup:ToolsViewModel)DataContext).IsBusy}" />
+          </dctl:SettingRow>
+          <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+            <dctl:SettingRow Classes="cardrow" DataContext="{Binding PrereleaseSetting}" x:DataType="setup:SettingItem" Title="{Binding Definition.Title}"
+                             Description="{Binding Definition.Description}" Status="{Binding Status}" Error="{Binding Error}">
+              <dctl:SettingEditor Kind="{Binding Definition.Kind}" Value="{Binding Value}"
+                                  Label="{Binding Definition.Title}" IsEnabled="{Binding !$parent[UserControl].((setup:ToolsViewModel)DataContext).IsBusy}" />
+            </dctl:SettingRow>
+          </Border>
+        </StackPanel>
       </Border>
 
       <dctl:EmptyState Icon="IconSettings" Text="No components found. Check for updates to look again." IsVisible="{Binding IsEmpty}" Margin="0,24" />
 
-      <ItemsControl ItemsSource="{Binding Groups}">
+      <ItemsControl ItemsSource="{Binding Groups}" IsVisible="{Binding HasLoaded}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <StackPanel Spacing="14" />

@@ -5,19 +5,22 @@
              xmlns:files="using:Dockyard.Dashboard.Features.Files"
              x:Class="Dockyard.Dashboard.Features.Resources.VolumesView"
              x:DataType="res:VolumesViewModel">
-  <Grid x:Name="Layout" ColumnDefinitions="*,5,380">
+  <Grid x:Name="Layout" ColumnDefinitions="*,8,420">
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="16,14,16,6">
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-          <CheckBox Classes="pick" IsChecked="{Binding AllSelected}" ToolTip.Tip="Select all" AutomationProperties.Name="Select all volumes" />
-          <StackPanel Grid.Column="1" Classes="pagehead"><TextBlock Classes="title" Text="Volumes" /><TextBlock Classes="muted small" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" /></StackPanel>
-          <ctl:UsageFilterBar Grid.Column="2" DataContext="{Binding Usage}" Margin="16,0,8,0" />
-          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
-            <Button Command="{Binding PruneCommand}" ToolTip.Tip="Remove the volumes no container uses">
-              <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPrune}" /><TextBlock Text="Prune unused…" /></StackPanel>
+        <ctl:HeaderRow>
+          <StackPanel Orientation="Horizontal">
+            <CheckBox Classes="pick" IsChecked="{Binding AllSelected}" ToolTip.Tip="Select all" AutomationProperties.Name="Select all volumes" />
+            <StackPanel Classes="pagehead"><TextBlock Classes="title" Text="Volumes" /><TextBlock Classes="muted small" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" /></StackPanel>
+          </StackPanel>
+          <ctl:UsageFilterBar DataContext="{Binding Usage}" Margin="0,0,8,0" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Command="{Binding RemoveUnusedCommand}" ToolTip.Tip="Remove the volumes no container uses, with their data">
+              <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPrune}" /><TextBlock Text="Remove unused…" /></StackPanel>
             </Button>
           </StackPanel>
-        </Grid>
+        </ctl:HeaderRow>
+        <ctl:ProblemNotice Text="{Binding LoadError}" Command="{Binding RetryCommand}" IsVisible="{Binding HasLoadError}" />
         <Border Classes="selectionbar" IsVisible="{Binding HasMany}">
           <Grid ColumnDefinitions="*,Auto,Auto">
             <TextBlock Classes="count" Text="{Binding SelectionText}" />
@@ -32,19 +35,24 @@
           <TextBlock Classes="muted small" Text="{Binding Busy}" />
         </StackPanel>
       </StackPanel>
-      <ListBox x:Name="List" Classes="rows" ItemsSource="{Binding Rows}" SelectionMode="Multiple" SelectedItems="{Binding SelectedItems}" Padding="0,4">
+      <Panel>
+      <ListBox x:Name="List" Classes="rows" Grid.IsSharedSizeScope="True" ItemsSource="{Binding Rows}" SelectionMode="Multiple" SelectedItems="{Binding SelectedItems}" Padding="0,4">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="res:VolumeRow">
-            <Grid ColumnDefinitions="Auto,*,200,90,Auto">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="200" />
+                <ColumnDefinition Width="Auto" MinWidth="90" SharedSizeGroup="Size" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
               <CheckBox Classes="pick" IsChecked="{Binding $parent[ListBoxItem].IsSelected}" AutomationProperties.Name="{Binding DisplayName}" />
-              <StackPanel Grid.Column="1">
-                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Classes="muted small" Text="{Binding Driver}" />
-              </StackPanel>
-              <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding UsageText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="3" Classes="mono" Text="{Binding SizeText}" TextAlignment="Right" VerticalAlignment="Center" />
+              <ctl:RowLabel Grid.Column="1" Title="{Binding DisplayName}" TitleTip="{Binding Name}" Detail="{Binding Driver}" />
+              <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding UsageText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding UsageText}" Margin="8,0,0,0" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="3" Classes="mono" Text="{Binding SizeText}" TextAlignment="Right" Margin="8,0,0,0" VerticalAlignment="Center" />
               <StackPanel Grid.Column="4" Classes="rowactions" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                <Button Classes="iconbtn danger" ToolTip.Tip="Remove (Del)" IsEnabled="{Binding CanRemove}"
+                <Button Classes="iconbtn danger" ToolTip.Tip="{Binding RemoveTip}" ToolTip.ShowOnDisabled="True" IsEnabled="{Binding CanRemove}" AutomationProperties.Name="Remove"
                         Command="{Binding $parent[UserControl].((res:VolumesViewModel)DataContext).RemoveRowCommand}" CommandParameter="{Binding}">
                   <PathIcon Data="{StaticResource IconDelete}" />
                 </Button>
@@ -53,9 +61,12 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
+      <ctl:EmptyState IsVisible="{Binding IsEmpty}" Icon="IconVolumes" Title="No volumes yet"
+                      Text="A volume keeps a container's data when the container goes. One is made when a container or compose file asks for it, and shows up here." />
+      </Panel>
     </DockPanel>
 
-    <GridSplitter x:Name="Splitter" Grid.Column="1" ResizeDirection="Columns" Background="Transparent" />
+    <GridSplitter x:Name="Splitter" Grid.Column="1" ResizeDirection="Columns" />
 
     <Border x:Name="Panel" Grid.Column="2" Background="{DynamicResource Surface}"
             BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
@@ -63,7 +74,7 @@
         <StackPanel DockPanel.Dock="Top" Margin="16,14,16,8" Spacing="10" DataContext="{Binding Selected}" x:DataType="res:VolumeRow">
           <Grid ColumnDefinitions="*,Auto">
             <SelectableTextBlock Classes="title" Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="iconbtn" Command="{Binding $parent[UserControl].((res:VolumesViewModel)DataContext).ClearSelectionCommand}" ToolTip.Tip="Close">
+            <Button Grid.Column="1" Classes="iconbtn" Command="{Binding $parent[UserControl].((res:VolumesViewModel)DataContext).ClearSelectionCommand}" ToolTip.Tip="Close" AutomationProperties.Name="Close">
               <PathIcon Data="{StaticResource IconClose}" />
             </Button>
           </Grid>

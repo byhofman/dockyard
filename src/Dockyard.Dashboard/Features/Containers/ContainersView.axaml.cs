@@ -1,6 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Dockyard.Dashboard.Controls;
 using Dockyard.Dashboard.Store;
@@ -9,20 +9,17 @@ namespace Dockyard.Dashboard.Features.Containers;
 
 public partial class ContainersView : UserControl
 {
-    const double NarrowWidth = 820;
-
     static readonly FilePickerFileType ComposeFiles = new("Compose files")
     {
         Patterns = ["compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml", "*.yaml", "*.yml"],
     };
 
-    bool narrow;
     PanelLayout? layout;
 
     public ContainersView()
     {
         InitializeComponent();
-        layout = new PanelLayout(Root, Splitter, DetailHost, "containers.detail", 440, minimum: 340);
+        layout = new PanelLayout(Root, Splitter, DetailHost, "containers.detail");
         List.ContainerPrepared += (_, e) =>
         {
             if (List.Items[e.Index] is ContainerItem item) ViewModel?.SetVisible(item.Id, true);
@@ -40,40 +37,26 @@ public partial class ContainersView : UserControl
     {
         base.OnDataContextChanged(e);
         if (ViewModel is { } vm)
+        {
+            vm.PickComposeFile = () => PickComposeFile(this);
             vm.PropertyChanged += (_, args) =>
             {
-                if (args.PropertyName == nameof(ContainersViewModel.HasDetail)) UpdateLayoutMode();
+                if (args.PropertyName == nameof(ContainersViewModel.HasDetail)) layout?.Apply(vm.HasDetail);
             };
-        UpdateLayoutMode();
+        }
+        layout?.Apply(ViewModel?.HasDetail == true);
     }
 
-    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    internal static async Task<string?> PickComposeFile(Visual from)
     {
-        base.OnSizeChanged(e);
-        narrow = e.NewSize.Width < NarrowWidth;
-        UpdateLayoutMode();
-    }
-
-    void UpdateLayoutMode()
-    {
-        var hasDetail = ViewModel?.HasDetail == true;
-        var sideBySide = !narrow && hasDetail;
-        layout?.Apply(sideBySide);
-        DetailHost.IsVisible = hasDetail;
-        Grid.SetColumn(DetailHost, sideBySide ? 2 : 0);
-        Grid.SetColumnSpan(DetailHost, sideBySide ? 1 : 3);
-    }
-
-    async void OpenComposeFile(object? sender, RoutedEventArgs e)
-    {
-        if (ViewModel is not { } vm || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+        if (TopLevel.GetTopLevel(from)?.StorageProvider is not { } storage) return null;
         var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Open compose file",
             AllowMultiple = false,
             FileTypeFilter = [ComposeFiles],
         });
-        if (files.Count > 0 && files[0].TryGetLocalPath() is { } path) await vm.OpenComposeFile(path);
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
     }
 
     void OnListKeyDown(object? sender, KeyEventArgs e)

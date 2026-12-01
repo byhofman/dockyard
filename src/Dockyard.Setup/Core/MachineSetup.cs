@@ -87,7 +87,8 @@ static class MachineSetup
         }
     }
 
-    public static async Task Update(Action<string> log, Component component, string? appFile, int keepPid, ToolSource source)
+    // tag: the release of the CLI or the tray to put in place, the latest when there is none.
+    public static async Task Update(Action<string> log, Component component, string? tag, int keepPid, ToolSource source)
     {
         if (Tools.Find(component.ToString()) is { } tool)
         {
@@ -100,13 +101,12 @@ static class MachineSetup
             // Defender's rule goes by path, and an update can bring a file that is not excluded yet.
             case Component.DockyardCli:
                 await MachineApps.AddDefenderExclusions(log);
-                await MachineApps.InstallCli(log, appFile ?? throw new ArgumentException("--app-file is required for the CLI update"));
+                await MachineApps.InstallCli(log, null, tag);
                 break;
             case Component.Tray:
                 await MachineApps.AddDefenderExclusions(log);
-                var zip = appFile ?? throw new ArgumentException("--app-file is required for the tray update");
                 MachineApps.StopApps(keepPid, trayOnly: true);
-                await MachineApps.InstallTray(log, zip);
+                await MachineApps.InstallTray(log, tag);
                 Shell.StartUnelevated(Paths.AppExe);
                 break;
             default: throw new ArgumentException($"{component} is not a machine component");
@@ -217,7 +217,7 @@ static class MachineSetup
     public static IEnumerable<string> RemovalOrder(IEnumerable<string> files, string running) =>
         files.OrderBy(f => string.Equals(f, running, StringComparison.OrdinalIgnoreCase));
 
-    public static async Task SetComponent(Action<string> log, Component component, bool installed, string userSid, string userName, ToolSource source, string? appFile = null, int keepPid = 0)
+    public static async Task SetComponent(Action<string> log, Component component, bool installed, string userSid, string userName, ToolSource source, int keepPid = 0)
     {
         if (Tools.Find(component.ToString()) is { } tool)
         {
@@ -241,23 +241,23 @@ static class MachineSetup
                 break;
             case Component.Tray:
                 MachineApps.StopApps(keepPid, trayOnly: true);
-                if (installed) await MachineApps.InstallTray(log, appFile);
+                if (installed) await MachineApps.InstallTray(log);
                 else MachineApps.RemoveTray(log);
                 break;
             case Component.DockyardCli:
                 if (!installed) { MachineApps.RemoveCli(log); break; }
                 await MachineApps.AddDefenderExclusions(log);
-                await MachineApps.InstallCli(log, appFile ?? MachineApps.CliFile(null, Updates.LocalAssets));
+                await MachineApps.InstallCli(log, MachineApps.CliFile(null, Updates.LocalAssets));
                 break;
             default: throw new ArgumentException($"{component} cannot be changed here");
         }
     }
 
-    public static async Task UpdateDashboard(Action<string> log, string sourceDir, int keepPid)
+    public static async Task UpdateDashboard(Action<string> log, string? tag, int keepPid)
     {
         MachineApps.StopApps(keepPid, dashboardOnly: true);
         await MachineApps.AddDefenderExclusions(log);
-        await MachineApps.InstallDashboard(log, sourceDir);
+        await MachineApps.InstallDashboard(log, null, tag);
     }
 
     public static async Task SetDashboard(Action<string> log, bool installed, int keepPid)

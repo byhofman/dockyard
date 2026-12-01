@@ -305,14 +305,15 @@ public sealed class ProxyTests
 
 public sealed class TrayContainersTests
 {
-    static Dockyard.Engine.ContainerSummary C(string name, string state, string? project = null, int? port = null, bool helper = false) => new()
+    static Dockyard.Engine.ContainerSummary C(string name, string state, string? project = null, int? port = null, bool helper = false, string? cluster = null) => new()
     {
         Id = name,
         Names = ["/" + name],
         State = state,
         Labels = new Dictionary<string, string>(
             (project is null ? [] : new[] { KeyValuePair.Create("com.docker.compose.project", project) })
-            .Concat(helper ? [KeyValuePair.Create("dockyard.helper", "1")] : [])),
+            .Concat(helper ? [KeyValuePair.Create("dockyard.helper", "1")] : [])
+            .Concat(cluster is null ? [] : [KeyValuePair.Create("io.x-k8s.kind.cluster", cluster)])),
         Ports = port is null ? [] : [new Dockyard.Engine.PortMapping { PublicPort = port, PrivatePort = 80, Type = "tcp" }],
     };
 
@@ -325,6 +326,10 @@ public sealed class TrayContainersTests
         Assert.Equal("shop", items[1].Project);
         Assert.False(items[2].Running);
     }
+
+    [Fact]
+    public void A_kind_node_names_its_cluster() =>
+        Assert.Equal("dev", TrayContainers.From([C("dev-control-plane", "running", cluster: "dev")])[0].Cluster);
 
     [Fact]
     public void A_stopped_container_offers_no_address()

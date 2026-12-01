@@ -1,0 +1,1601 @@
+{
+  "schemaVersion": 1,
+  "lens": "usability",
+  "repo": "byhofman/dockyard",
+  "date": "2026-11-30",
+  "range": {
+    "from": null,
+    "to": "f762a43"
+  },
+  "findings": [
+    {
+      "id": "usability-2026-11-30-01",
+      "fingerprint": "screen:images#recognition-over-recall",
+      "title": "With a row picked at small sizes the list drops every name and the header actions",
+      "item": "screen:images",
+      "check": "recognition-over-recall",
+      "severity": "medium",
+      "effort": "M",
+      "description": "At 720x480 with the detail open, Images rows show only 'unused', Volumes only usage and Networks only subnets or nothing; Pull image… disappears off the header. The user cannot tell rows apart to pick another and must close the detail to pull. (Related to, but wider than, the task-test finding about compose child rows losing their name.)",
+      "expected": "The name column survives first; secondary columns (usage, date, size) and header buttons collapse before it.",
+      "improvement": "Give the name column a min width with star sizing and hide usage/date/size columns below a breakpoint; collapse header actions to icons (with tooltips) or an overflow menu before they clip.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/images-light-minimum.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 720x480"
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/volumes-light-minimum.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 720x480"
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/networks-light-minimum.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 720x480"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "survived",
+        "note": "Verifier confirmed: fixed 110/100/90 columns beside a star name column and a 300 px minimum detail (PanelLayout) leave the list 170–245 px at 720x480 even with the splitter dragged; names collapse and Pull image… falls off, as in the shot; no decision covers it. Rated medium: closing the detail or widening the window recovers, so the task is harder, not impossible."
+      }
+    },
+    {
+      "id": "usability-2026-11-30-02",
+      "fingerprint": "screen:disk#label-scent",
+      "title": "'Prune' on Disk deletes far more than 'Prune' on Images, and its confirm does not say what goes",
+      "item": "screen:disk",
+      "check": "label-scent",
+      "severity": "high",
+      "effort": "M",
+      "description": "A user who learned on Images that Prune clears untagged leftovers presses Prune on the Images card in Disk and loses every image no container uses, including locally built tags that cannot be pulled back; Prune on the Volumes card deletes volume data. The dialog names neither the items nor that data goes, only the bytes freed.",
+      "expected": "Same word, same scope across sections; a destructive confirm lists what will be removed and says when data cannot be recovered.",
+      "improvement": "Name the scopes ('Remove untagged images…' vs 'Remove all unused images…'), list the affected images/volumes (count and a few names) in the confirm, and say 'their data is deleted' for volumes as the Clean everything dialog already does.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/DiskViewModel.cs",
+          "line": 88
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs",
+          "line": 27
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/DiskViewModel.cs",
+          "line": 17
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/disk-light-default.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 1240x760"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "survived",
+        "note": "Verifier confirmed scope: Disk Prune calls images/prune dangling=false (DiskViewModel.cs:88, Images.cs:17) vs dangling=true on Images (ImagesViewModel.cs:27); Disk Volumes Prune sends all=true (Volumes.cs:12) deleting named volumes' data; the per-card confirm says only 'Prune unused <category>? Frees X.' (DiskViewModel.cs:17); no decision covers it. Verifier would rate medium (a confirm exists); kept high by the auditor: the misleading confirm leads to unrecoverable volume data."
+      }
+    },
+    {
+      "id": "usability-2026-11-30-03",
+      "fingerprint": "screen:containers#label-scent",
+      "title": "The 'Dockyard' switch does not say it shows Dockyard's own containers",
+      "item": "screen:containers",
+      "check": "label-scent",
+      "severity": "medium",
+      "effort": "S",
+      "description": "The first header control is labelled only 'Dockyard' with a lock icon; its meaning (show kind's cloud provider, the NFS server) lives in a tooltip. The same lock icon is used for Registries on Images.",
+      "expected": "A label that predicts the effect, e.g. 'Show Dockyard containers'.",
+      "improvement": "Rename to 'Dockyard containers' / 'Show system containers' and use an icon that is not the lock used for registries.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/containers-light-default.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 1240x760"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+          "line": 30
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-04",
+      "fingerprint": "screen:containers#wayfinding",
+      "title": "At narrow widths the Activity panel hides the sidebar and the list",
+      "item": "screen:containers",
+      "check": "wayfinding",
+      "severity": "medium",
+      "effort": "M",
+      "description": "At 720x480 the Activity panel fills the whole content area including the sidebar, so the user no longer sees which section they are in or how to reach another one; without it the page summary already truncates to '8 containers,…' under the header buttons.",
+      "expected": "The section title and sidebar stay visible at the minimum size; panels take part of the content area.",
+      "improvement": "Dock Activity below or beside the list without covering the sidebar, and collapse header buttons to icons before the title/summary truncates.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/open-site-08-720.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 720x480"
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/containers-dark-minimum.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 720x480"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-05",
+      "fingerprint": "screen:containers#visual-hierarchy",
+      "title": "A rarely used filter is the most prominent control on Containers",
+      "item": "screen:containers",
+      "check": "visual-hierarchy",
+      "severity": "medium",
+      "effort": "M",
+      "description": "The 'Dockyard' switch is drawn as a selected, brand-tinted segment in a bordered frame and outweighs the two creating actions next to it.",
+      "expected": "Filters at neutral resting weight; emphasis on the list or a creating action.",
+      "improvement": "Give the filter switch a neutral style in both states (or move it next to the list), so New cluster / Open compose file read first.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/containers-light-default.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 1240x760"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+          "line": 30
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-06",
+      "fingerprint": "screen:containers#error-recovery",
+      "title": "Error messages show .NET resource keys such as 'net_http_connect_timedout' instead of a sentence",
+      "item": "screen:containers",
+      "check": "error-recovery",
+      "severity": "medium",
+      "effort": "M",
+      "description": "With the Linux engine stopped, Containers says 'Docker engine at npipe:////./pipe/dockyard_linux is not reachable: net_http_connect_timedout'; the registry-login tester also saw 'Arg_TimeoutException (docker:80)'. The dashboard is published with UseSystemResourceKeys=true (Dockyard.Dashboard.csproj:24, also the tray and agent), so every .NET exception message reaching the UI — the engine-down page, toasts, dialogs, setting errors — is a resource key, not words a user can act on.",
+      "expected": "usability error-recovery: each reachable error says in plain words what happened and what to do.",
+      "improvement": "Map the exceptions the UI shows (timeouts, connection refused, access denied) to plain sentences where they are caught, or drop UseSystemResourceKeys for the dashboard.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/containers-engine-down-1440x900.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Dockyard.Dashboard.csproj",
+          "line": 24,
+          "note": "UseSystemResourceKeys=true"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Engine/EngineUnavailableException.cs",
+          "line": 6
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-07",
+      "fingerprint": "screen:containers#empty-and-first-run",
+      "title": "An empty Containers list sends you to the command line to run a container",
+      "item": "screen:containers",
+      "check": "empty-and-first-run",
+      "severity": "medium",
+      "effort": "M",
+      "description": "The empty state says 'No containers yet. Run one with docker run, or open a compose file.' and the app has no Run action, so a user without the CLI cannot start a container from an image.",
+      "expected": "The first-run state offers an in-app way to start a container.",
+      "improvement": "Add 'Run…' (from an image, e.g. on Images rows and in the empty state) and point the empty state at it.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+          "line": 172
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-08",
+      "fingerprint": "screen:containers/container#show-hide-state",
+      "title": "Disabled actions never say why they are disabled",
+      "item": "screen:containers/container",
+      "check": "show-hide-state",
+      "severity": "medium",
+      "effort": "M",
+      "description": "Terminal is greyed out for a stopped container; its tooltip ('Open a shell in your terminal') would not show on a disabled control anyway, and nothing next to it says 'start the container first'.",
+      "expected": "A disabled control states its reason where the user looks.",
+      "improvement": "Set ToolTip.ShowOnDisabled with a reason tooltip ('Start the container to open a terminal'), or show the reason inline beside the disabled action.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/crash-logs-03.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml",
+          "line": 46
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-09",
+      "fingerprint": "screen:containers/container#error-recovery",
+      "title": "When log reading fails you get half a raw error and no retry",
+      "item": "screen:containers/container",
+      "check": "error-recovery",
+      "severity": "medium",
+      "effort": "M",
+      "description": "A failed log stream is reported as one more unwrapped log line carrying the exception text ('…stopped reading these logs: not her'), cut off at the pane edge, with no way to resume short of closing and reopening the pane.",
+      "expected": "A wrapped notice above the log with a plain cause and a Retry/Reconnect action.",
+      "improvement": "Raise a distinct 'stream stopped' state in LogsViewModel and render it as a notice bar with Retry; keep the raw message in a details line.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Containers/LogsViewModel.cs",
+          "line": 95
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/containers-cluster-logs-light-default.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 1240x760"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-10",
+      "fingerprint": "screen:containers/compose#label-scent",
+      "title": "'Down' and a trash icon do not tell you what compose down removes",
+      "item": "screen:containers/compose",
+      "check": "label-scent",
+      "severity": "medium",
+      "effort": "S",
+      "description": "The pane says 'Down…' (CLI jargon) and the list row shows a trash can for the same command. A user who does not know compose reads trash as 'delete the project and its data'; one who reads 'Down' cannot tell it removes containers and networks but keeps volumes.",
+      "expected": "A label that names the effect.",
+      "improvement": "Label it 'Remove containers…' (or 'Down: remove containers…') and keep 'volumes are kept' visible in the confirm dialog; use the same wording as the row tooltip.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/containers-compose-logs-light-default.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 1240x760"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml",
+          "line": 36
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+          "line": 104
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-11",
+      "fingerprint": "screen:containers/compose#show-hide-state",
+      "title": "Up and Pull are greyed out with the reason on another tab",
+      "item": "screen:containers/compose",
+      "check": "show-hide-state",
+      "severity": "medium",
+      "effort": "M",
+      "description": "The project's primary action is disabled and nothing on the visible tab says why; the explanation sits on the Compose file tab.",
+      "expected": "The reason beside the disabled actions, with a way to fix it (pick the compose file).",
+      "improvement": "Show a notice under the action row when CanUp is false: 'Dockyard does not know this project's compose file — Open compose file…'.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/containers-compose-logs-light-default.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 1240x760"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Containers/ComposeDetailViewModel.cs",
+          "line": 38
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml",
+          "line": 98
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-12",
+      "fingerprint": "screen:containers/cluster#disclosure-depth",
+      "title": "Upgrade and Duplicate are hidden behind a tab called 'Definition'",
+      "item": "screen:containers/cluster",
+      "check": "disclosure-depth",
+      "severity": "medium",
+      "effort": "M",
+      "description": "Lifecycle actions are split: Stop, Add-ons… and Delete… are in the header, but Upgrade…, Duplicate… and Change and recreate… are inside the fourth of five tabs, named for kind's config file. A user looking to upgrade has no cue to open 'Definition'.",
+      "expected": "All cluster lifecycle actions in one place, discoverable from the header.",
+      "improvement": "Put Upgrade…/Duplicate…/Change and recreate… in a 'More' menu next to Add-ons… (or rename the tab 'Definition & upgrade'), keeping the YAML on the tab.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml",
+          "line": 132
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/containers-cluster-dark-minimum.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 720x480"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-13",
+      "fingerprint": "screen:images#label-scent",
+      "title": "Key entry points are icon-only and are understood only by hovering for their tooltip",
+      "item": "screen:images",
+      "check": "label-scent",
+      "severity": "medium",
+      "effort": "M",
+      "description": "A small unlabelled lock sits between the filter and Pull image. It looks like a 'locked' indicator, not 'sign in to a registry', and the same lock glyph means 'Dockyard's own containers' on Containers. Users pulling a private image will not find sign-in here.",
+      "expected": "A labelled entry ('Registries…') or sign-in offered where the need arises (Pull dialog, pull-denied error).",
+      "improvement": "Label the button 'Registries…' with a key/account icon, and add 'Sign in to registry…' to the Pull image dialog and to the unauthorized-pull error.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/images-light-default.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 1240x760"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml",
+          "line": 17
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-14",
+      "fingerprint": "screen:images#error-recovery",
+      "title": "Failed actions flash the engine's raw message for six seconds",
+      "item": "screen:images",
+      "check": "error-recovery",
+      "severity": "medium",
+      "effort": "M",
+      "description": "Pull, remove or prune failures show the Docker engine's exception text in a toast that vanishes after 6 seconds, with no next step; a failing reload leaves the list stale with no sign at all. The Activity log keeps the text, but nothing points there.",
+      "expected": "Errors stay until dismissed, say what went wrong in plain words and offer the way out (retry, sign in, stop the container using it).",
+      "improvement": "Keep error toasts until dismissed with a 'Details in Activity' link; map common engine errors (in use, unauthorized, not found) to plain text with an action; show a stale-list notice when reload fails.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/SectionViewModel.cs",
+          "line": 76
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Shell/ShellViewModel.cs",
+          "line": 338
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/SectionViewModel.cs",
+          "line": 97
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-15",
+      "fingerprint": "screen:images#empty-and-first-run",
+      "title": "An empty Images list is just blank",
+      "item": "screen:images",
+      "check": "empty-and-first-run",
+      "severity": "medium",
+      "effort": "M",
+      "description": "On first run (no images) the section shows an empty list with no text, so a new user does not learn what images are or that Pull image… is the way to get one; the same holds for Volumes.",
+      "expected": "An empty state that explains the section and offers its primary action.",
+      "improvement": "Add EmptyState to Images ('No images yet — Pull image… or build one') and Volumes, matching Containers and Builds.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml",
+          "line": 21
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-16",
+      "fingerprint": "screen:images#intent-evaluate",
+      "title": "The same clean-up is called four different things",
+      "item": "screen:images",
+      "check": "intent-evaluate",
+      "severity": "medium",
+      "effort": "S",
+      "description": "Removing unused items is 'Prune…', 'Prune unused…', 'Prune' or 'Clean everything unused…' depending on the screen, and 'prune' is Docker jargon.",
+      "expected": "One label for one operation across sections.",
+      "improvement": "Use 'Remove unused…' on every section (and 'Remove all unused…' for the Disk all-in), keeping the confirm dialog listing what goes.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml",
+          "line": 25
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml",
+          "line": 17
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml",
+          "line": 18
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/DiskView.axaml",
+          "line": 20
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-17",
+      "fingerprint": "screen:networks#wayfinding",
+      "title": "At small sizes Networks loses its page title, while Images loses its buttons instead",
+      "item": "screen:networks",
+      "check": "wayfinding",
+      "severity": "medium",
+      "effort": "M",
+      "description": "With a network picked at 720x480 the header shows the select-all box and a cut-off 'Create network' button where the title should be; on Images the title stays and the actions vanish. Similar list screens collapse in opposite ways, and on Networks the user loses where they are.",
+      "expected": "One header collapse rule for every list section: title stays, actions shrink to icons or an overflow.",
+      "improvement": "Share one page-header control across Containers/Images/Volumes/Networks that keeps the title column and collapses action labels below a width.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/networks-light-minimum.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 720x480"
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/images-light-minimum.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 720x480"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-18",
+      "fingerprint": "screen:disk#visual-hierarchy",
+      "title": "Disk's bars look like size but show the reclaimable share",
+      "item": "screen:disk",
+      "check": "visual-hierarchy",
+      "severity": "medium",
+      "effort": "M",
+      "description": "Each card's bar sits under the category total with no label, so it reads as 'how much space this takes'; it is the reclaimable fraction, making the smallest category (Images) look like the biggest.",
+      "expected": "A bar whose meaning is stated, or one that compares sizes across categories.",
+      "improvement": "Scale bars to the overall total with the reclaimable part as a lighter segment, or label it ('100 % reclaimable').",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/DiskCategory.cs",
+          "line": 9
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/disk-light-default.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 1240x760"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-19",
+      "fingerprint": "screen:disk#show-hide-state",
+      "title": "Disk keeps showing old numbers after you remove things elsewhere",
+      "item": "screen:disk",
+      "check": "show-hide-state",
+      "severity": "medium",
+      "effort": "M",
+      "description": "After removing images or volumes on their own screens and coming back, Disk still shows the totals from its first load, so the user may prune or clean everything based on stale figures unless they press Refresh.",
+      "expected": "Disk reflects the engine's current state when shown.",
+      "improvement": "Reload on OnShown (or on Session.ResourceChanged, debounced as Builds does).",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/DiskViewModel.cs",
+          "line": 59
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-20",
+      "fingerprint": "screen:disk#error-recovery",
+      "title": "With the engine down, every section except Containers just looks empty",
+      "item": "screen:disk",
+      "check": "error-recovery",
+      "severity": "medium",
+      "effort": "M",
+      "description": "When the engine stops or cannot be reached, Disk shows '0 B used, 0 B can be reclaimed' with no cards, Images/Volumes/Networks show empty lists and Builds says 'No builds yet'; only Containers explains 'The Docker engine is not running' and offers Start engine.",
+      "expected": "Every section shows the engine-down state and the way out.",
+      "improvement": "Lift the engine-unavailable panel (with Start engine) into the shell so it covers any section, or reuse it in each section view.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/SectionViewModel.cs",
+          "line": 95
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/DiskViewModel.cs",
+          "line": 66
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+          "line": 175
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-21",
+      "fingerprint": "screen:settings#label-scent",
+      "title": "Settings tab labels hide updates under 'Tools' and put two look-alike domain tabs side by side",
+      "item": "screen:settings",
+      "check": "label-scent",
+      "severity": "medium",
+      "effort": "S",
+      "description": "'Domains & HTTPS' (built-in *.dockyard.internal names) and 'Declared domains' (your own domain) are separate tabs with Engine and Shell between them; neither label says which kind of domain it holds.",
+      "expected": "One place for domains, or labels that state the difference and sit next to each other.",
+      "improvement": "Merge into one 'Domains' tab with built-in and declared sections, or rename to e.g. 'Local domains' / 'Your domains' and place them adjacent.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/settings-DomainsHTTPS-1440x900.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/settings-Declareddomains-1440x900.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Setup/SettingsViewModel.cs",
+          "line": 30
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-22",
+      "fingerprint": "screen:settings/shell#label-scent",
+      "title": "Shell settings are described in tool jargon",
+      "item": "screen:settings/shell",
+      "check": "label-scent",
+      "severity": "medium",
+      "effort": "S",
+      "description": "'dockctx in my shell' is described as 'dockctx for dockyard ctx in the shells chosen under Shells…', and kubectl as 'Adds k, completion, @do and @now to the profiles…'; neither says what the user gains.",
+      "expected": "Each title/description leads with the benefit (e.g. switch docker engine/context from the prompt; kubectl shortcuts and tab completion).",
+      "improvement": "Rewrite titles and first sentences around what the user can then do, keeping command names as detail.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/settings-Shell-1440x900.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Setup/SettingDefinitions.cs",
+          "line": 81
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Setup/SettingDefinitions.cs",
+          "line": 101
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Setup/SettingDefinitions.cs",
+          "line": 103
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-23",
+      "fingerprint": "screen:settings/declared-domains#label-scent",
+      "title": "Declared domains is explained in Kubernetes add-on jargon",
+      "item": "screen:settings/declared-domains",
+      "check": "label-scent",
+      "severity": "medium",
+      "effort": "S",
+      "description": "The only explanation reads 'A domain of your own… that external-dns in your clusters publishes to… and a ClusterIssuer in clusters with cert-manager', and the action is 'Declare…'.",
+      "expected": "A first sentence saying what the user gets (use your own domain name for containers and clusters, with trusted HTTPS), with add-on names as detail.",
+      "improvement": "Lead with the outcome in plain words; consider 'Add domain…' as the button label.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/settings-Declareddomains-1440x900.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Setup/DomainsViewModel.cs",
+          "line": 11
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-24",
+      "fingerprint": "screen:settings/tools#intent-evaluate",
+      "title": "Uninstall's 'delete my images' stays tickable when an engine is kept, and the log then says the images were removed",
+      "item": "screen:settings/tools",
+      "check": "intent-evaluate",
+      "severity": "medium",
+      "effort": "M",
+      "description": "The Uninstall dialog keeps 'Also delete my images and containers' enabled next to 'Keep Docker Engine'. A kept engine is in fact never unregistered whatever removeData says (UserSetup.cs:174-183), and the dialog text says a kept engine keeps its images, but the run then logs 'Dockyard was removed, with its images and containers.' (DockyardSetup.cs:547) when they were kept — the user is told something false about their data.",
+      "expected": "usability intent-evaluate: no issue Intent rates major or minor; each option combination has one stated outcome.",
+      "improvement": "Disable the delete option (or scope its text to the engines being removed) while an engine is kept, and log what was actually removed and kept.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/tools-uninstall-dark-large.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Setup/DockyardSetup.cs",
+          "line": 547
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Setup/Core/UserSetup.cs",
+          "line": 174,
+          "endLine": 183
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Setup/ToolsViewModel.cs",
+          "line": 161,
+          "endLine": 162
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-25",
+      "fingerprint": "screen:setup#error-recovery",
+      "title": "A failed setup shows raw package-manager output and only offers the same run again",
+      "item": "screen:setup",
+      "check": "error-recovery",
+      "severity": "medium",
+      "effort": "M",
+      "description": "'Adding Helm' fails with 'brew install helm failed (exit code 1): Error: Permission denied @ apply2files…'; the screen says only 'Stopped at step 5 of 7' and offers Try again as primary, which will hit the same permission error; no plain cause or next step.",
+      "expected": "A plain-language cause and next step above the log, and a way to continue without the failing optional component.",
+      "improvement": "Summarise the failure in words, suggest the fix, and make Back (deselect Helm) or a skip option prominent when the failure is not transient.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/setup-error-dark-large.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Setup/SetupViewModel.cs",
+          "line": 83
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-26",
+      "fingerprint": "screen:tray#label-scent",
+      "title": "The tray tells the user to run a CLI command to update",
+      "item": "screen:tray",
+      "check": "label-scent",
+      "severity": "medium",
+      "effort": "S",
+      "description": "With an update available the tray tooltip says 'Update available: run dockyard update', while the menu has no update item; updates live behind 'Tools…'.",
+      "expected": "The update notice points at a menu action that opens the updates.",
+      "improvement": "Add or relabel a menu item (e.g. 'Update available…' opening Tools) and refer to it in the tooltip.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Tray/TrayMenu.cs",
+          "line": 128
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Tray/TrayMenu.cs",
+          "line": 68
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-27",
+      "fingerprint": "screen:tray#options-scannable",
+      "title": "The tray lists every container in one flat submenu",
+      "item": "screen:tray",
+      "check": "options-scannable",
+      "severity": "medium",
+      "effort": "M",
+      "description": "Containers holds one item per container ('● project / name'), unbounded and ungrouped; the live machine has 11 containers in 5 projects (new-cluster-01.png), so the submenu exceeds 7 ungrouped items.",
+      "expected": "Grouping by project/cluster or a short list (running first) with the rest in the dashboard.",
+      "improvement": "Nest by Compose project/cluster, or list running containers first and cap with \"More in dashboard…\".",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Tray/TrayMenu.cs",
+          "line": 112
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Tray/TrayMenu.cs",
+          "line": 174
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-28",
+      "fingerprint": "screen:tray#error-recovery",
+      "title": "The tray shows the last failure only in the hover tooltip",
+      "item": "screen:tray",
+      "check": "error-recovery",
+      "severity": "medium",
+      "effort": "M",
+      "description": "state.Problem is appended to the tooltip only; the menu's status line shows just 'engine running/stopped', so a failed start/stop chosen from the menu gives no visible message in the menu.",
+      "expected": "A failed action is visible where it was triggered.",
+      "improvement": "Show the last problem in the menu status line (or a disabled item under it) until it clears.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Tray/TrayMenu.cs",
+          "line": 129
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Tray/TrayMenu.cs",
+          "line": 102
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-29",
+      "fingerprint": "task:crash-logs#task-flow",
+      "title": "A stopped container's log opens at its first line, so the reason it stopped is out of sight",
+      "item": "task:crash-logs",
+      "check": "task-flow",
+      "severity": "medium",
+      "effort": "M",
+      "description": "Opening dytest-web (Exited (0)) showed the Logs tab with Follow highlighted but scrolled to the top (nginx start-up lines); the last lines that say why it stopped were below the fold at both sizes, and Page down on the scrollbar did not move it. The tester had to know the reason sits at the end.",
+      "expected": "Walked end to end, the next step is visible: the log of an exited container opens at its end (where Follow points).",
+      "improvement": "Scroll to the last line when the Logs tab opens, also for a container that is not running, and keep Follow's state honest.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/crash-logs-02.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/crash-logs-06.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 720x480"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-30",
+      "fingerprint": "task:peek-file#findability",
+      "title": "Reaching a file in a compose project's container takes twice the steps: the project pane is a dead end and the rows inside the group lose their names",
+      "item": "task:peek-file",
+      "check": "findability",
+      "severity": "medium",
+      "effort": "M",
+      "description": "Measured: 11 steps against a shortest path of 5 (expand group → container row → Files → etc → file), 2 backtracks. The first attempt opened the compose project, whose Services tab lists the service as plain text with no way to its container or files; with a detail pane open the container rows inside the group show only a checkbox and a status dot.",
+      "expected": "Found on the shortest path + 1 at most.",
+      "improvement": "Make each service in a compose project's Services tab open its container; keep names visible in the narrowed list (truncate, never drop).",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/peek-file-03.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/peek-file-04.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-31",
+      "fingerprint": "task:peek-file#task-flow",
+      "title": "Opening a file in the Files tab can preview the wrong file and squeezes the list to three rows",
+      "item": "task:peek-file",
+      "check": "task-flow",
+      "severity": "medium",
+      "effort": "M",
+      "description": "The first click on ca-certificates.conf previewed fstab (the row below); with the preview open the column header overlaps the first row and the list shrinks to ~3 rows; at the smallest window the list draws over the filter box, the header and the preview title.",
+      "expected": "The next step is visible at every point; the clicked file is the one shown.",
+      "improvement": "Bind the preview to the clicked row, give list and preview a resizable split with a minimum list height.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/peek-file-10.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/peek-file-720-02.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 720x480"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-32",
+      "fingerprint": "task:compare-logs#findability",
+      "title": "Putting two logs side by side takes 11 steps and only works if you find an unlabelled icon inside one log",
+      "item": "task:compare-logs",
+      "check": "findability",
+      "severity": "medium",
+      "effort": "M",
+      "description": "Measured 11 steps against a shortest path of ~6 (row → open-in-panel → second row → open-in-panel → side by side → lock), 2 backtracks. The obvious route — pick two containers — gives a selection bar without any logs action; the real entry is an icon-only button at the top right of a log view.",
+      "expected": "Found on the shortest path + 1 at most; first step on the path.",
+      "improvement": "Add 'Logs side by side' to the selection bar for 2+ containers, and label the open-in-panel button.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/compare-logs-03.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/compare-logs-05.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-33",
+      "fingerprint": "task:compare-logs#task-flow",
+      "title": "The open log panel covers the detail pane's 'open in log panel' button, so adding a second log means hiding the panel first",
+      "item": "task:compare-logs",
+      "check": "task-flow",
+      "severity": "medium",
+      "effort": "M",
+      "description": "After the first log went to the bottom panel, the panel sat over the next container's log area and its open-in-panel icon; the tester had to hide the panel with the status-bar Activity toggle and reopen it. Side by side then also showed Activity as a third column until unticked (compare-logs-09.png).",
+      "expected": "No point where the user must leave and come back for the next step.",
+      "improvement": "Keep the detail pane's log toolbar above the panel (or add 'Add to side by side' from a row's menu); leave Activity out of side by side by default.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/compare-logs-06.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-34",
+      "fingerprint": "task:update-all#task-flow",
+      "title": "Tools first claims nothing is installed and everything is up to date, then changes its mind",
+      "item": "task:update-all",
+      "check": "task-flow",
+      "severity": "medium",
+      "effort": "M",
+      "description": "While loading, the Tools tab said '0 of 11 installed, all up to date' with every row 'Not installed' — including the running dashboard — and Remove on rows, then switched to '11 of 11 installed' seconds later. A disabled 'Update all' looks the same as an enabled one.",
+      "expected": "Each step shows true state: a loading state while versions are read, disabled actions that look disabled.",
+      "improvement": "Show 'Checking what is installed…' until the first read completes; style the disabled primary button visibly (the component state-coverage finding).",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/update-all-2.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/update-all-3.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-35",
+      "fingerprint": "task:crash-logs#intent-walkthrough",
+      "title": "Every stopped container is the same grey dot, so a crashed one looks like one stopped on purpose",
+      "item": "task:crash-logs",
+      "check": "intent-walkthrough",
+      "severity": "medium",
+      "effort": "M",
+      "description": "In Containers every stopped row shows only a grey dot; whether it exited cleanly or with an error ('Exited (0)') is visible only after opening the detail pane.",
+      "expected": "The list tells a crashed container apart from one stopped on purpose, so the user knows which one to read.",
+      "improvement": "Show on each stopped row whether it exited cleanly or with an error, and when.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/crash-logs-01.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/crash-logs-02.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-36",
+      "fingerprint": "task:peek-file#intent-walkthrough",
+      "title": "A file preview opens as an editor with a prominent Save, so looking at a config file can change it",
+      "item": "task:peek-file",
+      "check": "intent-walkthrough",
+      "severity": "medium",
+      "effort": "M",
+      "description": "Opening a file in a container's Files tab shows an editable text area with a blue primary Save button next to the file name.",
+      "expected": "Checking what a file contains is read-only; changing a running container's file is a deliberate, separate step.",
+      "improvement": "Open files read-only and make editing an explicit step.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/peek-file-11.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-37",
+      "fingerprint": "task:compare-logs#intent-walkthrough",
+      "title": "The scroll-together lock looks the same on and off",
+      "item": "task:compare-logs",
+      "check": "intent-walkthrough",
+      "severity": "medium",
+      "effort": "S",
+      "description": "In the side-by-side log panel the lock icon that scrolls both logs together looks identical before and after it is clicked.",
+      "expected": "The user can see whether the two logs are locked to the same moment, which is the point of the task.",
+      "improvement": "Give the lock a distinct on state and a label.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/compare-logs-10.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/compare-logs-11.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-38",
+      "fingerprint": "task:new-cluster#intent-walkthrough",
+      "title": "The new-cluster form explains each option in Kubernetes internals, so a first-time user cannot tell which to keep",
+      "item": "task:new-cluster",
+      "check": "intent-walkthrough",
+      "severity": "medium",
+      "effort": "S",
+      "description": "'Create a kind cluster' describes its options with ingress hosts, external-dns and ClusterIssuer names ('LoadBalancer services get an address, an ingress controller's hosts are reachable as <host>.<name>.dockyard.internal, and external-dns publishes...'); load balancer and metrics-server are pre-ticked with no word on what a first cluster needs.",
+      "expected": "Each option says in plain words what the user gets, and the form makes clear the defaults are a good start.",
+      "improvement": "Lead each option with its plain-language benefit and mark the defaults as the recommended start.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/new-cluster-06-form.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-39",
+      "fingerprint": "screen:containers#show-hide-state",
+      "title": "You cannot tell whether Dockyard's own containers are shown or hidden",
+      "item": "screen:containers",
+      "check": "show-hide-state",
+      "severity": "low",
+      "effort": "S",
+      "description": "The one-segment switch is tinted in the shot but the list shows no Dockyard helper containers; the on state looks like an ordinary highlighted button, and nothing in the list or summary says helper containers are hidden.",
+      "expected": "On/off visible as state (check mark or 'Shown/Hidden'), and the summary notes hidden items.",
+      "improvement": "Add a check/eye glyph that changes with state, or a summary suffix like '· 2 hidden'.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Controls/RowParts.cs",
+          "line": 343
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/containers-light-default.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 1240x760"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-40",
+      "fingerprint": "screen:containers/container#empty-and-first-run",
+      "title": "A container that has logged nothing shows a blank Logs tab",
+      "item": "screen:containers/container",
+      "check": "empty-and-first-run",
+      "severity": "low",
+      "effort": "S",
+      "description": "With no output (or a filter that matches nothing) the log area is simply empty, so the user cannot tell 'nothing logged' from 'still loading' or 'filter hides everything'.",
+      "expected": "An empty-state line such as 'No output yet' / 'No lines match the filter'.",
+      "improvement": "Add an empty text bound to the log line count and the filter state.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml",
+          "line": 57
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-41",
+      "fingerprint": "screen:networks#visual-hierarchy",
+      "title": "Creating a network, a rare task, gets the strongest weight on Networks",
+      "item": "screen:networks",
+      "check": "visual-hierarchy",
+      "severity": "low",
+      "effort": "S",
+      "description": "The filled brand button draws the eye ahead of the network list and the connect/disconnect detail, which is what users come here for.",
+      "expected": "Occasional creation actions at secondary weight unless creating is the section's main job.",
+      "improvement": "Make Create network… a standard (outline) button.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/networks-light-default.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 1240x760"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml",
+          "line": 14
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-42",
+      "fingerprint": "screen:disk#disclosure-depth",
+      "title": "Disk says how much can be reclaimed but not what it is",
+      "item": "screen:disk",
+      "check": "disclosure-depth",
+      "severity": "low",
+      "effort": "S",
+      "description": "'1,7 GB reclaimable' under Volumes cannot be opened to see which volumes make it up; the user must go to Volumes, pick Unused and add up sizes before deciding.",
+      "expected": "A path from the summary to the items behind it.",
+      "improvement": "Make the category name / reclaimable text a link to the section with the Unused filter applied.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Resources/DiskView.axaml",
+          "line": 36
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/disk-light-default.png",
+          "viewport": "native-desktop",
+          "theme": "light",
+          "note": "window 1240x760"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-43",
+      "fingerprint": "screen:settings/shell#recognition-over-recall",
+      "title": "Shell toggles point at a shell list placed below them",
+      "item": "screen:settings/shell",
+      "check": "recognition-over-recall",
+      "severity": "low",
+      "effort": "S",
+      "description": "'Set up kubectl in my shell' and 'dockctx in my shell' both say they act on 'the shells chosen under Shells', but Shells is the last row; the user switches them on before seeing where they apply.",
+      "expected": "The choice the other settings depend on comes first.",
+      "improvement": "Place the Shells row first (or nest the two toggles under it).",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/settings-Shell-1440x900.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Setup/SettingDefinitions.cs",
+          "line": 80
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-44",
+      "fingerprint": "screen:settings/shell#empty-and-first-run",
+      "title": "With no shells found, the toggles still refer to a missing 'Shells' list",
+      "item": "screen:settings/shell",
+      "check": "empty-and-first-run",
+      "severity": "low",
+      "effort": "S",
+      "description": "The Shells row is only added when shells.Count > 0, but the kubectl and dockctx descriptions always say 'the shells chosen under Shells'.",
+      "expected": "When there is nothing to choose, the description says which shell gets the setup (or that none was found).",
+      "improvement": "Use a description without the Shells reference when the Shells row is absent.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Setup/SettingDefinitions.cs",
+          "line": 82
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Setup/SettingDefinitions.cs",
+          "line": 101
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Setup/SettingDefinitions.cs",
+          "line": 103
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-45",
+      "fingerprint": "screen:setup#label-scent",
+      "title": "Setup step 'Administrator step' does not say what it does",
+      "item": "screen:setup",
+      "check": "label-scent",
+      "severity": "low",
+      "effort": "S",
+      "description": "Checklist steps read 'Dockyard', 'docker and the Kubernetes tools', 'Administrator step', 'The Linux VM', 'Starting up'; 'Administrator step' names the permission, not the change.",
+      "expected": "A step name that says what is installed or changed with admin rights.",
+      "improvement": "Name it by its effect (e.g. 'Windows engine service and DNS').",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/setup-first-run-dark-large.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/setup-error-dark-large.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-46",
+      "fingerprint": "screen:setup#wayfinding",
+      "title": "Engine switch shows during setup with neither engine selected",
+      "item": "screen:setup",
+      "check": "wayfinding",
+      "severity": "low",
+      "effort": "S",
+      "description": "The Linux / Windows segment stays in the title bar during setup, with neither segment selected, while search and gear are hidden.",
+      "expected": "Setup chrome shows only what setup uses.",
+      "improvement": "Hide the engine switch while ShowsSetup, as search and gear already are.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/setup-first-run-dark-large.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/setup-reopened-dark-large.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-47",
+      "fingerprint": "screen:setup#intent-evaluate",
+      "title": "Setup introduction is a list of technical component names",
+      "item": "screen:setup",
+      "check": "intent-evaluate",
+      "severity": "low",
+      "effort": "S",
+      "description": "The intro reads 'Installs the Windows Docker engine (dockerd service), the docker CLI with compose and buildx, a dedicated \\'dockyard\\' WSL distro…'.",
+      "expected": "An intro that says what the user will be able to do and what changes on their machine.",
+      "improvement": "Lead with the outcome; keep component names in the list below.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/setup-first-run-dark-large.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Setup/SetupViewModel.cs",
+          "line": 35
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-48",
+      "fingerprint": "screen:shell/search#label-scent",
+      "title": "The search box doesn't say what it searches, and stays visible in Settings where settings can't be found",
+      "item": "screen:shell/search",
+      "check": "label-scent",
+      "severity": "low",
+      "effort": "S",
+      "description": "The placeholder is only 'Search (Ctrl+K)'; the scope (containers, Compose projects, images, volumes, networks, clusters) appears only in the 'Nothing matches' state, and the box stays in the title bar while Settings is open.",
+      "expected": "The scope is visible before typing, or the box is hidden where it does not search.",
+      "improvement": "Name the scope in the placeholder (e.g. 'Search containers, images…') or hide/scope the box in Settings.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/settings-Engine-1440x900.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+          "line": 145
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+          "line": 160
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-49",
+      "fingerprint": "screen:shell/log-panel#visual-hierarchy",
+      "title": "A disabled 'Update all' is drawn like the enabled primary button",
+      "item": "screen:shell/log-panel",
+      "check": "visual-hierarchy",
+      "severity": "low",
+      "effort": "S",
+      "description": "'Clear' renders with a grey filled background while disabled, next to the active blue 'Copy' link.",
+      "expected": "Disabled link-style actions recede.",
+      "improvement": "Style disabled link buttons as muted text without a fill.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/containers-logs-dark-large.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "id": "usability-2026-11-30-50",
+      "fingerprint": "screen:shell/log-panel#intent-evaluate",
+      "title": "Copy copies only one log while several are shown side by side",
+      "item": "screen:shell/log-panel",
+      "check": "intent-evaluate",
+      "severity": "low",
+      "effort": "S",
+      "description": "Copy (tooltip 'Copy what this tab shows') copies Logs.Selected.Text; in side by side two or three columns are visible and nothing says which one is copied.",
+      "expected": "The user knows which log lands on the clipboard.",
+      "improvement": "Put a copy action per column in side by side, or label which log Copy takes.",
+      "evidence": [
+        {
+          "type": "screenshot",
+          "path": "docs/audits/usability/2026-11-30/shots/containers-logs-dark-large.png",
+          "viewport": "native-desktop",
+          "theme": "dark",
+          "note": "window 1440x900"
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml.cs",
+          "line": 65
+        },
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+          "line": 273
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      }
+    },
+    {
+      "fingerprint": "screen:settings/tools#intent-evaluate/keep-and-delete",
+      "title": "Uninstall lets you keep the engine and delete its images at the same time",
+      "item": "screen:settings/tools",
+      "check": "intent-evaluate",
+      "severity": "high",
+      "effort": "S",
+      "description": "Intent (major): the Uninstall dialog offers 'Keep Docker Engine' and 'Also delete my images and containers' as independent checkboxes; ticking both gives an outcome the user cannot predict.",
+      "expected": "usability intent-evaluate.",
+      "improvement": "Disable the delete option when an engine is kept.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/Dockyard.Dashboard/Features/Setup/ToolsViewModel.cs",
+          "line": 161
+        }
+      ],
+      "verification": {
+        "verdict": "refuted",
+        "note": "Verifier: UserSetup.Uninstall (src/Dockyard.Setup/Core/UserSetup.cs:174-183) never unregisters a kept engine whatever removeData says, and the dialog states 'a kept engine keeps its images' (ToolsViewModel.cs:162): no destructive outcome. The remaining confusion (enabled checkbox, false log line) is filed as its own medium finding."
+      },
+      "id": "usability-2026-11-30-51",
+      "status": "new"
+    }
+  ],
+  "rating": {
+    "score": 0,
+    "rationale": "Computed from 50 open findings: 1 high, 37 medium, 12 low; capped at 3.5 by the open high."
+  }
+}

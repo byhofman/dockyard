@@ -16,7 +16,13 @@ static class WindowsSetup
 
     public static async Task<bool> MachineInstall(Action<string> log, bool dashboard, IReadOnlyCollection<string> without)
     {
-        if (!Elevation.IsElevated) return await Elevation.Run(log, "--machine-install", [.. MachineInstallArgs(dashboard, without, Source.Argument(), RunningCli)]);
+        if (!Elevation.IsElevated)
+        {
+            // The file stays open without sharing delete, so nothing can rename it and put another in its place before the
+            // elevated step has copied it.
+            using var held = RunningCli is { } cli && MachineSetup.InstallsCli(without) ? new FileStream(cli, FileMode.Open, FileAccess.Read, FileShare.Read) : null;
+            return await Elevation.Run(log, "--machine-install", [.. MachineInstallArgs(dashboard, without, Source.Argument(), RunningCli)]);
+        }
         var (sid, name) = Elevation.CurrentUser;
         return await MachineSetup.Install(log, sid, name, Environment.ProcessId, engineOnly: !dashboard, without, Source, MachineSetup.InstallsCli(without) ? RunningCli : null);
     }
@@ -36,46 +42,26 @@ static class WindowsSetup
         else await Elevation.Run(log, "--machine-uninstall", keep.Count == 0 ? [] : ["--keep", string.Join(',', keep)]);
     }
 
-    // appFile: the tray's zip to put in place.
-    public static async Task MachineComponent(Action<string> log, string component, bool installed, string? appFile = null)
+    public static async Task MachineComponent(Action<string> log, string component, bool installed)
     {
         if (Elevation.IsElevated)
         {
             var (sid, name) = Elevation.CurrentUser;
-            await MachineSetup.SetComponent(log, Enum.Parse<Component>(component), installed, sid, name, Source, appFile, Environment.ProcessId);
+            await MachineSetup.SetComponent(log, Enum.Parse<Component>(component), installed, sid, name, Source, Environment.ProcessId);
         }
-        else await Elevation.Run(log, "--machine-component", [component, installed ? "add" : "remove", .. appFile is null ? Array.Empty<string>() : ["--app-file", appFile], .. SourceArgs]);
+        else await Elevation.Run(log, "--machine-component", [component, installed ? "add" : "remove", .. SourceArgs]);
     }
 
-    public static async Task UpdateCli(Action<string> log, Release release)
-    {
-        var dir = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}");
-        try
-        {
-            log($"Downloading the dockyard command {release.Tag}");
-            var cli = await Updates.DownloadComponentAsset(Updates.CliComponent, Updates.CliAssetPattern, dir, release.Tag);
-            if (Elevation.IsElevated) await MachineSetup.Update(log, Component.DockyardCli, cli, Environment.ProcessId, Source);
-            else await Elevation.Run(log, "--machine-update", Component.DockyardCli.ToString(), "--app-file", cli);
-        }
-        finally
-        {
-            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
-        }
-    }
+    // The elevated step downloads the release itself, into a folder only administrators can write: one downloaded here could
+    // be swapped by any program of this user between its checksum and the copy into Program Files.
+    public static Task UpdateCli(Action<string> log, Release release) => MachineUpdate(log, Component.DockyardCli, release);
 
-    public static async Task UpdateTray(Action<string> log, Release release)
+    public static Task UpdateTray(Action<string> log, Release release) => MachineUpdate(log, Component.Tray, release);
+
+    static async Task MachineUpdate(Action<string> log, Component component, Release release)
     {
-        log($"Downloading the Dockyard tray {release.Tag}");
-        var zip = await Updates.DownloadTray(release);
-        try
-        {
-            if (Elevation.IsElevated) await MachineSetup.Update(log, Component.Tray, zip, Environment.ProcessId, Source);
-            else await Elevation.Run(log, "--machine-update", Component.Tray.ToString(), "--app-file", zip);
-        }
-        finally
-        {
-            Directory.Delete(Path.GetDirectoryName(zip)!, recursive: true);
-        }
+        if (Elevation.IsElevated) await MachineSetup.Update(log, component, release.Tag, Environment.ProcessId, Source);
+        else await Elevation.Run(log, "--machine-update", component.ToString(), "--tag", release.Tag);
     }
 
     public static Task MachineUpdate(Action<string> log, IReadOnlyCollection<Component> components) =>
@@ -89,18 +75,8 @@ static class WindowsSetup
 
     public static async Task UpdateDashboard(Action<string> log, Release release)
     {
-        var dir = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}");
-        try
-        {
-            log($"Downloading the dashboard {release.Tag}");
-            await Updates.DownloadComponentAsset(Updates.DashboardComponent, Updates.DashboardZipPattern, dir, release.Tag);
-            if (Elevation.IsElevated) await MachineSetup.UpdateDashboard(log, dir, Environment.ProcessId);
-            else await Elevation.Run(log, "--machine-dashboard", "update", "--source-dir", dir);
-        }
-        finally
-        {
-            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
-        }
+        if (Elevation.IsElevated) await MachineSetup.UpdateDashboard(log, release.Tag, Environment.ProcessId);
+        else await Elevation.Run(log, "--machine-dashboard", "update", "--tag", release.Tag);
     }
 
     // The machine's store: the current user's would show its own dialog from an elevated process nobody is watching, and

@@ -1,24 +1,28 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:ctl="using:Dockyard.Dashboard.Controls"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:res="using:Dockyard.Dashboard.Features.Resources"
              xmlns:store="using:Dockyard.Dashboard.Store"
              x:Class="Dockyard.Dashboard.Features.Resources.NetworksView"
              x:DataType="res:NetworksViewModel">
-  <Grid x:Name="Layout" ColumnDefinitions="*,5,380">
+  <Grid x:Name="Layout" ColumnDefinitions="*,8,420">
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="16,14,16,6">
-        <Grid ColumnDefinitions="Auto,*,Auto">
-          <CheckBox Classes="pick" IsChecked="{Binding AllSelected}" ToolTip.Tip="Select all" AutomationProperties.Name="Select all networks" />
-          <StackPanel Grid.Column="1" Classes="pagehead"><TextBlock Classes="title" Text="Networks" /><TextBlock Classes="muted small" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" /></StackPanel>
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-            <Button Classes="primary" Command="{Binding CreateCommand}">
+        <ctl:HeaderRow>
+          <StackPanel Orientation="Horizontal">
+            <CheckBox Classes="pick" IsChecked="{Binding AllSelected}" ToolTip.Tip="Select all" AutomationProperties.Name="Select all networks" />
+            <StackPanel Classes="pagehead"><TextBlock Classes="title" Text="Networks" /><TextBlock Classes="muted small" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" /></StackPanel>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Command="{Binding CreateCommand}">
               <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPlus}" /><TextBlock Text="Create network…" /></StackPanel>
             </Button>
-            <Button Command="{Binding PruneCommand}" ToolTip.Tip="Remove the networks no container uses">
-              <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPrune}" /><TextBlock Text="Prune unused…" /></StackPanel>
+            <Button Command="{Binding RemoveUnusedCommand}" ToolTip.Tip="Remove the networks no container uses; Docker's own networks stay">
+              <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPrune}" /><TextBlock Text="Remove unused…" /></StackPanel>
             </Button>
           </StackPanel>
-        </Grid>
+        </ctl:HeaderRow>
+        <ctl:ProblemNotice Text="{Binding LoadError}" Command="{Binding RetryCommand}" IsVisible="{Binding HasLoadError}" />
         <Border Classes="selectionbar" IsVisible="{Binding HasMany}">
           <Grid ColumnDefinitions="*,Auto,Auto">
             <TextBlock Classes="count" Text="{Binding SelectionText}" />
@@ -33,19 +37,23 @@
           <TextBlock Classes="muted small" Text="{Binding Busy}" />
         </StackPanel>
       </StackPanel>
-      <ListBox x:Name="List" Classes="rows" ItemsSource="{Binding Rows}" SelectionMode="Multiple" SelectedItems="{Binding SelectedItems}" Padding="0,4">
+      <ListBox x:Name="List" Classes="rows" Grid.IsSharedSizeScope="True" ItemsSource="{Binding Rows}" SelectionMode="Multiple" SelectedItems="{Binding SelectedItems}" Padding="0,4">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="res:NetworkRow">
-            <Grid ColumnDefinitions="Auto,*,140,110,Auto">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" MinWidth="140" SharedSizeGroup="Subnet" />
+                <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="Containers" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
               <CheckBox Classes="pick" IsChecked="{Binding $parent[ListBoxItem].IsSelected}" AutomationProperties.Name="{Binding Name}" />
-              <StackPanel Grid.Column="1">
-                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Classes="muted small" Text="{Binding Driver}" />
-              </StackPanel>
-              <TextBlock Grid.Column="2" Classes="mono muted" Text="{Binding Subnet}" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="3" Classes="muted small" Text="{Binding ContainersText}" TextAlignment="Right" VerticalAlignment="Center" />
+              <ctl:RowLabel Grid.Column="1" Title="{Binding Name}" Detail="{Binding Driver}" />
+              <TextBlock Grid.Column="2" Classes="mono muted" Text="{Binding Subnet}" Margin="8,0,0,0" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="3" Classes="muted small" Text="{Binding ContainersText}" TextAlignment="Right" Margin="8,0,0,0" VerticalAlignment="Center" />
               <StackPanel Grid.Column="4" Classes="rowactions" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                <Button Classes="iconbtn danger" ToolTip.Tip="Remove (Del)" IsEnabled="{Binding !IsBuiltIn}"
+                <Button Classes="iconbtn danger" ToolTip.Tip="{Binding RemoveTip}" ToolTip.ShowOnDisabled="True" IsEnabled="{Binding !IsBuiltIn}" AutomationProperties.Name="Remove"
                         Command="{Binding $parent[UserControl].((res:NetworksViewModel)DataContext).RemoveRowCommand}" CommandParameter="{Binding}">
                   <PathIcon Data="{StaticResource IconDelete}" />
                 </Button>
@@ -56,7 +64,7 @@
       </ListBox>
     </DockPanel>
 
-    <GridSplitter x:Name="Splitter" Grid.Column="1" ResizeDirection="Columns" Background="Transparent" />
+    <GridSplitter x:Name="Splitter" Grid.Column="1" ResizeDirection="Columns" />
 
     <Border x:Name="Panel" Grid.Column="2" Background="{DynamicResource Surface}"
             BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
@@ -64,7 +72,7 @@
         <StackPanel Margin="16,14" Spacing="10">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="title" Text="{Binding Selected.Name, FallbackValue=''}" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="iconbtn" Command="{Binding ClearSelectionCommand}" ToolTip.Tip="Close">
+            <Button Grid.Column="1" Classes="iconbtn" Command="{Binding ClearSelectionCommand}" ToolTip.Tip="Close" AutomationProperties.Name="Close">
               <PathIcon Data="{StaticResource IconClose}" />
             </Button>
           </Grid>

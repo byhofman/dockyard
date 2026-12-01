@@ -6,26 +6,27 @@
              xmlns:shell="using:Dockyard.Dashboard.Shell"
              x:Class="Dockyard.Dashboard.Features.Resources.ImagesView"
              x:DataType="res:ImagesViewModel">
-  <Grid x:Name="Layout" ColumnDefinitions="*,5,380">
+  <Grid x:Name="Layout" ColumnDefinitions="*,8,420">
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="16,14,16,6">
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-          <CheckBox Classes="pick" IsChecked="{Binding AllSelected}" ToolTip.Tip="Select all" AutomationProperties.Name="Select all images" />
-          <StackPanel Grid.Column="1" Classes="pagehead"><TextBlock Classes="title" Text="Images" /><TextBlock Classes="muted small" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" /></StackPanel>
-          <ctl:UsageFilterBar Grid.Column="2" DataContext="{Binding Usage}" Margin="16,0,8,0" />
-          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
-            <Button x:Name="Registries" Classes="iconbtn" Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).OpenRegistriesCommand, FallbackValue={x:Null}}"
-                    ToolTip.Tip="Registries: log in and out, in Settings" AutomationProperties.Name="Registries">
-              <PathIcon Data="{StaticResource IconLock}" Width="16" Height="16" />
-            </Button>
+        <ctl:HeaderRow>
+          <StackPanel Orientation="Horizontal">
+            <CheckBox Classes="pick" IsChecked="{Binding AllSelected}" ToolTip.Tip="Select all" AutomationProperties.Name="Select all images" />
+            <StackPanel Classes="pagehead"><TextBlock Classes="title" Text="Images" /><TextBlock Classes="muted small" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" /></StackPanel>
+          </StackPanel>
+          <ctl:UsageFilterBar DataContext="{Binding Usage}" Margin="0,0,8,0" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="Registries" Content="Registries…" Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).OpenRegistriesCommand, FallbackValue={x:Null}}"
+                    ToolTip.Tip="Sign in to a registry to pull its private images, in Settings" />
             <Button Classes="primary" Command="{Binding PullCommand}">
               <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPull}" /><TextBlock Text="Pull image…" /></StackPanel>
             </Button>
-            <Button Command="{Binding PruneCommand}" ToolTip.Tip="Remove untagged images that no container uses">
-              <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPrune}" /><TextBlock Text="Prune…" /></StackPanel>
+            <Button Command="{Binding RemoveUntaggedCommand}" ToolTip.Tip="Remove the images without a tag that no container uses; tagged images stay">
+              <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPrune}" /><TextBlock Text="Remove untagged…" /></StackPanel>
             </Button>
           </StackPanel>
-        </Grid>
+        </ctl:HeaderRow>
+        <ctl:ProblemNotice Text="{Binding LoadError}" Command="{Binding RetryCommand}" IsVisible="{Binding HasLoadError}" />
         <Border Classes="selectionbar" IsVisible="{Binding HasMany}">
           <Grid ColumnDefinitions="*,Auto,Auto,Auto">
             <TextBlock Classes="count" Text="{Binding SelectionText}" />
@@ -43,24 +44,30 @@
           <TextBlock Classes="muted small" Text="{Binding Busy}" />
         </StackPanel>
       </StackPanel>
-      <ListBox x:Name="List" Classes="rows" ItemsSource="{Binding Rows}" SelectionMode="Multiple" SelectedItems="{Binding SelectedItems}" Padding="0,4">
+      <Panel>
+      <ListBox x:Name="List" Classes="rows" Grid.IsSharedSizeScope="True" ItemsSource="{Binding Rows}" SelectionMode="Multiple" SelectedItems="{Binding SelectedItems}" Padding="0,4">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="res:ImageRow">
-            <Grid ColumnDefinitions="Auto,*,110,100,90,Auto">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="Usage" />
+                <ColumnDefinition Width="Auto" MinWidth="100" SharedSizeGroup="Created" />
+                <ColumnDefinition Width="Auto" MinWidth="90" SharedSizeGroup="Size" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
               <CheckBox Classes="pick" IsChecked="{Binding $parent[ListBoxItem].IsSelected}" AutomationProperties.Name="{Binding Reference}" />
-              <StackPanel Grid.Column="1">
-                <TextBlock Text="{Binding Reference}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Classes="muted mono" Text="{Binding ShortId}" />
-              </StackPanel>
-              <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding UsageText}" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="3" Classes="muted small" Text="{Binding CreatedText}" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="4" Classes="mono" Text="{Binding SizeText}" TextAlignment="Right" VerticalAlignment="Center" />
+              <ctl:RowLabel Grid.Column="1" Title="{Binding Reference}" Detail="{Binding ShortId}" IsDetailMono="True" />
+              <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding UsageText}" Margin="8,0,0,0" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="3" Classes="muted small" Text="{Binding CreatedText}" Margin="8,0,0,0" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="4" Classes="mono" Text="{Binding SizeText}" TextAlignment="Right" Margin="8,0,0,0" VerticalAlignment="Center" />
               <StackPanel Grid.Column="5" Classes="rowactions" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                <Button Classes="iconbtn" ToolTip.Tip="Terminal in a new container of this image"
+                <Button Classes="iconbtn" ToolTip.Tip="Terminal in a new container of this image" AutomationProperties.Name="Terminal"
                         Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).TerminalRowCommand}" CommandParameter="{Binding}">
                   <PathIcon Data="{StaticResource IconTerminal}" />
                 </Button>
-                <Button Classes="iconbtn danger" ToolTip.Tip="Remove (Del)"
+                <Button Classes="iconbtn danger" ToolTip.Tip="Remove (Del)" AutomationProperties.Name="Remove"
                         Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).RemoveRowCommand}" CommandParameter="{Binding}">
                   <PathIcon Data="{StaticResource IconDelete}" />
                 </Button>
@@ -69,85 +76,26 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
+      <ctl:EmptyState IsVisible="{Binding IsEmpty}" Icon="IconImages" Title="No images yet"
+                      Text="An image is what a container starts from. Pull one from a registry, or build one with docker build and it shows up here."
+                      ActionText="Pull image…" Command="{Binding PullCommand}" />
+      </Panel>
     </DockPanel>
 
-    <GridSplitter x:Name="Splitter" Grid.Column="1" ResizeDirection="Columns" Background="Transparent" />
+    <GridSplitter x:Name="Splitter" Grid.Column="1" ResizeDirection="Columns" />
 
     <Border x:Name="Panel" Grid.Column="2" Background="{DynamicResource Surface}"
             BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
-      <Panel>
-      <DockPanel IsVisible="{Binding HasFiles}">
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="16,14,16,0">
-          <TextBlock Classes="title" Text="{Binding Selected.Reference, FallbackValue=''}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Classes="iconbtn" Command="{Binding CloseFilesCommand}" ToolTip.Tip="Close the files">
-            <PathIcon Data="{StaticResource IconClose}" />
-          </Button>
-        </Grid>
-        <files:FilesView DataContext="{Binding Files}" />
-      </DockPanel>
-      <Panel IsVisible="{Binding HasScan}">
-      <DockPanel DataContext="{Binding Scan}" x:DataType="res:ImageScanViewModel">
-        <StackPanel DockPanel.Dock="Top" Margin="16,14,16,8" Spacing="8">
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel>
-              <TextBlock Classes="title" Text="Vulnerabilities" />
-              <TextBlock Classes="muted small" Text="{Binding Image, FallbackValue=''}" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-            <Button Grid.Column="1" Classes="iconbtn" Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).CloseScanCommand}"
-                    ToolTip.Tip="Close the scan" VerticalAlignment="Top">
-              <PathIcon Data="{StaticResource IconClose}" />
-            </Button>
-          </Grid>
-          <StackPanel Spacing="4" IsVisible="{Binding IsScanning, FallbackValue=False}">
-            <ProgressBar IsIndeterminate="True" />
-            <TextBlock Classes="muted small" Text="{Binding Status, FallbackValue=''}" TextWrapping="Wrap" />
-          </StackPanel>
-          <SelectableTextBlock Foreground="{DynamicResource Bad}" Text="{Binding Error, FallbackValue=''}" TextWrapping="Wrap" IsVisible="{Binding HasError, FallbackValue=False}" />
-          <TextBlock Text="{Binding Summary, FallbackValue=''}" TextWrapping="Wrap" IsVisible="{Binding HasReport, FallbackValue=False}" />
-          <Border Classes="filter" BorderThickness="1" CornerRadius="7" Padding="3" HorizontalAlignment="Left"
-                  Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}" IsVisible="{Binding !IsClean, FallbackValue=False}">
-            <ItemsControl ItemsSource="{Binding Filters, FallbackValue={x:Null}}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel ItemSpacing="2" LineSpacing="2" /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="res:SeverityFilter">
-                  <Button Classes="segment" Classes.selected="{Binding IsSelected}" Content="{Binding Text}" Command="{Binding Pick}" CommandParameter="{Binding}" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </Border>
-        </StackPanel>
-        <ListBox Classes="rows" ItemsSource="{Binding Rows, FallbackValue={x:Null}}" Padding="0,4" IsVisible="{Binding HasReport, FallbackValue=False}">
-          <ListBox.ItemTemplate>
-            <DataTemplate DataType="res:VulnerabilityRow">
-              <StackPanel Spacing="2">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Border Classes="pill" Classes.bad="{Binding IsSevere}" Classes.warn="{Binding IsMedium}"><TextBlock Text="{Binding SeverityText}" /></Border>
-                  <Button Classes="link" Content="{Binding Item.Id}" IsVisible="{Binding HasLink}" ToolTip.Tip="{Binding Item.Url}"
-                          Command="{Binding $parent[ListBox].((res:ImageScanViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
-                  <TextBlock Classes="mono" Text="{Binding Item.Id}" IsVisible="{Binding !HasLink}" VerticalAlignment="Center" />
-                </StackPanel>
-                <TextBlock Text="{Binding Item.Package}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Classes="muted mono" Text="{Binding Versions}" TextWrapping="Wrap" />
-              </StackPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-      </DockPanel>
-      </Panel>
-      <ScrollViewer IsVisible="{Binding !HasPanel}">
-        <StackPanel Margin="16,14" Spacing="10" DataContext="{Binding Selected}" x:DataType="res:ImageRow">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="16,14,16,8" Spacing="10" DataContext="{Binding Selected}" x:DataType="res:ImageRow">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="title" Text="{Binding Reference}" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="iconbtn" Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).ClearSelectionCommand}" ToolTip.Tip="Close">
+            <Button Grid.Column="1" Classes="iconbtn" Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).ClearSelectionCommand}"
+                    ToolTip.Tip="Close" AutomationProperties.Name="Close">
               <PathIcon Data="{StaticResource IconClose}" />
             </Button>
           </Grid>
-          <SelectableTextBlock Classes="mono muted" Text="{Binding Id}" TextWrapping="Wrap" />
-          <WrapPanel ItemSpacing="6" LineSpacing="6" Margin="0,4,0,0">
-            <Button Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).OpenFilesCommand}"
-                    ToolTip.Tip="Look through the files in this image" Content="Files" />
+          <WrapPanel ItemSpacing="6" LineSpacing="6">
             <Button Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).TerminalCommand}"
                     ToolTip.Tip="A shell in a new container of this image, removed when the terminal closes">
               <StackPanel Classes="label"><PathIcon Data="{StaticResource IconTerminal}" /><TextBlock Text="Terminal" /></StackPanel>
@@ -163,21 +111,90 @@
               <StackPanel Classes="label"><PathIcon Data="{StaticResource IconDelete}" /><TextBlock Text="Remove…" /></StackPanel>
             </Button>
           </WrapPanel>
-          <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4" Margin="0,6,0,0">
-            <TextBlock Classes="muted small" Text="Size" />
-            <TextBlock Grid.Column="1" Text="{Binding SizeText}" />
-            <TextBlock Grid.Row="1" Classes="muted small" Text="Created" />
-            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CreatedText}" />
-            <TextBlock Grid.Row="2" Classes="muted small" Text="Used by" />
-            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding UsageText}" />
-          </Grid>
-          <TextBlock Classes="section" Text="TAGS" Margin="0,6,0,0" />
-          <ItemsControl ItemsSource="{Binding Tags}" />
-          <TextBlock Classes="section" Text="CONTAINERS" Margin="0,6,0,0" IsVisible="{Binding InUse}" />
-          <ItemsControl ItemsSource="{Binding UsedBy}" />
         </StackPanel>
-      </ScrollViewer>
-      </Panel>
+
+        <TabControl SelectedIndex="{Binding SelectedTab}" Margin="4,0,4,0">
+          <TabItem Header="Details">
+            <ScrollViewer>
+              <StackPanel Margin="12,10" Spacing="10" DataContext="{Binding Selected}" x:DataType="res:ImageRow">
+                <SelectableTextBlock Classes="mono muted" Text="{Binding Id}" TextWrapping="Wrap" />
+                <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+                  <TextBlock Classes="muted small" Text="Size" />
+                  <TextBlock Grid.Column="1" Text="{Binding SizeText}" />
+                  <TextBlock Grid.Row="1" Classes="muted small" Text="Created" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CreatedText}" />
+                  <TextBlock Grid.Row="2" Classes="muted small" Text="Used by" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding UsageText}" />
+                </Grid>
+                <TextBlock Classes="section" Text="TAGS" Margin="0,6,0,0" />
+                <ItemsControl ItemsSource="{Binding Tags}" />
+                <TextBlock Classes="section" Text="CONTAINERS" Margin="0,6,0,0" IsVisible="{Binding InUse}" />
+                <ItemsControl ItemsSource="{Binding UsedBy}" />
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
+          <TabItem Header="Files">
+            <Panel>
+              <files:FilesView DataContext="{Binding Files}" IsVisible="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).HasFiles}" />
+              <TextBlock Classes="muted" Text="Opening the image…" Margin="12,10" IsVisible="{Binding !HasFiles}" />
+            </Panel>
+          </TabItem>
+          <TabItem Header="Scan">
+            <DockPanel DataContext="{Binding Scan}" x:DataType="res:ImageScanViewModel">
+              <StackPanel DockPanel.Dock="Top" Margin="12,10,12,6" Spacing="8">
+                <StackPanel Spacing="8" IsVisible="{Binding IsUnscanned, FallbackValue=False}">
+                  <TextBlock Classes="muted" TextWrapping="Wrap"
+                             Text="Not scanned yet. A scan looks for known vulnerabilities in the image's packages, with Grype in a container on the Linux engine, and is kept for this image." />
+                  <Button Classes="primary" HorizontalAlignment="Left" Content="Scan"
+                          Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).ScanCommand}" />
+                </StackPanel>
+                <StackPanel Spacing="4" IsVisible="{Binding IsScanning, FallbackValue=False}">
+                  <ProgressBar IsIndeterminate="True" />
+                  <TextBlock Classes="muted small" Text="{Binding Status, FallbackValue=''}" TextWrapping="Wrap" />
+                </StackPanel>
+                <ctl:ProblemNotice Text="{Binding Error, FallbackValue=''}" IsVisible="{Binding HasError, FallbackValue=False}" />
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasReport, FallbackValue=False}">
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Summary, FallbackValue=''}" TextWrapping="Wrap" />
+                    <TextBlock Classes="muted small" Text="{Binding ScannedText, FallbackValue=''}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="Scan again" VerticalAlignment="Center" Margin="8,0,0,0"
+                          ToolTip.Tip="Updates Grype's vulnerability database and scans this image again"
+                          Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).ScanCommand}" />
+                </Grid>
+                <Border Classes="filter" IsVisible="{Binding HasReport, FallbackValue=False}">
+                  <ItemsControl ItemsSource="{Binding Filters, FallbackValue={x:Null}}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><WrapPanel ItemSpacing="2" LineSpacing="2" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="res:SeverityFilter">
+                        <Button Classes="segment" Classes.selected="{Binding IsSelected}" Content="{Binding Text}" Command="{Binding Pick}" CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Border>
+              </StackPanel>
+              <ListBox Classes="rows" ItemsSource="{Binding Rows, FallbackValue={x:Null}}" Padding="0,4" IsVisible="{Binding HasReport, FallbackValue=False}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="res:VulnerabilityRow">
+                    <StackPanel Spacing="2">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Border Classes="pill" Classes.bad="{Binding IsSevere}" Classes.warn="{Binding IsMedium}"><TextBlock Text="{Binding SeverityText}" /></Border>
+                        <Button Classes="link" Content="{Binding Item.Id}" IsVisible="{Binding HasLink}" ToolTip.Tip="{Binding Item.Url}"
+                                Command="{Binding $parent[ListBox].((res:ImageScanViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
+                        <TextBlock Classes="mono" Text="{Binding Item.Id}" IsVisible="{Binding !HasLink}" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <TextBlock Text="{Binding Item.Package}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted mono" Text="{Binding Versions}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </TabItem>
+        </TabControl>
+      </DockPanel>
     </Border>
   </Grid>
 </UserControl>

@@ -97,7 +97,7 @@ public sealed partial class PrototypeScreens
     static SetupProgress Cmd(string line) => new(line, SetupProgressKind.Command);
 
     // A Mac's install as the facade reports it: MacHost's phases, then each change, then starting up.
-    static readonly string[] MacPhases = ["Dockyard", "docker and the Kubernetes tools", "Administrator step", "The Linux VM"];
+    static readonly string[] MacPhases = ["Dockyard", "docker and the Kubernetes tools", "Commands and container domains for this Mac", "The Linux VM"];
 
     static SetupProgress[] MacInstall(string[] plan) =>
     [

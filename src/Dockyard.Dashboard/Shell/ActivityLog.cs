@@ -59,7 +59,8 @@ sealed class ActivityLog : Observable
         if (Lines.Count == 1) Raise(nameof(HasLines));
         while (Lines.Count > Kept) Lines.RemoveAt(0);
         if (kind == ActivityKind.Command) return;
-        Current = line;
+        // The footer is one line; the whole message stays in the log.
+        Current = line.Split('\n', 2)[0].TrimEnd();
         CurrentIsError = kind == ActivityKind.Error;
     }
 

@@ -89,25 +89,34 @@ sealed class SetupRun : Observable, IProgress<SetupProgress>
         Raise(nameof(StatusText));
     }
 
-    // The step that failed opens with its own lines; the rest stays as it was.
+    // The step that failed is marked; its own lines open on request, under the summary of what went wrong.
     void Fail()
     {
         if (Current is not { } failed) return;
         failed.State = SetupStepState.Failed;
-        failed.IsExpanded = true;
     }
+
+    public SetupStep? FailedStep => Checklist.FirstOrDefault(s => s.IsFailed);
 
     public string Text => string.Join(Environment.NewLine, Lines.Select(l => l.Line));
 }
 
 enum SetupStepState { ToDo, Running, Done, Failed }
 
-sealed class SetupStep(string title) : Observable
+sealed class SetupStep : Observable
 {
     SetupStepState state;
     bool isExpanded;
 
-    public string Title { get; } = title;
+    public SetupStep(string title)
+    {
+        Title = title;
+        ToggleCommand = new Command(() => { IsExpanded = !IsExpanded; return Task.CompletedTask; });
+    }
+
+    public string Title { get; }
+    public Command ToggleCommand { get; }
+    public string ToggleText => isExpanded ? "Hide what it printed" : "Show what it printed";
     public ObservableCollection<SetupProgress> Lines { get; } = [];
 
     public SetupStepState State
@@ -129,7 +138,7 @@ sealed class SetupStep(string title) : Observable
         _ => "To do",
     };
 
-    public bool IsExpanded { get => isExpanded; set => Set(ref isExpanded, value); }
+    public bool IsExpanded { get => isExpanded; set { if (Set(ref isExpanded, value)) Raise(nameof(ToggleText)); } }
 
     // What the running step is doing now, under its title, so a long step does not look stuck.
     public string? Latest { get => latest; set { if (Set(ref latest, value)) Raise(nameof(ShowsLatest)); } }

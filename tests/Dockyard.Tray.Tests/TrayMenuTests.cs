@@ -15,6 +15,8 @@ public sealed class TrayMenuTests
         public void OpenDashboard(string? section) => Calls.Add($"dashboard {section}");
         public void UseKubeContext(string name) => Calls.Add($"kube {name}");
         public void OpenShell(string context) => Calls.Add($"shell {context}");
+        public void Update() => Calls.Add("update");
+        public void TryAgain() => Calls.Add("try again");
         public void Quit() => Calls.Add("quit");
     }
 
@@ -22,8 +24,8 @@ public sealed class TrayMenuTests
     static readonly TrayEngine Windows = new("win", "Windows", Running: false, Active: false, Available: true);
 
     static TrayState State(IReadOnlyList<TrayEngine>? engines = null, bool dashboard = true, IReadOnlyList<TrayContainer>? containers = null,
-        string? busy = null, bool update = false, string? problem = null, string[]? kube = null, string? kubeCurrent = null) =>
-        new(engines ?? [Linux], dashboard, containers ?? [], busy, update, problem, kube, kubeCurrent);
+        string? busy = null, bool update = false, string? problem = null, string[]? kube = null, string? kubeCurrent = null, string? version = null, bool canRetry = false) =>
+        new(engines ?? [Linux], dashboard, containers ?? [], busy, update, problem, kube, kubeCurrent, version, canRetry);
 
     static (TrayMenu Menu, Actions Actions) Menu(TrayState state)
     {
@@ -43,7 +45,7 @@ public sealed class TrayMenuTests
         var headers = menu.Visible.Where(i => !i.IsSeparator).Select(i => i.Header).ToList();
 
         Assert.DoesNotContain("Open dashboard", headers);
-        Assert.DoesNotContain("Tools…", headers);
+        Assert.DoesNotContain("Updates & components…", headers);
         Assert.DoesNotContain("Settings…", headers);
         Assert.Contains("Quit", headers);
         Assert.False(menu.Visible[^2].IsSeparator && menu.Visible[^3].IsSeparator, "two separators in a row");
@@ -114,7 +116,7 @@ public sealed class TrayMenuTests
         var (menu, actions) = Menu(State());
 
         Item(menu, "Open dashboard").Click!();
-        Item(menu, "Tools…").Click!();
+        Item(menu, "Updates & components…").Click!();
         Item(menu, "Settings…").Click!();
 
         Assert.Equal(["dashboard ", "dashboard tools", "dashboard settings"], actions.Calls);
@@ -204,26 +206,99 @@ public sealed class TrayMenuTests
 
         Assert.Contains("Linux engine running (active)", menu.Tooltip);
         Assert.Contains("Windows engine stopped", menu.Tooltip);
-        Assert.Contains("dockyard update", menu.Tooltip);
+        Assert.Contains("Update Dockyard", menu.Tooltip);
         Assert.Contains("the engine did not start", menu.Tooltip);
     }
 
-    static TrayContainer Web(string name, bool running, int? port = null, string? project = null) => new(name + "-id", name, project, running, port);
+    [Fact]
+    public void An_update_is_the_first_item_names_the_version_and_does_the_update()
+    {
+        var (menu, actions) = Menu(State(update: true, version: "0.9.1"));
+
+        Assert.Equal("Update Dockyard to 0.9.1…", menu.Visible[0].Header);
+        Assert.True(menu.Visible[1].IsSeparator);
+        menu.Visible[0].Click!();
+        Assert.Equal(["update"], actions.Calls);
+
+        menu.Update(State(update: true));
+        Assert.Equal("Update Dockyard…", menu.Visible[0].Header);
+
+        menu.Update(State());
+        Assert.DoesNotContain(menu.Visible, i => i.Header.StartsWith("Update Dockyard", StringComparison.Ordinal));
+        Assert.False(menu.Visible[0].IsSeparator);
+    }
+
+    [Fact]
+    public void The_last_failure_shows_under_the_status_with_Try_again_when_it_can_run_again()
+    {
+        var (menu, actions) = Menu(State(problem: "Starting Linux engine failed: the VM did not boot", canRetry: true));
+
+        Assert.Equal(["Linux engine running", "Starting Linux engine failed: the VM did not boot", "Try again"], menu.Visible.Take(3).Select(i => i.Header));
+        Assert.False(menu.Visible[1].IsEnabled);
+        Item(menu, "Try again").Click!();
+        Assert.Equal(["try again"], actions.Calls);
+
+        menu.Update(State(problem: "Could not check for updates"));
+        Assert.Contains(menu.Visible, i => i.Header == "Could not check for updates");
+        Assert.DoesNotContain(menu.Visible, i => i.Header == "Try again");
+
+        menu.Update(State());
+        Assert.Equal("Stop engine", menu.Visible[1].Header);
+    }
+
+    [Fact]
+    public void A_long_failure_is_shortened_in_the_menu_and_whole_in_the_tooltip()
+    {
+        var problem = "Starting Linux engine failed: " + string.Join(" ", Enumerable.Repeat("word", 40));
+        var (menu, _) = Menu(State(problem: problem));
+
+        Assert.True(menu.Visible[1].Header.Length <= 81);
+        Assert.EndsWith("…", menu.Visible[1].Header);
+        Assert.Contains(problem, menu.Tooltip);
+    }
+
+    static TrayContainer Web(string name, bool running, int? port = null, string? project = null, string? cluster = null) => new(name + "-id", name, project, running, port, cluster);
 
     [Fact]
     public void Containers_have_the_quick_actions_of_their_state()
     {
-        var (menu, actions) = Menu(State(containers: [Web("api", running: true, port: 8080, project: "shop"), Web("db", running: false)]));
+        var (menu, actions) = Menu(State(containers: [Web("api", running: true, port: 8080), Web("db", running: false)]));
 
         var containers = Item(menu, "Containers");
-        Assert.Equal(["● shop / api", "○ db"], containers.Items.Select(i => i.Header));
+        Assert.Equal(["● api", "○ db", "", "All containers…"], containers.Items.Select(i => i.Header));
         var api = containers.Items[0].Items;
         Assert.Equal(["Stop", "Restart", "Open http://127.0.0.1:8080"], api.Select(i => i.Header));
         Assert.Equal(["Start"], containers.Items[1].Items.Select(i => i.Header));
         foreach (var item in api) item.Click!();
         containers.Items[1].Items[0].Click!();
+        containers.Items[^1].Click!();
 
-        Assert.Equal(["Stop api", "Restart api", "web 8080", "Start db"], actions.Calls);
+        Assert.Equal(["Stop api", "Restart api", "web 8080", "Start db", "dashboard containers"], actions.Calls);
+    }
+
+    [Fact]
+    public void Containers_are_grouped_by_compose_project_and_cluster_with_the_rest_last()
+    {
+        var (menu, _) = Menu(State(containers:
+        [
+            Web("api", running: true, project: "shop"),
+            Web("dev-control-plane", running: true, cluster: "dev"),
+            Web("loose", running: true),
+            Web("db", running: false, project: "shop"),
+        ]));
+
+        var items = Item(menu, "Containers").Items;
+        Assert.Equal(["Compose project shop", "● api", "○ db", "", "Cluster dev", "● dev-control-plane", "", "Other containers", "● loose", "", "All containers…"],
+            items.Select(i => i.Header));
+        Assert.All(items.Where(i => i.Header is "Compose project shop" or "Cluster dev" or "Other containers"), i => Assert.False(i.IsEnabled));
+    }
+
+    [Fact]
+    public void Without_the_dashboard_the_containers_menu_has_no_link_to_it()
+    {
+        var (menu, _) = Menu(State(dashboard: false, containers: [Web("api", running: true)]));
+
+        Assert.Equal(["● api"], Item(menu, "Containers").Items.Where(i => i.IsVisible).Select(i => i.Header));
     }
 
     [Fact]
