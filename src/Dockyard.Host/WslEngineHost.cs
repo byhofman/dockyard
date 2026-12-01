@@ -206,32 +206,14 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
         ports?.Cancel();
         ports = new CancellationTokenSource();
         var token = ports.Token;
-        _ = Task.Run(async () =>
-        {
-            using var forwarder = new LoopbackForwarder(log);
-            var failures = new FailureStretch(log, "Published ports on Windows' loopback");
-            while (!token.IsCancellationRequested)
-            {
-                try
-                {
-                    using var docker = new DockerClient(DockerEndpoint.Parse(EngineEndpoints.WslEngineHost));
-                    var since = DateTimeOffset.UtcNow.AddSeconds(-1);
-                    async Task Refresh() => forwarder.Apply(PublishedPorts.From(await docker.ListContainersAsync(all: false, token))
-                        .Where(p => p.Protocol == "tcp").Select(p => p.Port));
-                    await Refresh();
-                    failures.Recovered();
-                    await foreach (var e in docker.EventsAsync(["container"], since, token))
-                        if (e.Action is "start" or "die" or "destroy") await Refresh();
-                }
-                catch (Exception e) when (!token.IsCancellationRequested)
-                {
-                    failures.Failed(e);
-                    forwarder.Apply([]);
-                }
-                try { await Task.Delay(TimeSpan.FromSeconds(3), token); }
-                catch (OperationCanceledException) { }
-            }
-        }, token);
+        _ = Task.Run(() => FollowPortsUntil(token), token);
+    }
+
+    async Task FollowPortsUntil(CancellationToken ct)
+    {
+        using var forwarder = new LoopbackForwarder(log);
+        var follower = new PortFollower(() => new DockerClient(DockerEndpoint.Parse(EngineEndpoints.WslEngineHost)), forwarder.Apply, log, TimeSpan.FromSeconds(3));
+        await follower.Run(ct);
     }
 
     static async Task<string> Run(string exe, params string[] args)
