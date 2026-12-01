@@ -57,6 +57,9 @@ sealed class ContainersViewModel : ListSection, ISearchable
         }, () => shell.Tools.HasCompose);
         shell.Tools.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ToolCheck.HasCompose)) OpenComposeFileCommand.Refresh(); };
 
+        Sort = new ListSort<ContainerColumn>("containers", ContainerColumn.Type, settings);
+        Sort.Changed += () => Store.Order = new ContainerOrder(Sort.Column, Sort.Descending);
+        Store.Order = new ContainerOrder(Sort.Column, Sort.Descending);
         Store.SetRecents(settings.RecentCompose);
         Store.ShowSystem = settings.ShowSystemContainers;
         Store.RowsChanging += selection.Keep;
@@ -72,6 +75,9 @@ sealed class ContainersViewModel : ListSection, ISearchable
 
     // Up, stop, down and the compose files the list remembers, for the rows here and the project's detail alike.
     public ComposeProjects Compose { get; }
+
+    // Kind clusters, Compose projects, then containers of their own, unless a column header says otherwise.
+    public ListSort<ContainerColumn> Sort { get; }
 
     public string Summary
     {

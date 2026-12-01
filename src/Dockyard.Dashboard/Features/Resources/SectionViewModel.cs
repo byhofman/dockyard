@@ -164,7 +164,10 @@ abstract class SelectableSection<TRow> : SectionViewModel, ISearchable where TRo
     protected virtual bool Shows(TRow row) => true;
     protected virtual void ShowEverything() { }
 
-    protected override void ApplyFilter() => ReplaceRows(All.Where(r => Shows(r) && Matches(Filter, Words(r))));
+    // The order the rows are shown in, whatever the search or filter lets through.
+    protected virtual IEnumerable<TRow> Ordered(IEnumerable<TRow> rows) => rows;
+
+    protected override void ApplyFilter() => ReplaceRows(Ordered(All.Where(r => Shows(r) && Matches(Filter, Words(r)))));
 
     public IEnumerable<SearchResult> Find(string text) => All.Where(r => Matches(text, Words(r))).Select(Describe);
 
