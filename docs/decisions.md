@@ -2,6 +2,15 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: Whether the dashboard is there is one rule, ComponentRules.PresentByFiles
+
+Audit finding code-05 (#285). The dashboard is there when its files are, and is never written to or read from
+settings.json's `RemovedComponents`: a stale entry there would otherwise make the rows, the Remove guard and setup
+disagree. `ComponentRules.PresentByFiles` names such components; the facade's `PresentByFiles` is the one place that
+asks the host (`HasDashboard`), and `IsPresent`, the update check's rows, `Change`, `Apply`'s new-install leave-outs and
+`ComponentRules.Removed` all go through them. What a setup request does with the dashboard (`--with`/`--without`
+dashboard, `DashboardChoice`) stays its own decision: that is the request, not whether it is there.
+
 ## 2026-12-01: A setting is one entry with what reading and changing it does; Reload copies the serializer's list
 
 Audit findings code-04 and code-13 (#284). `SettingDefinitions.Entries` lists each setting once as a `Setting`: its
