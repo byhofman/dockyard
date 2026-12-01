@@ -4,8 +4,6 @@ namespace Dockyard.Dashboard.Store;
 sealed record SystemRow(int Running, int Total, bool IsExpanded)
 {
     public const string Key = "dockyard:system";
-    public const string HelperLabel = "dockyard.helper";
-    public const string ServiceLabel = "dockyard.service";
 
     public string Name => "Dockyard";
     public string Location => "Dockyard's own containers; it starts and removes them itself";

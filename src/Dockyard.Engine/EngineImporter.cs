@@ -14,7 +14,7 @@ public sealed class EngineImporter(DockerClient source, DockerClient target, Act
         List<string> skipped = [];
         var networks = await ImportNetworks(ct);
         var containers = await source.ListContainersAsync(all: true, ct);
-        containers = containers.Where(c => c.Labels?.ContainsKey("dockyard.helper") != true).ToList();
+        containers = containers.Where(c => !ContainerLabels.IsHidden(c.Labels)).ToList();
 
         var existing = (await target.ListContainersAsync(all: true, ct)).Select(c => c.Name).ToHashSet();
         var toCopy = containers.Where(c =>
@@ -82,7 +82,7 @@ public sealed class EngineImporter(DockerClient source, DockerClient target, Act
     {
         var tags = (await source.ListImagesAsync(ct))
             .SelectMany(i => i.RepoTags ?? [])
-            .Where(t => t != "<none>:<none>" && !t.StartsWith("dockyard-empty:", StringComparison.Ordinal))
+            .Where(t => t != "<none>:<none>" && !t.StartsWith(HelperImages.EmptyRepository + ":", StringComparison.Ordinal))
             .Concat(extra).Distinct().ToList();
         if (tags.Count == 0) return 0;
         log($"Copying {tags.Count} images");
