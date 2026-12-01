@@ -156,6 +156,7 @@ volume with its claim, class, size, access modes and status, and the claims stil
 - **The database is updated in a step of its own** (`grype db update`), then the scan runs with auto-update off. Seen on the owner's laptop: a scan that had to download the database first exited 0 with no output at all, and the same scan right after gave the report.
 - **Grype pulls an image that is not on the engine** (it reads `docker:<name>` through the engine, which pulls), so `dockyard image scan nginx:1.29` works without a pull first. A failure shows Grype's own `ERROR` line.
 - **One row per package and id:** Grype lists a match once per way it matched (by distro and by CPE, say). A CVE links to NVD, a GHSA to GitHub's advisories, anything else to Grype's https data source when it has one.
+- **A scan is kept per image id** (2026-11-30): the dashboard saves Grype's report under `%APPDATA%Dockyardscans<id>.json` and shows it again on the image's Scan tab with when it was made. The id is the content's hash, so the report stays true for that image until the database learns more; *Scan again* replaces it, and a rebuilt image starts without one.
 - **Linux engine only:** the Windows engine cannot run Grype's Linux image, and Grype does not read Windows packages anyway, so Scan is off there and the command uses the Linux engine as `dockyard cluster` does.
 - **`--fail-on <severity>` exits 3**, so CI tells findings apart from a scan that failed (1) and wrong arguments (2). `--severity` only shortens the list; the counts stay complete.
 

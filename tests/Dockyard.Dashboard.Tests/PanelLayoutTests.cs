@@ -73,26 +73,37 @@ public sealed class PanelLayoutTests
     }
 
     [Fact]
-    public async Task A_header_row_puts_its_actions_on_a_line_of_their_own_when_they_do_not_fit()
+    public async Task A_header_row_stays_one_line_and_shows_only_icons_when_the_labels_do_not_fit()
     {
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PanelLayoutTests).Assembly);
         await session.Dispatch(() =>
         {
             var title = new Border { Width = 200, Height = 30 };
-            var actions = new Border { Width = 300, Height = 30 };
-            var row = new HeaderRow { Children = { title, actions } };
+            var label = new TextBlock { Text = "Pull image…", Width = 240 };
+            var button = new Button { Content = new StackPanel { Classes = { "label" }, Orientation = Avalonia.Layout.Orientation.Horizontal, Children = { new PathIcon { Width = 16, Height = 16 }, label } } };
+            var row = new HeaderRow { Children = { title, button } };
             var window = new Window { Width = 800, Height = 300, Content = row };
             window.Show();
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(0, actions.Bounds.Y);
-            Assert.Equal(800 - 300, actions.Bounds.X);
+            Assert.False(row.IsCompact);
+            Assert.True(label.IsVisible);
+            Assert.Equal(800, button.Bounds.Right, 0.6);
 
             window.Width = 400;
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
-            Assert.Equal(0, title.Bounds.X);
-            Assert.Equal(30 + 8, actions.Bounds.Y);
-            Assert.Equal(0, actions.Bounds.X);
+            Assert.True(row.IsCompact);
+            Assert.False(label.IsVisible);
+            Assert.Equal("Pull image…", ToolTip.GetTip(button));
+            Assert.Equal(title.Bounds.Center.Y, button.Bounds.Center.Y, 1.0);
+            Assert.Equal(400, button.Bounds.Right, 0.6);
+            Assert.True(title.Bounds.Width <= 400 - button.Bounds.Width - 8);
+
+            window.Width = 800;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.False(row.IsCompact);
+            Assert.True(label.IsVisible);
         }, TestContext.Current.CancellationToken);
     }
 }
