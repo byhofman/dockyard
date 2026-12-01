@@ -15,7 +15,7 @@ public sealed class ClusterDetailViewTests
     public async Task The_logs_tab_is_the_cluster_s_own_and_picking_it_reaches_the_detail()
     {
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ClusterDetailViewTests).Assembly);
-        var (tab, context) = await session.Dispatch(() =>
+        var (tab, context, own) = await session.Dispatch(() =>
         {
             var shell = new ShellViewModel();
             var containers = shell.Containers;
@@ -29,13 +29,13 @@ public sealed class ClusterDetailViewTests
                 window.GetVisualDescendants().OfType<TabControl>().Single().SelectedIndex = ClusterDetail.LogsTab;
                 Dispatcher.UIThread.RunJobs();
                 var list = window.GetVisualDescendants().OfType<ListBox>().Single(l => l.Classes.Contains("log"));
-                return (detail.SelectedTab, list.DataContext);
+                return (detail.SelectedTab, list.DataContext, detail.Logs);
             }
             finally { window.Close(); }
         }, CancellationToken.None);
 
         Assert.Equal(ClusterDetail.LogsTab, tab);
-        Assert.IsType<ClusterDetail>(context);
+        Assert.Same(own, context);
     }
 
     [Fact]

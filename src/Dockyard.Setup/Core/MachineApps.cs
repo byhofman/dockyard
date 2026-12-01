@@ -98,12 +98,13 @@ static class MachineApps
 
     public static IEnumerable<string> WingetToolFiles => Tools.All.SelectMany(Hosts.Winget.MachineFiles);
 
-    // Dockyard.Tray.zip, the tray with its native libraries, from the file given, or from the folder --assets names or the
-    // tray's own release.
-    public static async Task InstallTray(Action<string> log, string? zip = null)
+    // Dockyard.Tray.zip, the tray with its native libraries, from the folder --assets names or the tray's own release: the
+    // release tagged, or else the latest. Downloaded into Program Files, which only administrators can write, so nothing
+    // can swap it between the checksum and the extraction.
+    public static async Task InstallTray(Action<string> log, string? tag = null)
     {
         Directory.CreateDirectory(Paths.AppDir);
-        if (zip is null && Updates.LocalAsset(Updates.TrayZipPattern) is null && await TrayInPlace() is { } current)
+        if (tag is null && Updates.LocalAsset(Updates.TrayZipPattern) is null && await TrayInPlace() is { } current)
         {
             log($"The Dockyard tray {current} is in place");
             return;
@@ -111,8 +112,8 @@ static class MachineApps
         var download = Path.Combine(Paths.AppDir, $".download-{Guid.NewGuid():N}");
         try
         {
-            if (zip is null) log("Downloading the Dockyard tray");
-            zip ??= await Updates.DownloadComponentAsset(Updates.TrayComponent, Updates.TrayZipPattern, download);
+            log("Downloading the Dockyard tray");
+            var zip = await Updates.DownloadComponentAsset(Updates.TrayComponent, Updates.TrayZipPattern, download, tag);
             AppFiles.Extract(zip, Paths.AppDir, AppFiles.TrayManifest);
             log($"Installed {Paths.AppExe}");
         }
@@ -151,8 +152,9 @@ static class MachineApps
     }
 
     // The dockyard command: a console program, so cmd and PowerShell wait for it and get its output. In a folder of its own,
-    // where it is the only dockyard on the PATH. A failed download fails the setup that chose it.
-    public static async Task InstallCli(Action<string> log, string? file)
+    // where it is the only dockyard on the PATH. Without a file, the release tagged or else the latest, downloaded into
+    // Program Files. A failed download fails the setup that chose it.
+    public static async Task InstallCli(Action<string> log, string? file, string? tag = null)
     {
         var download = Path.Combine(Paths.AppDir, $".download-{Guid.NewGuid():N}");
         try
@@ -160,7 +162,7 @@ static class MachineApps
             if (file is null)
             {
                 log("Downloading the dockyard command");
-                file = await Updates.DownloadComponentAsset(Updates.CliComponent, Updates.CliAssetPattern, download);
+                file = await Updates.DownloadComponentAsset(Updates.CliComponent, Updates.CliAssetPattern, download, tag);
             }
             if (!string.Equals(Path.GetFullPath(file), Paths.DockyardCliExe, StringComparison.OrdinalIgnoreCase))
             {
@@ -194,16 +196,16 @@ static class MachineApps
     public static string? CliFile(string? runningCli, string? assetsDir) =>
         runningCli ?? (assetsDir is null ? null : Directory.EnumerateFiles(assetsDir).FirstOrDefault(f => Regex.IsMatch(Path.GetFileName(f), Updates.CliAssetPattern)));
 
-    // Dockyard.Dashboard.zip from the given folder, or the one from this release. A download goes to Program Files, which
-    // only administrators can write, so nothing can swap it between the check and the extraction.
-    public static async Task InstallDashboard(Action<string> log, string? sourceDir)
+    // Dockyard.Dashboard.zip from the folder --assets names, or the release tagged, or else the latest. A download goes to
+    // Program Files, which only administrators can write, so nothing can swap it between the check and the extraction.
+    public static async Task InstallDashboard(Action<string> log, string? sourceDir, string? tag = null)
     {
         var zip = sourceDir is null ? null : Path.Combine(sourceDir, Paths.DashboardZipName);
         string? downloaded = null;
         if (zip is null || !File.Exists(zip))
         {
             log("Downloading the dashboard");
-            zip = downloaded = await Updates.DownloadComponentAsset(Updates.DashboardComponent, Updates.DashboardZipPattern, Path.Combine(Paths.AppDir, $".download-{Guid.NewGuid():N}"));
+            zip = downloaded = await Updates.DownloadComponentAsset(Updates.DashboardComponent, Updates.DashboardZipPattern, Path.Combine(Paths.AppDir, $".download-{Guid.NewGuid():N}"), tag);
         }
         try
         {

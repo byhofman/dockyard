@@ -79,7 +79,7 @@ public sealed partial class BrandingTests
                 AssertContrast(t, fg, bg, 4.5);
         foreach (var bg in new[] { "Bg", "Surface", "Selected", "Hover" }) AssertContrast(t, "LinkText", bg, 4.5);
         foreach (var bg in new[] { "Surface", "SurfaceRaised", "BadBg" }) AssertContrast(t, "Bad", bg, 4.5);
-        foreach (var bg in new[] { "Accent", "AccentHover", "DangerFill", "DangerFillHover" }) AssertContrast(t, "OnAccent", bg, 4.5);
+        foreach (var bg in new[] { "Accent", "AccentHover", "AccentPressed", "DangerFill", "DangerFillHover", "DangerFillPressed" }) AssertContrast(t, "OnAccent", bg, 4.5);
         AssertContrast(t, "SelectedText", "Selected", 4.5);
         AssertContrast(t, "AccentText", "AccentBg", 4.5);
         AssertContrast(t, "Ok", "OkBg", 4.5);
@@ -97,7 +97,49 @@ public sealed partial class BrandingTests
         {
             AssertContrast(t, "Brand", bg, 3);
             AssertContrast(t, "Ok", bg, 3);
+            AssertContrast(t, "Bad", bg, 3);
             AssertContrast(t, "Muted", bg, 3);
+            AssertContrast(t, "Series2", bg, 3);
+        }
+        foreach (var bg in new[] { "Bg", "Surface", "AccentBg" }) AssertContrast(t, "AccentText", bg, 3);
+        foreach (var fill in new[] { "Accent", "DangerFill" })
+            foreach (var bg in new[] { "Bg", "Surface" }) AssertContrast(t, fill, bg, 3);
+    }
+
+    [Theory]
+    [MemberData(nameof(AppsAndThemes))]
+    public void Field_edges_meet_the_non_text_minimum(string app, string theme)
+    {
+        var t = Tokens(app, theme);
+        foreach (var edge in new[] { "TextControlBorderBrush", "ComboBoxBorderBrush" })
+            foreach (var bg in new[] { "TextControlBackground", "ComboBoxBackground", "Bg", "Surface", "SurfaceRaised" })
+                AssertContrast(t, edge, bg, 3);
+    }
+
+    [Theory]
+    [MemberData(nameof(AppsAndThemes))]
+    public void Log_colours_read_at_AA_on_the_log_background(string app, string theme)
+    {
+        var bg = Avalonia.Media.Color.Parse(Tokens(app, theme)["Bg"]);
+        for (var i = 0; i < 16; i++)
+        {
+            var fg = Controls.AnsiTextBlock.Legible(Controls.AnsiTextBlock.ToColor(Features.Containers.AnsiColor.Palette(i), theme == "Dark"), bg);
+            Assert.True(Controls.AnsiTextBlock.Contrast(fg, bg) >= 4.5, $"ANSI colour {i} on {theme} Bg is {Controls.AnsiTextBlock.Contrast(fg, bg):F2}:1");
+        }
+    }
+
+    [Fact]
+    public void Radii_and_shadows_come_from_resources()
+    {
+        var app = Read(Apps[0]);
+        foreach (var theme in new[] { "Light", "Dark" })
+            Assert.Contains("x:Key=\"PopupShadow\"", ThemeDictionary().Matches(app).Single(m => m.Groups["t"].Value == theme).Groups["body"].Value, StringComparison.Ordinal);
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(Root(), "src", "Dockyard.Dashboard"), "*.*", SearchOption.AllDirectories)
+                     .Where(f => f.EndsWith(".axaml", StringComparison.Ordinal) || f.EndsWith(".cs", StringComparison.Ordinal))
+                     .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
+        {
+            var literals = RadiusOrShadowLiteral().Matches(File.ReadAllText(file)).Select(m => m.Value).ToList();
+            Assert.True(literals.Count == 0, $"{Path.GetRelativePath(Root(), file)} writes a radius or shadow outside the resources: {string.Join(", ", literals)}");
         }
     }
 
@@ -156,9 +198,12 @@ public sealed partial class BrandingTests
     [GeneratedRegex(@"x:Key=""SystemAccentColor"">(?<c>#[0-9A-Fa-f]{6})<")]
     private static partial Regex SystemAccent();
 
-    [GeneratedRegex(@"<SolidColorBrush x:Key=""\w+"" Color=""#[0-9A-Fa-f]{6}"" />|<Color x:Key=""\w+"">#[0-9A-Fa-f]{6}</Color>")]
+    [GeneratedRegex(@"<SolidColorBrush x:Key=""\w+"" Color=""#[0-9A-Fa-f]{6}"" />|<Color x:Key=""\w+"">#[0-9A-Fa-f]{6}</Color>|<BoxShadows x:Key=""\w+"">[^<]*</BoxShadows>")]
     private static partial Regex TokenDeclaration();
 
     [GeneratedRegex(@"[""'>]#[0-9A-Fa-f]{3,8}\b|=""(White|Black|Red|Green|Blue|Gray|Grey|DodgerBlue|Orange|Yellow)""")]
     private static partial Regex ColourLiteral();
+
+    [GeneratedRegex(@"CornerRadius=""[1-9][^""]*""|Property=""(CornerRadius|BoxShadow)"" Value=""[^{0""][^""]*""|new CornerRadius\([1-9]|BoxShadow=""[^{""]")]
+    private static partial Regex RadiusOrShadowLiteral();
 }

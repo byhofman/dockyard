@@ -36,8 +36,12 @@ sealed class ToolsViewModel : Observable
     public SettingItem SourceSetting { get; }
     public SettingItem PrereleaseSetting { get; }
     public IReadOnlyList<ComponentGroup> Groups { get => groups; private set { if (Set(ref groups, value)) Raise(nameof(HasUpdates), nameof(Summary), nameof(IsEmpty)); } }
-    public bool IsEmpty => groups.Count == 0 && !isLoading;
-    public bool IsLoading { get => isLoading; private set { if (Set(ref isLoading, value)) Raise(nameof(IsEmpty)); } }
+    public bool IsEmpty => groups.Count == 0 && hasLoaded;
+    public bool IsLoading { get => isLoading; private set { if (Set(ref isLoading, value)) Raise(nameof(IsEmpty), nameof(Summary)); } }
+
+    // Until the first check the rows know no versions, and would all say "Not installed".
+    public bool HasLoaded { get => hasLoaded; private set { if (Set(ref hasLoaded, value)) Raise(nameof(IsEmpty), nameof(Summary)); } }
+    bool hasLoaded, loadFailed;
     IEnumerable<ComponentItem> Items => groups.SelectMany(g => g.Items);
     IReadOnlyList<ComponentItem> Updatable => Items.Where(i => i.Row.CanUpdate).ToList();
     public bool HasUpdates => Updatable.Count > 0;
@@ -46,6 +50,7 @@ sealed class ToolsViewModel : Observable
     {
         get
         {
+            if (!hasLoaded) return loadFailed ? "Could not check what is installed. Check for updates to try again." : "Checking what is installed…";
             var installed = Items.Count(i => i.Row.Installed is not null);
             var updates = Items.Count(i => i.Row.CanUpdate);
             var counted = $"{installed} of {Items.Count()} installed";
@@ -76,9 +81,14 @@ sealed class ToolsViewModel : Observable
         try
         {
             Show(await source.ComponentsAsync(CancellationToken.None));
+            HasLoaded = true;
             ShowSource();
         }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or HttpRequestException) { shell?.ShowError(ex.Message); }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or HttpRequestException)
+        {
+            loadFailed = true;
+            shell?.ShowError(ex.Message);
+        }
         finally { IsLoading = false; }
     }
 
@@ -158,14 +168,26 @@ sealed class ToolsViewModel : Observable
     {
         var keepable = Keepable;
         var fields = keepable.Select(i => DialogField.Check(KeepLabel(i.Row))).ToList();
-        shell?.Open(new Dialog("Uninstall Dockyard?",
+        IReadOnlyList<string> Kept(Dialog d) => keepable.Where(i => d.Field(KeepLabel(i.Row)).IsChecked).Select(i => i.Row.Id).ToList();
+        var dialog = new Dialog("Uninstall Dockyard?",
             keepable.Count == 0 ? UninstallText : UninstallText + " What you tick below stays installed and keeps working without Dockyard; a kept engine keeps its images.",
             "Uninstall", d =>
             {
-                var keep = keepable.Where(i => d.Field(KeepLabel(i.Row)).IsChecked).Select(i => i.Row.Id).ToList();
+                var keep = Kept(d);
                 return Act(Items.Where(i => i.IsSelf).ToList(), "Uninstalling Dockyard", "Uninstalling…", p => source.Uninstall(d.Option, keep, p));
-            }, danger: true, fields: fields, optionText: "Also delete my images and containers"));
+            }, danger: true, fields: fields, optionText: DeleteDataText([]));
+        foreach (var field in fields) field.Changed += () => dialog.OptionText = DeleteDataText(Kept(dialog));
+        shell?.Open(dialog);
         return Task.CompletedTask;
+    }
+
+    // What deleting images and containers can still take: those of the engines that go, none when every engine stays.
+    internal string? DeleteDataText(IReadOnlyCollection<string> kept)
+    {
+        var engines = Items.Where(i => i.Row.Installed is not null && i.Row.Id is "Engine" or "LinuxEngine").ToList();
+        var going = engines.Where(e => !kept.Contains(e.Row.Id)).ToList();
+        if (going.Count == engines.Count) return "Also delete my images and containers";
+        return going.Count == 0 ? null : $"Also delete the images and containers of {string.Join(" and ", going.Select(e => e.Row.Title))}";
     }
 
     // Installed by Dockyard and able to work without it: what the package manager brought stays anyway.

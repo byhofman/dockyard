@@ -12,12 +12,19 @@ sealed class LogsViewModel : Observable, IDisposable
     readonly List<LogLine> incoming = [];
     readonly DispatcherTimer flushTimer;
     CancellationTokenSource? cts;
+    DockerClient? client;
+    IReadOnlyList<LogSource> sources = [];
+    int reading;
+    bool started;
     bool follow = true, showTimestamps = DashboardSettings.Current.ShowLogTimestamps;
     string search = "";
+    string? problem, problemDetail;
 
     public LogsViewModel()
     {
         flushTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => Flush());
+        RetryCommand = new Command(() => { if (client is { } c) Start(c, sources); return Task.CompletedTask; });
+        Rows.CollectionChanged += (_, _) => { if (Rows.Count <= 1) RaiseEmpty(); };
     }
 
     public ObservableCollection<LogRow> Rows { get; } = [];
@@ -30,7 +37,12 @@ sealed class LogsViewModel : Observable, IDisposable
     public void ScrollTo(DateTimeOffset moment) => ScrollToTimeRequested?.Invoke(moment);
 
     // moment: the time of the top row in view, null when no row there has one. atEnd: the newest row is in view.
-    public void ReportScroll(DateTimeOffset? moment, bool atEnd) => Scrolled?.Invoke(this, moment, atEnd);
+    // Scrolling away from the newest line stops following, and scrolling back to it follows again.
+    public void ReportScroll(DateTimeOffset? moment, bool atEnd)
+    {
+        Follow = atEnd;
+        Scrolled?.Invoke(this, moment, atEnd);
+    }
 
     public bool Follow
     {
@@ -63,15 +75,37 @@ sealed class LogsViewModel : Observable, IDisposable
         set { if (Set(ref search, value ?? "")) Rebuild(); }
     }
 
+    public bool IsEmpty => Rows.Count == 0;
+
+    public string EmptyText =>
+        buffer.Count > 0 ? "No lines match the filter."
+        : !started || reading > 0 ? "No output yet."
+        : HasProblem ? "" : "Nothing was logged.";
+
+    // Why reading the logs stopped, in plain words, and what the engine said.
+    public string? Problem { get => problem; private set { if (Set(ref problem, value)) Raise(nameof(HasProblem), nameof(EmptyText)); } }
+    public string? ProblemDetail { get => problemDetail; private set => Set(ref problemDetail, value); }
+    public bool HasProblem => problem is not null;
+    public Command RetryCommand { get; }
+
+    void RaiseEmpty() => Raise(nameof(IsEmpty), nameof(EmptyText));
+
     public void Start(DockerClient client, string id, bool tty) => Start(client, [new LogSource(id, tty, null)]);
 
     public void Start(DockerClient client, IReadOnlyList<LogSource> sources)
     {
         cts?.Cancel();
         cts = new CancellationTokenSource();
+        this.client = client;
+        this.sources = sources;
         lock (incoming) incoming.Clear();
         buffer.Clear();
         Rows.Clear();
+        Problem = null;
+        ProblemDetail = null;
+        started = true;
+        reading = sources.Count;
+        RaiseEmpty();
         var token = cts.Token;
         foreach (var source in sources) _ = Task.Run(() => Pump(client, source, token), token);
         flushTimer.Start();
@@ -87,13 +121,32 @@ sealed class LogsViewModel : Observable, IDisposable
                 var entry = line with { Text = source.Prefix is null ? text : $"{source.Prefix} | {text}" };
                 Receive(entry);
             }
+            Dispatcher.UIThread.Post(() => Ended(ct));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            var where = source.Prefix is null ? "" : $"{source.Prefix} | ";
-            Receive(new LogLine(LogStream.Stderr, null, $"{where}Dockyard stopped reading these logs: {ex.Message}"));
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ct.IsCancellationRequested) return;
+                Failed(source.Prefix, ex.Message);
+                Ended(ct);
+            });
         }
+    }
+
+    void Ended(CancellationToken ct)
+    {
+        if (ct.IsCancellationRequested) return;
+        reading = Math.Max(0, reading - 1);
+        Flush();
+        RaiseEmpty();
+    }
+
+    internal void Failed(string? source, string detail)
+    {
+        Problem = source is null ? "Dockyard stopped reading these logs." : $"Dockyard stopped reading the logs of {source}.";
+        ProblemDetail = detail;
     }
 
     internal void Receive(LogLine line)
@@ -118,6 +171,7 @@ sealed class LogsViewModel : Observable, IDisposable
         }
         var excess = Rows.Count - buffer.Capacity;
         for (var i = 0; i < excess; i++) Rows.RemoveAt(0);
+        RaiseEmpty();
         if (Follow) ScrollToEndRequested?.Invoke();
     }
 
@@ -125,6 +179,7 @@ sealed class LogsViewModel : Observable, IDisposable
     {
         Rows.Clear();
         foreach (var line in buffer.Filtered(search)) Rows.Add(ToRow(line));
+        RaiseEmpty();
         if (Follow) ScrollToEndRequested?.Invoke();
     }
 
@@ -138,5 +193,7 @@ sealed class LogsViewModel : Observable, IDisposable
         flushTimer.Stop();
         cts?.Cancel();
         cts?.Dispose();
+        cts = null;
+        reading = 0;
     }
 }

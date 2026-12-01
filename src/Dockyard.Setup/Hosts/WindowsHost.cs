@@ -52,7 +52,7 @@ sealed class WindowsHost : IEngineHost
         Tools.Kubectl.Component,
         Tools.Helm.Component,
         new(nameof(Component.Tray), Updates.Title(Component.Tray), Flag: "tray", Note: "Optional. Keeps the engines in the notification area and starts at logon.", Default: desktop),
-        new(nameof(Component.Dashboard), Updates.Title(Component.Dashboard), Flag: "dashboard", Note: "Optional. The only Dockyard window: containers, clusters, and Setup, Tools and Settings.", Default: desktop),
+        new(nameof(Component.Dashboard), Updates.Title(Component.Dashboard), Flag: "dashboard", Note: "Optional. The only Dockyard window: containers, clusters, Setup and Settings.", Default: desktop),
     ];
 
     public bool IsInstalled => IsInstalledWhere(File.Exists);
@@ -214,26 +214,11 @@ sealed class WindowsHost : IEngineHost
 
     async Task<bool> SetTray(Action<string> log, bool installed)
     {
-        string? downloaded = null;
-        try
-        {
-            string? zip = null;
-            if (installed)
-            {
-                log("Downloading the Dockyard tray");
-                downloaded = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}");
-                zip = await Updates.DownloadComponentAsset(Updates.TrayComponent, Updates.TrayZipPattern, downloaded);
-            }
-            // First: a declined approval then leaves everything as it was.
-            await WindowsSetup.MachineComponent(log, nameof(Component.Tray), installed, zip);
-            UserSetup.SetTrayLogon(installed);
-            if (installed) StartApp();
-            return false;
-        }
-        finally
-        {
-            if (downloaded is not null && Directory.Exists(downloaded)) Directory.Delete(downloaded, recursive: true);
-        }
+        // First: a declined approval then leaves everything as it was.
+        await WindowsSetup.MachineComponent(log, nameof(Component.Tray), installed);
+        UserSetup.SetTrayLogon(installed);
+        if (installed) StartApp();
+        return false;
     }
 
     public IReadOnlyList<string> InstallPlan(InstallRequest request) => InstallPhases.Windows(request.Without, request.TrustHttps);
@@ -321,7 +306,7 @@ sealed class WindowsHost : IEngineHost
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
         {
-            log($"The Linux engine was left as it is ({ex.Message}); dockyard update, or Update in the dashboard's Tools, tries again");
+            log($"The Linux engine was left as it is ({ex.Message}); dockyard update, or Update in the dashboard's Settings › Updates & components, tries again");
         }
     }
 

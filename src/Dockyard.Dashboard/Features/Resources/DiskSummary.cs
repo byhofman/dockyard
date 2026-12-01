@@ -12,13 +12,24 @@ static class DiskSummary
         var dfContainers = df.Containers ?? [];
         var volumes = df.Volumes ?? [];
         var cache = df.BuildCache ?? [];
-        return
+        var unusedImages = images.Where(i => !usedImages.Contains(i.Id)).ToList();
+        var stopped = dfContainers.Where(c => c.State is not ("running" or "paused" or "restarting")).ToList();
+        var unusedVolumes = volumes.Where(v => v.UsageData?.RefCount == 0).ToList();
+        var unusedCache = cache.Where(b => !b.InUse).ToList();
+        List<DiskCategory> categories =
         [
-            new("Images", images.Sum(i => i.Size), images.Where(i => !usedImages.Contains(i.Id)).Sum(i => i.Size), images.Count),
-            new("Containers", dfContainers.Sum(c => c.SizeRw), dfContainers.Where(c => c.State != "running").Sum(c => c.SizeRw), dfContainers.Count),
-            new("Volumes", volumes.Sum(v => Math.Max(0, v.UsageData?.Size ?? 0)),
-                volumes.Where(v => v.UsageData?.RefCount == 0).Sum(v => Math.Max(0, v.UsageData?.Size ?? 0)), volumes.Count),
-            new("Build cache", cache.Sum(b => b.Size), cache.Where(b => !b.InUse).Sum(b => b.Size), cache.Count),
+            new("Images", images.Sum(i => i.Size), unusedImages.Sum(i => i.Size), images.Count, unusedImages.Select(ImageName).ToList()),
+            new("Containers", dfContainers.Sum(c => c.SizeRw), stopped.Sum(c => c.SizeRw), dfContainers.Count,
+                stopped.Select(c => c.Names.FirstOrDefault()?.TrimStart('/') ?? c.Id[..Math.Min(12, c.Id.Length)]).ToList()),
+            new("Volumes", volumes.Sum(v => Math.Max(0, v.UsageData?.Size ?? 0)), unusedVolumes.Sum(v => Math.Max(0, v.UsageData?.Size ?? 0)), volumes.Count,
+                unusedVolumes.Select(v => new VolumeRow(v.Name, v.Driver, v.Mountpoint, null, [], new Dictionary<string, string>()).DisplayName).ToList()),
+            new("Build cache", cache.Sum(b => b.Size), unusedCache.Sum(b => b.Size), cache.Count, unusedCache.Select(b => b.ID).ToList()),
         ];
+        var largest = Math.Max(1, categories.Max(c => c.Total));
+        return categories.Select(c => c with { Largest = largest }).ToList();
     }
+
+    static string ImageName(ImageSummary image) =>
+        image.RepoTags?.FirstOrDefault(t => t != "<none>:<none>") is { } tag ? tag
+        : image.Id.StartsWith("sha256:", StringComparison.Ordinal) ? image.Id[7..Math.Min(19, image.Id.Length)] : image.Id[..Math.Min(12, image.Id.Length)];
 }

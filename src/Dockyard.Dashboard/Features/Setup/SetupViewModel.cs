@@ -18,10 +18,17 @@ sealed class SetupViewModel : Observable
         Groups = ComponentGroup.Of(source.Components().Select(r => new ComponentItem(r, r.Id == source.SelfId)));
         SettingItem Local(string key) =>
             new(source.SettingDefinitions.First(d => d.Key == key), source.GetSetting(key));
-        Options = [Local(SettingDefinitions.Source), Local(SettingDefinitions.TrustedHttps), Local(SettingDefinitions.KubectlShell),
-            .. source.SettingDefinitions.Any(d => d.Key == SettingDefinitions.Shells) ? [Local(SettingDefinitions.Shells)] : Array.Empty<SettingItem>()];
+        Options = [Local(SettingDefinitions.Source), Local(SettingDefinitions.TrustedHttps),
+            .. source.SettingDefinitions.Any(d => d.Key == SettingDefinitions.Shells) ? [Local(SettingDefinitions.Shells)] : Array.Empty<SettingItem>(),
+            Local(SettingDefinitions.KubectlShell)];
         InstallCommand = new Command(Start, () => !IsRunning);
         TryAgainCommand = new Command(Start, () => !IsRunning);
+        SkipCommand = new Command(() =>
+        {
+            if (Skippable is not { } item) return Task.CompletedTask;
+            item.IsPicked = false;
+            return Start();
+        }, () => !IsRunning && Skippable is not null);
         BackCommand = new Command(() => { Run = null; return Task.CompletedTask; }, () => !IsRunning);
         CancelCommand = new Command(() => { cancel?.Cancel(); return Task.CompletedTask; }, () => IsRunning);
         CloseCommand = new Command(() => { Closed?.Invoke(); return Task.CompletedTask; }, () => CanClose && !IsRunning);
@@ -32,18 +39,52 @@ sealed class SetupViewModel : Observable
     public IReadOnlyList<ComponentGroup> Groups { get; }
     public IReadOnlyList<SettingItem> Options { get; }
     public string Description => OperatingSystem.IsWindows()
-        ? "Installs the Windows Docker engine (dockerd service), the docker CLI with compose and buildx, a dedicated 'dockyard' WSL distro for Linux containers, and Dockyard itself, which runs in the tray."
+        ? "Run Linux and Windows containers and local Kubernetes clusters on this PC. Dockyard adds the two engines, the docker command and the parts you pick below, and stays in the tray."
         : OperatingSystem.IsMacOS()
-            ? "Installs the docker CLI with compose and buildx, a small Linux VM for containers that starts when you need it, and Dockyard itself, which runs in the menu bar."
-            : "Installs Docker CE with compose and buildx from Docker's repository, starts it on demand, and Dockyard itself, which runs in the tray.";
+            ? "Run containers and local Kubernetes clusters on this Mac. Dockyard adds a small Linux VM that starts when you need it, the docker command and the parts you pick below, and stays in the menu bar."
+            : "Run containers and local Kubernetes clusters on this computer. Dockyard adds Docker's own engine, started when you need it, the parts you pick below, and stays in the tray.";
 
     IEnumerable<ComponentItem> Items => Groups.SelectMany(g => g.Items);
-    public string PickedText => $"{Items.Count(i => i.IsPicked)} of {Items.Count()} components. You can add or remove them later, in Tools.";
+    public string PickedText => $"{Items.Count(i => i.IsPicked)} of {Items.Count()} components. You can add or remove them later, in Settings › Updates & components.";
 
     public SetupRun? Run
     {
         get => run;
-        private set { if (Set(ref run, value)) Raise(nameof(ShowsChoices), nameof(ShowsRun), nameof(IsRunning), nameof(IsFailed), nameof(ShowsClose)); }
+        private set { if (Set(ref run, value)) RaiseState(); }
+    }
+
+    void RaiseState() => Raise(nameof(ShowsChoices), nameof(ShowsRun), nameof(IsRunning), nameof(IsFailed), nameof(ShowsClose),
+        nameof(FailureTitle), nameof(FailureAdvice), nameof(Skippable), nameof(SkipText), nameof(CanSkip));
+
+    // A failure in words above the lines it printed, with a way on that does not hit it again where there is one.
+    public string? FailureTitle => run is { IsFailed: true } failed
+        ? failed.FailedStep is { } step ? $"The setup stopped at “{step.Title}”" : "The setup did not finish"
+        : null;
+
+    public string? FailureAdvice => run is { IsFailed: true } failed ? Advice(failed.Error ?? "", Skippable) : null;
+
+    // An optional component the failed step was adding: the setup can go on without it.
+    public ComponentItem? Skippable => run?.FailedStep is { } step
+        ? Items.FirstOrDefault(i => i.Row.Flag is not null && i.Row.RequiredBecause is null && step.Title == $"Adding {i.Row.Title}")
+        : null;
+
+    public bool CanSkip => Skippable is not null && !IsRunning;
+    public string? SkipText => Skippable is { } item ? $"Set up without {item.Row.Title}" : null;
+    public Command SkipCommand { get; }
+
+    internal static string Advice(string error, ComponentItem? skippable)
+    {
+        bool Says(params string[] words) => words.Any(w => error.Contains(w, StringComparison.OrdinalIgnoreCase));
+        var cause = Says("cancelled", "canceled") ? "You cancelled it. Try again picks up where it stopped."
+            : Says("permission denied", "access is denied", "operation not permitted", "eacces")
+                ? "Your account was not allowed to change a file this step needs. Give it access to that file, named in the lines below, then try again."
+            : Says("timed out", "timeout", "could not resolve", "no such host", "network", "connection")
+                ? "A download did not get through. Check your connection, then try again."
+            : "The lines below say what went wrong. Try again if it was passing, such as a lost connection.";
+        var other = skippable is { } item
+            ? $" Or set up the rest without {item.Row.Title} and add it later, in Settings › Updates & components."
+            : " Back lets you change what is installed.";
+        return cause + other;
     }
 
     public bool ShowsChoices => run is null;
@@ -84,7 +125,7 @@ sealed class SetupViewModel : Observable
         }
         catch (OperationCanceledException) { now.Finish("The setup was cancelled."); }
         catch (Exception ex) { now.Finish(ex.Message); }
-        Raise(nameof(IsRunning), nameof(IsFailed), nameof(ShowsClose));
+        RaiseState();
         Refresh();
         if (!now.IsFailed) Installed?.Invoke();
     }
@@ -93,6 +134,7 @@ sealed class SetupViewModel : Observable
     {
         InstallCommand.Refresh();
         TryAgainCommand.Refresh();
+        SkipCommand.Refresh();
         BackCommand.Refresh();
         CancelCommand.Refresh();
         CloseCommand.Refresh();

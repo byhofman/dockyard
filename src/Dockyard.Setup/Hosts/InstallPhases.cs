@@ -17,7 +17,7 @@ static class InstallPhases
     public const string ContainerDomains = "Container domains";
     public const string TrustedHttps = "Trusted HTTPS";
     public const string MacTools = "docker and the Kubernetes tools";
-    public const string Administrator = "Administrator step";
+    public const string Administrator = "Commands and container domains for this Mac";
     public const string LinuxVm = "The Linux VM";
     public const string DockerEngine = "Docker Engine and its packages";
     public const string StartingUp = "Starting up";

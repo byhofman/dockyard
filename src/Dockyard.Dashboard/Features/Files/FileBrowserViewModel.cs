@@ -30,6 +30,9 @@ sealed class FileBrowserViewModel : Observable, IDisposable
     bool busy;
     bool loaded;
     bool listed;
+    bool editing;
+    int opening;
+    bool reading;
 
     // allowChanges is offered when the files are read-only only until asked: a volume opens read-only.
     public FileBrowserViewModel(IFileSource source, Action<string> showError, Func<Task>? allowChanges = null)
@@ -47,6 +50,13 @@ sealed class FileBrowserViewModel : Observable, IDisposable
             return Go(directory);
         });
         SaveCommand = new Command(Save, () => HasChanges);
+        EditCommand = new Command(() => { SetEditing(true); return Task.CompletedTask; }, () => CanEdit);
+        CancelEditCommand = new Command(() =>
+        {
+            Text = savedText;
+            SetEditing(false);
+            return Task.CompletedTask;
+        });
         CloseFileCommand = new Command(() => { Selected = null; return Task.CompletedTask; });
         AllowChangesCommand = new Command(() => this.allowChanges?.Invoke() ?? Task.CompletedTask, () => CanAllowChanges);
         UpdateCrumbs();
@@ -58,6 +68,8 @@ sealed class FileBrowserViewModel : Observable, IDisposable
     public Command<Crumb> GoCommand { get; }
     public Command RefreshCommand { get; }
     public Command SaveCommand { get; }
+    public Command EditCommand { get; }
+    public Command CancelEditCommand { get; }
     public Command CloseFileCommand { get; }
     public Command AllowChangesCommand { get; }
     public bool CanWrite => source.CanWrite;
@@ -75,7 +87,8 @@ sealed class FileBrowserViewModel : Observable, IDisposable
     public bool HasNote => note is not null;
     public bool HasOpenFile => openEntry is not null;
     public bool HasText => text is not null;
-    public bool CanSave => CanWrite && HasText;
+    public bool IsEditing => editing;
+    public bool CanEdit => CanWrite && HasText && !editing;
     public string OpenName => openEntry?.Name ?? "";
     public string OpenDetail => openEntry is { } e ? $"{Format.Bytes(e.Size)} · {e.Modified.LocalDateTime:yyyy-MM-dd HH:mm}" : "";
     public bool HasChanges => text is not null && text != savedText;
@@ -143,8 +156,8 @@ sealed class FileBrowserViewModel : Observable, IDisposable
         loading?.Cancel();
         loading = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         var token = loading.Token;
-        Busy = true;
         CloseFile();
+        Busy = true;
         try
         {
             var entries = await source.ListAsync(path, new Progress<string>(s => { if (!token.IsCancellationRequested) Status = s; }), token);
@@ -166,54 +179,83 @@ sealed class FileBrowserViewModel : Observable, IDisposable
         finally { if (!token.IsCancellationRequested) Busy = false; }
     }
 
+    // The preview names the picked file at once and stays open while it is read, so the list does not move under the
+    // pointer; a read that finishes after another pick is dropped.
     async Task Open(FileRow row)
     {
-        CloseFile();
+        var version = ++opening;
+        ShowFile(row.Entry, "Reading…");
+        reading = true;
         Busy = true;
         try
         {
             var content = await source.ReadAsync(row.Path, MaxEditableBytes + 1, lifetime.Token);
-            openEntry = content.Entry;
-            if (content.Truncated) Note = CanWrite ? "Too large to edit here. Download it instead." : "Too large to show here. Download it instead.";
-            else if (content.Entry.LinkTarget is { } target) Note = $"A link to {target}.";
-            else if (Array.IndexOf(content.Data, (byte)0) >= 0) Note = "A binary file. Download it instead.";
-            else
-            {
-                savedText = Encoding.UTF8.GetString(content.Data);
-                text = savedText;
-            }
-            RaiseFile();
+            if (version != opening) return;
+            if (content.Truncated) ShowFile(content.Entry, CanWrite ? "Too large to edit here. Download it instead." : "Too large to show here. Download it instead.");
+            else if (content.Entry.LinkTarget is { } target) ShowFile(content.Entry, $"A link to {target}.");
+            else if (Array.IndexOf(content.Data, (byte)0) >= 0) ShowFile(content.Entry, "A binary file. Download it instead.");
+            else ShowFile(content.Entry, null, Encoding.UTF8.GetString(content.Data));
         }
         catch (OperationCanceledException) { }
-        catch (Exception e) when (e is DockerException or IOException or InvalidDataException or EngineUnavailableException) { showError($"{row.Path}: {e.Message}"); }
-        finally { Busy = false; }
+        catch (Exception e) when (e is DockerException or IOException or InvalidDataException or EngineUnavailableException)
+        {
+            if (version != opening) return;
+            CloseFile();
+            showError($"{row.Path}: {e.Message}");
+        }
+        finally
+        {
+            if (version == opening)
+            {
+                reading = false;
+                Busy = false;
+            }
+        }
     }
 
     void CloseFile()
     {
-        openEntry = null;
-        text = savedText = null;
-        Note = null;
-        RaiseFile();
+        opening++;
+        if (reading)
+        {
+            reading = false;
+            Busy = false;
+        }
+        ShowFile(null, null);
     }
 
-    void RaiseFile()
+    void ShowFile(FileEntry? entry, string? note, string? content = null)
     {
-        Raise(nameof(Text), nameof(HasText), nameof(CanSave), nameof(HasOpenFile), nameof(OpenName), nameof(OpenDetail), nameof(HasChanges));
+        openEntry = entry;
+        text = savedText = content;
+        editing = false;
+        Note = note;
+        Raise(nameof(Text), nameof(HasText), nameof(IsEditing), nameof(CanEdit), nameof(HasOpenFile), nameof(OpenName), nameof(OpenDetail), nameof(HasChanges));
         SaveCommand.Refresh();
+        EditCommand.Refresh();
+    }
+
+    void SetEditing(bool value)
+    {
+        editing = value;
+        Raise(nameof(IsEditing), nameof(CanEdit));
+        EditCommand.Refresh();
     }
 
     async Task Save()
     {
         if (!CanWrite || openEntry is not { } entry || text is not { } content) return;
+        var version = opening;
         Busy = true;
         try
         {
             using var data = new MemoryStream(Encoding.UTF8.GetBytes(content));
             await source.WriteAsync(directory, entry.Name, data, entry, lifetime.Token);
+            if (version != opening) return;
             savedText = content;
             Raise(nameof(HasChanges));
             SaveCommand.Refresh();
+            SetEditing(false);
         }
         catch (Exception e) when (e is DockerException or IOException or EngineUnavailableException) { showError($"{entry.Name}: {e.Message}"); }
         finally { Busy = false; }

@@ -27,7 +27,7 @@ sealed class NativeTrayMenu
             native.Header = item.Header;
             native.IsEnabled = item.IsEnabled;
             if (item.IsChecked is { } isChecked) native.IsChecked = isChecked;
-            if (item.Items.Count > 0) Fill(native.Menu ??= new NativeMenu(), item.Items);
+            if (item.Items.Count > 0) Fill(native.Menu ??= new NativeMenu(), [.. item.Items.Where(i => i.IsVisible)]);
         }
     }
 

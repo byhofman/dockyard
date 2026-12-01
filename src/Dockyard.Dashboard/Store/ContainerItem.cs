@@ -1,9 +1,11 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Store;
 
-sealed class ContainerItem(string id) : Observable
+sealed partial class ContainerItem(string id) : Observable
 {
     public const string ProjectLabel = "com.docker.compose.project";
     public const string ServiceLabel = "com.docker.compose.service";
@@ -12,7 +14,7 @@ sealed class ContainerItem(string id) : Observable
     string name = "", image = "", state = "", status = "", project = "", service = "";
     IReadOnlyList<PublishedPort> ports = [];
     double cpu;
-    ulong memory;
+    ulong memory, memoryLimit;
     bool hasUsage;
     double[] cpuHistory = [], memoryHistory = [];
 
@@ -26,7 +28,11 @@ sealed class ContainerItem(string id) : Observable
     public string Name { get => name; private set => Set(ref name, value); }
     public override string ToString() => Name;
     public string Image { get => image; private set => Set(ref image, value); }
-    public string Status { get => status; private set => Set(ref status, value); }
+    public string Status
+    {
+        get => status;
+        private set { if (Set(ref status, value)) Raise(nameof(ExitCode), nameof(Failed), nameof(StateText), nameof(StateName)); }
+    }
     public string Project { get => project; private set => Set(ref project, value); }
     public string Service { get => service; private set => Set(ref service, value); }
     public IReadOnlyList<PublishedPort> Ports { get => ports; private set => Set(ref ports, value); }
@@ -42,18 +48,66 @@ sealed class ContainerItem(string id) : Observable
     public string State
     {
         get => state;
-        private set { if (Set(ref state, value)) Raise(nameof(IsRunning), nameof(IsStopped), nameof(ToggleText)); }
+        private set
+        {
+            if (Set(ref state, value))
+                Raise(nameof(IsRunning), nameof(IsStopped), nameof(ToggleText), nameof(TerminalTip), nameof(ExitCode), nameof(Failed), nameof(StateText), nameof(StateName));
+        }
     }
 
     public bool IsRunning => State is "running" or "restarting" or "paused";
     public bool IsStopped => !IsRunning;
     public string ToggleText => IsRunning ? "Stop" : "Start";
+    public string TerminalTip => IsRunning ? "Open a shell in your terminal (E)" : "Start the container to open a terminal in it";
+
+    // The code it exited with, as docker puts it in the status: "Exited (1) 3 minutes ago".
+    public int? ExitCode => !IsRunning && ExitedStatus().Match(Status) is { Success: true } m
+        && int.TryParse(m.Groups["code"].Value, CultureInfo.InvariantCulture, out var code) ? code : null;
+
+    // Ended by an error rather than stopped. docker stop ends a container with SIGTERM (143), or SIGKILL (137) when it
+    // does not stop in time, and Ctrl+C with SIGINT (130): those are stops someone asked for.
+    public bool Failed => ExitCode is { } code && code is not (0 or 130 or 137 or 143);
+
+    // What a stopped row says where a running one shows its CPU and memory.
+    public string StateText
+    {
+        get
+        {
+            if (IsRunning) return "";
+            if (State == "created") return "Never started";
+            if (ExitedStatus().Match(Status) is not { Success: true } m) return Status;
+            var when = m.Groups["when"].Value.Trim();
+            var what = Failed ? $"Failed (code {ExitCode})" : "Stopped";
+            return when.Length > 0 ? $"{what} {when}" : what;
+        }
+    }
+
+    // The state in words, for the dot in front of the row.
+    public string StateName => State switch
+    {
+        "running" => "Running",
+        "paused" => "Paused",
+        "restarting" => "Restarting",
+        "created" => "Never started",
+        _ when Failed => $"Failed with exit code {ExitCode}",
+        _ => "Stopped",
+    };
+
+    [GeneratedRegex(@"^Exited \((?<code>-?\d+)\)(?<when>.*)$")]
+    private static partial Regex ExitedStatus();
 
     public bool HasUsage { get => hasUsage; private set => Set(ref hasUsage, value); }
     public double CpuPercent { get => cpu; private set => Set(ref cpu, value); }
     public ulong MemoryBytes { get => memory; private set => Set(ref memory, value); }
     public string UsageText => HasUsage ? $"{CpuPercent:0.0}%  {Format.Bytes(MemoryBytes)}" : "";
     public string MemoryText => HasUsage ? Format.Bytes(MemoryBytes) : "";
+
+    // The top of each chart: CPU against one core, or more when it uses more, and memory against the container's limit
+    // when the engine has one.
+    public double CpuScale => Math.Max(100, Math.Ceiling(CpuHistory.DefaultIfEmpty(0).Max() / 100) * 100);
+    public double MemoryScale => memoryLimit > 0 ? memoryLimit : Math.Max(1, MemoryHistory.DefaultIfEmpty(0).Max() * 1.25);
+    public string CpuScaleText => $"of {CpuScale:0} %";
+    public string MemoryScaleText => memoryLimit > 0 ? $"of {Format.Bytes(memoryLimit)}" : $"chart top {Format.Bytes(MemoryScale)}";
     public double[] CpuHistory { get => cpuHistory; private set => Set(ref cpuHistory, value); }
     public double[] MemoryHistory { get => memoryHistory; private set => Set(ref memoryHistory, value); }
 
@@ -84,10 +138,11 @@ sealed class ContainerItem(string id) : Observable
     {
         CpuPercent = usage.CpuPercent;
         MemoryBytes = usage.MemoryBytes;
+        memoryLimit = usage.MemoryLimitBytes;
         HasUsage = true;
         CpuHistory = Append(CpuHistory, usage.CpuPercent);
         MemoryHistory = Append(MemoryHistory, usage.MemoryBytes);
-        Raise(nameof(UsageText), nameof(MemoryText));
+        Raise(nameof(UsageText), nameof(MemoryText), nameof(CpuScale), nameof(MemoryScale), nameof(CpuScaleText), nameof(MemoryScaleText));
     }
 
     public void ClearUsage()

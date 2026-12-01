@@ -24,7 +24,15 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid x:Name="Root" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
+  <Grid x:Name="Root" ClipToBounds="True">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" MinHeight="64" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="0" />
+    </Grid.RowDefinitions>
     <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="8,8,10,4">
       <Button Classes="iconbtn" Command="{Binding UpCommand}" ToolTip.Tip="The folder above (Backspace)">
         <PathIcon Data="{StaticResource IconUp}" Width="14" Height="14" />
@@ -78,7 +86,7 @@
     </Grid>
 
     <Panel Grid.Row="3">
-      <ListBox x:Name="List" Classes="rows files" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" MinHeight="90">
+      <ListBox x:Name="List" Classes="rows files" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="files:FileRow">
             <Grid ColumnDefinitions="Auto,*,70,90" ToolTip.Tip="{Binding ModifiedTip}">
@@ -105,7 +113,7 @@
 
     <GridSplitter x:Name="Splitter" Grid.Row="4" ResizeDirection="Rows" Height="5" Background="Transparent" IsVisible="{Binding HasOpenFile}" />
 
-    <Border x:Name="Preview" Grid.Row="5" IsVisible="{Binding HasOpenFile}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Height="260">
+    <Border x:Name="Preview" Grid.Row="5" IsVisible="{Binding HasOpenFile}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
       <DockPanel Margin="12,8,10,10">
         <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="0,0,0,6">
           <PathIcon Data="{StaticResource IconFile}" Width="14" Height="14" Foreground="{DynamicResource Muted}" Margin="0,0,8,0" />
@@ -113,7 +121,11 @@
             <TextBlock Classes="mono" FontWeight="SemiBold" Text="{Binding OpenName}" TextTrimming="CharacterEllipsis" />
             <TextBlock Classes="muted small" Text="{Binding OpenDetail}" />
           </StackPanel>
-          <Button Grid.Column="2" Classes="primary" Content="Save" Command="{Binding SaveCommand}" IsVisible="{Binding CanSave}" Margin="0,0,4,0" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="8,0,4,0">
+            <Button Content="Edit" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" />
+            <Button Content="Cancel" Command="{Binding CancelEditCommand}" IsVisible="{Binding IsEditing}" ToolTip.Tip="Drop your changes" />
+            <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" IsVisible="{Binding IsEditing}" />
+          </StackPanel>
           <Button Grid.Column="3" Classes="iconbtn" Click="DownloadClicked" ToolTip.Tip="Save this file on this computer">
             <PathIcon Data="{StaticResource IconPull}" Width="14" Height="14" />
           </Button>
@@ -122,7 +134,7 @@
           </Button>
         </Grid>
         <Panel>
-          <TextBox Classes="mono" AcceptsReturn="True" TextWrapping="NoWrap" VerticalContentAlignment="Top" Text="{Binding Text}" IsVisible="{Binding HasText}" IsReadOnly="{Binding IsReadOnly}" />
+          <TextBox Classes="mono" AcceptsReturn="True" TextWrapping="NoWrap" VerticalContentAlignment="Top" Text="{Binding Text}" IsVisible="{Binding HasText}" IsReadOnly="{Binding !IsEditing}" />
           <TextBlock Classes="muted" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
         </Panel>
       </DockPanel>
