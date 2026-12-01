@@ -169,6 +169,3 @@ sealed class CodeEditor : UserControl
         else if (change.Property == IsPointerOverProperty || change.Property == IsKeyboardFocusWithinProperty) UpdateFrame();
     }
 }
-
-// What Ctrl+Space offers: shown as Text with its Description, and Insert put where the caret is.
-sealed record CodeCompletion(string Text, string Description, string Insert);
