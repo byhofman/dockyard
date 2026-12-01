@@ -176,6 +176,7 @@ public sealed class MacUpdateTests
         Assert.Equal(stops, System.Text.RegularExpressions.Regex.IsMatch(commandLine, MacLayout.ProcessPattern("/Applications/Dockyard Tray.app/Contents/MacOS/dockyard-tray")));
 
     // The patterns go to pgrep and pkill, whose regular expressions are POSIX extended ones, not .NET's.
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     [Fact]
     public async Task Pgrep_finds_the_dashboard_and_not_what_sits_next_to_it()
     {
