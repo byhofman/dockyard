@@ -205,7 +205,7 @@ public sealed class FacadeTests : IDisposable
     {
         host.DashboardExe = DashboardExe;
         string[] present = installed.Length > 0 ? installed : [Paths.DockyardCliExe, DashboardExe];
-        return new(host, settings.Settings, new ShellProfiles(() => [], (_, _, _, _) => { }, (_, _) => []))
+        return new(host, settings.Settings, ShellProfilesFor.Nothing)
         {
             Caller = app,
             HandOff = (exe, args, reopen) => handedOff.Add($"{exe} {string.Join(' ', args)}{(reopen is null ? "" : $" reopen {reopen.Exe}: {reopen.Done}")}"),
@@ -297,7 +297,7 @@ public sealed class FacadeTests : IDisposable
     {
         var host = new FakeHost { Installed = true };
         List<IReadOnlyList<string>> handedOff = [];
-        var setup = new DockyardSetup(host, settings.Settings, new ShellProfiles(() => [], (_, _, _, _) => { }, (_, _) => [])) { Caller = null, HandOff = (_, args, _) => handedOff.Add(args), Errors = new ErrorLog(Path.Combine(Path.GetDirectoryName(settings.File)!, "setup-errors.log")) };
+        var setup = new DockyardSetup(host, settings.Settings, ShellProfilesFor.Nothing) { Caller = null, HandOff = (_, args, _) => handedOff.Add(args), Errors = new ErrorLog(Path.Combine(Path.GetDirectoryName(settings.File)!, "setup-errors.log")) };
 
         await setup.Update(["DockyardCli", "Dashboard"], progress);
         await setup.Remove("tray", removeData: false, progress);

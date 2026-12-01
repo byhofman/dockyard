@@ -16,7 +16,7 @@ public sealed class SettingRegistryTests : IDisposable
 
     public void Dispose() => settings.Dispose();
 
-    DockyardSetup For(FakeHost host) => new(host, settings.Settings, new ShellProfiles(() => [Bash], (_, _, _, _) => { }, (_, _) => []));
+    DockyardSetup For(FakeHost host) => new(host, settings.Settings, ShellProfilesFor.Nothing with { Available = () => [Bash] });
 
     [Fact]
     public void Each_setting_reads_its_own_value_and_only_an_engine_file_reads_an_engine()

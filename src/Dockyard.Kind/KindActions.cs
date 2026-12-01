@@ -34,50 +34,47 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
 
     // Returns the kubeconfig file the cluster's context went into.
     // Storage and add-ons go in once the cluster is in the kubeconfig, so one that fails leaves a cluster kubectl can reach.
-    public async Task<string> Create(string name, Action<string>? onLine = null, int workers = 0, ClusterStorage storage = ClusterStorage.None,
-        IReadOnlyList<ClusterAddon>? addons = null, string? helm = null, string? definition = null, bool publishNames = false,
-        Func<string, Task<string>>? clusterCa = null, NodeImage? image = null)
+    // A cluster with the load balancer publishes its Ingress names; its node image is its Kubernetes version's.
+    public async Task<string> Create(string name, ClusterDefinition definition, string? helm, Func<string, Task<string>>? clusterCa, Action<string>? onLine)
     {
+        var storage = definition.Storage;
+        var addons = definition.AddonList;
+        var publishNames = definition.LoadBalancer;
         var scratch = Directory.CreateTempSubdirectory("dockyard-kind-");
         try
         {
             var own = Path.Combine(scratch.FullName, "config");
             // The charts download while kind makes the nodes, which takes a minute or more anyway.
-            var charts = (addons ?? []).Concat(storage == ClusterStorage.Nfs ? [NfsStorage.Driver] : []).ToList();
+            var charts = addons.Concat(storage == ClusterStorage.Nfs ? [NfsStorage.Driver] : []).ToList();
             var prefetch = helm is not null && charts.Count > 0 ? ClusterAddons.Prefetch(helm, charts, Path.Combine(scratch.FullName, "helm"), onLine) : Task.CompletedTask;
-            string? config = null;
-            if (definition is not null || workers > 0 || storage == ClusterStorage.HostFolder)
-            {
-                config = Path.Combine(scratch.FullName, "cluster.yaml");
-                await File.WriteAllTextAsync(config, definition ?? KindCli.Config(workers, storage == ClusterStorage.HostFolder));
-            }
-            try { Check(await KindCli.Run(kind, context, KindCli.Create(name, own, config, image), onLine)); }
+            var config = Path.Combine(scratch.FullName, "cluster.yaml");
+            await File.WriteAllTextAsync(config, definition.Yaml);
+            try { Check(await KindCli.Run(kind, context, KindCli.Create(name, own, config, KindImages.For(definition.KubernetesVersion)), onLine)); }
             finally { await prefetch; }
             var text = await File.ReadAllTextAsync(own);
             var file = await Into(name, text, "was created");
             if (storage == ClusterStorage.HostFolder) await SharedStorage.Install(Cluster(name), onLine);
             if (storage == ClusterStorage.Nfs) await NfsStorage.Install(Cluster(name), own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
-            var declared = publishNames || addons?.Contains(CertManager.Addon) == true ? await DeclaredFor(name, onLine) : [];
+            var declared = publishNames || addons.Contains(CertManager.Addon) ? await DeclaredFor(name, onLine) : [];
             if (publishNames)
             {
                 try { await ExternalDns.Install(Cluster(name), onLine, declared.Select(d => d.Domain).ToList()); }
                 catch (InvalidOperationException e) { onLine?.Invoke($"{e.Message}. The cluster works; its Ingress hosts under {name}.{DomainNames.Zone} still resolve."); }
             }
-            var list = addons ?? [];
-            for (var i = 0; i < list.Count; i++)
-                await ClusterAddons.Install(helm ?? throw new InvalidOperationException("Helm is not installed."), list[i], own, name, Path.Combine(scratch.FullName, "helm"), onLine, $"{i + 1} of {list.Count}");
-            if (addons?.Contains(VictoriaMetrics.Addon) == true) await VictoriaMetrics.Alias(Cluster(name), onLine);
-            if (addons?.Contains(Headlamp.Addon) == true)
+            for (var i = 0; i < addons.Count; i++)
+                await ClusterAddons.Install(helm ?? throw new InvalidOperationException("Helm is not installed."), addons[i], own, name, Path.Combine(scratch.FullName, "helm"), onLine, $"{i + 1} of {addons.Count}");
+            if (addons.Contains(VictoriaMetrics.Addon)) await VictoriaMetrics.Alias(Cluster(name), onLine);
+            if (addons.Contains(Headlamp.Addon))
             {
                 try { await Headlamp.Expose(Cluster(name), tls: addons.Contains(CertManager.Addon), onLine); }
                 catch (InvalidOperationException e) { onLine?.Invoke(e.Message); }
             }
-            if (addons?.Contains(CertManager.Addon) == true && clusterCa is not null)
+            if (addons.Contains(CertManager.Addon) && clusterCa is not null)
             {
                 try { await CertManager.AddIssuer(Cluster(name), await clusterCa(name), onLine); }
                 catch (InvalidOperationException e) { onLine?.Invoke($"cert-manager runs, without the {CertManager.IssuerName} ClusterIssuer: {e.Message}"); }
             }
-            if (addons?.Contains(CertManager.Addon) == true) await AddDomainIssuers(Cluster(name), declared, onLine);
+            if (addons.Contains(CertManager.Addon)) await AddDomainIssuers(Cluster(name), declared, onLine);
             return file;
         }
         finally { scratch.Delete(recursive: true); }
@@ -85,8 +82,8 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
 
     // A running cluster's add-ons changed: removed in reverse order, so nothing goes before what uses it, then added as at
     // creation, Headlamp's address and cert-manager's issuer with them.
-    public async Task EditAddons(string name, IReadOnlyList<ClusterAddon> current, IReadOnlyList<ClusterAddon> wanted, string helm,
-        Func<string, Task<string>>? clusterCa, Action<string>? onLine, bool? nfs = null)
+    public async Task EditAddons(string name, IReadOnlyList<ClusterAddon> current, IReadOnlyList<ClusterAddon> wanted, NfsChange nfs, string helm,
+        Func<string, Task<string>>? clusterCa, Action<string>? onLine)
     {
         var scratch = Directory.CreateTempSubdirectory("dockyard-kind-");
         try
@@ -94,12 +91,12 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
             var own = Path.Combine(scratch.FullName, "config");
             await File.WriteAllTextAsync(own, await Kubeconfig(name));
             var added = ClusterAddons.All.Where(a => wanted.Contains(a) && !current.Contains(a)).ToList();
-            await ClusterAddons.Prefetch(helm, added.Concat(nfs == true ? [NfsStorage.Driver] : []), Path.Combine(scratch.FullName, "helm"), onLine);
+            await ClusterAddons.Prefetch(helm, added.Concat(nfs == NfsChange.Add ? [NfsStorage.Driver] : []), Path.Combine(scratch.FullName, "helm"), onLine);
             foreach (var addon in ClusterAddons.All.Reverse().Where(a => current.Contains(a) && !wanted.Contains(a)))
                 await ClusterAddons.Uninstall(helm, addon, own, name, onLine);
             // NFS is a driver and a storage class, so it comes and goes on a running cluster.
-            if (nfs == false) await NfsStorage.Remove(Cluster(name), own, helm, onLine);
-            if (nfs == true) await NfsStorage.Install(Cluster(name), own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
+            if (nfs == NfsChange.Remove) await NfsStorage.Remove(Cluster(name), own, helm, onLine);
+            if (nfs == NfsChange.Add) await NfsStorage.Install(Cluster(name), own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
             for (var i = 0; i < added.Count; i++)
                 await ClusterAddons.Install(helm, added[i], own, name, Path.Combine(scratch.FullName, "helm"), onLine, $"{i + 1} of {added.Count}");
             if (added.Contains(VictoriaMetrics.Addon)) await VictoriaMetrics.Alias(Cluster(name), onLine);

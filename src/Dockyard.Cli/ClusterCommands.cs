@@ -160,9 +160,20 @@ sealed class ClusterCreateCommand : AsyncCommand<CreateSettings>
 {
     public override async Task<int> ExecuteAsync(CommandContext context, CreateSettings s, CancellationToken cancellation)
     {
-        await new Clusters(Console.WriteLine).Create(s.Name, s.Workers, Clusters.Addons(s.Addons), Clusters.Storage(s.Storage), !s.NoLoadBalancer, Clusters.Ports(s.Ports), Files.Read(s.File), s.Kubernetes);
+        await new Clusters(Console.WriteLine).Create(s.Name, Request(s));
         return 0;
     }
+
+    internal static ClusterRequest Request(CreateSettings s) => new()
+    {
+        Workers = s.Workers,
+        Addons = Clusters.Addons(s.Addons),
+        Storage = Clusters.Storage(s.Storage),
+        LoadBalancer = !s.NoLoadBalancer,
+        Ports = Clusters.Ports(s.Ports),
+        Definition = Files.Read(s.File),
+        Kubernetes = s.Kubernetes,
+    };
 }
 
 sealed class ClusterRecreateCommand : AsyncCommand<RecreateSettings>

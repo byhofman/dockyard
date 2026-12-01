@@ -367,7 +367,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         storage.Changed += Regenerate;
         Shell.Open(new Dialog(lost ? $"Make {fromName} again" : fromName is null ? "Create a kind cluster" : $"Duplicate {fromName}", message, "Create",
             d => Create(d, name.Value, new ClusterDefinition(definition.Text, StorageOf(storage.Value), Addons(metrics, traefik, certManager, victoria, headlamp, helm).Select(a => a.Release).ToList(),
-                balancer.IsChecked, ClusterDefinitions.ParsePorts(ports.Text) ?? ClusterDefinition.DefaultPorts, version.Value), helm, lost),
+                LoadBalancer: balancer.IsChecked, Ports: ClusterDefinitions.ParsePorts(ports.Text) ?? ClusterDefinition.DefaultPorts, KubernetesVersion: version.Value), helm, lost),
             fields: fields,
             canConfirm: _ => KindClusters.IsValidName(name.Value) && all.All(c => c.Name != name.Value) && definition.Problem is null && (!balancer.IsChecked || ports.Problem is null)));
     }
@@ -620,8 +620,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
                     Shell.ShowInfo($"{cluster.Name} is made again with the add-ons and storage as chosen");
                     return;
                 }
-                bool? nfs = chosen == current.Storage ? null : chosen == ClusterStorage.Nfs;
-                await actions.EditAddons(cluster.Name, current.AddonList, wanted, helm, ClusterCa, onLine, nfs);
+                await actions.EditAddons(cluster.Name, current.AddonList, wanted, NfsStorage.Change(current.Storage, chosen), helm, ClusterCa, onLine);
                 ClusterDefinitions.Save(cluster.Name, current with { Addons = wanted.Select(a => a.Release).ToList(), Storage = chosen });
                 await pushWants();
                 Shell.ShowInfo($"{cluster.Name} has the add-ons and storage as chosen");

@@ -155,6 +155,30 @@ public sealed class CliTests
         Assert.Equal(["metrics-server"], Clusters.Addons("metrics-server").Select(a => a.Release));
     }
 
+    [Fact]
+    public void Cluster_create_has_the_load_balancer_unless_it_is_turned_off_and_keeps_each_option_in_the_definition()
+    {
+        var request = ClusterCreateCommand.Request(new CreateSettings { Name = "dev", Workers = 2, Addons = "traefik", Storage = "nfs", Ports = "80,443" });
+        var definition = Clusters.Definition(request, "yaml");
+
+        Assert.Equal((2, true, (string?)null), (request.Workers, request.LoadBalancer, request.Definition));
+        Assert.Equal("yaml", definition.Yaml);
+        Assert.Equal(Kind.ClusterStorage.Nfs, definition.Storage);
+        Assert.Equal(["traefik"], definition.Addons);
+        Assert.True(definition.LoadBalancer);
+        Assert.Equal([80, 443], definition.LoadBalancerPorts);
+        Assert.Equal(Kind.KindImages.Default.Version, definition.KubernetesVersion);
+
+        var without = ClusterCreateCommand.Request(new CreateSettings { Name = "dev", NoLoadBalancer = true, Ports = "80" });
+        Assert.False(without.LoadBalancer);
+        Assert.False(Clusters.Definition(without, "yaml").LoadBalancer);
+        Assert.Empty(Clusters.Definition(without, "yaml").LoadBalancerPorts);
+    }
+
+    [Fact]
+    public void Cluster_create_takes_its_options_by_name_and_never_a_bare_flag() =>
+        Assert.Equal([typeof(string), typeof(ClusterRequest)], typeof(Clusters).GetMethod(nameof(Clusters.Create))!.GetParameters().Select(p => p.ParameterType));
+
     static readonly Engine.ScanReport Report = new("myapp:1.0",
     [
         new("CVE-2026-1", Engine.Severity.High, "musl", "apk", "1.2.5-r3", "1.2.5-r4", "https://nvd.nist.gov/vuln/detail/CVE-2026-1"),

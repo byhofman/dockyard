@@ -38,7 +38,7 @@ public sealed class KindKubeconfigEngineTests
         const string name = "dockyard-e2e";
         try
         {
-            Assert.Equal(path, await actions.Create(name));
+            Assert.Equal(path, await actions.Create(name, new ClusterDefinition(KindCli.Config(0), ClusterStorage.None, [], LoadBalancer: false), helm: null, clusterCa: null, onLine: null));
 
             var config = KubeconfigFile.Read(path);
             Assert.Equal("kind-" + name, KindKubeconfig.Current(config));
