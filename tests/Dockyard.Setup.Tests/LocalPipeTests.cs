@@ -15,17 +15,13 @@ public sealed class LocalPipeTests
             if (line == "boom") throw new KeyNotFoundException("no such command");
             lock (handled) handled.Add(line);
         }, line => { lock (logged) logged.Add(line); });
+        await Listening(name);
 
-        Assert.True(await Send(name, "boom"));
-        for (var i = 0; i < 100 && Count(logged) == 0; i++) await Task.Delay(20);
-        // On Linux a line sent while the server makes its next instance can be lost, so it is sent until it arrives.
-        for (var i = 0; i < 50 && Count(handled) == 0; i++)
-        {
-            await Send(name, "show");
-            for (var wait = 0; wait < 10 && Count(handled) == 0; wait++) await Task.Delay(20);
-        }
+        Assert.True(LocalPipe.TrySend(name, "boom"));
+        Assert.True(LocalPipe.TrySend(name, "show"));
+        for (var i = 0; i < 250 && (Count(handled) == 0 || Count(logged) == 0); i++) await Task.Delay(20);
 
-        lock (handled) Assert.Equal(["show"], handled.Distinct());
+        lock (handled) Assert.Equal(["show"], handled);
         lock (logged)
         {
             var line = Assert.Single(logged);
@@ -34,18 +30,33 @@ public sealed class LocalPipeTests
         }
     }
 
+    // #296: a line sent right after another, or while the server is busy with one, is neither refused nor lost.
+    [Fact]
+    public async Task Every_line_sent_at_once_from_several_clients_arrives()
+    {
+        var name = $"dockyard-local-test-{Guid.NewGuid():N}";
+        List<string> handled = [];
+        LocalPipe.Serve(name, line => { lock (handled) handled.Add(line); }, _ => { });
+        await Listening(name);
+
+        const int clients = 6, lines = 40;
+        var sent = await Task.WhenAll(Enumerable.Range(0, clients).Select(c => Task.Run(() =>
+            Enumerable.Range(0, lines).Select(i => (Line: $"{c}-{i}", Sent: LocalPipe.TrySend(name, $"{c}-{i}", 5000))).ToList())));
+        for (var i = 0; i < 500 && Count(handled) < clients * lines; i++) await Task.Delay(20);
+
+        var all = sent.SelectMany(s => s).ToList();
+        Assert.Empty(all.Where(s => !s.Sent).Select(s => s.Line));
+        lock (handled) Assert.Equal(all.Select(s => s.Line).Order(), handled.Order());
+    }
+
+    static async Task Listening(string name)
+    {
+        for (var i = 0; i < 250 && !LocalPipe.Exists(name); i++) await Task.Delay(20);
+        Assert.True(LocalPipe.Exists(name));
+    }
+
     static int Count(List<string> list)
     {
         lock (list) return list.Count;
-    }
-
-    static async Task<bool> Send(string name, string line)
-    {
-        for (var i = 0; i < 100; i++)
-        {
-            if (LocalPipe.TrySend(name, line)) return true;
-            await Task.Delay(20);
-        }
-        return false;
     }
 }
