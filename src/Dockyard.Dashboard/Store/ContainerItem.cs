@@ -40,8 +40,8 @@ sealed partial class ContainerItem(string id) : Observable
     // Shown under a row of its own: a compose project, or a kind cluster with its load balancer proxies.
     public bool IsGrouped => InProject || IsSystem || Labels.ContainsKey(KindLabels.Cluster) || Labels.ContainsKey(KindLabels.LoadBalancerCluster) || Labels.ContainsKey(KindLabels.ForwarderCluster);
 
-    // Dockyard runs it for something of its own, such as kind's cloud provider or the NFS server: shown, not managed here.
-    public bool IsSystem => Labels.ContainsKey(SystemRow.HelperLabel) || Labels.ContainsKey(SystemRow.ServiceLabel);
+    // A service Dockyard runs for itself, such as kind's cloud provider or the NFS server: shown, not managed here.
+    public bool IsSystem => ContainerLabels.IsService(Labels);
     public bool IsManaged => !IsSystem;
     public string PortsText => string.Join("  ", Ports.Select(p => p.Text));
 
