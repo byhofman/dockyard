@@ -3,8 +3,12 @@ using Dockyard.Setup;
 
 namespace Dockyard.Cli.Tests;
 
-public sealed class SetupCommandTests
+public sealed class SetupCommandTests : IDisposable
 {
+    readonly string image = Path.GetTempFileName();
+
+    public void Dispose() => File.Delete(image);
+
     static readonly IReadOnlyList<ComponentInfo> Catalog =
     [
         new("DockyardCli", "Dockyard CLI"),
@@ -122,12 +126,12 @@ public sealed class SetupCommandTests
     {
         using var h = new CliHarness(Catalog) { HasTerminal = false, HasDesktop = true };
 
-        Assert.Equal(0, h.Run("setup", "--silent", "--without", "kind,tray", "--with", "dashboard", "--source", "dockyard", "--trust-https", "--no-start", "--image", "linux.tar"));
+        Assert.Equal(0, h.Run("setup", "--silent", "--without", "kind,tray", "--with", "dashboard", "--source", "dockyard", "--trust-https", "--no-start", "--image", image));
 
         var request = Assert.Single(h.Host.Requests);
         Assert.True(request.Silent);
         Assert.True(request.TrustHttps);
-        Assert.Equal("linux.tar", request.Image);
+        Assert.Equal(image, request.Image);
         Assert.DoesNotContain("start", h.Host.Calls);
         Assert.Empty(h.Launcher.Sections);
     }
@@ -135,6 +139,7 @@ public sealed class SetupCommandTests
     [Theory]
     [InlineData("--source", "brew", "--source is dockyard or package-manager")]
     [InlineData("--assets", "/no/such/folder", "--assets needs a folder that exists")]
+    [InlineData("--image", "/no/such/linux.tar", "--image needs a file that exists")]
     public void Setup_options_the_library_parser_rejects_exit_2_with_its_message(string option, string value, string message)
     {
         using var h = new CliHarness(Catalog);
@@ -147,7 +152,7 @@ public sealed class SetupCommandTests
     [Fact]
     public void Setup_sends_what_the_library_parser_reads_from_the_same_options()
     {
-        string[] options = ["--silent", "--with", "kind", "--without", "tray,dashboard", "--source", "package-manager", "--trust-https", "--kubectl-shell", "--no-start", "--image", "linux.tar"];
+        string[] options = ["--silent", "--with", "kind", "--without", "tray,dashboard", "--source", "package-manager", "--trust-https", "--kubectl-shell", "--no-start", "--image", image];
         var parsed = SetupArguments.Parse(options, out var problems);
         Assert.Empty(problems);
         using var h = new CliHarness(Catalog) { HasTerminal = false, HasDesktop = true };
