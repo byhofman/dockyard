@@ -6,8 +6,6 @@ using Dockyard.Engine;
 
 namespace Dockyard.Core;
 
-readonly record struct DnsQuery(ushort Id, bool RecursionDesired, string Name, ushort Type, ushort Class, int End);
-
 // The few DNS messages a server that only answers for its own zones needs: one question in, its answer, or why not.
 static class DnsMessage
 {
