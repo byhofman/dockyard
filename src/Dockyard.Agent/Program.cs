@@ -12,7 +12,7 @@ using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 AppDomain.CurrentDomain.ProcessExit += (_, _) => cts.Cancel();
 
-await NetworkRules.Apply(Agent.Exit, log, vm: options.Mode == AgentMode.Vm, linuxHost: options.Mode == AgentMode.Host,
+await NetworkRules.Apply(Processes.Exit, log, vm: options.Mode == AgentMode.Vm, linuxHost: options.Mode == AgentMode.Host,
     mirroredWsl: options.Mode == AgentMode.Wsl && Directory.Exists("/sys/class/net/loopback0"));
 
 var table = new DomainTable(() => new DockerClient(DockerEndpoint.Parse(EngineEndpoints.EngineSocketUri)), "/var/lib/docker/dockyard/domain-ports.json", log);

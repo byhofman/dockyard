@@ -18,8 +18,7 @@ public sealed class CliContextTests
 {
     const string Missing = "dockyard-test-s11-no-such-context";
 
-    static Task Ui(Func<Task> test) =>
-        HeadlessUnitTestSession.GetOrStartForAssembly(typeof(CliContextTests).Assembly).Dispatch(test, TestContext.Current.CancellationToken);
+    static Task Ui(Func<Task> test) => HeadlessUi.Run(test);
 
     static bool NoDocker() => CliLocator.Locate("docker") is null;
 
@@ -142,7 +141,7 @@ public sealed class CliContextTests
         if (NoDocker()) { Assert.Skip("No docker CLI"); return; }
         var shell = Shell(Missing);
         List<string> errors = [];
-        var detail = new ComposeDetailViewModel(Section<ContainersViewModel>(shell), shell.Session, new ComposeProject("s11", null, [], []), errors.Add, shell.Activity, shell.Tools);
+        var detail = new ComposeDetailViewModel(Section<ContainersViewModel>(shell), shell.Session, new ComposeProject("s11", null, [], []), errors.Add, shell.Tools);
         await Invoke(detail, "Cli", "Stopping", new[] { "stop" });
         await Until(() => errors.Count > 0);
         Assert.Contains(Missing, Assert.Single(errors));
@@ -158,10 +157,12 @@ public sealed class CliContextTests
             var file = Path.Combine(dir, "compose.yaml");
             await File.WriteAllTextAsync(file, "services:\n  web:\n    image: alpine\n");
             var shell = Shell(Missing);
-            var detail = new ComposeDetailViewModel(Section<ContainersViewModel>(shell), shell.Session, new ComposeProject("s11", dir, [file], []), _ => { }, shell.Activity, shell.Tools);
-            detail.SelectedFile = file;
-            await Until(() => detail.FileStatus?.Contains(Missing) == true);
-            Assert.Contains(Missing, detail.FileStatus);
+            var detail = new ComposeDetailViewModel(Section<ContainersViewModel>(shell), shell.Session, new ComposeProject("s11", dir, [file], []), _ => { }, shell.Tools);
+            detail.SelectedTab = 1;
+            // docker compose config reads only the files, so a context that does not exist passes: the context is checked in the arguments.
+            Assert.Equal(["--context", Missing], ComposeFile.ConfigArgs(shell.Session.CliContext, detail.Project, file)[..2]);
+            await Until(() => detail.FileStatus == "docker compose accepts this file");
+            Assert.Equal("docker compose accepts this file", detail.FileStatus);
         }
         finally { Directory.Delete(dir, recursive: true); }
     });
@@ -172,8 +173,8 @@ public sealed class CliContextTests
         if (NoDocker()) { Assert.Skip("No docker CLI"); return; }
         var shell = Shell(Missing);
         var dialog = new Dialog("Remove", "", "Remove", _ => Task.CompletedTask);
-        var e = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            Invoke(Section<ContainersViewModel>(shell), "ComposeDown", new ComposeProject("s11", null, [], []), dialog, false, false, false));
+        var e = await Assert.ThrowsAsync<ComposeFailedException>(() =>
+            Section<ContainersViewModel>(shell).Compose.Down(new ComposeProject("s11", null, [], []), dialog));
         await Until(() => dialog.Progress?.Contains(Missing) == true);
         Assert.Contains(Missing, e.Message + dialog.Progress);
     });

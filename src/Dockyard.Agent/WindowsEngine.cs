@@ -60,7 +60,7 @@ static class WindowsEngine
                         {
                             switch (Admit(await ReadHeader(connection.Stream, ct), token()))
                             {
-                                case EngineService: await Agent.ProxyDocker(connection, dockerSocket, ct, windowsPaths: true, saver); break;
+                                case EngineService: await DockerProxy.Serve(connection, dockerSocket, ct, windowsPaths: true, saver); break;
                                 case ApiService: await api.Handle(connection.Stream, ct); break;
                             }
                         }

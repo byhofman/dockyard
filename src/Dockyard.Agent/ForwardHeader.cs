@@ -1,3 +1,5 @@
+using Dockyard.Engine;
+
 namespace Dockyard.Agent;
 
 readonly record struct ForwardHeader(ForwardProtocol Protocol, int Port)
@@ -7,7 +9,7 @@ readonly record struct ForwardHeader(ForwardProtocol Protocol, int Port)
     public static ForwardHeader? Parse(string line)
     {
         var parts = line.Trim().Split(' ');
-        if (parts.Length != 2 || !int.TryParse(parts[1], out var port) || port is < 1 or > 65535) return null;
+        if (parts.Length != 2 || !int.TryParse(parts[1], out var port) || !PortNumber.IsValid(port)) return null;
         return parts[0] switch
         {
             "tcp" => new ForwardHeader(ForwardProtocol.Tcp, port),

@@ -15,8 +15,7 @@ public sealed class FacadeWiringTests
     [Fact]
     public async Task Engines_start_and_switch_through_the_facade()
     {
-        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(FacadeWiringTests).Assembly);
-        await session.Dispatch(async () =>
+        await HeadlessUi.Run(async () =>
         {
             var setup = new RecordingSetup();
             var shell = new ShellViewModel(setup);
@@ -24,7 +23,7 @@ public sealed class FacadeWiringTests
             var dialog = new Dialog("Switch", "", "Switch", _ => Task.CompletedTask);
             await Assert.ThrowsAsync<TimeoutException>(() => shell.Switch(EngineId.Windows, dialog, TimeSpan.FromMilliseconds(50)));
             Assert.Equal(["start linux", "use win"], setup.Calls);
-        }, TestContext.Current.CancellationToken);
+        });
     }
 
     [Fact]
@@ -49,15 +48,14 @@ public sealed class FacadeWiringTests
     [Fact]
     public async Task A_cluster_s_certificate_authority_and_wants_come_from_the_facade()
     {
-        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(FacadeWiringTests).Assembly);
-        await session.Dispatch(async () =>
+        await HeadlessUi.Run(async () =>
         {
             var setup = new RecordingSetup { CaPem = "chain" };
             var shell = new ShellViewModel(setup);
             Assert.Equal("chain", await shell.Clusters.ClusterCa("dev"));
             await shell.Clusters.PushWants();
             Assert.Equal(["ca dev", "wants"], setup.Calls);
-        }, TestContext.Current.CancellationToken);
+        });
     }
 
     [Fact]
