@@ -32,6 +32,17 @@ sealed class WslEngine(WslDistro distro, PinnedDownloads pinned, string? hostPip
         if (HostPipe.Failure(await HostPipe.Ask(HostRequest.Stop, TimeSpan.FromSeconds(60), hostPipe)) is { } failure) throw new InvalidOperationException($"The Linux engine did not stop: {failure}");
     }
 
+    // What the guest step found: a file the engine reads only as it starts changed, so the running engine stops and starts
+    // again. Stopped by dockyard-host and in the distro both, because setup replaces dockyard-host before it gets here.
+    public async Task Apply(GuestRestart restart)
+    {
+        if (restart != GuestRestart.Engine) return;
+        await Stop();
+        if ((await distro.StopEngine()).ExitCode != 0) throw new InvalidOperationException("The Linux engine did not stop to restart");
+        await distro.Terminate();
+        await Start();
+    }
+
     public void ReleaseResources() { }
 
     public static async Task<bool> EnsureHost(string? pipe = null)
