@@ -224,11 +224,7 @@ sealed class ShellViewModel : Observable
     public Command StartEngineCommand { get; }
     public Command ShowActivityCommand { get; }
 
-    public void ShowActivity()
-    {
-        Logs.Selected = Logs.Tabs[0];
-        Activity.IsOpen = true;
-    }
+    public void ShowActivity() => Logs.ShowActivity();
 
     public void Start()
     {
