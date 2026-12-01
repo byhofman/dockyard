@@ -3,7 +3,7 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup;
 
-// Every setting a front end shows, with the words it shows them in. What setting one does is DockyardSetup.SetSetting's.
+// Every setting a front end shows, with the words it shows them in and what it does.
 public static class SettingDefinitions
 {
     public const string ContainerDomains = "container-domains";
@@ -44,54 +44,95 @@ public static class SettingDefinitions
 
     // Grouped as a front end shows them: domains and HTTPS, then the engine, then the shell; the download source sits with
     // the tools in Tools.
-    internal static IReadOnlyList<SettingDefinition> For(IReadOnlyList<EngineInfo> engines, IReadOnlyList<ShellSetup.Target>? shells = null, bool? vm = null)
+    internal static IReadOnlyList<SettingDefinition> For(IReadOnlyList<EngineInfo> engines, IReadOnlyList<ShellSetup.Target>? shells = null, bool? vm = null) =>
+        [.. Entries(engines, shells, vm).Select(s => s.Definition)];
+
+    // Each setting once: its words, what reading it gives and what changing it does.
+    internal static IReadOnlyList<Setting> Entries(IReadOnlyList<EngineInfo> engines, IReadOnlyList<ShellSetup.Target>? shells = null, bool? vm = null)
     {
-        List<SettingDefinition> all =
+        List<Setting> all =
         [
-            new(ContainerDomains, "Container domains",
+            new(new(ContainerDomains, "Container domains",
                 "Each running container answers at http://name.dockyard.internal, and a cluster's ingress at host.cluster.dockyard.internal, without a published port.",
                 SettingKind.Toggle, null, LinuxEngineOnly: true, NeedsAdmin: false, DomainsGroup),
-            new(TrustedHttps, "Trusted HTTPS for container domains",
+                setup => Toggle(setup.Saved.ContainerDomains), (setup, value, progress) => setup.SetContainerDomains(value == On, progress)),
+            new(new(TrustedHttps, "Trusted HTTPS for container domains",
                 "Adds https to those names, with a certificate authority made on this computer and valid only for dockyard.internal. Your system asks to trust it.",
                 SettingKind.Toggle, null, LinuxEngineOnly: true, NeedsAdmin: true, DomainsGroup),
-            new(StartEngineAtLogon, "Start the active engine at logon",
+                setup => Toggle(setup.Saved.HttpsEnabled), (setup, value, progress) => setup.SetTrustedHttps(value == On, progress)),
+            Toggle(new(StartEngineAtLogon, "Start the active engine at logon",
                 "When Dockyard starts at logon, it starts the engine that was in use.",
                 SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, EngineGroup),
+                s => s.StartActiveAtLogon, (s, on) => s.StartActiveAtLogon = on),
         ];
         // A Linux host's engine has no VM to give memory back from.
         if ((vm ?? !OperatingSystem.IsLinux()) && engines.Any(e => e.Engine == EngineId.Linux))
         {
-            all.Add(new(FreeMemoryWhenIdle, "Free memory when idle",
+            all.Add(Minutes(new(FreeMemoryWhenIdle, "Free memory when idle",
                 "When no container has run and no docker command was connected for this long, the Linux engine gives its unused memory back to this computer.",
                 SettingKind.Choice, FreeMemoryChoices.Select(c => c.Value).ToList(), LinuxEngineOnly: true, NeedsAdmin: false, EngineGroup,
-                ChoiceTitles: FreeMemoryChoices.Select(c => c.Title).ToList()));
-            all.Add(new(StopEngineWhenIdle, "Stop the engine when idle",
+                ChoiceTitles: FreeMemoryChoices.Select(c => c.Title).ToList()),
+                s => s.FreeMemoryAfterMinutes, (s, minutes) => s.FreeMemoryAfterMinutes = minutes));
+            all.Add(Minutes(new(StopEngineWhenIdle, "Stop the engine when idle",
                 "After this long idle the Linux engine stops, and the next docker command starts it again. Dockyard's own apps do not start it.",
                 SettingKind.Choice, StopEngineChoices.Select(c => c.Value).ToList(), LinuxEngineOnly: true, NeedsAdmin: false, EngineGroup,
-                ChoiceTitles: StopEngineChoices.Select(c => c.Title).ToList()));
+                ChoiceTitles: StopEngineChoices.Select(c => c.Title).ToList()),
+                s => s.StopEngineAfterMinutes, (s, minutes) => s.StopEngineAfterMinutes = minutes));
         }
         if (engines.Count > 1)
-            all.Add(new(StopOtherEngineOnSwitch, "Stop the other engine when switching",
+            all.Add(Toggle(new(StopOtherEngineOnSwitch, "Stop the other engine when switching",
                 "Switching between the Linux and Windows engines stops the one you leave.",
-                SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, EngineGroup));
+                SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, EngineGroup),
+                s => s.StopOtherOnSwitch, (s, on) => s.StopOtherOnSwitch = on));
         foreach (var engine in engines)
-            all.Add(new(EngineFilePrefix + engine.Id, $"{engine.Name} engine settings", EngineFileDescription(engine.Engine),
-                SettingKind.EngineFile, null, LinuxEngineOnly: false, NeedsAdmin: engine.Engine == EngineId.Windows, EngineGroup));
+        {
+            var id = engine.Engine;
+            all.Add(new(new(EngineFilePrefix + engine.Id, $"{engine.Name} engine settings", EngineFileDescription(id),
+                SettingKind.EngineFile, null, LinuxEngineOnly: false, NeedsAdmin: id == EngineId.Windows, EngineGroup),
+                setup => setup.ReadEngineFile(id), (setup, value, progress) => setup.ApplyEngineFile(id, value, progress), id));
+        }
         // The shells first: the two settings after them say they apply there.
         var chooses = shells is { Count: > 0 };
         if (chooses)
-            all.Add(new(Shells, "Shells", ShellsDescription, SettingKind.Many, [.. shells!.Select(s => s.Id)], LinuxEngineOnly: false, NeedsAdmin: false, ShellGroup,
-                ChoiceTitles: [.. shells!.Select(s => s.Title)]));
-        all.Add(new(KubectlShell, "kubectl shortcuts in my shell", KubectlShellDescription(chooses), SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ShellGroup));
-        all.Add(new(Dockctx, "One cluster per terminal (dockctx)", DockctxDescription(chooses), SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ShellGroup));
-        all.Add(new(Source, "Download source", "Where docker, kind, kubectl and helm come from. Changing it moves them at once.",
+            all.Add(new(new(Shells, "Shells", ShellsDescription, SettingKind.Many, [.. shells!.Select(s => s.Id)], LinuxEngineOnly: false, NeedsAdmin: false, ShellGroup,
+                ChoiceTitles: [.. shells!.Select(s => s.Title)]),
+                setup => setup.ShellsValue(), (setup, value, progress) => setup.SetShells(value, progress)));
+        all.Add(new(new(KubectlShell, "kubectl shortcuts in my shell", KubectlShellDescription(chooses), SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ShellGroup),
+            setup => Toggle(setup.Saved.KubectlShell), (setup, value, progress) => setup.SetKubectlShell(value == On, progress)));
+        all.Add(new(new(Dockctx, "One cluster per terminal (dockctx)", DockctxDescription(chooses), SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ShellGroup),
+            setup => Toggle(setup.Saved.Dockctx), (setup, value, progress) => setup.SetDockctx(value == On, progress)));
+        all.Add(new(new(Source, "Download source", "Where docker, kind, kubectl and helm come from. Changing it moves them at once.",
             SettingKind.Choice, [ToolSource.PackageManager.Argument(), ToolSource.Dockyard.Argument()], LinuxEngineOnly: false, NeedsAdmin: false, ToolsGroup,
-            ChoiceTitles: [PackageManager, DockyardSource]));
-        all.Add(new(IncludePrereleases, "Include prereleases",
+            ChoiceTitles: [PackageManager, DockyardSource]),
+            setup => setup.Saved.Source.Argument(), (setup, value, progress) => setup.SetSource(ToolSourceArgument.Parse(value.ToLowerInvariant())!.Value, progress)));
+        all.Add(Toggle(new(IncludePrereleases, "Include prereleases",
             "Updates also offer betas and release candidates of Dockyard's own parts. Off keeps what is installed until a release is newer.",
-            SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ToolsGroup));
+            SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ToolsGroup),
+            s => s.IncludePrereleases, (s, on) => s.IncludePrereleases = on));
         return all;
     }
+
+    // A setting that is only a value in settings.json.
+    static Setting Saved(SettingDefinition definition, Func<Core.Settings, string> get, Action<Core.Settings, string> set) => new(definition,
+        setup => get(setup.Saved),
+        (setup, value, _) =>
+        {
+            set(setup.Saved, value);
+            setup.Saved.Save();
+            return Task.CompletedTask;
+        });
+
+    static Setting Toggle(SettingDefinition definition, Func<Core.Settings, bool> get, Action<Core.Settings, bool> set) =>
+        Saved(definition, s => Toggle(get(s)), (s, value) => set(s, value == On));
+
+    static Setting Minutes(SettingDefinition definition, Func<Core.Settings, int> get, Action<Core.Settings, int> set) =>
+        Saved(definition, s => Minutes(get(s)), (s, value) => set(s, Minutes(value)));
+
+    static string Toggle(bool on) => on ? On : Off;
+
+    static string Minutes(int minutes) => minutes > 0 ? minutes.ToString(System.Globalization.CultureInfo.InvariantCulture) : Off;
+
+    static int Minutes(string value) => value == Off ? 0 : int.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
 
     // Minutes, as the CLI takes them; off is 0.
     internal static readonly IReadOnlyList<(string Value, string Title, int Minutes)> FreeMemoryChoices =
@@ -116,3 +157,7 @@ public static class SettingDefinitions
         ? "C:\\ProgramData\\docker\\config\\daemon.json. Applying asks for administrator approval and restarts the engine if it runs."
         : "The engine's daemon.json. Dockyard adds \"dns\" and your proxy. Applying restarts the engine, which stops containers without a restart policy.";
 }
+
+// A setting's words, with what reading it gives and what changing it does. The facade has reloaded the settings and
+// checked the value before either runs.
+internal sealed record Setting(SettingDefinition Definition, Func<DockyardSetup, string> Get, Func<DockyardSetup, string, IProgress<SetupProgress>, Task> Set, EngineId? Engine = null);

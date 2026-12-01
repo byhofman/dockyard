@@ -67,19 +67,9 @@ sealed class Settings
     public void Reload()
     {
         var current = Load(file);
-        StopOtherOnSwitch = current.StopOtherOnSwitch;
-        StartActiveAtLogon = current.StartActiveAtLogon;
-        RemovedComponents = current.RemovedComponents;
-        HttpsEnabled = current.HttpsEnabled;
-        ContainerDomains = current.ContainerDomains;
-        Source = current.Source;
-        KubectlShell = current.KubectlShell;
-        Dockctx = current.Dockctx;
-        Shells = current.Shells;
-        IncludePrereleases = current.IncludePrereleases;
-        FreeMemoryAfterMinutes = current.FreeMemoryAfterMinutes;
-        StopEngineAfterMinutes = current.StopEngineAfterMinutes;
-        DeclaredDomains = current.DeclaredDomains;
+        // The serializer's own list, so Reload copies exactly what Save compares.
+        foreach (var property in SettingsJson.Default.Settings.Properties)
+            (property.Set ?? throw new InvalidOperationException($"settings.json's {property.Name} cannot be read back"))(this, property.Get!(current));
         loaded = current.loaded;
     }
 
