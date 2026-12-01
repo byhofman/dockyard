@@ -49,18 +49,24 @@ static class LocalPipe
     }
 
     // log: the pipe's failures, once per stretch, and each line the handler failed on, with the handler's exception.
+    // An instance always waits: the next one is made before a connected one is read or a failed one let go. On Linux the
+    // socket closes with the last instance, and a client that connected meanwhile loses its line although it was sent.
     public static void Serve(string name, Action<string> onLine, Action<string> log)
     {
         new Thread(() =>
         {
             var failures = new FailureStretch(log, $"pipe {name}");
+            NamedPipeServerStream? waiting = null;
             while (true)
             {
                 string? line;
                 try
                 {
-                    using var pipe = new NamedPipeServerStream(name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
-                    pipe.WaitForConnection();
+                    waiting ??= Listen(name);
+                    using var pipe = waiting;
+                    waiting = null;
+                    try { pipe.WaitForConnection(); }
+                    finally { waiting = Listen(name); }
                     failures.Recovered();
                     using var reader = new StreamReader(pipe);
                     line = reader.ReadLine()?.Trim();
@@ -79,4 +85,8 @@ static class LocalPipe
             }
         }) { IsBackground = true, Name = "Dockyard.Pipe." + name }.Start();
     }
+
+    // Two: the one being read and the one waiting.
+    static NamedPipeServerStream Listen(string name) =>
+        new(name, PipeDirection.In, 2, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
 }
