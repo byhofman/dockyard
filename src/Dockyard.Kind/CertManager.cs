@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Dockyard.Engine;
 
 namespace Dockyard.Kind;
 
@@ -54,7 +55,7 @@ static partial class CertManager
     {
         if (Parse(pem) is not { } issued) throw new InvalidOperationException("Dockyard gave no certificate authority for the cluster");
         var issuer = domain is null ? IssuerName : DomainIssuerName(domain);
-        onLine?.Invoke($"Adding the ClusterIssuer {issuer}, for names under {domain ?? $"{cluster}.{ExternalDns.Zone}"}");
+        onLine?.Invoke($"Adding the ClusterIssuer {issuer}, for names under {domain ?? $"{cluster}.{DomainNames.Zone}"}");
         var manifest = domain is null ? IssuerManifest(issued.Chain, issued.Key) : IssuerManifest(issued.Chain, issued.Key, issuer, issuer);
         var until = DateTime.UtcNow + TimeSpan.FromMinutes(3);
         while (true)

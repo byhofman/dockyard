@@ -235,7 +235,7 @@ final class HostDialTests: XCTestCase {
     }
 
     func testHostDialClosesOnANonsenseHeaderOrARefusedPortWithoutDialing() throws {
-        for header in ["udp 53\n", "tcp 0\n", "tcp 99999\n", "tcp 80 extra\n", "/etc/passwd\n", "tcp 2375\n", "tcp 15353\n"] {
+        for header in ["udp 53\n", "tcp 0\n", "tcp 99999\n", "tcp 80 extra\n", "/etc/passwd\n", "tcp 2375\n", "tcp 2384\n", "tcp 15353\n"] {
             var guest: [Int32] = [0, 0]
             XCTAssertEqual(socketpair(AF_UNIX, streamType, 0, &guest), 0)
             HostDial.serve(guest[1]) { _ in
