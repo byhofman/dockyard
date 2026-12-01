@@ -2,6 +2,35 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: dockyard-host tells the WSL agent a client is done sending with a frame, not a half-close
+
+#399. `docker run` (with or without `-i`), `attach` and `exec` close their sending side once stdin is done, and
+dockyard-host passed that on as a half-close of its TCP connection to the agent. Windows ends a half-closed TCP
+connection that has received nothing for 120 seconds (FIN_WAIT_2, `TcpFinWait2Delay`, not set on this machine), so any
+command quiet for two minutes lost everything it printed after that and still exited 0. Measured on Dockyard 0.12.0 with
+mirrored networking: quiet for 30, 60, 90, 100 and 110 seconds came through, 120, 150 and 240 did not; `docker logs -f`
+(no half-close) survived 150; the docker CLI against dockerd's socket inside the distro survived 150; a plain TCP
+connection between Windows and the distro survived 231 seconds open, while the same connection half-closed by Windows
+failed with `WSAETIMEDOUT` at exactly 120 seconds, also with TCP keep-alives every 20 seconds from the Linux side. Data
+every 30 seconds kept it alive, but the engine's stream has nothing to fill a gap with.
+
+- **What goes from Windows to the agent is framed** (`UpstreamFrames`: a 4-byte big-endian length, then the bytes; the empty
+  frame is the end). The header is `<token> <service> framed`, which the agent answers with `+`; the connection then stays
+  open both ways until the engine is done, and the agent passes the end on to dockerd as the half-close it always was.
+  Only this hop is framed: the pipe from the docker CLI and the Unix socket to dockerd keep their half-close, which has no
+  timer.
+- **An agent from before frames** closes on the three-part header (an app update keeps a running engine's agent until the
+  engine starts again). dockyard-host then uses the plain header for that engine until it starts again; the bug stays
+  until then.
+- **Rejected:** keep-alives (they did not help, measured); changing `TcpFinWait2Delay` (machine-wide, needs admin, and
+  Dockyard does not change Windows' TCP settings for everyone).
+
+## 2026-12-01: The agent's pipe tests over a Unix socket do not run on Windows
+
+#307. `AgentPartsTests`' two docker-proxy tests hung for two minutes now and then on Windows (the socket's FIN_WAIT_2 timeout), never on Linux. Not the agent: on Windows a Unix socket that receives data and its end while a read is pending hands over the data and never the end. A loop of nothing but a Unix socket pair, send then shut down, lost the end 8 to 10 times in 5000 with 16 at once (151 in 5000 with a close instead of a shutdown), and 0 times when the read started afterwards; on Linux 0 in every variant. The proxy has to have that read pending, so the four tests that pipe through the engine's socket (the two proxy tests, the saver's engine-port test and the WSL engine's half-close test) skip on Windows with that reason and run on Linux and macOS, where the agent runs.
+
+- **Rejected: a fake engine that does not wait for the end.** The proxy itself waits for the engine's end before it ends the client's side, so the hang moves rather than goes.
+
 ## 2026-12-01: The Mac helper's Swift files hold one top-level type each too
 
 Audit finding code-93 (#287). The rule for C# files below holds for `macos/DockyardVM`: a Swift file declares one
