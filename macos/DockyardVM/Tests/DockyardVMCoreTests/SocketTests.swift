@@ -212,7 +212,7 @@ final class SocketTests: XCTestCase {
             _ = Sockets.writeAll(fd, Data("{\"type\":\"ports\",\"ports\":[{\"protocol\":\"tcp\",\"hostIp\":\"0.0.0.0\",\"port\":8080}]}\n".utf8))
             if readLine(fd) == "{\"type\":\"stop\"}" { stopped.fulfill() }
             close(fd)
-        }.connector) { message in
+        }.connector, log: { _ in }) { message in
             if message.type == "ports", message.ports?.first?.port == 8080 { received.fulfill() }
         }
         client.start()
@@ -220,6 +220,31 @@ final class SocketTests: XCTestCase {
         client.send(.stop)
         wait(for: [stopped], timeout: 5)
         client.stop()
+    }
+
+    func testAControlLineThatCannotBeReadIsLoggedOnceAndTheNextOneArrives() throws {
+        let received = expectation(description: "memory")
+        let logged = Headers()
+        let client = ControlClient(connector: FakeGuest { _, fd in
+            let lines = [
+                "{\"type\":\"ports\",\"ports\":\"not a list\"}",
+                "{\"type\":\"ports\",\"ports\":42}",
+                "not json",
+                "{\"type\":\"memory\",\"totalKb\":1024}",
+            ]
+            _ = Sockets.writeAll(fd, Data((lines.joined(separator: "\n") + "\n").utf8))
+            _ = readLine(fd)
+            close(fd)
+        }.connector, log: logged.append) { message in
+            if message.type == ControlType.memory { received.fulfill() }
+        }
+        client.start()
+        wait(for: [received], timeout: 5)
+        client.stop()
+
+        XCTAssertEqual(logged.values.count, 2, "\(logged.values)")
+        XCTAssertTrue(logged.values[0].hasPrefix("control: cannot read a ports message from the agent, dropped: "), logged.values[0])
+        XCTAssertTrue(logged.values[1].hasPrefix("control: cannot read a malformed message from the agent, dropped: "), logged.values[1])
     }
 }
 

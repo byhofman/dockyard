@@ -242,7 +242,7 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
                 self.hostDialListener.delegate = self.hostDial
                 (self.vm.socketDevices.first as? VZVirtioSocketDevice)?.setSocketListener(self.hostDialListener, forPort: VsockPort.hostDial)
                 DispatchQueue.main.async {
-                    self.control = ControlClient(connector: self.connector) { [weak self] message in self?.handle(message) }
+                    self.control = ControlClient(connector: self.connector, log: log) { [weak self] message in self?.handle(message) }
                     self.control.start()
                     started()
                 }

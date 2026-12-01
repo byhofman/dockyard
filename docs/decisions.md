@@ -2,6 +2,28 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: A loop that retries writes the first failure of a stretch and the recovery to its log
+
+Audit findings code-15, -30, -34, -58, -64, -90, -97 (#296). The background loops kept retrying and said nothing, so a
+lasting failure (an agent too old for a request, a locked keychain, a JSON shape that no longer reads) looked like a
+feature that does nothing. They now go through `FailureStretch` (Dockyard.Engine): the first failure of a stretch, a
+different one within it, and the recovery are each one line; a failure that `KnownFailures` does not expect (not the
+engine's, the agent's, the transport's, the file system's, or Dockyard's own `InvalidOperationException` and
+`ArgumentException`) is written with its trace. They retry as before; failures that used to end a loop (a timeout's
+`OperationCanceledException`, a bug) are written and retried too.
+
+- **Where it goes:** dockyard-host's idle check and port follower to `host.log`; the agent's two watch loops to its
+  output, which dockyard-init in WSL now appends to `/var/log/dockyard-agent.log` (1 MB, then `.1`) with the exit code
+  of every crash, instead of `/dev/null`; the Mac helper's undecodable control lines to its log, once per message type;
+  `LocalPipe.Serve`'s pipe failures and each line its handler failed on, with the handler's exception, to the caller's
+  log (the dashboard's `dashboard-errors.log`).
+- **The tray has a log of its own:** `tray-errors.log` next to `dashboard-errors.log` (`ErrorLog`, shared with the
+  dashboard). Its stderr reached nothing on Windows. A refresh that fails, containers that cannot be listed and the
+  background duties' warnings and errors go there. Containers that cannot be listed are emptied from the menu rather than
+  kept, so Start and Stop never act on a state that is gone.
+- **The HTTPS certificate and domains loop** stays silent while the engine is not there (it waits for it) and reports any
+  other failure through the duties' progress as a warning, once per stretch.
+
 ## 2026-12-01: Setup stops a Linux tray by its whole path, as it does the dashboard
 
 Follow-up of #295 and #358. `StopTray` matched `/dockyard-tray$`: any process whose command line ended in that name,
