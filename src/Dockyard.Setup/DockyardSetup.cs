@@ -428,115 +428,84 @@ public sealed partial class DockyardSetup : IDisposable
     async Task<int> Apply(SetupRequest request, IProgress<SetupProgress> progress, CancellationToken ct)
     {
         var log = Log(progress);
-        if (request.Resume)
-        {
-            progress.Report(new SetupProgress("Finishing the setup", Step: 1, Steps: 1));
-            await host.Resume(log);
-            if (request.Start) host.StartApp();
-            log(host.DoneMessage(reboot: false));
-            return Ok;
-        }
+        if (request.Resume) return await Resume(request, progress, log);
 
         settings.Reload();
-        var with = request.With.Select(FlagFor).ToList();
-        var without = request.Without.Select(FlagFor).ToList();
-        List<string> problems = [.. with.Intersect(without).Select(both => $"{both} is both wanted and not wanted")];
-        bool? dashboardAsked = with.Contains(DashboardFlag) ? true : without.Contains(DashboardFlag) || request.Headless && !host.IsInstalled ? false : null;
-        var dashboard = DashboardChoice.Resolve(dashboardAsked, host.IsInstalled, host.HasDashboard, Catalog.FirstOrDefault(c => c.Id == Component.Dashboard)?.Default ?? true);
-        problems.AddRange(ComponentRules.Problems(Catalog, with, without, [.. RemovedComponents, .. dashboard ? [] : new[] { Component.Dashboard }]));
+        var removedBefore = RemovedComponents.ToList();
+        var plan = SetupPlan.For(Catalog, request.With, request.Without, request.Headless, host.IsInstalled, host.HasDashboard, removedBefore);
         var shellDefinition = request.Shells is null ? null : Definition(global::Dockyard.Setup.SettingDefinitions.Shells);
-        if (shellDefinition is not null && ValueProblem(shellDefinition, string.Join(',', request.Shells!)) is { } wrongShells) problems.Add(wrongShells);
-        if (problems.Count > 0)
+        string? wrongShells = shellDefinition is null ? null : ValueProblem(shellDefinition, string.Join(',', request.Shells!));
+        if (plan.Problems.Count > 0 || wrongShells is not null)
         {
-            foreach (var problem in problems) progress.Report(new SetupProgress(problem, SetupProgressKind.Error));
+            foreach (var problem in plan.Problems.Append(wrongShells).OfType<string>()) progress.Report(new SetupProgress(problem, SetupProgressKind.Error));
             return WrongArguments;
         }
 
-        var removedBefore = RemovedComponents.ToList();
-        var removed = ComponentRules.Removed(Catalog, removedBefore, with, without);
-        if (!host.IsInstalled)
-            foreach (var c in Catalog.Where(c => !ComponentRules.PresentByFiles(c.Id) && c.Flag is not null && !with.Contains(c.Flag) && (!c.Default || request.Headless && c.Id == Component.Tray)))
-                if (!removed.Contains(c.Id)) removed.Add(c.Id);
-        settings.RemovedComponents = [.. removed.Select(ComponentIds.Name).Concat(settings.RemovedComponents.Where(n => ComponentIds.Find(Catalog, n) is null)).Order(StringComparer.Ordinal)];
-        settings.Source = request.Source ?? settings.Source;
-        if (request.KubectlShell) settings.KubectlShell = true;
-        if (shellDefinition is not null) ChooseShells(Picked(shellDefinition, string.Join(',', request.Shells!)), log);
-        // The hosts read these from the file while they install.
-        settings.Save();
-
-        List<ComponentInfo> adds = [];
-        List<ComponentInfo> removes = [];
-        // A new install leaves out what it is asked to by itself; an existing one adds and removes after bringing the rest up to date.
-        if (host.IsInstalled)
-        {
-            foreach (var c in Changed(with))
-                if (removedBefore.Contains(c.Id) || await host.Installed(c.Id) is null) adds.Add(c);
-            foreach (var c in Changed(without))
-                if (await host.Installed(c.Id) is not null) removes.Add(c);
-        }
-        var installRequest = new InstallRequest(dashboard, request.Image, request.Silent, request.TrustHttps) { Without = removed, Tray = !removed.Contains(Component.Tray) };
+        SaveChoices(request, plan, shellDefinition, log);
+        var adds = await Where(plan.Adds, c => SetupPlan.NeedsAdding(c, removedBefore, host.Installed));
+        var removes = await Where(plan.Removes, c => SetupPlan.NeedsRemoving(c, host.Installed));
+        var installRequest = new InstallRequest(plan.Dashboard, request.Image, request.Silent, request.TrustHttps) { Without = plan.Removed, Tray = !plan.Removed.Contains(Component.Tray) };
         var phases = host.InstallPlan(installRequest);
-        List<string> plan =
-        [
-            .. phases,
-            .. adds.Select(c => $"Adding {c.Title}"),
-            .. removes.Select(c => $"Removing {c.Title}"),
-            .. request.Start ? [InstallPhases.StartingUp] : Array.Empty<string>(),
-        ];
-        var steps = plan.Count;
-        var step = 1;
+        var steps = new SetupSteps(SetupPlan.Steps(phases, adds, removes, request.Start), phases.Count, progress, log);
 
-        progress.Report(new SetupProgress(plan[0], Step: step, Steps: steps) { Plan = plan });
-        // A host's phase marker moves the steps on; one it did not plan, or one it entered already, is only a line.
-        void InstallLog(string line)
-        {
-            if (InstallPhases.ReadWarning(line) is { } warning) progress.Report(new SetupProgress(warning, SetupProgressKind.Warning));
-            else if (InstallPhases.Read(line) is not { } phase) log(line);
-            else if (plan.IndexOf(phase, step - 1) is var at and >= 0 && at < phases.Count)
-            {
-                if (at + 1 == step) return;
-                step = at + 1;
-                progress.Report(new SetupProgress(phase, Step: step, Steps: steps));
-            }
-            else log(phase);
-        }
-        var reboot = await host.Install(InstallLog, installRequest);
-        step = phases.Count;
+        var reboot = await host.Install(steps.InstallLog, installRequest);
+        steps.PhasesDone();
         // Setup turns trusted HTTPS on through the file.
         settings.Reload();
         ct.ThrowIfCancellationRequested();
         foreach (var c in adds)
         {
-            progress.Report(new SetupProgress($"Adding {c.Title}", Step: ++step, Steps: steps));
-            // Removed earlier counts too: something else on the machine may answer for it meanwhile, such as a plugin of another package.
-            if (removedBefore.Contains(c.Id) || await host.Installed(c.Id) is null) await host.SetComponent(log, c.Id, installed: true);
+            steps.Next($"Adding {c.Title}");
+            if (await SetupPlan.NeedsAdding(c, removedBefore, host.Installed)) await host.SetComponent(log, c.Id, installed: true);
         }
         foreach (var c in removes)
         {
-            progress.Report(new SetupProgress($"Removing {c.Title}", Step: ++step, Steps: steps));
-            if (await host.Installed(c.Id) is not null) await host.SetComponent(log, c.Id, installed: false, request.RemoveData);
+            steps.Next($"Removing {c.Title}");
+            if (await SetupPlan.NeedsRemoving(c, host.Installed)) await host.SetComponent(log, c.Id, installed: false, request.RemoveData);
         }
-        if (request.Start) progress.Report(new SetupProgress(InstallPhases.StartingUp, Step: ++step, Steps: steps));
-        ApplyShell(log);
-        // The definitions are the user's: a setup run with sudo would tell the agent there are none.
-        if (Environment.UserName != "root")
-            try { await PushClusterWants(); }
-            catch (InvalidOperationException e) { progress.Report(new SetupProgress(e.Message, SetupProgressKind.Warning)); }
-        // Installing never fails halfway unnoticed: a step that quietly did nothing would otherwise report success.
-        if (!reboot && !host.IsInstalled) throw new InvalidOperationException("Setup finished, but Dockyard is not installed");
-        if (host.HasDashboard != dashboard)
-            throw new InvalidOperationException(dashboard ? "The dashboard was not installed" : "The dashboard was not removed");
+        if (request.Start) steps.Next(InstallPhases.StartingUp);
+        await Finish(progress, log);
+        if (SetupPlan.Unfinished(reboot, host.IsInstalled, host.HasDashboard, plan.Dashboard) is { } unfinished) throw new InvalidOperationException(unfinished);
         if (request.Start && !reboot) host.StartApp();
         log(host.DoneMessage(reboot));
         return reboot ? RebootRequired : Ok;
     }
 
-    // The dashboard and the tray go with the install itself rather than as components of their own.
-    IEnumerable<ComponentInfo> Changed(IEnumerable<string> flags) =>
-        flags.Where(f => f is not (DashboardFlag or TrayFlag)).Select(f => ComponentRules.ByFlag(Catalog, f)).OfType<ComponentInfo>();
+    async Task<int> Resume(SetupRequest request, IProgress<SetupProgress> progress, Action<string> log)
+    {
+        progress.Report(new SetupProgress("Finishing the setup", Step: 1, Steps: 1));
+        await host.Resume(log);
+        if (request.Start) host.StartApp();
+        log(host.DoneMessage(reboot: false));
+        return Ok;
+    }
 
-    string FlagFor(string name) =>
-        Catalog.FirstOrDefault(c => c.Flag is not null && string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase))?.Flag ?? name;
+    // The hosts read these from the file while they install.
+    void SaveChoices(SetupRequest request, SetupPlan plan, SettingDefinition? shellDefinition, Action<string> log)
+    {
+        settings.RemovedComponents = SetupPlan.RemovedSetting(Catalog, plan.Removed, settings.RemovedComponents);
+        settings.Source = request.Source ?? settings.Source;
+        if (request.KubectlShell) settings.KubectlShell = true;
+        if (shellDefinition is not null) ChooseShells(Picked(shellDefinition, string.Join(',', request.Shells!)), log);
+        settings.Save();
+    }
+
+    static async Task<List<ComponentInfo>> Where(IEnumerable<ComponentInfo> components, Func<ComponentInfo, Task<bool>> keep)
+    {
+        List<ComponentInfo> kept = [];
+        foreach (var c in components)
+            if (await keep(c)) kept.Add(c);
+        return kept;
+    }
+
+    async Task Finish(IProgress<SetupProgress> progress, Action<string> log)
+    {
+        ApplyShell(log);
+        // The definitions are the user's: a setup run with sudo would tell the agent there are none.
+        if (Environment.UserName != "root")
+            try { await PushClusterWants(); }
+            catch (InvalidOperationException e) { progress.Report(new SetupProgress(e.Message, SetupProgressKind.Warning)); }
+    }
 
     // Components the host can leave working without Dockyard, such as its own copies of the tools and the engines.
     public IReadOnlyList<string> KeepableOnUninstall => [.. host.KeepableOnUninstall.Select(ComponentIds.Name)];
