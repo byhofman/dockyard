@@ -49,11 +49,35 @@ sealed class TrayController : ITrayActions
     // After every change of what the menu shows.
     public event Action? Changed;
 
+    readonly List<Task> background = [];
+
+    void Background(Task task)
+    {
+        lock (background)
+        {
+            background.RemoveAll(t => t.IsCompleted);
+            background.Add(task);
+        }
+    }
+
+    // Done when everything the controller started on its own has finished, including what that started in turn; until then
+    // it can still write to its log.
+    public async Task Settled()
+    {
+        while (true)
+        {
+            Task[] running;
+            lock (background) running = [.. background.Where(t => !t.IsCompleted)];
+            if (running.Length == 0) return;
+            await Task.WhenAll(running);
+        }
+    }
+
     public void UpdatesFound(IReadOnlyList<ComponentRow> rows)
     {
         updateAvailable = rows.Count > 0;
         updateVersion = rows.FirstOrDefault(r => r.Flag == "cli")?.Newest?.TrimStart('v');
-        _ = Refresh();
+        Background(Refresh());
     }
 
     public void Report(SetupProgress progress)
@@ -63,7 +87,7 @@ sealed class TrayController : ITrayActions
         problem = progress.Line;
         problemFromDuty = !activeRunning;
         failed = null;
-        _ = Refresh();
+        Background(Refresh());
     }
 
     // Never throws: a tick that fails keeps what was shown, writes why to the tray's log, and the next tick tries again.
@@ -94,7 +118,7 @@ sealed class TrayController : ITrayActions
         kube = ReadKubeContexts();
         Menu.Update(new TrayState(engines, setup.HasDashboard, containers, busy, updateAvailable, problem, kube.Names, kube.Current, updateVersion, failed is not null));
         Changed?.Invoke();
-        _ = RefreshContainers(engines.FirstOrDefault(e => e.Active && e.Running));
+        Background(RefreshContainers(engines.FirstOrDefault(e => e.Active && e.Running)));
     }
 
     // A kubeconfig that cannot be read leaves the submenu out until it can.
@@ -161,11 +185,11 @@ sealed class TrayController : ITrayActions
         }
     }
 
-    public void StartEngine(string id) => _ = Run($"Starting {Name(id)} engine", () => setup.StartEngine(id));
-    public void StopEngine(string id) => _ = Run($"Stopping {Name(id)} engine", () => setup.StopEngine(id));
-    public void UseEngine(string id) => _ = Run($"Switching to {Name(id)} containers", () => setup.UseEngine(id));
+    public void StartEngine(string id) => Background(Run($"Starting {Name(id)} engine", () => setup.StartEngine(id)));
+    public void StopEngine(string id) => Background(Run($"Stopping {Name(id)} engine", () => setup.StopEngine(id)));
+    public void UseEngine(string id) => Background(Run($"Switching to {Name(id)} containers", () => setup.UseEngine(id)));
 
-    public void Container(TrayContainer container, ContainerCommand command) => _ = Run($"{command} {container.Name}", async () =>
+    public void Container(TrayContainer container, ContainerCommand command) => Background(Run($"{command} {container.Name}", async () =>
     {
         using var docker = Docker(setup.ActiveEngine());
         switch (command)
@@ -174,11 +198,11 @@ sealed class TrayController : ITrayActions
             case ContainerCommand.Stop: await docker.StopContainerAsync(container.Id); break;
             case ContainerCommand.Restart: await docker.RestartContainerAsync(container.Id); break;
         }
-    });
+    }));
 
     public void TryAgain()
     {
-        if (failed is { } last) _ = Run(last.What, last.Action);
+        if (failed is { } last) Background(Run(last.What, last.Action));
     }
 
     // The dashboard's Updates & components, which names each update; without the dashboard, dockyard update in a terminal.
@@ -188,7 +212,7 @@ sealed class TrayController : ITrayActions
         else OpenTerminal(() => ShellTerminal.Running(["update"], ShellTerminal.ThisSystem, onPath));
     }
 
-    public void UseKubeContext(string name) => _ = Run($"Switching to {name}", () => Task.Run(() => setup.UseKubeContext(name)));
+    public void UseKubeContext(string name) => Background(Run($"Switching to {name}", () => Task.Run(() => setup.UseKubeContext(name))));
 
     // A terminal running dockyard ctx, so the shell is pinned to the context the same way as from a command line.
     public void OpenShell(string context) => OpenTerminal(() => ShellTerminal.For(context, ShellTerminal.ThisSystem, onPath));
@@ -208,7 +232,7 @@ sealed class TrayController : ITrayActions
         {
             problem = errors.Explain(e, "terminal");
             failed = null;
-            _ = Refresh();
+            Background(Refresh());
         }
     }
 
@@ -228,7 +252,7 @@ sealed class TrayController : ITrayActions
         {
             problem = errors.Explain(e, "start a process");
             failed = null;
-            _ = Refresh();
+            Background(Refresh());
         }
     }
 
