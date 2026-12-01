@@ -10,13 +10,13 @@ static class ClusterDomains
 {
     public static async Task<IReadOnlyList<string>> Running(string context)
     {
-        var (exit, output, _) = await SharedStorage.Docker(["--context", context, "ps", "--filter", "label=io.x-k8s.kind.role=control-plane",
+        var (exit, output, _) = await DockerCommand.Run(["--context", context, "ps", "--filter", "label=io.x-k8s.kind.role=control-plane",
             "--filter", "status=running", "--format", $"{{{{.Label \"{KindLabels.Cluster}\"}}}}"]);
         return exit != 0 ? [] : output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList();
     }
 
     static async Task<bool> HasNamespace(string context, string cluster, string ns) =>
-        (await SharedStorage.Docker(["--context", context, "exec", cluster + "-control-plane", "kubectl", "--kubeconfig", SharedStorage.AdminConfig,
+        (await DockerCommand.Run(["--context", context, "exec", cluster + "-control-plane", "kubectl", "--kubeconfig", ClusterShell.AdminConfig,
             "get", "namespace", ns])).ExitCode == 0;
 
     public static async Task Apply(string context, string cluster, IReadOnlyList<DomainIssuer> declared, IReadOnlyList<string> removed, Action<string>? onLine)

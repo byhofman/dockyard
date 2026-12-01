@@ -7,19 +7,9 @@ namespace Dockyard.Core;
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 static class MachineTools
 {
-    sealed class DockyardSource : IDockyardSource
+    sealed class DockyardSource : WindowsDockyardTools
     {
-        public Task<SemVer?> Installed(CliTool tool) => Updates.Installed(Enum.Parse<Component>(tool.Id));
-
-        public Release? Pinned(CliTool tool) => tool.Id switch
-        {
-            nameof(Component.DockerCli) => Updates.WindowsDocker,
-            nameof(Component.Compose) => Updates.WindowsCompose,
-            nameof(Component.Buildx) => Updates.WindowsBuildx,
-            _ => Tools.Pinned(tool),
-        };
-
-        public async Task Install(Action<string> log, CliTool tool)
+        public override async Task Install(Action<string> log, CliTool tool)
         {
             switch (tool.Id)
             {
@@ -29,7 +19,7 @@ static class MachineTools
             }
         }
 
-        public Task Remove(Action<string> log, CliTool tool)
+        public override Task Remove(Action<string> log, CliTool tool)
         {
             switch (tool.Id)
             {

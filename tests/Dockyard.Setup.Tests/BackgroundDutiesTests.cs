@@ -92,6 +92,22 @@ public sealed class BackgroundDutiesTests : IDisposable
         Assert.Contains(progress.All.ToList(), p => p.Kind == SetupProgressKind.Warning && p.Line.Contains("the engine did not answer"));
     }
 
+    [Fact]
+    public async Task What_the_tray_services_could_not_start_is_reported_as_a_warning()
+    {
+        var host = new FakeHost { Installed = true, TrayServicesWarning = "Container domains are off: no relay" };
+        settings.Settings.StartActiveAtLogon = false;
+        settings.Settings.Save();
+        var setup = Facade.For(host, settings);
+        var progress = new ProgressLines();
+        using var stop = new CancellationTokenSource();
+
+        await setup.Duties.Start(progress, stop.Token);
+        stop.Cancel();
+
+        Assert.Contains(progress.All.ToList(), p => p.Kind == SetupProgressKind.Warning && p.Line == "Container domains are off: no relay");
+    }
+
     // Two processes are two facades over one lock name.
     (DockyardSetup Setup, FakeHost Host) Process(string lockName)
     {

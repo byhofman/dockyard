@@ -1,0 +1,1341 @@
+{
+  "schemaVersion": 1,
+  "lens": "code",
+  "repo": "byhofman/dockyard",
+  "date": "2026-11-30",
+  "mode": "full",
+  "range": {
+    "from": null,
+    "to": "fb1e51b"
+  },
+  "items": [
+    {
+      "id": "app:dockyard",
+      "kind": "app",
+      "label": "the app as a whole",
+      "checks": [
+        {
+          "check": "conformance-layout",
+          "status": "checked",
+          "basis": "standards/stack.md fixed layout is the Vue/.NET web shape; Dockyard is an Avalonia desktop app (decisions.md 2026-11-17 prototype entry: no yarn design mode). Literal rules that apply hold: .gitignore:11 lists .claude/work/; tests are C# xUnit projects under tests/ (no *.spec.ts / __tests__); no package-lock.json; no hand-written prototype menu (prototype screens are drawn headless, decisions.md)."
+        },
+        {
+          "check": "conformance-docs",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-01",
+            "code-2026-11-30-02"
+          ]
+        },
+        {
+          "check": "conformance-issues",
+          "status": "blocked",
+          "reason": "Needs gh with the project scope to read each open issue's Priority in the byhofman project (gh project item-list 4 --owner byhofman); labels (8 area labels, audit, idea) and milestones (all 6 open issues in deferred) already pass."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Agent",
+      "kind": "module",
+      "label": "Dockyard.Agent",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-63"
+          ]
+        },
+        {
+          "check": "dependency-direction",
+          "status": "checked",
+          "basis": "Dockyard.Agent.csproj:25 references only Dockyard.Engine; the agent uses Engine's DockerClient, ServiceContainerSpec and KindCloudProvider/KindForwarder/KindNfsServer specs (ClusterServices.cs:106-131, Services.cs:235-240) and nothing from Setup, Kind, Cli or Dashboard. Its own seams are defined in the agent and implemented there: IClusterEngine (ClusterServices.cs:7-15) by DockerClusterEngine (197-235), ITransport/IListener/IConnection/IHostDialer by Tcp/Vsock transports and dialers. No outward reference."
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-61",
+            "code-2026-11-30-62"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-64"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-65"
+          ]
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-66"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-67"
+          ]
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "Looked for anemic model, primitive obsession, feature envy, speculative generality, stringly typed and happy-path-only across all 53 files. Ports are plain ints but validated where parsed (ForwardHeader.cs:7-17, DomainNames.LabelPort 62-63, HostProxy SO_ORIGINAL_DST 39-53); behaviour sits with its data (DomainTable.Port 68-73, ResourceSaver.Idle/FreeIfDue 30-81); interfaces each have two implementations (ITransport: Tcp/Vsock; IHostDialer: Tcp/Vsock; IClusterEngine: Docker + test double). The stringly typed op/type dispatch (AgentApi.cs:22-55, Agent.cs:185-195) is real but is the same knowledge reported under r3-01 rather than raised twice. Failure paths are handled: Optional() degrades on SocketException (Program.cs:111-122), the WhenAny ends the process on any service failure (Program.cs:90-102)."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Hotspots in this module (.claude/work/hotspots.txt): src/Dockyard.Agent/Program.cs 17, Agent.cs 10, Services.cs 7, HostProxy.cs 7, DomainTable.cs 7, AgentApi.cs 7. Findings in them: r3-01 (AgentApi.cs), r3-02 (Program.cs, DomainTable.cs, Services.cs), r3-03 (Agent.cs), r3-04 (Agent.cs, DomainTable.cs), r3-05 (AgentApi.cs, DomainTable.cs), r3-06 (Services.cs); all rated high. HostProxy.cs carries no finding."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Cli",
+      "kind": "module",
+      "label": "Dockyard.Cli",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-82"
+          ]
+        },
+        {
+          "check": "dependency-direction",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-87"
+          ]
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-80",
+            "code-2026-11-30-81"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-83"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-84"
+          ]
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-86"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-85"
+          ]
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "All 15 files read. String options are parsed into types at the edge and rejected with UsageException (Clusters.cs:32-49 Storage/Ports/Addons, ImageCommands.cs:29-37 severities, CliList.cs:19-24 format); exit codes are named (DockyardSetup.WrongArguments/Failed, ImageScanCommand.VulnerabilitiesFound ImageCommands.cs:42); rendering is separated into CliList/CliTable/CliDetails; the top-level catch prints only the message by stated intent (Commands.cs:35-41). No anemic model, feature envy or speculative abstraction beyond IDashboardLauncher/IShellLauncher, which have test doubles (CliEnvironment.cs:8-11, 46-50)."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Hotspots in this module: src/Dockyard.Cli/CliApp.cs 17, Clusters.cs 12, SetupCommands.cs 6, CliEnvironment.cs 6. Findings in them: r3-20/r3-23/r3-24/r3-25 (Clusters.cs), r3-21/r3-22/r3-24/r3-25 (CliApp.cs), r3-26 (SetupCommands.cs, CliEnvironment.cs); all rated high or critical."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Engine",
+      "kind": "module",
+      "label": "Dockyard.Engine",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-71"
+          ]
+        },
+        {
+          "check": "dependency-direction",
+          "status": "checked",
+          "basis": "Dockyard.Engine.csproj:1-16 has no project references; it is the bottom of Agent, Kind, Setup and Dashboard. Internal/ (JsonLines, LogDemuxer, RfcTime) and Transport/ are used only inward; DockerClient partials (Api/*.cs) depend on Models and Internal only. Nothing points outward."
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-68",
+            "code-2026-11-30-69"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-70"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "DockerEndpoint.Parse rejects any scheme but npipe/unix/tcp and malformed pipe names (Transport/DockerEndpoint.cs:7-24); DockerContext.Resolve throws typed DockerContextException for a missing context/endpoint (DockerContext.cs:30-36); engine replies go through EnsureSuccess into NotFound/Conflict/DockerException (DockerClient.cs:107-126); PingAsync refuses an API below 1.44 (49-50); FileExport.ExtractAsync refuses '..', invalid names, links and anything outside the destination (FileExport.cs:25-45); agent replies with an error are thrown (AgentClient.cs:31)."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-72"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "Deepest nesting is EngineImporter.ImportVolumes (try/foreach/if/try, EngineImporter.cs:105-140) at three levels; LogDemuxer.ReadMultiplexed, FileTree.ReadAsync, VulnerabilityScanner.Parse and StatsCalculator stay at two. Boolean parameters (RemoveContainerAsync force/removeVolumes, CreateVolumeHolderAsync readOnly) are passed named at call sites (EngineImporter.cs:116-128). Compound conditions are named (DockerClient.IsWindows, ScanReport.Any)."
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "Checked the 113 files: models are DTOs by design of the docker API; behaviour lives with data where it exists (ScanReport.Count/Any/Summary VulnerabilityScanner.cs:12-18, ContainerSummary.Name, ServiceContainerSpec.CreateBody); Severity is an enum, not a string; errors are typed (NotFoundException, ConflictException, EngineUnavailableException). The agent protocol's stringly typed ops are counted under r3-01/r3-08, not again here."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Hotspot in this module: src/Dockyard.Engine/AgentClient.cs 10. It carries r3-08 (high)."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Host",
+      "kind": "module",
+      "label": "Dockyard.Host",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "checked",
+          "basis": "Program.cs:12-42 does the single-instance mutex, the log and the startup. WslEngineHost.cs:14-251 is the composition root of dockyard-host: it owns the lifetime of WslEngineRelay, DomainRelay, DomainResolver and LoopbackForwarder. Each of those is its own class, linked from Core (Dockyard.Host.csproj Compile links), and requests are dispatched in one switch (30-39). A change to DNS, relaying or port forwarding lands in those classes, not here. The idle and port loops are covered under errors/complexity."
+        },
+        {
+          "check": "dependency-direction",
+          "status": "checked",
+          "basis": "Dockyard.Host.csproj compiles Shared/WslPaths, HostPipe, LocalPipe and IdleSettings, plus the Core relay files (WslEngineRelay, EngineWake, AcceptLoop, WslEngineGate, TcpRelay, DomainRelay, DomainResolver, NameTable, DnsMessage, DomainsSwitch, LoopbackForwarder) by link, and references Dockyard.Engine. None of those files references the facade or the hosts, so nothing points outward from the service."
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-33"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-34"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "WslEngineHost.Handle (25-46) accepts only six fixed requests over HostPipe's CurrentUserOnly pipe and answers anything else with 'error unknown request'. The engine relay authenticates to the agent with the token from WslEngineGate.Token (Attach 75). Program.Main (12-26) takes no arguments."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "checked",
+          "basis": "Two files, each holding one type named after it (Program.cs: static class Program; WslEngineHost.cs: sealed class WslEngineHost). Both are internal (no public modifier). Member names (Attach, Start, Stop, StartDomains, StopDomains, WatchIdle, FollowPorts, Wake, Release) are in the domain's words."
+        },
+        {
+          "check": "complexity",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-35"
+          ]
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "WslEngineHost keeps its state (relay, domains, names, ports, asleep) behind one SemaphoreSlim gate (16, 27, 169, 188). No speculative abstraction: it uses concrete relay classes. The string request protocol it serves is HostPipe's and is filed under Shared (r1-29). No primitive obsession beyond that protocol. TimeSpans and IPAddress are typed."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Hotspot file in this module: src/Dockyard.Host/WslEngineHost.cs (7). Findings r1-30, r1-31 and r1-32 are in it and rated high. Program.cs is not a hotspot."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Kind",
+      "kind": "module",
+      "label": "Dockyard.Kind",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-77"
+          ]
+        },
+        {
+          "check": "dependency-direction",
+          "status": "checked",
+          "basis": "Dockyard.Kind.csproj:23-25 references only Dockyard.Engine (labels and ClusterWant, KindLabels.cs:6-8, ClusterDefinitions.cs:92-96). It knows Setup's ClusterCa output only as a PEM contract (CertManager.cs:19-26) without a reference. Its InternalsVisibleTo list (csproj:13-21) exposes internals to seven assemblies; the consequence of that shows on the CLI side and is reported as r3-27."
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-73",
+            "code-2026-11-30-74",
+            "code-2026-11-30-75"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-76"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "User-supplied cluster definitions are checked by ClusterDefinitions.Problem (ClusterDefinitions.cs:111-126) before use; ports by ParsePorts (71-81); versions by KindImages.Choose/UpgradeTarget (KindImages.cs:35-64); host folders only from SafePath-matching engine paths (ClusterVolumes.cs:135-148); the user's kubeconfig is parsed and re-parsed before replace (KubeconfigFile.cs:30-43). Values go to docker/kubectl as ArgumentList items and manifests as script arguments (SharedStorage.cs:51-53, ClusterShell.cs:11-13), never inside a shell string."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-79"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-78"
+          ]
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "All 29 files read. Domain concepts are typed (ClusterStorage, RestoreStep, VolumeProvider enums; ClusterAddon, NodeImage, ClusterDefinition records with derived properties such as LoadBalancerPorts/AddonList ClusterDefinitions.cs:15-17, KindCluster.IsRunning/StartOrder KindCluster.cs:6-15). Failure paths are covered where it matters: backup keeps its folder until everything applied (ClusterBackup.cs:233-240), kubeconfig writes are locked and atomic (KubeconfigFile.cs:30-43, 95-126)."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Hotspot in this module: src/Dockyard.Kind/KindActions.cs 12. It carries r3-13, r3-14, r3-16, r3-17 and r3-18, all rated high."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Setup",
+      "kind": "module",
+      "label": "Dockyard.Setup",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-04"
+          ]
+        },
+        {
+          "check": "dependency-direction",
+          "status": "checked",
+          "basis": "Usings of DockyardSetup.cs:1-8, DockyardSetup.Domains.cs:1-2, DockyardSetup.Settings.cs:1-3, BackgroundDuties.cs:1-2, SettingDefinitions.cs:1-2, SetupArguments.cs:1, TrayInstance.cs:26. The facade only references the inner Dockyard.Core/Dockyard.Hosts and the lower libraries (Dockyard.Engine, Dockyard.Kind). Nothing here is referenced from a layer it should not be. The reverse direction is r1-09 under Core."
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-05"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-06"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-07"
+          ]
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-08"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-09",
+            "code-2026-11-30-10"
+          ]
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "SetupRequest.cs:8-37, ComponentRow.cs:5-15, SetupProgress.cs:4-16, SettingDefinition.cs:6, IssueReport.cs, ProcessLock.cs, TrayInstance.cs are immutable records or small single-purpose types. They are DTOs handed to front ends, not an anemic domain. BackgroundDuties.cs:42-110 keeps its timing in its own record. SetupArguments.Parse (17-70) returns problems as values instead of throwing. Nothing from the list (speculative generality, feature envy, happy-path-only) found. The stringly-typed component ids are filed under Hosts (r1-25)."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Hotspot files in this module: src/Dockyard.Setup/DockyardSetup.cs (13 changes, top of the repo) and src/Dockyard.Setup/SettingDefinitions.cs (6). Findings r1-01, r1-02, r1-03, r1-05, r1-06 and r1-07 touch them and are rated high."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Setup/Core",
+      "kind": "module",
+      "label": "Dockyard.Setup/Core",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-11"
+          ]
+        },
+        {
+          "check": "dependency-direction",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-12"
+          ]
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-13"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-14",
+            "code-2026-11-30-15"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-16"
+          ]
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-17"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-18"
+          ]
+        },
+        {
+          "check": "anti-patterns",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-19"
+          ]
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Hotspot files in this module: src/Dockyard.Setup/Core/Updates.cs (7), src/Dockyard.Setup/Core/Settings.cs (7), src/Dockyard.Setup/Core/ShellSetup.cs (6). Findings r1-08, r1-09, r1-10, r1-14 and r1-16 touch them and are rated high."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Setup/Hosts",
+      "kind": "module",
+      "label": "Dockyard.Setup/Hosts",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-20"
+          ]
+        },
+        {
+          "check": "dependency-direction",
+          "status": "checked",
+          "basis": "Usings of every Hosts/*.cs file. They reference Dockyard.Core, Dockyard.Engine and Dockyard.Shared only. A grep for 'Dockyard.Setup' in Hosts/*.cs finds nothing, so the hosts never reach up into the facade. IEngineHost.cs:5-94 is the abstraction the facade owns and calls. Each host (LinuxHost/MacHost/WindowsHost) implements it over its own classes, as decisions.md 2026-11-13 'Each host is a thin IEngineHost' describes."
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-21",
+            "code-2026-11-30-22",
+            "code-2026-11-30-23",
+            "code-2026-11-30-24"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-25"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "setup-linux.sh is the root boundary. It whitelists tool names (tool_name 35-40), checks the Kubernetes minor (66) and checks domain shape (declared_domain 356-362) before any path or command is built. MacLayout.DeclaredResolver (289) relies on DeclaredDomains.Problem, which DeclaredDomains.Declare runs first. WindowsHost.ApplyEngineSettings (185-199) and LinuxHost.ApplyEngineSettings (90-104) validate with EngineSettings.Problem before elevating. MacTrust/LinuxTrust pass files, not interpolated text. The elevated --app-file gap is filed under Core (r1-13), where the elevated side lives."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-26",
+            "code-2026-11-30-27"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "Longest methods checked for nesting depth and unnamed compound conditions. MacVm.Start (20-53) is for, if, while: three levels. MacSetup.AdministratorSteps (197-254) and MacSetup.PlaceApps (167-187) are flat sequences of guarded steps. WindowsHost.SetComponent (113-148) and LinuxHost.SetComponent (124-147) use guard returns. ToolComponents.Bring (46-57) and FromPackageManager (75-95) stay at two levels. LinuxComponents.InstallApps (155-166) takes its decisions from a named AppChanges record (LinuxLayout.cs:60-68). No boolean-trap call sites: MacTrust.TrustCa and MachineEngine.Update callers pass named arguments."
+        },
+        {
+          "check": "anti-patterns",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-28"
+          ]
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Hotspot files in this module: src/Dockyard.Setup/Hosts/MacLayout.cs (7), MacHost.cs (7), LinuxHost.cs (7), WindowsHost.cs (6). Findings r1-17, r1-18, r1-19, r1-20 and r1-25 touch them and are rated high."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Tray",
+      "kind": "module",
+      "label": "Dockyard.Tray",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "checked",
+          "basis": "TrayController (state polling and menu actions through the facade, TrayController.cs), TrayMenu (the menu model, TrayMenu.cs:45-186), NativeTrayMenu (copying it to the native menu), TrayIconRenderer (drawing the icon) and TrayApp (wiring) each have one reason to change."
+        },
+        {
+          "check": "dependency-direction",
+          "status": "checked",
+          "basis": "Dockyard.Tray.csproj references only Dockyard.Setup, plus DisplayGate. TrayController uses DockerClient directly only to list, start and stop containers (TrayController.cs:97-115, 142-151), which is a plain API call and no rule. The menu model has no Avalonia types. NativeTrayMenu is the only adapter."
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-37"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-57",
+            "code-2026-11-30-58"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "The tray takes in only --version (Program.cs:13) and facade data. It only sends on the pipe and never reads from it. Ports opened come from TrayContainers' parsed WebPort (TrayMenu.cs:180-181)."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-60"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "TrayMenu.Update (94-130), NativeTrayMenu.Fill (9-25 of NativeTrayMenu.cs) and TrayIconRenderer.Draw nest at most 2 levels. Render's boolean parameters (update, running) are named at the call site (TrayApp.cs:41-46)."
+        },
+        {
+          "check": "anti-patterns",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-59"
+          ]
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "src/Dockyard.Tray/TrayController.cs 6 is in hotspots.txt and carries r2-22 and r2-23, and is evidence in r2-24. No other tray file is listed."
+        }
+      ]
+    },
+    {
+      "id": "module:Shared",
+      "kind": "module",
+      "label": "Shared",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-29"
+          ]
+        },
+        {
+          "check": "dependency-direction",
+          "status": "checked",
+          "basis": "Usings of Shared/*.cs. CodeColorizer.cs:1-4 and CodeEditor.cs:1-5 use Avalonia/AvaloniaEdit. DisplayGate.cs uses CoreFoundation P/Invoke. HostPipe, LocalPipe, IdleSettings and WslPaths use only the BCL. No Shared file references Dockyard.Core, Dockyard.Setup or Dockyard.Engine, so it sits below every consumer (Setup, Host, Cli, Dashboard, Tray csproj Compile links)."
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "checked",
+          "basis": "WslPaths.cs:5-15 is the one source for the pipe names, port and token file. Core/Paths.cs:42-46 forwards to it instead of copying. IdleSettings.cs:9-14 mirrors the Settings property names FreeMemoryAfterMinutes/StopEngineAfterMinutes and the settings path, because dockyard-host cannot load Settings. Core/Settings.cs:25-27 takes its defaults from IdleSettings, and tests/Dockyard.Setup.Tests/ResourceSaverTests.cs:22-44 reads a file Settings wrote, so a drift fails a test. HostPipe's request names are filed as r1-29."
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-30"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "The pipes are the trust boundary. LocalPipe.CheckOwner (22-29) checks the server pipe's owner on the client side. Servers use PipeOptions.CurrentUserOnly (HostPipe.cs:38-39, LocalPipe.cs:58). IdleSettings.Read (18-29) type-checks each value with TryGetInt32 before trusting it. HostPipe.Ask returns null on any transport failure rather than a partial answer."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-31"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "Deepest functions: LocalPipe.Serve (50-68) is thread lambda, while, try, if. HostPipe.Serve (34-62) is while, try, then a Task.Run lambda with try, if: at most three levels inside the lambda. CodeColorizer.CommentStart (53-64) is for, if. DisplayGate.WaitUntilUsable (13-23) is flat. No boolean-trap parameters: Flag(..., whenAbsent:) is called with a named argument."
+        },
+        {
+          "check": "anti-patterns",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-32"
+          ]
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Hotspot file in this module: src/Shared/LocalPipe.cs (6). Finding r1-27 is in it and rated high. CodeColorizer, CodeEditor, DisplayGate, HostPipe, IdleSettings and WslPaths are not in the top tenth."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Dashboard/Shell",
+      "kind": "module",
+      "label": "Dockyard.Dashboard/Shell",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-36"
+          ]
+        },
+        {
+          "check": "dependency-direction",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-53"
+          ]
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-37"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-38"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "The pipe line from other processes (App.axaml.cs:63-75) is matched only against 'quit' and known section titles in ShellViewModel.ShowSection (93-113), and an unknown title does nothing. Command-line args go through Headless.Section (Headless.cs:137-152) and SetupArguments.ParseCommand (Program.cs:30). Dialog input is checked through DialogField.Validate/Problem (Dialog.cs:35-56) before Confirm (174-176). No validation is scattered inside."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-42"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "Inspected MainWindow.axaml.cs OnPreviewKeyDown (91-127, at most 2 levels), ShellViewModel.CurrentSection/Switch/Open (117-135, 242-298), Dialog.Confirm/ForEach (174-219), LogPanel.Sync (175-193), ToolCheck (32-71) and ContextWatcher (35-47). Nothing nests past 3 levels. Boolean parameters are named at their call sites (Failures.Report show:, CycleDialogFocus back:)."
+        },
+        {
+          "check": "anti-patterns",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-39"
+          ]
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Hotspots in this module, from .claude/work/hotspots.txt: Shell/ShellViewModel.cs 20, Shell/MainWindow.axaml 20, App.axaml 15, Program.cs 13, App.axaml.cs 9, Shell/MainWindow.axaml.cs 7. ShellViewModel.cs carries r2-01, r2-02, r2-03 and r2-04. Program.cs carries r2-02. App.axaml.cs is evidence in r2-24."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Dashboard/Controls",
+      "kind": "module",
+      "label": "Dockyard.Dashboard/Controls",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "checked",
+          "basis": "Each control does one job: ComponentRowView (one component row), SettingEditor (an editor chosen by SettingKind), SettingRow, ProgressPanel, SetupLog, FollowingLogList (follow and scroll sync), PanelLayout (splitter sizing), Sparkline, AnsiTextBlock and the row parts in RowParts.cs. The way RowParts.cs packs ten of them into one file is raised under naming."
+        },
+        {
+          "check": "dependency-direction",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-40"
+          ]
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-41"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "checked",
+          "basis": "No catch blocks anywhere in Controls/*.cs. Commands run through ICommand.CanExecute guards (ComponentRowView.cs:135-138, RowParts.cs:215, SettingEditor.cs:109), and failures go to the bound command's own handling."
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "The controls only display bound values or write them back (SettingEditor.Take 113-116, ComponentRowView.IsPicked 86). Values are validated by the facade or the view model behind them, not here. SettingEditor.IndexOf (137-142) tolerates values that are not among the choices."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-42"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "Inspected ComponentRowView.Show (146-188), ProgressPanel.Show (65-81), FollowingLogList.OnScrollChanged/ScrollToTime (92-127), SettingEditor.ShowValue (118-135) and Sparkline.Render (26-59). The deepest nesting is 2 levels, and there are no boolean-trap parameters."
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "UsageFilterBar passes kind strings 'All'/'Used'/'Unused' (RowParts.cs:224-226) into UsageFilter's Enum.Parse (Resources/UsageFilter.cs:14). That is stringly typed, but the values are three fixed literals next to each other, so it is low impact and not raised. No anemic or speculative types."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "No Controls file is in .claude/work/hotspots.txt."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Dashboard/Store",
+      "kind": "module",
+      "label": "Dockyard.Dashboard/Store",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "checked",
+          "basis": "EngineSession (connection loop and event routing, EngineSession.cs:49-166), ContainerStore (the container list's rows, ContainerStore.cs:6-167), ContainerItem (one container's state and usage), EventRouter and the row records each have one reason to change."
+        },
+        {
+          "check": "dependency-direction",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-43"
+          ]
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-44"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-38"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "Engine data comes in at EngineSession.Run (70-87) and is shaped once in ContainerItem.Update (60-81, null-tolerant on Labels, Mounts and Networks), EventRouter.Route (10-22) and ContainerItem.PortsOf (111-116). Nothing re-checks it further in."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "checked",
+          "basis": "Each Store file holds one type named after it (Backoff, ClusterRow, ContainerItem, ContainerStore, EngineSession, EventRouter, ProjectRow, PublishedPort, RouteAction, RouteKind, SessionState, SystemRow). Everything is internal, and setters are private (ContainerItem.cs:20-58)."
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "ContainerStore.BuildRows (110-155) and EngineSession.Run/FlushSoon (63-166) nest at most 2 levels. The IsGrouped condition (ContainerItem.cs:35) is already a named property."
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "Label strings are raised under duplicated-knowledge (r2-09). ContainerItem has behaviour (Update, ApplyUsage, ClearUsage), so it is not an anemic model. RouteAction/RouteKind are typed."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Store/ContainerStore.cs 8 is in hotspots.txt and carries r2-08 and r2-09. No other Store file is listed."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Dashboard/Features/Builds",
+      "kind": "module",
+      "label": "Dockyard.Dashboard/Features/Builds",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "checked",
+          "basis": "BuildHistory.cs parses buildx history output (39-124). BuildsViewModel.cs is the Builds section: list, detail and remove (23-162). StepRow is a display wrapper."
+        },
+        {
+          "check": "dependency-direction",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-53"
+          ]
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-51"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-38"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "The CLI's output is parsed once at the edge: ParseList skips lines that are not JSON (42-58), ParseDetails falls back on bad JSON (63-73), and ParseSteps goes through anchored regexes (82-107, 119-123). The view model works only on typed records after that."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-42"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "ParseSteps (75-109) nests 2 levels, and Reload/LoadDetails (64-139) nest at most 2 levels."
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "BuildRecord.Status is BuildKit's own string, turned into IsRunning/IsOk/IsFailed/StatusText right at the record (BuildHistory.cs:9-18). Steps use the StepState enum. A canceled build counts as failed for its icon and summary, the same way steps do (BuildsViewModel.cs:13), which is consistent and not raised."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "No Builds file is in hotspots.txt."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Dashboard/Features/Clusters",
+      "kind": "module",
+      "label": "Dockyard.Dashboard/Features/Clusters",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-45"
+          ]
+        },
+        {
+          "check": "dependency-direction",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-46"
+          ]
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-47"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-38"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "Dialog input is validated before it is used: the name through KindClusters.IsValidName and uniqueness (ClustersViewModel.cs:371), ports through ClusterDefinitions.ParsePorts (255-262), the definition YAML through ClusterDefinitions.Problem (350, 427), and upgrade targets through KindImages.UpgradeTargets (519-524)."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-42"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-48"
+          ]
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "The storage choice is found by its index in the StorageChoices display strings (ClustersViewModel.cs:310-322, 337, 667), and Workers parses 'None'/'1'..'3' (307). Both read from the one array in the same class, so they cannot drift apart; not raised. KindClusters and LoadBalancers are focused helpers."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Features/Clusters/ClustersViewModel.cs has 25 commits, the top of hotspots.txt. It carries r2-10, r2-12 and r2-13 and is evidence in r2-11. ClusterDetail.cs, KindClusters.cs and LoadBalancers.cs are not listed."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Dashboard/Features/Containers",
+      "kind": "module",
+      "label": "Dockyard.Dashboard/Features/Containers",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-49"
+          ]
+        },
+        {
+          "check": "dependency-direction",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-46",
+            "code-2026-11-30-53"
+          ]
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-50",
+            "code-2026-11-30-51"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-38"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "The domain port is checked to be 1..65535 before it is sent to the agent (ContainerDetailViewModel.cs:93-101). Terminal commands pass values as arguments or with quoting (ExecCommand.cs:9-41, 43, 84-87). Compose file paths come from ComposeCatalog's IsLocal filter."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-42"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "ContainersView.axaml.cs OnListKeyDown (79-118) nests at most 3 levels with flat switches. ContainersViewModel.ShowDetail/RestoreSelection/Bulk (306-397) nest at most 2 levels. The booleans of ComposeDown (422) come from named DialogFields at the one call site (419)."
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "ContainersViewModel.StopSystem/SystemHint (129-145) switch on the agent's service-label strings 'dns'/'etcd'/'proxy'/'nfs'. An unknown value only falls back to a generic hint, so the impact is low and it is not raised. LogBuffer, AnsiText and ExecCommand are focused."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Hotspots in this module: ContainersViewModel.cs 15, ContainerDetailViewModel.cs 10, ContainersView.axaml 9, ContainerDetailView.axaml 7, LogsViewModel.cs 6, ContainersView.axaml.cs 6, ComposeDetailView.axaml 6. ContainersViewModel.cs carries r2-14, r2-15 and r2-16, and ContainerDetailViewModel.cs is evidence in r2-16."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Dashboard/Features/Files",
+      "kind": "module",
+      "label": "Dockyard.Dashboard/Features/Files",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "checked",
+          "basis": "FileBrowserViewModel (one folder and one open file), ContainerFileSource/ImageFileSource (where the files come from), ExecListing (one folder through the shell), FileManager (opening a host folder) and FileRow each have one reason to change."
+        },
+        {
+          "check": "dependency-direction",
+          "status": "checked",
+          "basis": "Files depends only on Shell (Observable, Command, Format) and Dockyard.Engine (all files' using lines), never on a sibling feature. Containers, Resources and Clusters use it as a component through its public types."
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "checked",
+          "basis": "ContainerFileSource.Read (30-44) and ImageFileSource.Read (22-36) both use the read-once-into-FileTree cache. Their shared defect is raised under errors (r2-17). Apart from that, the parent-path and path-combining rules live once, in Engine's ContainerFiles."
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-52"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "ExecListing passes the folder as a positional argument and never puts it into the script (22-23). Parse drops lines it cannot read (59-88). FileManager.Open accepts only an existing directory (20-31)."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-42"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "ExecListing.ListAsync/Parse (26-88) and FileBrowserViewModel.Go/Open (141-190) nest at most 2 levels."
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "ImageFileSource.WriteAsync throws 'read-only' (48-49), which is Liskov's not-supported smell. Every caller checks IFileSource.CanWrite first (FileBrowserViewModel.cs:208,233), so it is not raised."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "No Files file is in hotspots.txt."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Dashboard/Features/Resources",
+      "kind": "module",
+      "label": "Dockyard.Dashboard/Features/Resources",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "checked",
+          "basis": "ImagesViewModel (233 lines) runs several image actions (files, terminal, scan, load, pull, remove), but each is delegated to its own helper (ImageScanViewModel, ImageTerminal, FileBrowserViewModel, Clusters.AskLoad), so a change to one lands in one place. VolumesViewModel, NetworksViewModel and DiskViewModel each run one section. VolumeLocation and ComposeCatalog are single rules."
+        },
+        {
+          "check": "dependency-direction",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-53"
+          ]
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-54"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-38"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "VolumeLocation.For only accepts mountpoints of the engine's exact shape and Docker's name rule (24-60). ComposeCatalog.IsLocal drops network and relative paths from labels (36-39). Volume export names are cleaned before use (VolumesViewModel.cs:160-163)."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-42"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "VolumeLocation.For (24-44) is a flat switch with when-guards. SelectableSection (103-193), NetworksViewModel.Reload (67-79) and VolumesViewModel.OpenLocation (132-146) nest at most 2 levels."
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "The disk category strings are raised under duplicated-knowledge (r2-19). UsageFilter's Enum.Parse of a command string (UsageFilter.cs:14) is low impact (see Controls). There are no speculative abstractions: SectionViewModel and SelectableSection have several subclasses."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Hotspots in this module: ImagesView.axaml 10, VolumesViewModel.cs 9, VolumesView.axaml 9, SectionViewModel.cs 9, ImagesViewModel.cs 9, NetworksViewModel.cs 6. SectionViewModel.cs and ImagesViewModel.cs carry r2-18. SectionViewModel.cs is evidence in r2-03."
+        }
+      ]
+    },
+    {
+      "id": "module:Dockyard.Dashboard/Features/Setup",
+      "kind": "module",
+      "label": "Dockyard.Dashboard/Features/Setup",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-55"
+          ]
+        },
+        {
+          "check": "dependency-direction",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-53"
+          ]
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-56"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-38"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "A declared domain is validated through source.DomainProblem before Declare, and checked against public DNS first (DomainsViewModel.cs:44,56-66). daemon.json is checked by JsonProblem before Apply (SettingsViewModel.cs:95,101-109). The registry password goes only to stdin (Registries.cs:124-129)."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-42"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "SetupRun.Report (54-81), ToolsViewModel.Act (189-216), Registries.Parse (48-82) and DomainsViewModel.AskDeclare (41-76) nest at most 2 levels, with no boolean traps."
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "StubSetupSource refuses every action (StubSetupSource.cs:22-31), and ISetupSource has throwing defaults (ISetupSource.cs:35-36). These are stand-ins for tests and prototypes, which docs/decisions.md 2026-11-17 decided on, so they are not raised. The interface's breadth is raised as r2-20."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Hotspots in this module: ToolsViewModel.cs 6, SettingsViewModel.cs 6. Both are evidence in r2-03 only. ISetupSource.cs and Registries.cs are not listed."
+        }
+      ]
+    },
+    {
+      "id": "module:macos/DockyardVM",
+      "kind": "module",
+      "label": "macos/DockyardVM",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-91"
+          ]
+        },
+        {
+          "check": "dependency-direction",
+          "status": "checked",
+          "basis": "Package.swift:7-11: DockyardVMCore has no dependencies; the dockyard-host executable depends on it, and the test target only on the core. Core.swift and Sockets.swift import only Foundation/Darwin/Glibc; Virtualization and AppKit appear only in main.swift:4-6."
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-88",
+            "code-2026-11-30-89"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-90"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "Trust boundaries: the guest's host-dial line is parsed to 'tcp <1-65535>' within 16 bytes and checked against the refused list (Sockets.swift:264-291); the control socket accepts only status/stop/start (Sockets.swift:569-589); both Unix sockets are chmod 0600 (Sockets.swift:47); the settings file falls back to defaults when unreadable (Core.swift:197-205); arguments via option() (main.swift:14-17) with a usage failure otherwise (main.swift:513-514). The refused list's divergence is reported as r3-28."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-93"
+          ]
+        },
+        {
+          "check": "complexity",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-92"
+          ]
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "Read Package.swift, Core.swift, Sockets.swift, main.swift. Policy logic is pure and separate (BalloonPolicy.target Core.swift:98-110, PortTable.reconcile 127-135, IdleSettings.stopDue 207-210); UDP senders are bounded (Sockets.swift:417-446). The stringly typed control message 'type' is part of the duplicated protocol reported under r3-28 and not raised twice."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Hotspot in this module: macos/DockyardVM/Sources/DockyardVMCore/Sockets.swift 8 (its test file SocketTests.swift 6 is outside this lens). Sockets.swift carries r3-28, r3-29, r3-30 and r3-33, rated high."
+        }
+      ]
+    },
+    {
+      "id": "module:scripts",
+      "kind": "module",
+      "label": "scripts",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "checked",
+          "basis": "Each script does one job, named by its header: build.ps1/build.sh build the image, extract-kernel.sh unpacks a kernel, dockyard-init starts dockerd (+agent on WSL), dockyard-update swaps docker binaries, the three install* scripts fetch-verify-run, check-release-assets.sh checks one release's assets, release-component.sh publishes one component, update-index.sh/.jq record one entry, semver.jq orders versions. measure.ps1 and mac-e2e.sh are single-purpose checks."
+        },
+        {
+          "check": "dependency-direction",
+          "status": "checked",
+          "basis": "release-component.sh calls check-release-assets.sh --list and update-index.sh (release-component.sh:14, 26, 43); update-index.jq includes semver.jq (update-index.jq:2); nothing calls back upward. Install scripts depend only on the published components.json and SHA256SUMS."
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-94",
+            "code-2026-11-30-95",
+            "code-2026-11-30-96"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-11-30-97"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "install.sh:27, install-mac.sh:28 and install.ps1:39-43 refuse to run a download whose SHA-256 does not match SHA256SUMS; tags are pattern-checked before use (install.sh:17-20, install.ps1:29); build.sh rejects an unknown arch with exit 2 (build.sh:7), build.ps1 by ValidateSet (build.ps1:10); check-release-assets.sh rejects an unknown component (34); dockyard-update requires its argument (5) and refuses while dockerd runs (8-11); all use set -eu / ErrorActionPreference Stop."
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "checked",
+          "basis": "Script and function names say what they do (check-release-assets.sh cli/tray/dashboard/engine functions, update-index.sh, semver_key/newer in semver.jq); variables are in the domain's words (tag, asset, component, version)."
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "Deepest nesting is two loops plus a case in check-release-assets.sh:40-47 and the case inside the if in release-component.sh:27-42; update-index.jq is dense but linear with each step commented (update-index.jq:4-16)."
+        },
+        {
+          "check": "anti-patterns",
+          "status": "n/a",
+          "reason": "The remaining anti-patterns (anemic model, primitive obsession, feature envy, speculative generality, stringly typed) presume a type system; shell and PowerShell scripts here pass strings by nature. Happy-path-only failures are covered under errors-loud-and-typed (r3-37)."
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "Hotspots in this module: image/test-vm.sh 12 (an end-to-end test script, outside this lens) and scripts/check-release-assets.sh 7, which carries no finding."
+        }
+      ]
+    }
+  ]
+}
