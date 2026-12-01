@@ -13,8 +13,7 @@ namespace Dockyard.Dashboard.Tests;
 // from a project's row or from its detail, runs compose the one way ComposeProjects does.
 public sealed class SharedListCodeTests
 {
-    static Task Ui(Func<Task> test) =>
-        HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SharedListCodeTests).Assembly).Dispatch(test, TestContext.Current.CancellationToken);
+    static Task Ui(Func<Task> test) => HeadlessUi.Run(test);
 
     static void Set(object target, string member, object? value)
     {

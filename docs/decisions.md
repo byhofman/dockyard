@@ -2,6 +2,16 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: Async dashboard tests run their whole body on the headless UI thread through HeadlessUi
+
+Found while running S14's compose tests for real. `HeadlessUnitTestSession` has no `Dispatch` for a `Func<Task>`; such a
+body binds to `Dispatch<Task>(Func<Task>)`, which returns the body's task unawaited, so every `Ui(async () => …)` test
+ended at its first await and its later asserts never counted. `HeadlessUi.Run` awaits the body inside the dispatch;
+every async test goes through it, and a test fails when a test file hands an async body to the session itself. Making
+them count showed one test that never checked anything: S11's compose-file check, which set the file it already had (so
+nothing loaded) and expected `docker compose config` to fail on a missing context, which it does not (config reads only
+the files); it now loads the file and checks the context in the arguments.
+
 ## 2026-12-01: Charts, disk categories, folder listings and imports keep to their own data
 
 Audit findings code-41, -52, -54 and -70 (#317, #318, #319).
