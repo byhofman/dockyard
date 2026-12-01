@@ -3,21 +3,8 @@ using System.Text;
 using System.Text.Json;
 using Dockyard.Dashboard.Common;
 using Dockyard.Engine;
-using Dockyard.Kind;
 
 namespace Dockyard.Dashboard.Features.Setup;
-
-sealed record RegistryLogin(string Server, string? Username)
-{
-    public string Title => Registries.IsDockerHub(Server) ? "Docker Hub" : Server;
-}
-
-interface IRegistries
-{
-    Task<IReadOnlyList<RegistryLogin>> List();
-    Task Login(string? server, string username, string password);
-    Task Logout(string server);
-}
 
 // docker's own logins, so that what the dashboard does is what docker login does on the command line: config.json names the
 // registries, and the credential store or the auths entry the user names. Secrets are only ever written to docker's stdin.

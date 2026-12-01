@@ -32,6 +32,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\WslPaths.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\HostPipe.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\HostRequest.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\LocalPipe.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\IdleSettings.cs" LinkBase="Shared" />
     <Compile Include="..\Dockyard.Setup\Core\WslEngineRelay.cs" LinkBase="Relays" />
