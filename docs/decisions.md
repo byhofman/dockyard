@@ -39,6 +39,56 @@ settable `HttpClient`, the component index, downloads and version parsing. It is
   Nothing in Dockyard.Setup has a static `HttpClient`; a test checks the whole assembly, and that neither class's
   constructor has a default. `PinnedTests` no longer run alone.
 
+## 2026-12-01: Charts, disk categories, folder listings and imports keep to their own data
+
+Audit findings code-41, -52, -54 and -70 (#317, #318, #319).
+
+- **Sparklines** take how many samples a full chart holds from `ContainerItem.HistoryLength` (their `Slots`), and with
+  more samples than slots they fill the width instead of drawing left of it. The "Last 60 seconds" line reads the same
+  constant, as docker sends one sample a second.
+- **Disk categories** carry a `DiskKind`; the label is shown, never matched. Prune and Clean everything go by kind, Clean
+  everything over every kind in the enum's order (stopped containers first), and an unknown kind throws instead of
+  reclaiming 0 B in silence.
+- **A whole-tree read** (a stopped container, a volume, an image) belongs to its source (`ArchiveTree`), not to the
+  click that started it: a click on another folder while it runs stops the first listing waiting, and the new one gets
+  the same read. Before, the cancelled click also cancelled the read, and the new listing swallowed that as its own
+  cancellation and showed nothing. A listing now ignores only its own cancellation; a timeout shows as an error.
+- **Import from Docker Desktop** removes the source's empty image from the source and the target's from the target. An
+  image already gone is fine; one that stays is named in the import's log with its engine. Checked against two fake
+  engines only: this machine has no Docker Desktop.
+
+## 2026-12-01: Containers and Images sort by a column; Containers are kind, Compose, the rest by default
+
+Owner request (#339). Each list has a header row of column names; a click sorts by that column, the next click reverses
+it, and the arrow beside the name says which way (up is ascending). The choice is kept per list in dashboard.json
+(`Sorts`); a saved column that no longer exists falls back to the list's own order.
+
+- **Containers:** Type (the default: kind clusters, then Compose projects, then containers of their own, each by name),
+  Name, Image and State (running first). A column orders the top level (a cluster or project by its name, its first
+  image, whether any of it runs) and the rows inside each group alike; Dockyard's own row stays last whatever the order.
+  The names, images and the running state shown are what the columns sort by; usage is left out, as it changes every few
+  seconds and rows would keep moving.
+- **Images:** Name (the default, A to Z), Usage, Created and Size. Usage, Created and Size start from the most, newest and
+  largest, as people mostly want them; untagged images stay after the tagged ones when sorted by name, either way.
+- Rows a column does not tell apart keep the list's own order after it (`RowOrder`), so equal rows never swap between
+  reloads. Sorting rebuilds the rows through the same code as a reload, so picks stay picked by key and a search still
+  reveals its row (unfolding its project) under any order. Before this, Compose projects, clusters and single containers
+  were one alphabetical list.
+
+## 2026-12-01: Containers picks and works with the lists' own code, and compose runs one way
+
+Audit findings code-49 and code-50 (#303). `Selection<TRow>` is the Explorer-style pick of 2026-11-23 once: picking,
+the header box (every row that can be picked: in Containers not Dockyard's own rows, which the other lists' copy counted
+too), and picks kept by key while the rows are made again. `SelectableSection` and `ContainersViewModel` both hold one.
+`ListSection` is the base of every list screen, Containers included: its busy bar, `Run` and `Each` (one action on
+several rows, going on past failures that come together in one toast). A container's own start, stop or restart now
+goes through `Each` too, so it shows in the busy bar and Activity like a bulk one, and waits while other work runs.
+`ComposeProjects` holds every compose action, from a project's row and from its detail, and the remembered compose
+files: compose runs on the session's context, its command and output go to Activity (or to the dialog for Remove
+containers, which the shell logs), and a failure is a `ComposeFailedException` with compose's last line. Remove
+containers used to log nothing in Activity and named the exit code with the dialog's whole progress. Tests fail when
+another dashboard file builds compose arguments, or Containers keeps picks or busy state of its own.
+
 ## 2026-12-01: docker, kind and kubectl get one context: the one the dashboard shows, or default
 
 Audit findings code-51 and code-74 (#304). `DockerContext.ForCli` is the rule: the context named, or `default` while
