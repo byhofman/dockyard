@@ -2,6 +2,16 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: Whether the Linux engine runs, for a Docker update, is asked of the distro
+
+#405. Setup replaces dockyard-host in its administrator step, and the engine keeps running without it, so in the user
+step `WslEngine.IsRunning` (which asks dockyard-host) said "stopped" for a running engine; the Docker update then ran
+`dockyard-update` against a running dockerd, which refuses (exit 3), and setup left the engine as it was. Replacing Docker
+in the distro now asks the distro (`WslDistro.EngineRuns`: `wsl -l --running`, so a stopped distro is not booted to ask,
+then `pidof dockerd` in it), stops the engine through dockyard-host and in the distro as the #402 restart does, and
+starts it again afterwards. Status for the dashboard and the tray still asks dockyard-host: that is the engine they can
+reach, and asking the distro would run wsl.exe at every poll.
+
 ## 2026-12-01: An update restarts the Linux engine when it brings a file the engine reads only at start
 
 #402, owner 2026-12-01: "shouldnt we just check if the host is going to be updated and if so restart engine directly?".
