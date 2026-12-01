@@ -8,10 +8,11 @@ namespace Dockyard.Hosts;
 // Dockyard.app with the dashboard and the engine's parts, Dockyard Tray.app with the tray), the engine's parts for a CLI
 // without the dashboard, and the docker CLI and its plugins where no Homebrew brings them.
 [SupportedOSPlatform("macos")]
-sealed class MacComponents(ICommandRunner runner, string? localAssets = null)
+sealed class MacComponents(ICommandRunner runner, HttpClient http, string? localAssets = null)
 {
     ComponentReleases? releases;
-    ComponentReleases Releases => releases ??= ComponentReleases.For(Installed, localAssets);
+    ComponentReleases Releases => releases ??= ComponentReleases.For(Installed, localAssets, http);
+    public PinnedDownloads Downloader { get; } = new(http);
 
     public static bool HasDashboard => MacLayout.HasDashboardIn(MacLayout.AppBase);
     public static bool HasTray => File.Exists(MacLayout.InstalledExe);
@@ -20,14 +21,14 @@ sealed class MacComponents(ICommandRunner runner, string? localAssets = null)
     public async Task<SemVer?> Installed(Component component) => component switch
     {
         Component.LinuxEngine => File.Exists(MacLayout.RootRelease) ? MacLayout.DockerVersion(await File.ReadAllTextAsync(MacLayout.RootRelease)) : null,
-        Component.DockyardCli => File.Exists(MacLayout.CliExe) ? Updates.ParseOwnVersion((await runner.Run(MacLayout.CliExe, "--version")).Output) : null,
+        Component.DockyardCli => File.Exists(MacLayout.CliExe) ? SemVer.Find((await runner.Run(MacLayout.CliExe, "--version")).Output) : null,
         Component.Tray => HasTray ? InstalledBundleVersion(MacLayout.TrayBase) : null,
         Component.Dashboard => await InstalledDashboardVersion(),
         _ => null,
     };
 
     async Task<SemVer?> InstalledDashboardVersion() =>
-        HasDashboard ? Updates.ParseOwnVersion((await runner.Run(Path.Combine(MacLayout.AppBase, MacLayout.DashboardName), "--version")).Output) : null;
+        HasDashboard ? SemVer.Find((await runner.Run(Path.Combine(MacLayout.AppBase, MacLayout.DashboardName), "--version")).Output) : null;
 
     // Setup runs from a download and can be newer than what is installed.
     static SemVer? InstalledBundleVersion(string macosDir)
@@ -43,9 +44,9 @@ sealed class MacComponents(ICommandRunner runner, string? localAssets = null)
         Component.LinuxEngine => File.Exists(Path.Combine(MacLayout.Assets, "dockyard-release")) && MacLayout.DockerVersion(
             await File.ReadAllTextAsync(Path.Combine(MacLayout.Assets, "dockyard-release"))) is { } bundled
             ? new Release(bundled, bundled.ToString(), null) : null,
-        Component.DockyardCli => await Releases.LatestComponentAsset(Updates.CliComponent, MacLayout.CliAsset),
-        Component.Dashboard => await Releases.LatestComponentAsset(Updates.DashboardComponent, MacLayout.BundleZip),
-        Component.Tray => await Releases.LatestComponentAsset(Updates.TrayComponent, MacLayout.TrayZip),
+        Component.DockyardCli => await Releases.LatestComponentAsset(ComponentIndex.CliComponent, MacLayout.CliAsset),
+        Component.Dashboard => await Releases.LatestComponentAsset(ComponentIndex.DashboardComponent, MacLayout.BundleZip),
+        Component.Tray => await Releases.LatestComponentAsset(ComponentIndex.TrayComponent, MacLayout.TrayZip),
         _ => null,
     };
 
@@ -54,12 +55,12 @@ sealed class MacComponents(ICommandRunner runner, string? localAssets = null)
     // touched. Only that bundle's apps stop (in one from before the tray had its own, that tray too): its VM keeps running,
     // and a Dockyard somewhere else is none of this setup's business.
     public Task PlaceBundle(Action<string> log, string? fromBundle, string? tag = null) =>
-        Place(log, MacLayout.BundleLocation, Updates.DashboardComponent, MacLayout.BundleZip, MacLayout.BundleName, fromBundle, tag,
+        Place(log, MacLayout.BundleLocation, ComponentIndex.DashboardComponent, MacLayout.BundleZip, MacLayout.BundleName, fromBundle, tag,
             target => MacLayout.BundleAppsPattern(target, File.Exists));
 
     // Dockyard Tray.app from the tray's release; the login item points at it.
     public Task PlaceTray(Action<string> log, string? tag = null) =>
-        Place(log, MacLayout.TrayBundle, Updates.TrayComponent, MacLayout.TrayZip, MacLayout.TrayBundleName, fromBundle: null, tag,
+        Place(log, MacLayout.TrayBundle, ComponentIndex.TrayComponent, MacLayout.TrayZip, MacLayout.TrayBundleName, fromBundle: null, tag,
             target => MacLayout.ProcessPattern(target + "/Contents/MacOS/" + MacLayout.TrayExeName));
 
     async Task Place(Action<string> log, string target, string component, string zipPattern, string bundleName, string? fromBundle, string? tag, Func<string, string> runningPattern)
@@ -125,7 +126,7 @@ sealed class MacComponents(ICommandRunner runner, string? localAssets = null)
         var bundle = MacLayout.Bundle(MacLayout.AppBase + Path.DirectorySeparatorChar) is { } b && Directory.Exists(b) ? b
             : throw new InvalidOperationException("Dockyard.app is not installed; run dockyard setup again");
         var dir = Path.Combine(Path.GetTempPath(), $"dockyard-update-{Guid.NewGuid():N}");
-        var zip = await Releases.DownloadComponentAsset(Updates.DashboardComponent, MacLayout.BundleZip, dir, tag);
+        var zip = await Releases.DownloadComponentAsset(ComponentIndex.DashboardComponent, MacLayout.BundleZip, dir, tag);
         await runner.Check("/usr/bin/ditto", "-x", "-k", zip, dir);
         var script = Path.Combine(dir, "swap.sh");
         await File.WriteAllTextAsync(script, MacLayout.SwapScript(Environment.ProcessId, Path.Combine(dir, "Dockyard.app"), bundle, File.Exists));
@@ -142,7 +143,7 @@ sealed class MacComponents(ICommandRunner runner, string? localAssets = null)
         var dir = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}");
         try
         {
-            var file = self ?? await Releases.DownloadComponentAsset(Updates.CliComponent, MacLayout.CliAsset, dir, tag);
+            var file = self ?? await Releases.DownloadComponentAsset(ComponentIndex.CliComponent, MacLayout.CliAsset, dir, tag);
             Directory.CreateDirectory(MacLayout.CliDir);
             PlaceExecutable(file, MacLayout.CliExe);
             log($"Installed {MacLayout.CliExe}");
@@ -168,12 +169,12 @@ sealed class MacComponents(ICommandRunner runner, string? localAssets = null)
         try
         {
             log("Downloading the engine's parts for the dockyard command");
-            var host = await Releases.DownloadComponentAsset(Updates.CliComponent, MacLayout.HostAsset, dir, cliTag);
+            var host = await Releases.DownloadComponentAsset(ComponentIndex.CliComponent, MacLayout.HostAsset, dir, cliTag);
             Directory.CreateDirectory(MacLayout.OwnHostDir);
             PlaceExecutable(host, MacLayout.OwnHelper);
             log($"Installed {MacLayout.OwnHelper}");
             if (!refreshVm && File.Exists(Path.Combine(MacLayout.OwnAssets, "dockyard-release"))) return;
-            var tarball = await Releases.DownloadComponentAsset(Updates.EngineComponent, Updates.VmAsset, dir);
+            var tarball = await Releases.DownloadComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.VmAsset, dir);
             var incoming = MacLayout.OwnAssets + ".new";
             if (Directory.Exists(incoming)) Directory.Delete(incoming, recursive: true);
             Directory.CreateDirectory(incoming);
@@ -212,7 +213,7 @@ sealed class MacComponents(ICommandRunner runner, string? localAssets = null)
         try
         {
             var tgz = Path.Combine(dir, "docker.tgz");
-            await Pinned.Download(release, tgz);
+            await Downloader.Download(release, tgz);
             await runner.Check("/usr/bin/tar", "-xzf", tgz, "-C", dir, "docker/docker");
             Directory.CreateDirectory(MacLayout.BinDir);
             File.Copy(Path.Combine(dir, "docker", "docker"), MacLayout.DockerCli, overwrite: true);
@@ -225,12 +226,12 @@ sealed class MacComponents(ICommandRunner runner, string? localAssets = null)
         }
     }
 
-    public static async Task InstallPlugin(Action<string> log, string name, Release release)
+    public async Task InstallPlugin(Action<string> log, string name, Release release)
     {
         Directory.CreateDirectory(MacLayout.PluginDir);
         var target = Path.Combine(MacLayout.PluginDir, name);
         MacLayout.SetAsideLinkedPlugin(target, MacLayout.PluginLinksDir);
-        await Pinned.Download(release, target);
+        await Downloader.Download(release, target);
         log($"{name} {release.Tag}");
     }
 

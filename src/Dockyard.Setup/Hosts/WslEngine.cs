@@ -8,7 +8,7 @@ namespace Dockyard.Hosts;
 // The Linux engine in the WSL distro. Setup puts it in place; dockyard-host keeps it running and carries Windows'
 // traffic to it, so the engine stays up and reachable whether the tray or the dashboard runs or not.
 [SupportedOSPlatform("windows")]
-sealed class WslEngine(WslDistro distro, string? hostPipe = null)
+sealed class WslEngine(WslDistro distro, PinnedDownloads pinned, string? hostPipe = null)
 {
     static readonly TimeSpan Quick = TimeSpan.FromSeconds(5);
 
@@ -60,10 +60,10 @@ sealed class WslEngine(WslDistro distro, string? hostPipe = null)
         {
             log($"Downloading Docker {release.Version} for Linux");
             var tgz = Path.Combine(dir, "docker.tgz");
-            await Pinned.Download(release, tgz);
-            foreach (var (plugin, file) in new[] { (Updates.LinuxCompose, "docker-compose"), (Updates.LinuxBuildx, "docker-buildx") })
+            await pinned.Download(release, tgz);
+            foreach (var (plugin, file) in new[] { (DockerReleases.LinuxCompose, "docker-compose"), (DockerReleases.LinuxBuildx, "docker-buildx") })
             {
-                await Pinned.Download(plugin, Path.Combine(plugins, file));
+                await pinned.Download(plugin, Path.Combine(plugins, file));
                 log($"{file} {plugin.Tag}");
             }
 

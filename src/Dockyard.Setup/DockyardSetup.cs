@@ -216,7 +216,7 @@ public sealed partial class DockyardSetup : IDisposable
         }
         catch (Exception e)
         {
-            return new ComponentCheck(c.Id, Row(c, present, installed, null, source), present, e.Message, e is HttpRequestException http && Updates.IsRateLimited(http));
+            return new ComponentCheck(c.Id, Row(c, present, installed, null, source), present, e.Message, e is HttpRequestException http && Downloads.IsRateLimited(http));
         }
     }
 
