@@ -2,6 +2,12 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: The agent's pipe tests over a Unix socket do not run on Windows
+
+#307. `AgentPartsTests`' two docker-proxy tests hung for two minutes now and then on Windows (the socket's FIN_WAIT_2 timeout), never on Linux. Not the agent: on Windows a Unix socket that receives data and its end while a read is pending hands over the data and never the end. A loop of nothing but a Unix socket pair, send then shut down, lost the end 8 to 10 times in 5000 with 16 at once (151 in 5000 with a close instead of a shutdown), and 0 times when the read started afterwards; on Linux 0 in every variant. The proxy has to have that read pending, so the four tests that pipe through the engine's socket (the two proxy tests, the saver's engine-port test and the WSL engine's half-close test) skip on Windows with that reason and run on Linux and macOS, where the agent runs.
+
+- **Rejected: a fake engine that does not wait for the end.** The proxy itself waits for the engine's end before it ends the client's side, so the hang moves rather than goes.
+
 ## 2026-12-01: The Mac helper's Swift files hold one top-level type each too
 
 Audit finding code-93 (#287). The rule for C# files below holds for `macos/DockyardVM`: a Swift file declares one
@@ -1363,9 +1369,3 @@ DOK-79 and DOK-78. The owner: "dockyard cli is NOT the core and can be uninstall
 - **Both Windows publishes embed the guest and the host** (`-p:GuestBundle`, `-p:HostExe`), so the dashboard can install the engine alone.
 - **Rejected: the dashboard downloads the command to set up.** It would make the command the core again and fail offline.
 - **Tags unchanged.** `cli/`, `tray/`, `dashboard/`, `engine/` and `v*`; the CLI's release stays the latest. The one-liners still fetch the command and run `dockyard setup <args>`.
-
-## 2026-12-01: The agent's pipe tests over a Unix socket do not run on Windows
-
-#307. `AgentPartsTests`' two docker-proxy tests hung for two minutes now and then on Windows (the socket's FIN_WAIT_2 timeout), never on Linux. Not the agent: on Windows a Unix socket that receives data and its end while a read is pending hands over the data and never the end. A loop of nothing but a Unix socket pair, send then shut down, lost the end 8 to 10 times in 5000 with 16 at once (151 in 5000 with a close instead of a shutdown), and 0 times when the read started afterwards; on Linux 0 in every variant. The proxy has to have that read pending, so the four tests that pipe through the engine's socket (the two proxy tests, the saver's engine-port test and the WSL engine's half-close test) skip on Windows with that reason and run on Linux and macOS, where the agent runs.
-
-- **Rejected: a fake engine that does not wait for the end.** The proxy itself waits for the engine's end before it ends the client's side, so the hang moves rather than goes.
