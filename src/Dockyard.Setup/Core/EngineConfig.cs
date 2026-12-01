@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Dockyard.Engine;
 
 namespace Dockyard.Core;
 
@@ -7,7 +8,7 @@ namespace Dockyard.Core;
 // which only happens on a Linux host: there the file belongs to the system's Docker.
 static class EngineConfig
 {
-    public const string DnsAddress = "198.19.250.1";
+    public const string DnsAddress = GuestAddresses.DnsAddress;
     static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
     internal static JsonObject Parse(string? json, string file = "daemon.json")

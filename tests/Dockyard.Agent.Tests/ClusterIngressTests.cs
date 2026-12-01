@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using Dockyard.Agent;
+using Dockyard.Engine;
 
 namespace Dockyard.Agent.Tests;
 
