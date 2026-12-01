@@ -33,6 +33,8 @@ public sealed class SwiftContractTests
             "\"FreeMemoryAfterMinutes\"", "\"StopEngineAfterMinutes\"", "\"agent.sock\"", "\"/agent.sock\"",
             $"\"{ControlTypes.Ports}\"", $"\"{ControlTypes.Memory}\"", $"\"{ControlTypes.Clock}\"", $"\"{ControlTypes.Saver}\"",
             $"\"{RequestHead.UserAgent}\"",
+            $"\"{VmControl.Status}\"", $"\"{VmControl.Start}\"", $"\"{VmControl.Stop}\"",
+            $"\"{VmControl.Starting}\\n", $"\"{VmControl.Stopping}\\n", $"\"{VmControl.Unknown}",
         ];
         var found = sources.SelectMany(s => copies.Where(c => s.Value.Contains(c, StringComparison.Ordinal)).Select(c => $"{Path.GetFileName(s.Key)}: {c}")).ToList();
         Assert.True(found.Count == 0, string.Join("; ", found));
@@ -69,6 +71,13 @@ public sealed class SwiftContractTests
         Line($"clock = {Quote(ControlTypes.Clock)}");
         Line($"saver = {Quote(ControlTypes.Saver)}");
         Line($"stop = {Quote(ControlTypes.Stop)}");
+        text.Append("}\n\n/// The lines on run/vm.sock: a command from setup and the helper's reply.\npublic enum VmControl {\n");
+        Line($"status = {Quote(VmControl.Status)}");
+        Line($"start = {Quote(VmControl.Start)}");
+        Line($"stop = {Quote(VmControl.Stop)}");
+        Line($"starting = {Quote(VmControl.Starting)}");
+        Line($"stopping = {Quote(VmControl.Stopping)}");
+        Line($"unknown = {Quote(VmControl.Unknown)}");
         text.Append("}\n\n/// The JSON keys the agent reads and writes.\npublic enum ControlKeys {\n");
         Line($"message: Set<String> = {Keys(typeof(ControlMessage))}");
         Line($"publishedPort: Set<String> = {Keys(typeof(PublishedPort))}");
