@@ -155,7 +155,7 @@ public sealed class SortedListTests
         var session = new EngineSession();
         typeof(EngineSession).GetField("client", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
             .SetValue(session, new DockerClient(DockerEndpoint.Parse("unix:///nonexistent.sock")));
-        var vm = new ImagesViewModel(shell, session);
+        var vm = TestSections.Images(shell, session);
         var images = new List<ImageSummary>
         {
             new() { Id = "sha256:" + new string('a', 64), RepoTags = ["web:2"], Size = 50, Created = 300 },

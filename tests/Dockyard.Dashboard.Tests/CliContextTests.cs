@@ -226,7 +226,7 @@ public sealed class CliContextTests
         shell.Clusters.CopyText = _ => Task.CompletedTask;
         shell.Clusters.Selected = cluster;
         await Invoke(shell.Clusters, "CopyHeadlampToken");
-        Assert.Contains(shell.Toasts, t => t.IsError && t.Message.Contains(Missing));
+        Assert.Contains(shell.Notices.Toasts, t => t.IsError && t.Message.Contains(Missing));
     });
 
     // A kind that says which DOCKER_CONTEXT it was given, and fails.
@@ -257,7 +257,7 @@ public sealed class CliContextTests
             shell.Clusters.CopyText = _ => Task.CompletedTask;
             shell.Clusters.Selected = new KindCluster("s11", [new KindNode("s11-control-plane", "control-plane", "running")], "v1.33.1", 6443);
             await Invoke(shell.Clusters, "CopyKubeconfig");
-            Assert.Contains(shell.Toasts, t => t.IsError && t.Message == $"context={context}");
+            Assert.Contains(shell.Notices.Toasts, t => t.IsError && t.Message == $"context={context}");
         }
         finally { Directory.Delete(dir, recursive: true); }
     });

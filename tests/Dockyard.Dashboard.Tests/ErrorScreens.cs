@@ -30,7 +30,7 @@ public sealed class ErrorScreens
         window.Show();
         try
         {
-            vm.ShowError(Failures.Explain(new NullReferenceException("Object reference not set to an instance of an object."), "screenshot"));
+            vm.Notices.ShowError(Failures.Explain(new NullReferenceException("Object reference not set to an instance of an object."), "screenshot"));
             Capture(window, "error-toast-bug");
 
             Assert.True(Shows(window, "Something went wrong inside Dockyard. The details are in"));
@@ -50,7 +50,7 @@ public sealed class ErrorScreens
         {
             var dialog = new Dialog("Pull an image", "", "Pull", _ => throw new HttpRequestException("An error occurred while sending the request.",
                 new SocketException((int)SocketError.ConnectionRefused)), fields: [new DialogField("Image") { Text = "contoso/web:1.4" }]);
-            vm.Open(dialog);
+            vm.Notices.Open(dialog);
             await dialog.Confirm();
             Capture(window, "error-dialog-refused");
 
@@ -68,7 +68,7 @@ public sealed class ErrorScreens
         window.Show();
         try
         {
-            vm.ShowError($"Could not read build contoso-web: {Failures.Explain(new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing."), "screenshot")}");
+            vm.Notices.ShowError($"Could not read build contoso-web: {Failures.Explain(new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing."), "screenshot")}");
             Capture(window, "error-toast-timeout");
 
             Assert.True(Shows(window, "Could not read build contoso-web: It did not answer in time."));
