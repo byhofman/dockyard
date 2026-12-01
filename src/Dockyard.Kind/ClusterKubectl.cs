@@ -6,16 +6,12 @@ namespace Dockyard.Kind;
 // the cluster in its kubeconfig. Each read is one docker exec that answers JSON.
 sealed class ClusterKubectl(string dockerContext, string cluster)
 {
-    public static string[] Args(string dockerContext, string cluster, IReadOnlyList<string> kubectl) =>
-    [
-        "--context", dockerContext.Length > 0 ? dockerContext : "default", "exec", cluster + "-control-plane",
-        "kubectl", "--kubeconfig", ClusterShell.AdminConfig, .. kubectl,
-    ];
+    readonly ClusterShell shell = new(dockerContext, cluster);
 
     // Several kinds at once, such as "pv,pvc", in every namespace.
     public async Task<string> Get(string kinds)
     {
-        var (exit, output, error) = await DockerCommand.Run(Args(dockerContext, cluster, ["get", kinds, "--all-namespaces", "--output", "json"]));
+        var (exit, output, error) = await shell.Kubectl("get", kinds, "--all-namespaces", "--output", "json");
         if (exit != 0) throw new InvalidOperationException($"Could not read {kinds} from {cluster}: {error.Trim()}");
         return output;
     }

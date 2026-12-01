@@ -142,7 +142,7 @@ sealed class Clusters(Action<string> log)
     {
         await RequireLinuxEngine();
         var saved = ClusterDefinitions.Load(name) ?? throw new InvalidOperationException($"Dockyard has no definition of {name}: the dashboard puts one together from its nodes, under Definition");
-        var running = await DockerCommand.Run(["--context", Context, "inspect", "-f", "{{.Config.Image}}", name + "-control-plane"]);
+        var running = await DockerCommand.Run(["--context", Context, "inspect", "-f", "{{.Config.Image}}", ClusterShell.ControlPlaneOf(name)]);
         if (running.ExitCode != 0 && !DockerCommand.NoSuchObject(running.Error))
             throw new InvalidOperationException($"Could not read the Kubernetes version {name} runs: {running.Error.Trim()}");
         var current = running.ExitCode == 0 ? KindImages.VersionOf(running.Output.Trim()) : null;
@@ -191,7 +191,7 @@ sealed class Clusters(Action<string> log)
     public async Task DashboardToken(string name)
     {
         await RequireCluster(name);
-        log(await Headlamp.Token(Context, name));
+        log(await Headlamp.Token(new ClusterShell(Context, name)));
     }
 
     public async Task Delete(string name)
@@ -212,7 +212,7 @@ sealed class Clusters(Action<string> log)
     public async Task<IReadOnlyList<ClusterVolume>> Volumes(string name)
     {
         await RequireCluster(name);
-        if ((await DockerCommand.Output($"check whether {name} runs", ["--context", Context, "inspect", "-f", "{{.State.Running}}", name + "-control-plane"])).Trim() != "true")
+        if ((await DockerCommand.Output($"check whether {name} runs", ["--context", Context, "inspect", "-f", "{{.State.Running}}", ClusterShell.ControlPlaneOf(name)])).Trim() != "true")
             throw new InvalidOperationException($"{name} is stopped: its storage is read from the cluster, so start it first");
         return await ClusterVolumes.Read(Context, name);
     }

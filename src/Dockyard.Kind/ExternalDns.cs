@@ -89,11 +89,11 @@ static class ExternalDns
     public static Task Forget(string context, string cluster) =>
         DockerCommand.Run(["--context", context, "exec", "dockyard-etcd", "etcdctl", "--endpoints", ExternalDnsStore.Endpoint, "del", "--prefix", ExternalDnsStore.ClusterPrefix(cluster)]);
 
-    public static async Task Install(string context, string cluster, Action<string>? onLine, IReadOnlyList<string>? declared = null)
+    public static async Task Install(ClusterShell cluster, Action<string>? onLine, IReadOnlyList<string>? declared = null)
     {
         onLine?.Invoke($"Adding external-dns: Ingress hosts under {string.Join(", ", new[] { DomainNames.Zone }.Concat(declared ?? []))} resolve everywhere");
-        var (exit, output, error) = await DockerCommand.Run(ClusterShell.ApplyArgs(context, cluster + "-control-plane", Manifest(cluster, declared)));
+        var (exit, output, error) = await cluster.Apply(Manifest(cluster.Name, declared));
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) onLine?.Invoke(line);
-        if (exit != 0) throw new InvalidOperationException($"Could not add external-dns to {cluster}: {error.Trim()}");
+        if (exit != 0) throw new InvalidOperationException($"Could not add external-dns to {cluster.Name}: {error.Trim()}");
     }
 }
