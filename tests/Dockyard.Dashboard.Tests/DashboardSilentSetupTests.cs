@@ -88,11 +88,12 @@ public sealed class DashboardSilentSetupTests
     }
 
     [Fact]
-    public void On_this_machine_the_worker_route_is_the_libraries_and_only_on_windows()
+    public void On_this_machine_the_worker_route_is_the_libraries_elevated_only_on_windows()
     {
         var launch = Launch.ForThisMachine();
         Assert.Equal(OperatingSystem.IsWindows(), launch.IsWorker(["--machine-install"]));
         Assert.False(launch.IsWorker(["--setup", "--silent"]));
+        Assert.True(launch.IsWorker(["--guest-step"]));
     }
 
     [Fact]

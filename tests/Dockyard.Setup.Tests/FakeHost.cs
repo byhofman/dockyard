@@ -115,6 +115,16 @@ sealed class FakeHost : IEngineHost
         return Task.CompletedTask;
     }
 
+    public Exception? GuestFailure { get; set; }
+
+    public Task ApplyGuest(Action<string> log)
+    {
+        Calls.Add("guest");
+        if (GuestFailure is not null) throw GuestFailure;
+        log("Linux engine: Dockyard's part is up to date");
+        return Task.CompletedTask;
+    }
+
     public int TrayServicesStarted;
     public string? TrayServicesWarning;
     public void StartTrayServices(Action<string> warn)
