@@ -2,6 +2,15 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: A program that cannot be started is said in words
+
+Follow-up of #286. A process that could not start kept .NET's text in every app, e.g. "An error occurred trying to
+start process 'docker' with working directory '/w/src'. No such file or directory". `KnownFailures.Plain` now says
+"docker could not be started: it is not installed or not on PATH.", or "... <path> does not exist." for a full path;
+`ErrorLog.Explain` still writes .NET's text to the app's log. The file's name is only in .NET's message, so it is read
+from there, and only for error 2 (ERROR_FILE_NOT_FOUND, ENOENT); any other `Win32Exception` keeps its own words. Tests
+start a missing program for real on each OS, so a change in .NET's wording fails them.
+
 ## 2026-12-01: The tray's controller keeps what it starts in the background, and says when it has settled
 
 Follow-up of #296 (#377 gave the tray its log). A refresh starts the container list without awaiting it, and its

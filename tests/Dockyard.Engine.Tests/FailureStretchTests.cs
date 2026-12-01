@@ -81,4 +81,36 @@ public sealed class FailureStretchTests
     [Theory]
     [MemberData(nameof(Words))]
     public void Known_failures_are_said_in_words(Exception e, string words) => Assert.Equal(words, KnownFailures.Plain(e));
+
+    static Exception StartFailure(string file)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = false })?.Dispose(); }
+        catch (Exception e) { return e; }
+        throw new InvalidOperationException($"{file} started");
+    }
+
+    [Fact]
+    public void A_program_that_is_not_on_path_is_said_in_words()
+    {
+        var e = StartFailure("dockyard-no-such-tool");
+
+        Assert.IsType<System.ComponentModel.Win32Exception>(e);
+        Assert.Equal("dockyard-no-such-tool could not be started: it is not installed or not on PATH.", KnownFailures.Plain(e));
+    }
+
+    [Fact]
+    public void A_program_whose_file_is_missing_names_the_file()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}", OperatingSystem.IsWindows() ? "docker.exe" : "docker");
+
+        Assert.Equal($"docker could not be started: {file} does not exist.", KnownFailures.Plain(StartFailure(file)));
+    }
+
+    [Fact]
+    public void Another_file_not_found_keeps_its_own_words()
+    {
+        var e = new System.ComponentModel.Win32Exception(2, "The system cannot find the file specified.");
+
+        Assert.Equal("The system cannot find the file specified.", KnownFailures.Plain(e));
+    }
 }
