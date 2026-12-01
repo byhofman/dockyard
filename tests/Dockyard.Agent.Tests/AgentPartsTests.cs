@@ -30,6 +30,17 @@ public sealed class AgentPartsTests : IDisposable
         lock (lines) Assert.Equal(["container domains: watching containers: no engine here"], lines);
     }
 
+    [Fact]
+    public async Task The_domain_watcher_ends_as_stopped_when_the_engine_fails_while_it_stops()
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        List<string> lines = [];
+        var table = new DomainTable(() => { stop.Cancel(); throw new IOException("the engine went with it"); }, Path.Combine(dir, "domain-ports.json"), lines.Add);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => table.Run(stop.Token));
+        Assert.Empty(lines);
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(dir, recursive: true); }
@@ -39,6 +50,7 @@ public sealed class AgentPartsTests : IDisposable
     [Fact]
     public async Task The_docker_proxy_pipes_a_connection_to_the_engines_socket_once_it_appears()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), LinuxOnly.UnixSocketEnd);
         var socket = Path.Combine(dir, "docker.sock");
         var (client, agentSide) = await Pair();
         var proxy = DockerProxy.Serve(new SocketConnection(agentSide), socket, ct);
@@ -57,6 +69,7 @@ public sealed class AgentPartsTests : IDisposable
     [InlineData("Dockyard/1.0", false)]
     public async Task A_docker_command_from_outside_dockyard_keeps_the_engine_in_use_while_it_runs(string userAgent, bool inUse)
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), LinuxOnly.UnixSocketEnd);
         var socket = Path.Combine(dir, "docker.sock");
         using var engine = EchoUnix(socket);
         var saver = new ResourceSaver(() => DateTime.UtcNow, _ => Task.FromResult(false), () => Task.CompletedTask, _ => { });

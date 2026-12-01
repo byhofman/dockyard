@@ -61,6 +61,7 @@ public sealed class WindowsEngineTests : IDisposable
     [Fact]
     public async Task What_the_engine_sends_after_the_client_half_closed_still_reaches_Windows()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), LinuxOnly.UnixSocketEnd);
         var ct = TestContext.Current.CancellationToken;
         var engine = FakeEngine(ct);
         var (listener, port) = Listen();

@@ -33,8 +33,9 @@ sealed class PortWatcher(Action<string> log, Action<ControlMessage> send)
                 await foreach (var e in docker.EventsAsync(["container"], since, ct))
                     if (e.Action is "start" or "die" or "destroy" or "pause" or "unpause") await Refresh(docker, ct);
             }
-            catch (Exception e) when (!ct.IsCancellationRequested)
+            catch (Exception e)
             {
+                ct.ThrowIfCancellationRequested();
                 failures.Failed(e);
                 await Task.Delay(1000, ct);
             }
