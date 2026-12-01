@@ -142,7 +142,7 @@ public sealed class CliContextTests
         if (NoDocker()) { Assert.Skip("No docker CLI"); return; }
         var shell = Shell(Missing);
         List<string> errors = [];
-        var detail = new ComposeDetailViewModel(Section<ContainersViewModel>(shell), shell.Session, new ComposeProject("s11", null, [], []), errors.Add, shell.Activity, shell.Tools);
+        var detail = new ComposeDetailViewModel(Section<ContainersViewModel>(shell), shell.Session, new ComposeProject("s11", null, [], []), errors.Add, shell.Tools);
         await Invoke(detail, "Cli", "Stopping", new[] { "stop" });
         await Until(() => errors.Count > 0);
         Assert.Contains(Missing, Assert.Single(errors));
@@ -158,7 +158,7 @@ public sealed class CliContextTests
             var file = Path.Combine(dir, "compose.yaml");
             await File.WriteAllTextAsync(file, "services:\n  web:\n    image: alpine\n");
             var shell = Shell(Missing);
-            var detail = new ComposeDetailViewModel(Section<ContainersViewModel>(shell), shell.Session, new ComposeProject("s11", dir, [file], []), _ => { }, shell.Activity, shell.Tools);
+            var detail = new ComposeDetailViewModel(Section<ContainersViewModel>(shell), shell.Session, new ComposeProject("s11", dir, [file], []), _ => { }, shell.Tools);
             detail.SelectedFile = file;
             await Until(() => detail.FileStatus?.Contains(Missing) == true);
             Assert.Contains(Missing, detail.FileStatus);
@@ -172,8 +172,8 @@ public sealed class CliContextTests
         if (NoDocker()) { Assert.Skip("No docker CLI"); return; }
         var shell = Shell(Missing);
         var dialog = new Dialog("Remove", "", "Remove", _ => Task.CompletedTask);
-        var e = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            Invoke(Section<ContainersViewModel>(shell), "ComposeDown", new ComposeProject("s11", null, [], []), dialog, false, false, false));
+        var e = await Assert.ThrowsAsync<ComposeFailedException>(() =>
+            Section<ContainersViewModel>(shell).Compose.Down(new ComposeProject("s11", null, [], []), dialog));
         await Until(() => dialog.Progress?.Contains(Missing) == true);
         Assert.Contains(Missing, e.Message + dialog.Progress);
     });

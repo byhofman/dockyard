@@ -6,17 +6,14 @@ using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Features.Resources;
 
-abstract class SectionViewModel : Observable, ISearchable
+abstract class SectionViewModel : ListSection, ISearchable
 {
-    string? busy;
     string? loadError;
     bool loaded;
     bool reloadQueued;
 
-    protected SectionViewModel(ShellViewModel shell, EngineSession session)
+    protected SectionViewModel(ShellViewModel shell, EngineSession session) : base(shell, session)
     {
-        Shell = shell;
-        Session = session;
         RetryCommand = new Command(Reload);
         // What another engine, or one that is gone, had must not stay on screen with buttons that act on it.
         session.PropertyChanged += (_, e) =>
@@ -43,8 +40,6 @@ abstract class SectionViewModel : Observable, ISearchable
     // Nothing there at all, not only nothing the search or filter lets through.
     public virtual bool IsEmpty => false;
 
-    protected ShellViewModel Shell { get; }
-    public EngineSession Session { get; }
     protected string Filter { get; private set; } = "";
     protected bool Rebuilding { get; private set; }
 
@@ -59,9 +54,6 @@ abstract class SectionViewModel : Observable, ISearchable
         finally { Rebuilding = false; }
         Raise("Summary", nameof(IsEmpty));
     }
-
-    public string? Busy { get => busy; protected set { if (Set(ref busy, value)) Raise(nameof(IsBusy)); } }
-    public bool IsBusy => Busy is not null;
 
     public void ApplySearch(string text)
     {
@@ -86,18 +78,6 @@ abstract class SectionViewModel : Observable, ISearchable
     // The first few names of what an action takes, so a confirm says what goes and not only how many.
     internal static string Names(IReadOnlyCollection<string> names, int shown = 5) =>
         names.Count <= shown ? string.Join(", ", names) : $"{string.Join(", ", names.Take(shown))} and {names.Count - shown} more";
-
-    protected Task Run(string what, Func<DockerClient, Task> action) =>
-        Session.Client is { } client ? Run(what, () => action(client)) : Task.CompletedTask;
-
-    protected async Task Run(string what, Func<Task> action)
-    {
-        Busy = what;
-        using var working = Shell.Activity.Working(what);
-        try { await action(); }
-        catch (Exception ex) { Shell.ShowError(ex.Message); }
-        finally { Busy = null; }
-    }
 
     protected DockerClient Client => Session.Client ?? throw new InvalidOperationException("The engine is not connected.");
 
@@ -132,12 +112,12 @@ abstract class SectionViewModel : Observable, ISearchable
 // more than one shows the selection bar with what can be done to all of them.
 abstract class SelectableSection<TRow> : SectionViewModel, ISearchable where TRow : class
 {
-    TRow? selected;
-    bool syncing;
+    readonly Selection<TRow> selection;
 
     protected SelectableSection(ShellViewModel shell, EngineSession session) : base(shell, session)
     {
-        SelectedItems.CollectionChanged += (_, _) => { if (!Rebuilding && !syncing) OnPicked(); };
+        selection = new Selection<TRow>(() => Rows, Key);
+        selection.Changed += OnPicked;
         Rows.CollectionChanged += (_, _) => { if (!Rebuilding) Raise(nameof(Summary)); };
         ClearSelectionCommand = new Command(() => { Selected = null; return Task.CompletedTask; });
     }
@@ -145,16 +125,16 @@ abstract class SelectableSection<TRow> : SectionViewModel, ISearchable where TRo
     public ObservableCollection<TRow> Rows { get; } = [];
     // The line under the section's title: how many there are, whatever the search shows.
     public virtual string Summary => "";
-    public ObservableCollection<object> SelectedItems { get; } = [];
+    public ObservableCollection<object> SelectedItems => selection.Items;
     public Command ClearSelectionCommand { get; }
-    public IReadOnlyList<TRow> Picked => SelectedItems.OfType<TRow>().ToList();
-    public int SelectionCount => SelectedItems.Count;
-    public bool HasMany => SelectionCount > 1;
+    public IReadOnlyList<TRow> Picked => selection.Picked;
+    public int SelectionCount => selection.Count;
+    public bool HasMany => selection.HasMany;
     public string SelectionText => $"{SelectionCount} selected";
 
     public TRow? Selected
     {
-        get => selected;
+        get => selection.Single;
         set
         {
             if (Rebuilding) return;
@@ -166,25 +146,15 @@ abstract class SelectableSection<TRow> : SectionViewModel, ISearchable where TRo
 
     public bool? AllSelected
     {
-        get => SelectionCount == 0 ? false : SelectionCount == Rows.Count ? true : null;
-        set => Pick(value == true ? Rows : []);
+        get => selection.All;
+        set => selection.All = value;
     }
 
     protected abstract object Key(TRow row);
 
     protected virtual void OnSelectionChanged(TRow? before) { }
 
-    protected void Pick(IEnumerable<TRow> rows)
-    {
-        syncing = true;
-        try
-        {
-            SelectedItems.Clear();
-            foreach (var row in rows) SelectedItems.Add(row);
-        }
-        finally { syncing = false; }
-        OnPicked();
-    }
+    protected void Pick(IEnumerable<TRow> rows) => selection.Pick(rows);
 
     protected abstract IEnumerable<TRow> All { get; }
     public override bool IsEmpty => Loaded && !All.Any();
@@ -194,7 +164,10 @@ abstract class SelectableSection<TRow> : SectionViewModel, ISearchable where TRo
     protected virtual bool Shows(TRow row) => true;
     protected virtual void ShowEverything() { }
 
-    protected override void ApplyFilter() => ReplaceRows(All.Where(r => Shows(r) && Matches(Filter, Words(r))));
+    // The order the rows are shown in, whatever the search or filter lets through.
+    protected virtual IEnumerable<TRow> Ordered(IEnumerable<TRow> rows) => rows;
+
+    protected override void ApplyFilter() => ReplaceRows(Ordered(All.Where(r => Shows(r) && Matches(Filter, Words(r)))));
 
     public IEnumerable<SearchResult> Find(string text) => All.Where(r => Matches(text, Words(r))).Select(Describe);
 
@@ -203,21 +176,19 @@ abstract class SelectableSection<TRow> : SectionViewModel, ISearchable where TRo
         if (row is not TRow wanted) return;
         var key = Key(wanted);
         if (!Rows.Any(r => Equals(Key(r), key))) ShowEverything();
-        Pick(Rows.Where(r => Equals(Key(r), key)).ToList());
+        selection.PickKey(key);
     }
 
     // New rows for the same things after a reload keep what was picked.
     protected void ReplaceRows(IEnumerable<TRow> rows)
     {
-        var keys = Picked.Select(Key).ToHashSet();
+        selection.Keep();
         Replace(Rows, rows);
-        Pick(Rows.Where(r => keys.Contains(Key(r))).ToList());
+        selection.Restore();
     }
 
-    void OnPicked()
+    void OnPicked(TRow? before)
     {
-        var before = selected;
-        selected = SelectedItems.Count == 1 ? SelectedItems[0] as TRow : null;
         Raise(nameof(Selected), nameof(HasSelection), nameof(SelectionCount), nameof(HasMany), nameof(SelectionText), nameof(AllSelected));
         OnSelectionChanged(before);
     }

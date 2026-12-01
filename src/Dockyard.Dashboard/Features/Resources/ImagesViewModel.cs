@@ -26,6 +26,7 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
         ScanCommand = new Command(() => ScanImage(Selected), () => Selected is not null && !Session.IsWindowsEngine);
         session.Connected += () => _ = Reload();
         Usage.Changed += ApplyFilter;
+        Sort.Changed += ApplyFilter;
         session.ResourceChanged += r => { if (r.Kind == RouteKind.Images) ScheduleReload(); };
         session.Containers.RowsChanged += Recompute;
     }
@@ -90,6 +91,21 @@ sealed class ImagesViewModel : SelectableSection<ImageRow>
 
     public UsageFilter Usage { get; } = new();
     protected override bool Shows(ImageRow row) => Usage.Shows(row.InUse);
+
+    // By name with untagged images last, unless a column header says otherwise; usage, dates and sizes start from the most.
+    public ListSort<ImageColumn> Sort { get; } = new("images", ImageColumn.Name, DashboardSettings.Current, c => c is not ImageColumn.Name);
+
+    protected override IEnumerable<ImageRow> Ordered(IEnumerable<ImageRow> rows) => Sort.Order(rows, By, (a, b) =>
+        a.IsDangling != b.IsDangling ? a.IsDangling.CompareTo(b.IsDangling)
+        : RowOrder.Text(a.Reference, b.Reference) is var c and not 0 ? c : string.CompareOrdinal(a.Id, b.Id));
+
+    static Comparison<ImageRow> By(ImageColumn column) => column switch
+    {
+        ImageColumn.Usage => (a, b) => a.UsedBy.Count.CompareTo(b.UsedBy.Count),
+        ImageColumn.Created => (a, b) => a.Created.CompareTo(b.Created),
+        ImageColumn.Size => (a, b) => a.Size.CompareTo(b.Size),
+        _ => (a, b) => a.IsDangling || b.IsDangling ? 0 : RowOrder.Text(a.Reference, b.Reference),
+    };
     protected override void ShowEverything() => Usage.Current = UsageFilter.Kind.All;
 
     protected override IEnumerable<ImageRow> All => all;
