@@ -2,6 +2,31 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: The cluster commands run under three named rules, and the add-on boxes come from Kind's list
+
+Audit findings code-48 and code-47 (#302). Each of the cluster commands spelled its own chain of conditions, and some
+differed. They are now three rules in `ClustersViewModel`, pinned per command and condition by `ClusterCommandRuleTests`:
+
+- **`CanRunKind`** (not busy, the Linux engine, kind installed): create, make a lost cluster again, delete, duplicate,
+  recreate, upgrade, and on a running cluster the add-ons and use context. A kind run, a kubeconfig write and a definition
+  write happen one at a time.
+- **`IsIdle`** (not busy, the Linux engine), without kind: start/stop (Docker's own) and the load balancer (a definition
+  and the agent's wants), and forgetting a lost definition.
+- **`CanReadRunning`** (the Linux engine, a running cluster picked), also during a run: open Headlamp (with Headlamp),
+  copy its token (kubectl in the node, no kind), copy the kubeconfig (with kind).
+
+Resolved differences: the row's delete now needs kind (it opened a dialog that then failed with "kind is not
+installed"); the row's start/stop, forgetting a lost definition and the load balancer wait while a run goes on (the load
+balancer's save could be overwritten by a recreate in progress); the load balancer and Headlamp's token no longer need
+kind, which neither uses. A start or stop from Containers' toolbar goes through the same rule and says it waits, because
+its `Run` used to clear the busy state of a kind run still going. Row commands (`Command<T>`) now take a rule too.
+
+The create and add-ons dialogs build their boxes with `AddonChoices` from `ClusterAddons.All` and its `Choice` text, so a
+new add-on appears in both. What one needs is ticked with it and unticked dependents go with it (the dialogs only did the
+first, so Headlamp could be kept while Traefik was unticked); a definition or cluster that has Headlamp alone opens with
+Traefik ticked; Create and Apply also stay off while `ClusterAddons.Problem` has something to say. The storage choices
+are `AddonChoices.StorageField`/`StorageOf` for both.
+
 ## 2026-12-01: An add-on says what it needs, and what follows its install is one list with one failure rule
 
 Audit findings code-47 and code-73 (#302). The rule that Headlamp needs Traefik (its Ingress has the class `traefik`)
