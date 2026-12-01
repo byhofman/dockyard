@@ -38,7 +38,7 @@ public sealed class BackgroundDuties
 
     // The duties in this process for as long as no other process runs them: the tray holds them while it runs, the dashboard
     // only while there is no tray. A process that does not get them tries again, so it takes over when the holder goes.
-    // yieldTo: gives them up while it is true. Returns when ct is cancelled.
+    // yieldTo: gives them up while it is true. Returns when ct is cancelled and every duty has ended; the lock goes only then.
     public async Task RunWhenFree(IProgress<SetupProgress> progress, bool startEngine, CancellationToken ct, Func<bool>? yieldTo = null)
     {
         while (!ct.IsCancellationRequested)
@@ -57,28 +57,36 @@ public sealed class BackgroundDuties
     async Task RunHolding(IProgress<SetupProgress> progress, bool startEngine, Func<bool>? yieldTo, CancellationToken ct)
     {
         using var holding = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        List<Task> loops = [];
         try
         {
-            try { await Start(progress, startEngine, holding.Token); }
+            try { await Start(progress, startEngine, loops, holding.Token); }
             catch (Exception e) when (e is not OperationCanceledException) { progress.Report(new SetupProgress(e.Message, SetupProgressKind.Error)); }
             while (yieldTo?.Invoke() != true) await Task.Delay(Times.Tick, ct);
         }
         catch (OperationCanceledException) { }
-        finally { holding.Cancel(); }
+        finally
+        {
+            holding.Cancel();
+            await Task.WhenAll(loops.Select(Ended));
+        }
     }
 
-    // Returns once the engine is started, when it starts at logon; the rest goes on until ct is cancelled.
-    public Task Start(IProgress<SetupProgress> progress, CancellationToken ct) => Start(progress, startEngine: true, ct);
+    static async Task Ended(Task loop)
+    {
+        try { await loop; }
+        catch (OperationCanceledException) { }
+    }
 
-    async Task Start(IProgress<SetupProgress> progress, bool startEngine, CancellationToken ct)
+    async Task Start(IProgress<SetupProgress> progress, bool startEngine, List<Task> loops, CancellationToken ct)
     {
         settings.Reload();
         host.StartTrayServices(line => progress.Report(new SetupProgress(line, SetupProgressKind.Warning)));
         // Setup often runs from Downloads, where Controlled Folder Access keeps it out of Documents and so out of the
         // PowerShell profile; the installed Dockyard may be allowed there, and writes only what is missing.
         if (settings.KubectlShell || settings.Dockctx) setup.ApplyShell(line => progress.Report(new SetupProgress(line)), wsl: false);
-        _ = Https.KeepCertificateCurrent(host, ct);
-        _ = LookForUpdates(progress, ct);
+        loops.Add(Https.KeepCertificateCurrent(host, ct));
+        loops.Add(LookForUpdates(progress, ct));
         if (!startEngine || !settings.StartActiveAtLogon) return;
         var engine = host.Engines.FirstOrDefault(e => e.Id == host.ActiveEngine()) ?? host.Engines[0];
         progress.Report(new SetupProgress($"Starting the {engine.Name} engine"));
