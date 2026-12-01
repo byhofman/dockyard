@@ -39,6 +39,7 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
     {
         var storage = definition.Storage;
         var addons = definition.AddonList;
+        ClusterAddons.Require(addons);
         var publishNames = definition.LoadBalancer;
         var scratch = Directory.CreateTempSubdirectory("dockyard-kind-");
         try
@@ -63,18 +64,7 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
             }
             for (var i = 0; i < addons.Count; i++)
                 await ClusterAddons.Install(helm ?? throw new InvalidOperationException("Helm is not installed."), addons[i], own, name, Path.Combine(scratch.FullName, "helm"), onLine, $"{i + 1} of {addons.Count}");
-            if (addons.Contains(VictoriaMetrics.Addon)) await VictoriaMetrics.Alias(Cluster(name), onLine);
-            if (addons.Contains(Headlamp.Addon))
-            {
-                try { await Headlamp.Expose(Cluster(name), tls: addons.Contains(CertManager.Addon), onLine); }
-                catch (InvalidOperationException e) { onLine?.Invoke(e.Message); }
-            }
-            if (addons.Contains(CertManager.Addon) && clusterCa is not null)
-            {
-                try { await CertManager.AddIssuer(Cluster(name), await clusterCa(name), onLine); }
-                catch (InvalidOperationException e) { onLine?.Invoke($"cert-manager runs, without the {CertManager.IssuerName} ClusterIssuer: {e.Message}"); }
-            }
-            if (addons.Contains(CertManager.Addon)) await AddDomainIssuers(Cluster(name), declared, onLine);
+            await AfterInstall(name, addons, addons, clusterCa, () => Task.FromResult(declared), onLine);
             return file;
         }
         finally { scratch.Delete(recursive: true); }
@@ -85,6 +75,7 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
     public async Task EditAddons(string name, IReadOnlyList<ClusterAddon> current, IReadOnlyList<ClusterAddon> wanted, NfsChange nfs, string helm,
         Func<string, Task<string>>? clusterCa, Action<string>? onLine)
     {
+        ClusterAddons.Require(wanted);
         var scratch = Directory.CreateTempSubdirectory("dockyard-kind-");
         try
         {
@@ -99,14 +90,52 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
             if (nfs == NfsChange.Add) await NfsStorage.Install(Cluster(name), own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
             for (var i = 0; i < added.Count; i++)
                 await ClusterAddons.Install(helm, added[i], own, name, Path.Combine(scratch.FullName, "helm"), onLine, $"{i + 1} of {added.Count}");
-            if (added.Contains(VictoriaMetrics.Addon)) await VictoriaMetrics.Alias(Cluster(name), onLine);
-            if (added.Contains(CertManager.Addon) && clusterCa is not null)
-                await CertManager.AddIssuer(Cluster(name), await clusterCa(name), onLine);
-            if (added.Contains(CertManager.Addon)) await AddDomainIssuers(Cluster(name), await DeclaredFor(name, onLine), onLine);
-            if (wanted.Contains(Headlamp.Addon) && (added.Contains(Headlamp.Addon) || added.Contains(CertManager.Addon)))
-                await Headlamp.Expose(Cluster(name), tls: wanted.Contains(CertManager.Addon), onLine);
+            await AfterInstall(name, added, wanted, clusterCa, () => DeclaredFor(name, onLine), onLine);
         }
         finally { scratch.Delete(recursive: true); }
+    }
+
+    // What follows the charts that went in, for Create and EditAddons alike.
+    Task AfterInstall(string name, IReadOnlyList<ClusterAddon> added, IReadOnlyList<ClusterAddon> wanted, Func<string, Task<string>>? clusterCa,
+        Func<Task<IReadOnlyList<DomainIssuer>>> declared, Action<string>? onLine) =>
+        RunFollowUps(FollowUps(added, wanted, clusterCa is not null), async step =>
+        {
+            var cluster = Cluster(name);
+            switch (step)
+            {
+                case AddonFollowUp.MetricsAlias: await VictoriaMetrics.Alias(cluster, onLine); break;
+                case AddonFollowUp.ClusterIssuer: await CertManager.AddIssuer(cluster, await clusterCa!(name), onLine); break;
+                case AddonFollowUp.DomainIssuers: await AddDomainIssuers(cluster, await declared(), onLine); break;
+                case AddonFollowUp.HeadlampAddress: await Headlamp.Expose(cluster, tls: wanted.Contains(CertManager.Addon), onLine); break;
+            }
+        }, onLine);
+
+    // In this order: the issuers are there before Headlamp's Ingress asks one for its certificate. Headlamp's address is
+    // set again when cert-manager comes, so it gets https.
+    internal static IReadOnlyList<AddonFollowUp> FollowUps(IReadOnlyList<ClusterAddon> added, IReadOnlyList<ClusterAddon> wanted, bool hasClusterCa) =>
+    [
+        .. added.Contains(VictoriaMetrics.Addon) ? [AddonFollowUp.MetricsAlias] : Array.Empty<AddonFollowUp>(),
+        .. added.Contains(CertManager.Addon) && hasClusterCa ? [AddonFollowUp.ClusterIssuer] : Array.Empty<AddonFollowUp>(),
+        .. added.Contains(CertManager.Addon) ? [AddonFollowUp.DomainIssuers] : Array.Empty<AddonFollowUp>(),
+        .. wanted.Contains(Headlamp.Addon) && (added.Contains(Headlamp.Addon) || added.Contains(CertManager.Addon)) ? [AddonFollowUp.HeadlampAddress] : Array.Empty<AddonFollowUp>(),
+    ];
+
+    // The chart runs once Helm is done; a step after it that fails leaves it without an address or an issuer, which is
+    // said, and the other steps and the rest of the create or edit go on.
+    internal static async Task RunFollowUps(IReadOnlyList<AddonFollowUp> steps, Func<AddonFollowUp, Task> run, Action<string>? onLine)
+    {
+        foreach (var step in steps)
+        {
+            try { await run(step); }
+            catch (InvalidOperationException e)
+            {
+                onLine?.Invoke(step switch
+                {
+                    AddonFollowUp.ClusterIssuer => $"cert-manager runs, without the {CertManager.IssuerName} ClusterIssuer: {e.Message}",
+                    _ => e.Message,
+                });
+            }
+        }
     }
 
     // What the cluster has now, not what Dockyard once put in: a chart removed with helm or kubectl is gone here too.

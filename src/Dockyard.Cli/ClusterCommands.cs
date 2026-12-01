@@ -26,7 +26,7 @@ sealed class CreateSettings : CommandSettings
     public int Workers { get; init; }
 
     [CommandOption("--addons <names>")]
-    [Description("metrics-server, traefik, cert-manager, victoria-metrics, headlamp (with Helm), comma separated")]
+    [Description("metrics-server, traefik, cert-manager, victoria-metrics, headlamp (with traefik), comma separated; they need Helm")]
     public string? Addons { get; init; }
 
     [CommandOption("--storage <kind>")]
@@ -202,7 +202,7 @@ sealed class EditSettings : CommandSettings
     public string Name { get; init; } = "";
 
     [CommandOption("--addons <names>")]
-    [Description("All the add-ons it should have, comma separated: metrics-server, traefik, cert-manager, victoria-metrics, headlamp; none for none")]
+    [Description("All the add-ons it should have, comma separated: metrics-server, traefik, cert-manager, victoria-metrics, headlamp (with traefik); none for none")]
     public string? Addons { get; init; }
 
     [CommandOption("--storage <kind>")]
@@ -214,7 +214,9 @@ sealed class ClusterEditCommand : AsyncCommand<EditSettings>
 {
     public override async Task<int> ExecuteAsync(CommandContext context, EditSettings s, CancellationToken cancellation)
     {
-        await new Clusters(Console.WriteLine).Edit(s.Name, s.Addons == "none" ? "" : s.Addons, s.Storage);
+        var addons = s.Addons is null ? null : Clusters.Addons(s.Addons == "none" ? "" : s.Addons);
+        var storage = s.Storage is null ? (ClusterStorage?)null : Clusters.Storage(s.Storage);
+        await new Clusters(Console.WriteLine).Edit(s.Name, addons, storage);
         return 0;
     }
 }

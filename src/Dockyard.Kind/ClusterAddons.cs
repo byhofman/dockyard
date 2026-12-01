@@ -2,19 +2,54 @@
 namespace Dockyard.Kind;
 
 // A Helm chart the dashboard can put in a new cluster, at a pinned version like everything else Dockyard installs.
-sealed record ClusterAddon(string Title, string Release, string Chart, string Repo, string Version, string Namespace, IReadOnlyList<string> Values);
+// Purpose is what it is for in the cluster named, and Requires the releases it does not work without.
+sealed record ClusterAddon(string Title, string Release, string Chart, string Repo, string Version, string Namespace, IReadOnlyList<string> Values)
+{
+    public Func<string, string> Purpose { get; init; } = _ => "";
+    public string Aside { get; init; } = "";
+    public IReadOnlyList<string> Requires { get; init; } = [];
+
+    // The choice as a person reads it, in the dashboard's dialogs.
+    public string Choice(string cluster) => $"{Purpose(cluster)}: {Title} {Version}{Aside}";
+}
 
 static class ClusterAddons
 {
     // Its LoadBalancer service gets an address and a port on this computer from kind's cloud provider, as any other does.
     public static readonly ClusterAddon Traefik =
-        new("Traefik", "traefik", "traefik", "https://traefik.github.io/charts", "43.0.0", "traefik", []);
+        new("Traefik", "traefik", "traefik", "https://traefik.github.io/charts", "43.0.0", "traefik", [])
+        {
+            Purpose = _ => "Web apps by host name, through the load balancer",
+            Aside = ", an ingress controller",
+        };
 
     // kind's kubelets serve certificates without their IP address in them, so metrics-server cannot verify them.
     public static readonly ClusterAddon MetricsServer =
-        new("metrics-server", "metrics-server", "metrics-server", "https://kubernetes-sigs.github.io/metrics-server/", "3.14.0", "kube-system", ["args[0]=--kubelet-insecure-tls"]);
+        new("metrics-server", "metrics-server", "metrics-server", "https://kubernetes-sigs.github.io/metrics-server/", "3.14.0", "kube-system", ["args[0]=--kubelet-insecure-tls"])
+        {
+            Purpose = _ => "CPU and memory use, for kubectl top and pod autoscaling",
+        };
 
+    // In the order they go in, so what one needs is there before it.
     public static readonly IReadOnlyList<ClusterAddon> All = [MetricsServer, Traefik, CertManager.Addon, VictoriaMetrics.Addon, Headlamp.Addon];
+
+    public static ClusterAddon? Find(string release) => All.FirstOrDefault(a => a.Release == release);
+
+    // What an add-on in the list needs and the list leaves out, as a sentence; null when nothing is missing.
+    public static string? Problem(IEnumerable<ClusterAddon> addons)
+    {
+        var list = addons.ToList();
+        return list.SelectMany(a => a.Requires.Where(r => list.All(o => o.Release != r)).Select(r => $"{a.Title} needs {Find(r)?.Title ?? r}, so add {r} too"))
+            .FirstOrDefault();
+    }
+
+    public static void Require(IEnumerable<ClusterAddon> addons)
+    {
+        if (Problem(addons) is { } problem) throw new InvalidOperationException(problem);
+    }
+
+    // The add-ons that do not work without this one.
+    public static IReadOnlyList<ClusterAddon> Dependents(ClusterAddon addon) => All.Where(a => a.Requires.Contains(addon.Release)).ToList();
 
     // Versions are pinned, so a chart once downloaded never changes: kept here, an install reads no repository index,
     // which for some repositories is megabytes, and works offline.
