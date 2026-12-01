@@ -1,5 +1,6 @@
 using System.Runtime.Versioning;
 using Dockyard.Core;
+using Dockyard.Engine;
 
 namespace Dockyard.Hosts;
 
@@ -29,7 +30,7 @@ sealed class LinuxHost : IEngineHost
     static CliTool? Tool(Component component) => Core.Tools.Standalone.FirstOrDefault(t => t.Id == component);
 
     public static IReadOnlyList<EngineInfo> EngineTable { get; } =
-        [new(EngineId.Linux, "Linux", "Docker Engine", "system dockerd, started on demand", "default", "unix:///var/run/docker.sock")];
+        [new(EngineId.Linux, "Linux", "Docker Engine", "system dockerd, started on demand", "default", EngineEndpoints.EngineSocketUri)];
 
     public IReadOnlyList<EngineInfo> Engines => EngineTable;
 
@@ -59,7 +60,7 @@ sealed class LinuxHost : IEngineHost
     public async Task Start(EngineId engine)
     {
         await runner.Check("systemctl", "start", "docker.socket", "docker.service");
-        await Wait.For(() => File.Exists("/var/run/docker.sock"), TimeSpan.FromSeconds(30), "Docker engine");
+        await Wait.For(() => File.Exists(EngineEndpoints.EngineSocket), TimeSpan.FromSeconds(30), "Docker engine");
     }
 
     // The socket is stopped too: otherwise any client (the dashboard reconnecting) would start the engine again right away.

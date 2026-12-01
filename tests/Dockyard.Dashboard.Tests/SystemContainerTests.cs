@@ -16,8 +16,8 @@ public sealed class SystemContainerTests
     public void Dockyards_own_containers_are_one_group_at_the_end_and_not_managed_here()
     {
         var web = Item("web");
-        var nfs = Item("dockyard-nfs", "exited", (SystemRow.ServiceLabel, "nfs"));
-        var provider = Item("dockyard-cloud-provider-kind", "running", (SystemRow.HelperLabel, "cloud-provider-kind"));
+        var nfs = Item("dockyard-nfs", "exited", (ContainerLabels.Service, "nfs"));
+        var provider = Item("dockyard-cloud-provider-kind", "running", (ContainerLabels.Service, "cloud-provider-kind"));
         var zeta = Item("zeta");
 
         var rows = ContainerStore.BuildRows([nfs, zeta, provider, web], "");
@@ -31,10 +31,33 @@ public sealed class SystemContainerTests
     public void The_group_can_be_collapsed_or_hidden_and_follows_the_filter()
     {
         var web = Item("web");
-        var nfs = Item("dockyard-nfs", "running", (SystemRow.ServiceLabel, "nfs"));
+        var nfs = Item("dockyard-nfs", "running", (ContainerLabels.Service, "nfs"));
 
         Assert.Equal<object>([web, new SystemRow(1, 1, false)], ContainerStore.BuildRows([web, nfs], "", collapsed: new HashSet<string> { SystemRow.Key }));
         Assert.Equal<object>([web], ContainerStore.BuildRows([web, nfs], "", showSystem: false));
         Assert.Equal<object>([new SystemRow(1, 1, true), nfs], ContainerStore.BuildRows([web, nfs], "nfs"));
+    }
+
+    [Fact]
+    public void A_helper_is_never_listed_and_a_service_is_shown_as_dockyards_own()
+    {
+        var store = new ContainerStore();
+        ContainerSummary Summary(string name, string label) =>
+            new() { Id = name, Names = ["/" + name], State = "running", Labels = new() { [label] = "1" } };
+
+        store.Reset([Summary("holder", ContainerLabels.Helper), Summary("dockyard-dns", ContainerLabels.Service)]);
+        store.Upsert(Summary("scan", ContainerLabels.Helper));
+
+        var shown = Assert.Single(store.Items);
+        Assert.Equal("dockyard-dns", shown.Name);
+        Assert.True(shown.IsSystem);
+    }
+
+    [Fact]
+    public void Dockyards_labels_stay_as_they_are_on_the_wire()
+    {
+        Assert.Equal(("dockyard.helper", "dockyard.service", "io.x-k8s.kind.cluster"), (ContainerLabels.Helper, ContainerLabels.Service, ContainerLabels.KindCluster));
+        Assert.True(ContainerLabels.IsHidden(new Dictionary<string, string> { ["dockyard.helper"] = "1" }));
+        Assert.False(ContainerLabels.IsHidden(new Dictionary<string, string> { ["dockyard.service"] = "dns" }));
     }
 }
