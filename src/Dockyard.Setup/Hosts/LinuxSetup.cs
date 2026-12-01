@@ -82,7 +82,7 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
         await components.StopTray();
         await CredentialStore.Forget(Paths.CredentialStoreMarker, LinuxLayout.CredentialHelper, log);
         await Https.Disable(host, Settings.Load(), log, silent);
-        await DeclaredDomains.RemoveCas(host, (domain, _) => new LinuxTrust(root).UntrustDomainForUser(domain));
+        await DomainDeclaration.RemoveCas(host, (domain, _) => new LinuxTrust(root).UntrustDomainForUser(domain));
         if (Directory.Exists(Paths.SettingsDir)) Directory.Delete(Paths.SettingsDir, recursive: true);
         if (removeData) log("Images and containers belong to the system's Docker and were kept; docker system prune removes them");
         // The apps' packages in the script, then the tarballs' folders, the running app's last: it is what finishes an

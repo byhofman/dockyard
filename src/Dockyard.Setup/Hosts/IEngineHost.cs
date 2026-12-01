@@ -81,6 +81,8 @@ interface IEngineHost
     bool HasDashboard { get; }
     // Where the dashboard is, or would be; null when this host has no fixed place for it.
     string? DashboardExe => null;
+    // Where the dockyard command is, or would be.
+    string CliExe { get; }
     // Returns true when Dockyard itself is being replaced and should exit.
     Task<bool> SetDashboard(Action<string> log, bool installed);
     // Adds or removes any component with a flag. Returns true when Dockyard itself is being replaced and should exit.

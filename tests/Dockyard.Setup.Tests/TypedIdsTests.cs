@@ -81,11 +81,11 @@ public sealed class TypedIdsTests : IDisposable
     [Fact]
     public void Each_host_s_engines_are_named_by_their_id()
     {
-        Assert.Equal([EngineId.Linux, EngineId.Windows], WindowsHost.EngineTable.Select(e => e.Engine));
-        Assert.Equal(["linux", "win"], WindowsHost.EngineTable.Select(e => e.Id));
-        Assert.Equal([Component.LinuxEngine, Component.Engine], WindowsHost.EngineTable.Select(e => e.Component));
-        Assert.Equal(Component.LinuxEngine, Assert.Single(MacHost.EngineTable).Component);
-        Assert.Null(Assert.Single(LinuxHost.EngineTable).Component);
+        Assert.Equal([EngineId.Linux, EngineId.Windows], EngineTables.Windows.Select(e => e.Engine));
+        Assert.Equal(["linux", "win"], EngineTables.Windows.Select(e => e.Id));
+        Assert.Equal([Component.LinuxEngine, Component.Engine], EngineTables.Windows.Select(e => e.Component));
+        Assert.Equal(Component.LinuxEngine, Assert.Single(EngineTables.Mac).Component);
+        Assert.Null(Assert.Single(EngineTables.Linux).Component);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class TypedIdsTests : IDisposable
     [Fact]
     public void Engine_settings_keys_carry_the_engine_s_name_and_a_wrong_one_is_refused()
     {
-        var keys = SettingDefinitions.For(WindowsHost.EngineTable).Select(d => d.Key).ToList();
+        var keys = SettingDefinitions.For(EngineTables.Windows).Select(d => d.Key).ToList();
         Assert.Contains(SettingDefinitions.EngineFilePrefix + "linux", keys);
         Assert.Contains(SettingDefinitions.EngineFilePrefix + "win", keys);
         var setup = Facade.For(new FakeHost { Installed = true }, settings);

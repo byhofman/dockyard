@@ -1,6 +1,5 @@
-using Dockyard.Core;
 
-namespace Dockyard.Hosts;
+namespace Dockyard.Core;
 
 // CheckNeedsEngine: checking this component starts that engine (e.g. the WSL distro), so automatic checks skip it while it is stopped.
 // RequiredBecause: it cannot be removed, and the row says why. Flag: its name for --with and --without, and it has Add and Remove.

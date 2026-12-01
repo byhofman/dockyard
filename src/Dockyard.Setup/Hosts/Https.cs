@@ -1,8 +1,8 @@
+using Dockyard.Core;
 using Dockyard.Engine;
 using Dockyard.Engine.Transport;
-using Dockyard.Hosts;
 
-namespace Dockyard.Core;
+namespace Dockyard.Hosts;
 
 // Trusted HTTPS on or off. Off is the default and everything else works without it, over plain HTTP.
 static class Https

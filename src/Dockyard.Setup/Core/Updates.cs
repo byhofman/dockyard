@@ -1,7 +1,6 @@
 using System.Net;
 using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
-using Dockyard.Hosts;
 
 namespace Dockyard.Core;
 

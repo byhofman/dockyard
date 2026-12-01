@@ -1,4 +1,5 @@
 using Dockyard.Core;
+using Dockyard.Hosts;
 using Dockyard.Kind;
 
 namespace Dockyard.Setup;
@@ -27,7 +28,7 @@ public sealed partial class DockyardSetup
     {
         var log = Log(progress);
         domain = DeclaredDomains.Normalize(domain);
-        await DeclaredDomains.Declare(host, settings, domain, log);
+        await DomainDeclaration.Declare(host, settings, domain, log);
         log($"Dockyard answers for {domain}: an Ingress host or annotated LoadBalancer service under it resolves on this computer and in every container");
         await ClusterDomains.ApplyToRunning(host.Engines[0].Context, DomainIssuers, [], log);
     }
@@ -36,7 +37,7 @@ public sealed partial class DockyardSetup
     {
         var log = Log(progress);
         domain = DeclaredDomains.Normalize(domain);
-        await DeclaredDomains.Remove(host, settings, domain, log);
+        await DomainDeclaration.Remove(host, settings, domain, log);
         await ClusterDomains.ApplyToRunning(host.Engines[0].Context, DomainIssuers, [domain], log);
     }
 
@@ -44,6 +45,6 @@ public sealed partial class DockyardSetup
     public Task<IReadOnlyList<DomainIssuer>> DomainIssuers(string cluster)
     {
         if (!ClusterName().IsMatch(cluster)) throw new ArgumentException($"{cluster} is not a cluster name");
-        return DeclaredDomains.Issuers(host, settings, cluster);
+        return DomainDeclaration.Issuers(host, settings, cluster);
     }
 }

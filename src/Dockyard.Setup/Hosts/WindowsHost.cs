@@ -28,22 +28,11 @@ sealed class WindowsHost : IEngineHost
         tools = new ToolComponents(winget, new WindowsDockyardSource(releases), () => Settings.Load().Source, MachineTools.Ledger);
     }
 
-    public const string LinuxContext = "linux";
-    public const string WindowsContext = "win";
-
-    public static IReadOnlyList<EngineInfo> EngineTable { get; } =
-    [
-        new(EngineId.Linux, "Linux", "Linux containers", $"WSL distro '{WslDistro.DefaultName}'", LinuxContext, Paths.LinuxHost, Component.LinuxEngine),
-        new(EngineId.Windows, "Windows", "Windows containers", "ltsc2025 · process isolation", WindowsContext, Paths.WindowsHost, Component.Engine),
-    ];
-
-    public IReadOnlyList<EngineInfo> Engines => EngineTable;
+    public IReadOnlyList<EngineInfo> Engines => EngineTables.Windows;
 
     public IReadOnlyList<ComponentInfo> Components => Catalog;
 
     public static IReadOnlyList<ComponentInfo> Catalog { get; } = CatalogFor(desktop: true);
-
-    public static bool IsClientSku(string? installationType) => installationType == "Client";
 
     public static IReadOnlyList<ComponentInfo> CatalogFor(bool desktop) =>
     [
@@ -83,7 +72,7 @@ sealed class WindowsHost : IEngineHost
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException) { return EngineId.Linux; }
     }
 
-    public Task UseContext(EngineId engine) => runner.Check(Paths.DockerCli, "context", "use", EngineTable.First(e => e.Engine == engine).Context);
+    public Task UseContext(EngineId engine) => runner.Check(Paths.DockerCli, "context", "use", EngineTables.Windows.First(e => e.Engine == engine).Context);
 
     public Task<SemVer?> Installed(Component component) =>
         Tools.Find(component) is { } tool ? tools.Installed(tool) : Updates.Installed(component);
@@ -136,7 +125,7 @@ sealed class WindowsHost : IEngineHost
                 await WindowsTrayServices.StopDomainRelay();
                 return false;
             case Component.Engine when !installed:
-                await UserSetup.RemoveContext(WindowsContext, LinuxContext, log);
+                await UserSetup.RemoveContext(Paths.WindowsContext, Paths.LinuxContext, log);
                 break;
         }
         if (Tools.Find(component) is { } tool)
@@ -147,7 +136,7 @@ sealed class WindowsHost : IEngineHost
             return false;
         }
         await WindowsSetup.MachineComponent(releases, log, component, installed);
-        if (component == Component.Engine && installed) await UserSetup.AddContext(WindowsContext, Paths.WindowsHost);
+        if (component == Component.Engine && installed) await UserSetup.AddContext(Paths.WindowsContext, Paths.WindowsHost);
         return false;
     }
 
@@ -209,6 +198,7 @@ sealed class WindowsHost : IEngineHost
 
     public bool HasDashboard => Paths.HasDashboard;
     public string? DashboardExe => Paths.DashboardExe;
+    public string CliExe => Paths.DockyardCliExe;
 
     public async Task<bool> SetDashboard(Action<string> log, bool installed)
     {
