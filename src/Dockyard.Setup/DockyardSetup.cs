@@ -11,11 +11,20 @@ namespace Dockyard.Setup;
 
 // Dockyard's blocks in the shells' profiles: the shells there are, the blocks written into or taken out of some of them, by
 // id, and which of their profiles did not get one.
-internal sealed record ShellProfiles(Func<IReadOnlyList<ShellSetup.Target>> Available, Action<ShellSetup.Part, bool, IReadOnlyList<string>, Action<string>> Apply,
-    Func<ShellSetup.Part, IReadOnlyList<string>, IReadOnlyList<string>> Missing)
+internal sealed record ShellProfiles
 {
-    public static ShellProfiles User { get; } = new(() => ShellSetup.Available(ShellPlaces.User),
-        (part, on, ids, log) => ShellSetup.Apply(part, on, ids, log, ShellPlaces.User), (part, ids) => ShellSetup.Missing(part, ids, ShellPlaces.User).ToList());
+    public required Func<IReadOnlyList<ShellSetup.Target>> Available { get; init; }
+    public required Action<ShellSetup.Part, IReadOnlyList<string>, Action<string>> Add { get; init; }
+    public required Action<ShellSetup.Part, IReadOnlyList<string>, Action<string>> Remove { get; init; }
+    public required Func<ShellSetup.Part, IReadOnlyList<string>, IReadOnlyList<string>> Missing { get; init; }
+
+    public static ShellProfiles User { get; } = new()
+    {
+        Available = () => ShellSetup.Available(ShellPlaces.User),
+        Add = (part, ids, log) => ShellSetup.Add(part, ids, log, ShellPlaces.User),
+        Remove = (part, ids, log) => ShellSetup.Remove(part, ids, log, ShellPlaces.User),
+        Missing = (part, ids) => ShellSetup.Missing(part, ids, ShellPlaces.User).ToList(),
+    };
 }
 
 public sealed record UpdateStatus(ComponentRow Row, string? Error);
@@ -524,7 +533,7 @@ public sealed partial class DockyardSetup : IDisposable
             throw new ArgumentException($"{Find(other).Title} cannot stay without Dockyard here. It can keep: {string.Join(", ", host.KeepableOnUninstall.Select(id => Find(id) is var c ? c.Flag ?? c.RequiredFlag ?? c.Name : ComponentIds.Name(id)))}");
         var shells = Everywhere(shell.Available());
         foreach (var part in Enum.GetValues<ShellSetup.Part>().Where(p => !(p == ShellSetup.Part.Kubectl && kept.Contains(Component.Kubectl))))
-            shell.Apply(part, false, shells, log);
+            shell.Remove(part, shells, log);
         var engines = Catalog.Where(c => EngineComponents.Contains(c.Id) && IsPresent(c.Id)).ToList();
         await host.Uninstall(log, removeData, silent, kept);
         if (kept.Count > 0) log($"Kept {string.Join(", ", kept.Select(id => Find(id).Title))}");
@@ -581,8 +590,8 @@ public sealed partial class DockyardSetup : IDisposable
     {
         var into = enabled ? chosen.Where(id => ShellSetup.Carries(id, part)).ToList() : [];
         var outOf = available.Select(s => s.Id).Where(id => !ShellSetup.IsWsl(id)).Concat(enabled ? [] : chosen).Except(into).Distinct().ToList();
-        if (into.Count > 0) shell.Apply(part, true, into, log);
-        if (outOf.Count > 0) shell.Apply(part, false, outOf, log);
+        if (into.Count > 0) shell.Add(part, into, log);
+        if (outOf.Count > 0) shell.Remove(part, outOf, log);
         if (!enabled) return;
         var missing = shell.Missing(part, into);
         if (missing.Count == 0) return;
@@ -606,7 +615,7 @@ public sealed partial class DockyardSetup : IDisposable
         settings.Shells = [.. picked];
         settings.Save();
         if (dropped.Count == 0 || Environment.UserName == "root") return;
-        foreach (var part in Enum.GetValues<ShellSetup.Part>()) shell.Apply(part, false, dropped, log);
+        foreach (var part in Enum.GetValues<ShellSetup.Part>()) shell.Remove(part, dropped, log);
     }
 
     static Action<string> Log(IProgress<SetupProgress> progress) => line => progress.Report(new SetupProgress(line));

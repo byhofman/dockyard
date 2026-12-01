@@ -210,9 +210,17 @@ static class ShellSetup
         }
     }
 
-    // Writes the block into these shells' profiles, or takes it out. A profile that cannot be written is said and skipped.
-    public static void Apply(Part part, bool enabled, IEnumerable<string> ids, Action<string> log, ShellPlaces places)
+    enum Change { Add, Remove }
+
+    // Writes the block into these shells' profiles. A profile that cannot be written is said and skipped.
+    public static void Add(Part part, IEnumerable<string> ids, Action<string> log, ShellPlaces places) => Apply(part, Change.Add, ids, log, places);
+
+    // Takes the block out of every profile of these shells. A profile that cannot be written is said and skipped.
+    public static void Remove(Part part, IEnumerable<string> ids, Action<string> log, ShellPlaces places) => Apply(part, Change.Remove, ids, log, places);
+
+    static void Apply(Part part, Change change, IEnumerable<string> ids, Action<string> log, ShellPlaces places)
     {
+        var enabled = change == Change.Add;
         foreach (var id in ids)
         {
             List<(string File, Kind Kind)> profiles;
@@ -223,7 +231,7 @@ static class ShellSetup
                 continue;
             }
             foreach (var (file, kind) in profiles)
-                try { Apply(part, enabled, file, kind, log); }
+                try { Apply(part, change, file, kind, log); }
                 catch (UnauthorizedAccessException e) when (places.System == Os.Windows && enabled && kind == Kind.PowerShell)
                 {
                     log($"The shell setup for {Name(part)} was not written to {file} ({e.Message}). When Controlled Folder Access is on, allow {Path.GetFileName(Environment.ProcessPath)} under Windows Security > Ransomware protection and switch the setting again, or paste this into your profile yourself:\n{Block(part, kind)}");
@@ -232,7 +240,7 @@ static class ShellSetup
         }
     }
 
-    static void Apply(Part part, bool enabled, string file, Kind kind, Action<string> log)
+    static void Apply(Part part, Change change, string file, Kind kind, Action<string> log)
     {
         var existing = File.Exists(file) ? File.ReadAllText(file) : null;
         if (existing is not null && HasBrokenBlock(existing, part))
@@ -240,12 +248,12 @@ static class ShellSetup
             log($"{file} has the start of Dockyard's {Name(part)} block without its end ({End(part)}); left as it is");
             return;
         }
-        var updated = enabled ? With(existing, part, kind) : existing is null ? null : Without(existing, part);
+        var updated = change == Change.Add ? With(existing, part, kind) : existing is null ? null : Without(existing, part);
         if (updated is null || updated == existing) return;
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, updated);
         var what = part == Part.Kubectl ? $"kubectl set up in {file}: k, completion, {DoAndNow(kind)}" : $"dockctx set up in {file}";
-        log(enabled ? what : $"Took Dockyard's {Name(part)} setup out of {file}");
+        log(change == Change.Add ? what : $"Took Dockyard's {Name(part)} setup out of {file}");
     }
 }
 

@@ -21,7 +21,7 @@ public sealed class DashboardPresenceTests : IDisposable
 
     public void Dispose() => settings.Dispose();
 
-    DockyardSetup For(FakeHost host) => new(host, settings.Settings, new ShellProfiles(() => [], (_, _, _, _) => { }, (_, _) => [])) { Caller = null };
+    DockyardSetup For(FakeHost host) => new(host, settings.Settings, ShellProfilesFor.Nothing) { Caller = null };
 
     [Theory]
     [InlineData(true)]
