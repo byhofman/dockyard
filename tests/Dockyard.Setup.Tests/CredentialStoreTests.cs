@@ -301,6 +301,17 @@ public sealed class ProxyTests
         Assert.Contains("http://p:1", ours);
         Assert.DoesNotContain("http://p:1", EngineConfig.WithDockyard(ours));
     }
+
+    [Theory]
+    [InlineData("""{"proxies":{}}""")]
+    [InlineData("""{"proxies":"http://theirs:1"}""")]
+    [InlineData("""{"proxies":{"no-proxy":"corp.local"}}""")]
+    public void On_a_linux_host_a_proxies_block_dockyard_did_not_write_is_left_as_it_is(string theirs)
+    {
+        var before = System.Text.Json.Nodes.JsonNode.Parse(theirs)!["proxies"]!.ToJsonString();
+        var written = System.Text.Json.Nodes.JsonNode.Parse(EngineConfig.WithDockyard(theirs, new ProxySettings("http://p:1", null, [])))!;
+        Assert.Equal(before, written["proxies"]!.ToJsonString());
+    }
 }
 
 public sealed class TrayContainersTests
