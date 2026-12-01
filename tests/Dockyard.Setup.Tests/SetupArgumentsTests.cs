@@ -122,19 +122,6 @@ public sealed class SetupArgumentsTests
         finally { Directory.Delete(folder); }
     }
 
-    [Fact]
-    public void Parsing_does_not_touch_the_global_assets_folder()
-    {
-        var folder = Directory.CreateTempSubdirectory().FullName;
-        try
-        {
-            var before = DockyardSetup.LocalAssets;
-            Ok("--assets", folder);
-            Assert.Equal(before, DockyardSetup.LocalAssets);
-        }
-        finally { Directory.Delete(folder); }
-    }
-
     [Theory]
     [InlineData("--with")]
     [InlineData("--without")]

@@ -14,17 +14,17 @@ static class WindowsSetup
     // The elevated step may run from the installed copy, so the file to install is named by the process that asks.
     static string? RunningCli => ThisApp.Current == RunningApp.Cli ? Paths.Self : null;
 
-    public static async Task<bool> MachineInstall(Action<string> log, bool dashboard, IReadOnlyCollection<Component> without)
+    public static async Task<bool> MachineInstall(ComponentReleases releases, Action<string> log, bool dashboard, IReadOnlyCollection<Component> without)
     {
         if (!Elevation.IsElevated)
         {
             // The file stays open without sharing delete, so nothing can rename it and put another in its place before the
             // elevated step has copied it.
             using var held = RunningCli is { } cli && MachineSetup.InstallsCli(without) ? new FileStream(cli, FileMode.Open, FileAccess.Read, FileShare.Read) : null;
-            return await Elevation.Run(log, "--machine-install", [.. MachineInstallArgs(dashboard, without, Source.Argument(), RunningCli)]);
+            return await Elevation.Run(log, releases.LocalAssets, "--machine-install", [.. MachineInstallArgs(dashboard, without, Source.Argument(), RunningCli)]);
         }
         var (sid, name) = Elevation.CurrentUser;
-        return await MachineSetup.Install(log, sid, name, Environment.ProcessId, engineOnly: !dashboard, without, Source, MachineSetup.InstallsCli(without) ? RunningCli : null);
+        return await MachineSetup.Install(releases, log, sid, name, Environment.ProcessId, engineOnly: !dashboard, without, Source, MachineSetup.InstallsCli(without) ? RunningCli : null);
     }
 
     // The same machine step whichever app asks: only the CLI brings a file of its own, itself, and only when it is chosen.
@@ -39,44 +39,44 @@ static class WindowsSetup
     public static async Task MachineUninstall(Action<string> log, IReadOnlyCollection<Component> keep)
     {
         if (Elevation.IsElevated) await MachineSetup.Uninstall(log, Environment.ProcessId, keep);
-        else await Elevation.Run(log, "--machine-uninstall", keep.Count == 0 ? [] : ["--keep", string.Join(',', keep.Select(ComponentIds.Name))]);
+        else await Elevation.Run(log, null, "--machine-uninstall", keep.Count == 0 ? [] : ["--keep", string.Join(',', keep.Select(ComponentIds.Name))]);
     }
 
-    public static async Task MachineComponent(Action<string> log, Component component, bool installed)
+    public static async Task MachineComponent(ComponentReleases releases, Action<string> log, Component component, bool installed)
     {
         if (Elevation.IsElevated)
         {
             var (sid, name) = Elevation.CurrentUser;
-            await MachineSetup.SetComponent(log, component, installed, sid, name, Source, Environment.ProcessId);
+            await MachineSetup.SetComponent(releases, log, component, installed, sid, name, Source, Environment.ProcessId);
         }
-        else await Elevation.Run(log, "--machine-component", [ComponentIds.Name(component), installed ? "add" : "remove", .. SourceArgs]);
+        else await Elevation.Run(log, releases.LocalAssets, "--machine-component", [ComponentIds.Name(component), installed ? "add" : "remove", .. SourceArgs]);
     }
 
     // The elevated step downloads the release itself, into a folder only administrators can write: one downloaded here could
     // be swapped by any program of this user between its checksum and the copy into Program Files.
-    public static Task UpdateCli(Action<string> log, Release release) => MachineUpdate(log, Component.DockyardCli, release);
+    public static Task UpdateCli(ComponentReleases releases, Action<string> log, Release release) => MachineUpdate(releases, log, Component.DockyardCli, release);
 
-    public static Task UpdateTray(Action<string> log, Release release) => MachineUpdate(log, Component.Tray, release);
+    public static Task UpdateTray(ComponentReleases releases, Action<string> log, Release release) => MachineUpdate(releases, log, Component.Tray, release);
 
-    static async Task MachineUpdate(Action<string> log, Component component, Release release)
+    static async Task MachineUpdate(ComponentReleases releases, Action<string> log, Component component, Release release)
     {
-        if (Elevation.IsElevated) await MachineSetup.Update(log, component, release.Tag, Environment.ProcessId, Source);
-        else await Elevation.Run(log, "--machine-update", ComponentIds.Name(component), "--tag", release.Tag);
+        if (Elevation.IsElevated) await MachineSetup.Update(releases, log, component, release.Tag, Environment.ProcessId, Source);
+        else await Elevation.Run(log, releases.LocalAssets, "--machine-update", ComponentIds.Name(component), "--tag", release.Tag);
     }
 
-    public static Task MachineUpdate(Action<string> log, IReadOnlyCollection<Component> components) =>
-        Elevation.Run(log, "--machine-update", [string.Join(',', components.Select(ComponentIds.Name)), .. SourceArgs]);
+    public static Task MachineUpdate(ComponentReleases releases, Action<string> log, IReadOnlyCollection<Component> components) =>
+        Elevation.Run(log, releases.LocalAssets, "--machine-update", [string.Join(',', components.Select(ComponentIds.Name)), .. SourceArgs]);
 
-    public static async Task SetDashboard(Action<string> log, bool installed)
+    public static async Task SetDashboard(ComponentReleases releases, Action<string> log, bool installed)
     {
-        if (Elevation.IsElevated) await MachineSetup.SetDashboard(log, installed, Environment.ProcessId);
-        else await Elevation.Run(log, "--machine-dashboard", installed ? "add" : "remove");
+        if (Elevation.IsElevated) await MachineSetup.SetDashboard(releases, log, installed, Environment.ProcessId);
+        else await Elevation.Run(log, releases.LocalAssets, "--machine-dashboard", installed ? "add" : "remove");
     }
 
-    public static async Task UpdateDashboard(Action<string> log, Release release)
+    public static async Task UpdateDashboard(ComponentReleases releases, Action<string> log, Release release)
     {
-        if (Elevation.IsElevated) await MachineSetup.UpdateDashboard(log, release.Tag, Environment.ProcessId);
-        else await Elevation.Run(log, "--machine-dashboard", "update", "--tag", release.Tag);
+        if (Elevation.IsElevated) await MachineSetup.UpdateDashboard(releases, log, release.Tag, Environment.ProcessId);
+        else await Elevation.Run(log, releases.LocalAssets, "--machine-dashboard", "update", "--tag", release.Tag);
     }
 
     // The machine's store: the current user's would show its own dialog from an elevated process nobody is watching, and
@@ -87,7 +87,7 @@ static class WindowsSetup
         if (Elevation.IsElevated) MachineTrust.TrustCa(log, pem);
         // The certificate itself and not its path: approval can come from another administrator's account, which
         // cannot read this user's owner-only folder.
-        else await Elevation.Run(log, "--machine-trust-ca", MachineTrust.EncodeCertificate(pem));
+        else await Elevation.Run(log, null, "--machine-trust-ca", MachineTrust.EncodeCertificate(pem));
     });
 
     // A declined approval is the person's answer, which the setting shows and stays off for; any other failure leaves
@@ -109,7 +109,7 @@ static class WindowsSetup
     public static async Task UntrustCa(Action<string> log, string certificateFile)
     {
         if (Elevation.IsElevated) MachineTrust.UntrustCa(log);
-        else if (File.Exists(certificateFile)) await Elevation.Run(log, "--machine-untrust-ca", "all");
+        else if (File.Exists(certificateFile)) await Elevation.Run(log, null, "--machine-untrust-ca", "all");
     }
 
     // The root and the NRPT rule in one administrator step, so the domain is approved once. Unlike trusted HTTPS, a step
@@ -118,13 +118,13 @@ static class WindowsSetup
     {
         var pem = await File.ReadAllTextAsync(certificateFile);
         if (Elevation.IsElevated) await MachineTrust.DeclareDomain(log, domain, pem);
-        else await Elevation.Run(log, "--machine-declare-domain", domain, MachineTrust.EncodeCertificate(pem));
+        else await Elevation.Run(log, null, "--machine-declare-domain", domain, MachineTrust.EncodeCertificate(pem));
         return true;
     }
 
     public static async Task RemoveDomain(Action<string> log, string domain)
     {
         if (Elevation.IsElevated) await MachineTrust.RemoveDomain(log, domain);
-        else await Elevation.Run(log, "--machine-remove-domain", domain);
+        else await Elevation.Run(log, null, "--machine-remove-domain", domain);
     }
 }

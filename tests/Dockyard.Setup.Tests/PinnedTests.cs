@@ -6,6 +6,10 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+// Pinned downloads go through Updates.Http, the one shared client, which these tests swap: they run alone.
+[CollectionDefinition(nameof(SharedHttp), DisableParallelization = true)]
+public sealed class SharedHttp;
+
 [Collection(nameof(SharedHttp))]
 public sealed class PinnedTests : IDisposable
 {
@@ -66,9 +70,10 @@ public sealed class PinnedTests : IDisposable
     public async Task The_dockyard_source_on_windows_installs_what_updates_compare_against()
     {
         if (!OperatingSystem.IsWindows()) return;
-        IDockyardSource source = new WindowsDockyardSource();
+        var releases = new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, null);
+        IDockyardSource source = new WindowsDockyardSource(releases);
         foreach (var tool in Tools.All)
-            Assert.Equal(await Updates.Latest(tool.Id), source.Pinned(tool));
+            Assert.Equal(await Updates.Latest(releases, tool.Id), source.Pinned(tool));
     }
 
     [Fact]
