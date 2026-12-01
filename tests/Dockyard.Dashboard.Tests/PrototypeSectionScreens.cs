@@ -157,7 +157,7 @@ public sealed partial class PrototypeScreens
 
     public static TheoryData<string> SectionScreens => new()
     {
-        "containers", "containers-cluster", "containers-cluster-logs", "containers-cluster-storage", "containers-compose-logs", "containers-no-kind", "containers-logs", "containers-sorted", "images", "images-sorted", "volumes", "networks", "builds", "disk",
+        "containers", "containers-cluster", "containers-cluster-create", "containers-cluster-addons", "containers-cluster-logs", "containers-cluster-storage", "containers-compose-logs", "containers-no-kind", "containers-logs", "containers-sorted", "images", "images-sorted", "volumes", "networks", "builds", "disk",
     };
 
     [Theory]
@@ -248,6 +248,15 @@ public sealed partial class PrototypeScreens
         {
             case "containers" when screen == "containers-cluster":
                 shell.Containers.SelectedRow = shell.Containers.Store.Rows.OfType<ClusterRow>().First();
+                break;
+            case "containers" when screen == "containers-cluster-create":
+                shell.Clusters.LocateHelm = () => "/opt/homebrew/bin/helm";
+                shell.Clusters.CreateCommand.Execute(null);
+                break;
+            case "containers" when screen == "containers-cluster-addons":
+                shell.Containers.SelectedRow = shell.Containers.Store.Rows.OfType<ClusterRow>().First();
+                shell.Clusters.OpenAddons(shell.Clusters.Rows.First(r => r.Name == "dev"),
+                    new ClusterDefinition(KindCli.Config(1), ClusterStorage.Nfs, ["metrics-server", "traefik", "headlamp"]), "/opt/homebrew/bin/helm");
                 break;
             case "containers" when screen == "containers-logs":
                 SideBySideLogs(shell);
