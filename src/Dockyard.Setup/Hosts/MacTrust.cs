@@ -45,7 +45,7 @@ sealed class MacTrust(ICommandRunner runner)
         {
             var script = $"security delete-certificate -Z {thumbprint} {SystemKeychain}";
             if ((await runner.Run("sudo", "-n", "/bin/sh", "-c", script)).ExitCode != 0)
-                await runner.Run("/usr/bin/osascript", MacLayout.AdminShell(script));
+                await runner.Run("/usr/bin/osascript", MacScripts.AdminShell(script));
         }
         foreach (var keychain in new[] { MacLayout.LoginKeychain, SystemKeychain })
             if (await Holds(keychain, thumbprint, subject))

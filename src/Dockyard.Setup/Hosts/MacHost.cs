@@ -31,7 +31,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
         new(Component.Dashboard, "Dashboard", Flag: "dashboard", Note: "Optional. Opens from the menu bar."),
     ];
 
-    public bool IsInstalled => MacLayout.IsInstalled(File.Exists);
+    public bool IsInstalled => MacBundles.IsInstalled(File.Exists);
 
     public Task<bool> IsRunning(EngineId engine) => vm.IsRunning();
     public Task Start(EngineId engine) => vm.Start();
@@ -55,7 +55,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
     // The resolver first: declining it leaves nothing trusted. Trust then asks as the local CA's does, in the login keychain.
     public async Task<bool> DeclareDomain(Action<string> log, string domain, string certificateFile)
     {
-        if ((await runner.Run("/usr/bin/osascript", MacLayout.AdminShell(MacLayout.InstallDeclaredResolver(domain)))).ExitCode != 0)
+        if ((await runner.Run("/usr/bin/osascript", MacScripts.AdminShell(MacScripts.InstallDeclaredResolver(domain)))).ExitCode != 0)
             throw new InvalidOperationException($"Administrator approval was declined, so this Mac was not told to ask Dockyard about names under {domain}");
         log($"This Mac asks Dockyard about names under {domain}");
         return await trust.TrustCa(log, certificateFile, silent: false, domain);
@@ -64,10 +64,10 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
     public async Task RemoveDomain(Action<string> log, string domain, string certificateFile, bool silent)
     {
         await trust.UntrustCa(log, certificateFile, silent, domain);
-        if (!File.Exists(MacLayout.DeclaredResolver(domain))) return;
-        var script = $"rm -f {MacLayout.DeclaredResolver(domain)}";
-        if ((await runner.Run("sudo", "-n", "/bin/sh", "-c", script)).ExitCode != 0 && (silent || (await runner.Run("/usr/bin/osascript", MacLayout.AdminShell(script))).ExitCode != 0))
-            log($"{MacLayout.DeclaredResolver(domain)} stays until it is removed with an administrator's approval; it sends names under {domain} to Dockyard");
+        if (!File.Exists(MacScripts.DeclaredResolver(domain))) return;
+        var script = $"rm -f {MacScripts.DeclaredResolver(domain)}";
+        if ((await runner.Run("sudo", "-n", "/bin/sh", "-c", script)).ExitCode != 0 && (silent || (await runner.Run("/usr/bin/osascript", MacScripts.AdminShell(script))).ExitCode != 0))
+            log($"{MacScripts.DeclaredResolver(domain)} stays until it is removed with an administrator's approval; it sends names under {domain} to Dockyard");
     }
 
     public string? OwnSocket => MacLayout.DockerSocket;
@@ -94,7 +94,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
                 // The command, and dockyard-host and the VM files with it where no bundle brings its own.
                 case Component.DockyardCli:
                     await parts.PlaceCli(log, release?.Tag);
-                    if (!MacLayout.HasBundleHelper)
+                    if (!MacBundles.HasBundleHelper)
                     {
                         await parts.PlaceEngineParts(log, release?.Tag, refreshVm: true);
                         await vm.PrepareForInstall(log);
@@ -107,7 +107,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
                     break;
             }
         }
-        if (MacLayout.BundleUpdate(components) is { } bundle)
+        if (MacBundles.BundleUpdate(components) is { } bundle)
         {
             await parts.UpdateBundle(log, bundle.Tag);
             restart = true;
@@ -122,7 +122,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
     public bool RunsFromInstallLocation => MacSetup.RunsFromInstallLocation;
 
     public bool HasDashboard => MacComponents.HasDashboard;
-    public string? DashboardExe => Path.Combine(MacLayout.AppBase, MacLayout.DashboardName);
+    public string? DashboardExe => Path.Combine(MacBundles.AppBase, MacLayout.DashboardName);
     public string CliExe => MacLayout.CliExe;
 
     // The dashboard's bundle brings the engine's parts, so the helper the host's launch agent names moves with it either way.
@@ -182,7 +182,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
     public void StartApp()
     {
         if (!File.Exists(MacLayout.LaunchAgent) || !MacComponents.HasTray) return;
-        Shell.Spawn("/usr/bin/open", MacLayout.TrayBundle).Dispose();
+        Shell.Spawn("/usr/bin/open", MacBundles.TrayBundle).Dispose();
     }
 
     public string DoneMessage(bool reboot) => File.Exists(MacLayout.LaunchAgent) ? "Done. Dockyard runs in the menu bar." : "Done. Dockyard and the docker command are ready.";

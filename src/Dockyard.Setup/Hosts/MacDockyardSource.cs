@@ -19,15 +19,15 @@ sealed class MacDockyardSource(ICommandRunner runner, MacComponents parts) : IDo
 
     public Release? Pinned(CliTool tool) => tool.Id switch
     {
-        Component.DockerCli => MacLayout.Cli,
-        Component.Compose => MacLayout.Compose,
-        Component.Buildx => MacLayout.Buildx,
+        Component.DockerCli => MacReleases.Cli,
+        Component.Compose => MacReleases.Compose,
+        Component.Buildx => MacReleases.Buildx,
         _ => Tools.Pinned(tool),
     };
 
     public async Task Install(Action<string> log, CliTool tool)
     {
-        if (tool == Tools.Docker) await parts.InstallCli(log, MacLayout.Cli);
+        if (tool == Tools.Docker) await parts.InstallCli(log, MacReleases.Cli);
         else if (Plugin(tool) is not null) await parts.InstallPlugin(log, tool.Command, Pinned(tool)!);
         else
         {
