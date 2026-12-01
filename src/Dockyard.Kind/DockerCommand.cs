@@ -13,5 +13,5 @@ static class DockerCommand
     }
 
     // docker inspect of an object that is not there.
-    public static bool NoSuchObject(string error) => error.Contains("No such object", StringComparison.Ordinal);
+    public static bool NoSuchObject(string error) => error.Contains("no such object", StringComparison.OrdinalIgnoreCase);
 }
