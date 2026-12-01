@@ -3,17 +3,6 @@ using Dockyard.Engine;
 
 namespace Dockyard.Agent;
 
-// The engine as the cluster services need it: the containers, and running, starting and removing Dockyard's own.
-interface IClusterEngine
-{
-    Task<IReadOnlyList<ContainerSummary>> List(CancellationToken ct);
-    // Pulls the image when it is not there; a container that was made but would not start is removed again.
-    Task Run(ServiceContainerSpec spec, CancellationToken ct);
-    Task Start(string id, CancellationToken ct);
-    Task Remove(string id, CancellationToken ct);
-    Task Connect(string network, string id, CancellationToken ct);
-}
-
 // kind's cloud provider, each running cluster's forwarder and dockyard-nfs, kept as the host wants them on every container
 // event and on start, whether or not a UI is open. The wants are kept in a file, so a restarted agent has them too.
 sealed class ClusterServices(IClusterEngine engine, string wantsFile, Action<string> log)
@@ -196,45 +185,5 @@ sealed class ClusterServices(IClusterEngine engine, string wantsFile, Action<str
         if (current is not null) await engine.Remove(current.Id, ct);
         await engine.Run(spec, ct);
         log($"{spec.Name} runs");
-    }
-}
-
-sealed class DockerClusterEngine(Func<DockerClient> connect, Action<string> log) : IClusterEngine
-{
-    public async Task<IReadOnlyList<ContainerSummary>> List(CancellationToken ct)
-    {
-        using var docker = connect();
-        return await docker.ListContainersAsync(all: true, ct);
-    }
-
-    public async Task Run(ServiceContainerSpec spec, CancellationToken ct)
-    {
-        using var docker = connect();
-        await Services.EnsureImage(docker, spec.Image, log, ct);
-        var id = (await docker.PostNodeAsync($"containers/create?name={Uri.EscapeDataString(spec.Name)}", spec.CreateBody(), ct))!["Id"]!.GetValue<string>();
-        try { await docker.StartContainerAsync(id, ct); }
-        catch (DockerException)
-        {
-            await docker.RemoveContainerAsync(id, force: true, ct: ct);
-            throw;
-        }
-    }
-
-    public async Task Start(string id, CancellationToken ct)
-    {
-        using var docker = connect();
-        await docker.StartContainerAsync(id, ct);
-    }
-
-    public async Task Remove(string id, CancellationToken ct)
-    {
-        using var docker = connect();
-        await docker.RemoveContainerAsync(id, force: true, ct: ct);
-    }
-
-    public async Task Connect(string network, string id, CancellationToken ct)
-    {
-        using var docker = connect();
-        await docker.ConnectNetworkAsync(network, id, ct);
     }
 }
