@@ -18,8 +18,7 @@ public sealed class SelectionAndDialogTests
     static Task Ui(Action test) =>
         HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SelectionAndDialogTests).Assembly).Dispatch(test, TestContext.Current.CancellationToken);
 
-    static Task Ui(Func<Task> test) =>
-        HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SelectionAndDialogTests).Assembly).Dispatch(test, TestContext.Current.CancellationToken);
+    static Task Ui(Func<Task> test) => HeadlessUi.Run(test);
 
     static void Set(object target, string member, object? value)
     {
