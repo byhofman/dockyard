@@ -27,7 +27,7 @@ sealed class ShellViewModel : Observable, INavigator
         Engine = new EngineControl(Session, SetupSource, Notices);
         Logs = new LogPanel(Notices.Activity);
         // No tab of its own: clusters are rows in Containers, which shows these details and actions for them.
-        Clusters = new ClustersViewModel(Notices, this, Session, SetupSource);
+        Clusters = new ClustersViewModel(Notices, this, Session, SetupSource, Logs);
         Containers = new ContainersViewModel(Notices, this, Session, Tools, Logs, Clusters);
         var images = new ImagesViewModel(Notices, this, Session, Clusters);
         var volumes = new VolumesViewModel(Notices, Session);
