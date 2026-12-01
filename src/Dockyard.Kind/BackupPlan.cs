@@ -4,21 +4,6 @@ using YamlDotNet.RepresentationModel;
 
 namespace Dockyard.Kind;
 
-// In this order: definitions before what uses them, volumes bound before a workload could claim new ones, webhooks last
-// so they judge nothing before their own pods run.
-enum RestoreStep { Crds, ClusterScoped, Claims, HelmReleases, Namespaced, Webhooks }
-
-// One object to make again, as JSON or as a document of a Helm release's manifest. Namespace is where it is created when
-// its text does not say. Manager is the field manager that applied it server side, and applies it again: a later
-// server-side apply, by Helm 4 or a GitOps controller, then finds its own fields rather than a conflict with kubectl create.
-sealed record BackupEntry(RestoreStep Step, string Kind, string? Namespace, string Name, string Content, bool Yaml = false, string? Manager = null)
-{
-    public string Title => Namespace is null ? $"{Kind} {Name}" : $"{Kind} {Namespace}/{Name}";
-}
-
-// Files of a node-local volume, a folder in a node container that goes when the node does.
-sealed record NodeVolume(string Volume, string Node, string Path);
-
 sealed partial record BackupPlan(IReadOnlyList<BackupEntry> Entries, IReadOnlyList<HelmRelease> Releases, IReadOnlyList<NodeVolume> Volumes, IReadOnlyList<string> Notes)
 {
     public static readonly IReadOnlyList<string> SystemNamespaces = ["kube-system", "kube-public", "kube-node-lease", "local-path-storage"];

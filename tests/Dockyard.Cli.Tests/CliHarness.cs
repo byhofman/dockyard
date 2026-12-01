@@ -1,54 +1,8 @@
-using Dockyard.Shared;
 using Dockyard.Setup;
 using Dockyard.Setup.Tests;
 using Spectre.Console;
-using Spectre.Console.Rendering;
 
 namespace Dockyard.Cli.Tests;
-
-sealed class FakeShellLauncher : IShellLauncher
-{
-    public Func<string, int> Behaviour { get; set; } = _ => 0;
-    public string? Path { get; private set; }
-    public string? Context { get; private set; }
-    public string? Seen { get; set; }
-
-    public int Run(string kubeconfig, string context)
-    {
-        Path = kubeconfig;
-        Context = context;
-        return Behaviour(kubeconfig);
-    }
-}
-
-sealed class RecordingLauncher : IDashboardLauncher
-{
-    public List<string> Sections { get; } = [];
-    public void Open(string? dashboardExe, SectionId section) => Sections.Add(DashboardPipe.Wire(section));
-}
-
-// The keys a person would press, one after the other.
-sealed class ScriptedInput : IAnsiConsoleInput
-{
-    readonly Queue<ConsoleKeyInfo> keys = new();
-
-    public void Press(ConsoleKey key, char c = '\0') => keys.Enqueue(new ConsoleKeyInfo(c, key, false, false, false));
-    public bool IsKeyAvailable() => keys.Count > 0;
-    public ConsoleKeyInfo? ReadKey(bool intercept) => keys.Count > 0 ? keys.Dequeue() : throw new InvalidOperationException("The prompt asked for more keys than the test pressed");
-    public Task<ConsoleKeyInfo?> ReadKeyAsync(bool intercept, CancellationToken cancellationToken) => Task.FromResult(ReadKey(intercept));
-}
-
-sealed class ScriptedConsole(IAnsiConsole inner, IAnsiConsoleInput input) : IAnsiConsole
-{
-    public Profile Profile => inner.Profile;
-    public IAnsiConsoleCursor Cursor => inner.Cursor;
-    public IAnsiConsoleInput Input => input;
-    public IExclusivityMode ExclusivityMode => inner.ExclusivityMode;
-    public RenderPipeline Pipeline => inner.Pipeline;
-    public void Clear(bool home) => inner.Clear(home);
-    public void Write(IRenderable renderable) => inner.Write(renderable);
-    public void WriteAnsi(Action<AnsiWriter> action) => inner.WriteAnsi(action);
-}
 
 sealed class CliHarness : IDisposable
 {
