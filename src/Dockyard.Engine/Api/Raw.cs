@@ -50,8 +50,8 @@ public sealed partial class DockerClient
     public async Task<string> EnsureEmptyImageAsync(CancellationToken ct = default)
     {
         var tag = Guid.NewGuid().ToString("N")[..12];
-        await SendTarAsync(HttpMethod.Post, $"images/create?fromSrc=-&repo=dockyard-empty&tag={tag}", new MemoryStream(new byte[1024]), ct);
-        return "dockyard-empty:" + tag;
+        await SendTarAsync(HttpMethod.Post, $"images/create?fromSrc=-&repo={HelperImages.EmptyRepository}&tag={tag}", new MemoryStream(new byte[1024]), ct);
+        return $"{HelperImages.EmptyRepository}:{tag}";
     }
 
     public async Task<string> CreateVolumeHolderAsync(string image, string volume, string mountPoint, bool readOnly = false, CancellationToken ct = default)
@@ -60,7 +60,7 @@ public sealed partial class DockerClient
         {
             ["Image"] = image,
             ["Cmd"] = new JsonArray("/none"),
-            ["Labels"] = new JsonObject { ["dockyard.helper"] = "1" },
+            ["Labels"] = new JsonObject { [ContainerLabels.Helper] = "1" },
             ["HostConfig"] = new JsonObject
             {
                 ["Binds"] = new JsonArray($"{volume}:{mountPoint}" + (readOnly ? ":ro" : "")),
@@ -82,7 +82,7 @@ public sealed partial class DockerClient
             ["Image"] = image,
             ["Entrypoint"] = new JsonArray(IsWindows ? @"C:\dockyard-never-runs" : "/dockyard-never-runs"),
             ["Cmd"] = new JsonArray(),
-            ["Labels"] = new JsonObject { ["dockyard.helper"] = "1" },
+            ["Labels"] = new JsonObject { [ContainerLabels.Helper] = "1" },
             ["HostConfig"] = host,
         };
         return (await PostNodeAsync("containers/create", body, ct))!["Id"]!.GetValue<string>();

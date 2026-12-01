@@ -18,7 +18,6 @@ interface IClusterEngine
 // event and on start, whether or not a UI is open. The wants are kept in a file, so a restarted agent has them too.
 sealed class ClusterServices(IClusterEngine engine, string wantsFile, Action<string> log)
 {
-    const string NodeLabel = "io.x-k8s.kind.cluster";
     readonly object gate = new();
     List<ClusterWant>? wants = Load(wantsFile);
     ClusterServicesStatus status = new([], []);
@@ -96,8 +95,8 @@ sealed class ClusterServices(IClusterEngine engine, string wantsFile, Action<str
                 return $"{what}: {e.Message}";
             }
         }
-        var clusters = containers.Where(c => c.Labels?.ContainsKey(NodeLabel) == true)
-            .GroupBy(c => c.Labels![NodeLabel])
+        var clusters = containers.Where(c => c.Labels?.ContainsKey(ContainerLabels.KindCluster) == true)
+            .GroupBy(c => c.Labels![ContainerLabels.KindCluster])
             .ToDictionary(g => g.Key, g => g.All(n => n.State == "running"));
         // A cluster made elsewhere has a load balancer, as kind's cloud provider gives every cluster, and no fixed ports.
         ClusterWant WantOf(string cluster) => wanted?.FirstOrDefault(w => w.Cluster == cluster) ?? new ClusterWant(cluster, true, [], false);
@@ -147,7 +146,7 @@ sealed class ClusterServices(IClusterEngine engine, string wantsFile, Action<str
 
     static string Fingerprint(string cluster, ClusterWant want, IEnumerable<ContainerSummary> containers) =>
         $"{want.LoadBalancer}:{string.Join(',', want.Ports)};" + string.Join(';', containers
-            .Where(c => c.Labels?.GetValueOrDefault(NodeLabel) == cluster || c.Labels?.GetValueOrDefault(KindCloudProvider.ClusterLabel) == cluster)
+            .Where(c => c.Labels?.GetValueOrDefault(ContainerLabels.KindCluster) == cluster || c.Labels?.GetValueOrDefault(KindCloudProvider.ClusterLabel) == cluster)
             .Select(c => $"{c.Id}:{c.State}").Order(StringComparer.Ordinal));
 
     // Returns what forwards: a port another program holds is left out, and added to busy.
