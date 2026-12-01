@@ -222,7 +222,7 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
         {
             file = null;
             FileMissing = Path.IsPathFullyQualified(path) && !path.StartsWith('/')
-                ? $"Could not read {path}: {ex.Message}"
+                ? $"Could not read {path}: {Failures.Explain(ex, "compose file")}"
                 : $"{path} is not a path on this computer; the project was started from somewhere else, inside WSL for example.";
         }
         Raise(nameof(IsFileLoaded), nameof(FileMissing), nameof(HasFileMissing));
@@ -242,7 +242,7 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            showError($"Could not save {file.Path}: {ex.Message}");
+            showError($"Could not save {file.Path}: {Failures.Explain(ex, "compose file")}");
             return false;
         }
         Raise(nameof(IsDirty), nameof(CanPickFile));
@@ -293,7 +293,7 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
         }
         catch (ComposeFailedException ex)
         {
-            showError(ex.Message);
+            showError(Failures.Explain(ex, "compose"));
         }
         finally
         {
@@ -310,7 +310,7 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
         }
         catch (Exception ex)
         {
-            showError($"{service.Name}: {ex.Message}");
+            showError($"{service.Name}: {Failures.Explain(ex, "compose service")}");
         }
     }
 

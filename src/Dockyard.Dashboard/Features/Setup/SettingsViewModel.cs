@@ -68,7 +68,7 @@ sealed class SettingsViewModel : Observable
     {
         foreach (var item in Items.Where(i => i.Definition.Kind != SettingKind.EngineFile && !i.IsWorking))
             try { item.Show(source.GetSetting(item.Definition.Key)); }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException) { item.Error = ex.Message; }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException) { item.Error = Failures.Explain(ex, "settings"); }
     }
 
     async Task Change(SettingItem item, string value)
@@ -82,7 +82,7 @@ sealed class SettingsViewModel : Observable
         }
         catch (Exception ex)
         {
-            item.Error = ex.Message;
+            item.Error = Failures.Explain(ex, "settings");
             item.Show(source.GetSetting(item.Definition.Key));
         }
         finally { item.Status = null; }
@@ -92,7 +92,7 @@ sealed class SettingsViewModel : Observable
     {
         string text;
         try { text = source.GetSetting(item.Definition.Key); }
-        catch (InvalidOperationException ex) { shell?.ShowError(ex.Message); return Task.CompletedTask; }
+        catch (InvalidOperationException ex) { shell?.ShowError(Failures.Explain(ex, "settings")); return Task.CompletedTask; }
         ExternalEdit? external = null;
         DialogField field = null!;
         field = DialogField.Code("daemon.json", text, Dockyard.Shared.CodeLanguage.Json, JsonProblem,
@@ -112,7 +112,7 @@ sealed class SettingsViewModel : Observable
                 catch (ObjectDisposedException) { }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
                 {
-                    field.Note = $"Could not open it in an editor: {ex.Message}";
+                    field.Note = $"Could not open it in an editor: {Failures.Explain(ex, "editor")}";
                 }
             }));
         var dialog = new Dialog(item.Definition.Title, item.Definition.Description, "Apply",
@@ -135,7 +135,7 @@ sealed class SettingsViewModel : Observable
             using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             return doc.RootElement.ValueKind == JsonValueKind.Object ? null : "daemon.json holds one JSON object, in { }.";
         }
-        catch (JsonException ex) { return ex.Message; }
+        catch (JsonException ex) { return $"This is not valid JSON: line {ex.LineNumber + 1}, position {ex.BytePositionInLine + 1}."; }
     }
 
     sealed class Progress(SettingItem item, ShellViewModel? shell) : IProgress<SetupProgress>

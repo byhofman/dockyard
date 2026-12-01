@@ -120,7 +120,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
             var source = new Features.Files.ContainerFileSource(client, holder, Mount, writable, release);
             Files = new Features.Files.FileBrowserViewModel(source, Shell.ShowError, () => OpenFiles(writable: true));
         }
-        catch (Exception e) when (e is DockerException or EngineUnavailableException) { Shell.ShowError($"{volume.DisplayName}: {e.Message}"); }
+        catch (Exception e) when (e is DockerException or EngineUnavailableException) { Shell.ShowError($"{volume.DisplayName}: {Failures.Explain(e, "volume")}"); }
     }
 
     static async Task<(string Holder, Func<Task> Release)> Hold(DockerClient client, string volume, bool writable)
@@ -152,7 +152,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
             return;
         }
         try { Features.Files.FileManager.Open(path); }
-        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { Shell.ShowError($"{volume.DisplayName}: {e.Message}"); }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { Shell.ShowError($"{volume.DisplayName}: {Failures.Explain(e, "volume")}"); }
     }
 
     // The folder the files viewer is in, under the volume's own folder on this computer.

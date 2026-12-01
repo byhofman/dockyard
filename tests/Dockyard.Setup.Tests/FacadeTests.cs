@@ -297,7 +297,7 @@ public sealed class FacadeTests : IDisposable
     {
         var host = new FakeHost { Installed = true };
         List<IReadOnlyList<string>> handedOff = [];
-        var setup = new DockyardSetup(host, settings.Settings, new ShellProfiles(() => [], (_, _, _, _) => { }, (_, _) => [])) { Caller = null, HandOff = (_, args, _) => handedOff.Add(args) };
+        var setup = new DockyardSetup(host, settings.Settings, new ShellProfiles(() => [], (_, _, _, _) => { }, (_, _) => [])) { Caller = null, HandOff = (_, args, _) => handedOff.Add(args), Errors = new ErrorLog(Path.Combine(Path.GetDirectoryName(settings.File)!, "setup-errors.log")) };
 
         await setup.Update(["DockyardCli", "Dashboard"], progress);
         await setup.Remove("tray", removeData: false, progress);

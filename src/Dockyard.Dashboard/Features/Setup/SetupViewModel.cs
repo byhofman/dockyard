@@ -124,7 +124,7 @@ sealed class SetupViewModel : Observable
             now.Finish(code == 0 ? null : "The setup did not finish. The lines above say where it stopped.");
         }
         catch (OperationCanceledException) { now.Finish("The setup was cancelled."); }
-        catch (Exception ex) { now.Finish(ex.Message); }
+        catch (Exception ex) { now.Finish(Failures.Explain(ex, "setup")); }
         RaiseState();
         Refresh();
         if (!now.IsFailed) Installed?.Invoke();

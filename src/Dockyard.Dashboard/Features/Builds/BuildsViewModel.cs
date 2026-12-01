@@ -79,7 +79,7 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
             {
-                error = $"docker buildx is not available: {ex.Message}";
+                error = $"docker buildx is not available: {Failures.Explain(ex, "buildx")}";
                 all = [];
             }
         }
@@ -130,7 +130,7 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            Shell.ShowError($"Could not read build {build.Name}: {ex.Message}");
+            Shell.ShowError($"Could not read build {build.Name}: {Failures.Explain(ex, "build")}");
         }
         finally
         {

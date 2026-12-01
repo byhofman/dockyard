@@ -129,7 +129,7 @@ sealed class LogsViewModel : Observable, IDisposable
             Dispatcher.UIThread.Post(() =>
             {
                 if (ct.IsCancellationRequested) return;
-                Failed(source.Prefix, ex.Message);
+                Failed(source.Prefix, Failures.Explain(ex, "logs"));
                 Ended(ct);
             });
         }

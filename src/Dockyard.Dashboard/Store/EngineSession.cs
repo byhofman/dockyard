@@ -9,6 +9,7 @@ sealed class EngineSession : Observable
     static readonly string[] EventTypes = ["container", "image", "volume", "network"];
 
     readonly HashSet<string> pending = [];
+    readonly FailureStretch failures = new(Failures.Write, "Engine connection");
     CancellationTokenSource? cts;
     DockerClient? client;
     SessionState state = SessionState.Connecting;
@@ -81,6 +82,7 @@ sealed class EngineSession : Observable
                 Containers.Reset(await client.ListContainersAsync(all: true, ct));
                 State = SessionState.Connected;
                 Error = null;
+                failures.Recovered();
                 delay = null;
                 Connected?.Invoke();
 
@@ -93,7 +95,9 @@ sealed class EngineSession : Observable
             }
             catch (Exception ex)
             {
-                Error = ex.Message;
+                failures.Failed(ex);
+                // An endpoint Dockyard cannot use is named by DockerEndpoint in words.
+                Error = ex is FormatException ? ex.Message : Failures.Text(ex);
                 if (ex is EngineUnavailableException or DockerContextException or FormatException)
                 {
                     State = SessionState.Unavailable;

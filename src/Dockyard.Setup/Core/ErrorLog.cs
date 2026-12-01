@@ -1,3 +1,5 @@
+using Dockyard.Engine;
+
 namespace Dockyard.Core;
 
 // A log of what went wrong in one of Dockyard's apps, where a person can find it to report it:
@@ -18,6 +20,15 @@ public sealed class ErrorLog(string file)
     public void Write(Exception e, string where) => Append($"{where} ({ThisApp.Current} {Shared.AppVersion.Current}, {Environment.OSVersion})\n{e}\n");
 
     public void Write(string line) => Append(line);
+
+    // Writes the failure down and says it in words: as KnownFailures puts it, or, for a bug, where its details are.
+    public string Explain(Exception e, string where)
+    {
+        Write(e, where);
+        return Text(e);
+    }
+
+    public string Text(Exception e) => KnownFailures.Plain(e) ?? $"{KnownFailures.Unexpected}. The details are in {File}.";
 
     void Append(string text)
     {

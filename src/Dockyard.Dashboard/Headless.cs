@@ -59,7 +59,7 @@ sealed record Launch(
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            Console.Error.WriteLine($"The dashboard could not be opened: {e.Message}");
+            Console.Error.WriteLine($"The dashboard could not be opened: {Shell.Failures.Explain(e, "open the dashboard")}");
         }
     }
 
@@ -116,11 +116,11 @@ static class Headless
             launch.Error.WriteLine(e.Message);
             return DockyardSetup.WrongArguments;
         }
-        // Whatever else went wrong, as a network, a process or a file can: its message, never a stack trace.
+        // Whatever else went wrong, as a network, a process or a file can: in words, the details in the dashboard's log.
         catch (Exception e)
         {
-            error = e.Message;
-            launch.Error.WriteLine(e.Message);
+            error = Shell.Failures.Explain(e, "headless");
+            launch.Error.WriteLine(error);
             return DockyardSetup.Failed;
         }
     }
