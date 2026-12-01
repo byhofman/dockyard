@@ -35,7 +35,8 @@ public sealed class AddonEditEngineTests
         }
         finally
         {
-            await KindCli.Run(kind, dockerContext, KindCli.Delete(name, Path.Combine(dir, "kind-config")));
+            // Through the lifecycle, so the load balancer proxy kind's cloud provider made for Traefik goes too.
+            await lifecycle.Delete(name, null);
             ClusterDefinitions.Remove(name);
             Directory.Delete(dir, recursive: true);
         }
