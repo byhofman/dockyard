@@ -262,10 +262,10 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
 
     func handle(_ message: ControlMessage) {
         switch message.type {
-        case "ports":
+        case ControlType.ports:
             onPorts(message.ports ?? [])
             control.send(.clock(now: Date()))
-        case "memory":
+        case ControlType.memory:
             onIdle(message.idleSeconds)
             guard let available = message.availableKb, let target = balloon.target(currentMiB: currentMiB, availableKb: available) else { return }
             currentMiB = target
@@ -335,7 +335,7 @@ final class Helper {
         self.idleSettingsPath = idleSettingsPath
     }
 
-    var agentSocket: String { (settings.controlSocket as NSString).deletingLastPathComponent + "/agent.sock" }
+    var agentSocket: String { (settings.controlSocket as NSString).deletingLastPathComponent + "/" + AgentContract.agentSocketName }
 
     /// Through whichever VM runs now; nothing while none answers.
     lazy var connector: GuestConnector = { [unowned self] port, completion in
@@ -360,7 +360,7 @@ final class Helper {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.machine?.control?.send(.clock(now: Date()))
         }
-        do { try forwarder.serveDns(hostPort: 15353) } catch { log("container domains do not resolve on this Mac: \(error)") }
+        do { try forwarder.serveDns(hostPort: AgentContract.domainDnsPort) } catch { log("container domains do not resolve on this Mac: \(error)") }
         forwarder.serveDomainRelay()
         log("docker socket at \(settings.dockerSocket)")
         boot()

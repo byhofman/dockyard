@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Runtime.Versioning;
 using System.Text;
 using Dockyard.Shared;
+using Dockyard.Engine;
 
 namespace Dockyard.Core;
 
@@ -27,15 +28,15 @@ sealed class WslEngineRelay(IPAddress gate, string token, Func<bool>? asleep = n
         var pipes = new List<NamedPipeServerStream>();
         try
         {
-            foreach (var name in new[] { WslPaths.LinuxPipeName, WslPaths.LinuxAgentPipeName }) pipes.Add(Create(name, first: true));
+            foreach (var name in new[] { EngineEndpoints.WslEnginePipe, EngineEndpoints.WslAgentPipe }) pipes.Add(Create(name, first: true));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             foreach (var pipe in pipes) pipe.Dispose();
             return false;
         }
-        _ = Serve(pipes[0], WslPaths.LinuxPipeName, "engine");
-        _ = Serve(pipes[1], WslPaths.LinuxAgentPipeName, "api");
+        _ = Serve(pipes[0], EngineEndpoints.WslEnginePipe, "engine");
+        _ = Serve(pipes[1], EngineEndpoints.WslAgentPipe, "api");
         return true;
     }
 
@@ -64,7 +65,7 @@ sealed class WslEngineRelay(IPAddress gate, string token, Func<bool>? asleep = n
                     }
                 }
                 using var engine = new Socket(Gate.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
-                await engine.ConnectAsync(Gate, WslPaths.LinuxPort, lifetime.Token);
+                await engine.ConnectAsync(Gate, EngineEndpoints.WslEnginePort, lifetime.Token);
                 await engine.SendAsync(Encoding.ASCII.GetBytes($"{token} {service}\n"), lifetime.Token);
                 if (first is not null) await engine.SendAsync(first, lifetime.Token);
                 await TcpRelay.Carry(pipe, engine, lifetime.Token);
@@ -73,7 +74,7 @@ sealed class WslEngineRelay(IPAddress gate, string token, Func<bool>? asleep = n
         }
     }
 
-    public bool EngineAnswers(int timeoutMs = 500) => Answers(Gate, WslPaths.LinuxPort, timeoutMs);
+    public bool EngineAnswers(int timeoutMs = 500) => Answers(Gate, EngineEndpoints.WslEnginePort, timeoutMs);
 
     public static bool Answers(IPAddress address, int port, int timeoutMs)
     {

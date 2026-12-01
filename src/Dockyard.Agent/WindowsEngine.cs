@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using Dockyard.Engine;
 
 namespace Dockyard.Agent;
 
@@ -20,7 +21,7 @@ static class WindowsEngine
     const int MaxHeader = 128;
     static readonly TimeSpan HeaderTimeout = TimeSpan.FromSeconds(5);
 
-    public static Socket Listen(IPAddress address, int port = Ports.Docker)
+    public static Socket Listen(IPAddress address, int port = VsockPorts.Docker)
     {
         var listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         try

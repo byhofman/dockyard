@@ -5,14 +5,6 @@ import Darwin
 import Glibc
 #endif
 
-public enum VsockPort {
-    public static let docker: UInt32 = 2375
-    public static let forward: UInt32 = 2376
-    public static let control: UInt32 = 2377
-    public static let hostDial: UInt32 = 2378
-    public static let api: UInt32 = 2379
-}
-
 /// Everything the helper needs to boot the VM; stored as ~/.dockyard/vm.json.
 public struct VMSettings: Codable, Equatable {
     public var cpus: Int
@@ -47,8 +39,8 @@ public struct VMSettings: Codable, Equatable {
             dataImage: dir + "/data.img",
             dataImageGiB: 64,
             consoleLog: dir + "/logs/vm-console.log",
-            dockerSocket: dir + "/docker.sock",
-            controlSocket: dir + "/run/vm.sock",
+            dockerSocket: dir + "/" + AgentContract.engineSocketName,
+            controlSocket: dir + "/" + AgentContract.runDirectory + "/vm.sock",
             shares: [
                 "Users": "/Users",
                 "Volumes": "/Volumes",
@@ -158,14 +150,14 @@ public struct ControlMessage: Codable, Equatable {
     }
 
     public static func saver(_ settings: IdleSettings) -> ControlMessage {
-        ControlMessage(type: "saver", freeAfterSeconds: settings.freeAfterSeconds ?? 0)
+        ControlMessage(type: ControlType.saver, freeAfterSeconds: settings.freeAfterSeconds ?? 0)
     }
 
     public static func clock(now: Date) -> ControlMessage {
-        ControlMessage(type: "clock", unixNs: Int64(now.timeIntervalSince1970 * 1_000_000_000))
+        ControlMessage(type: ControlType.clock, unixNs: Int64(now.timeIntervalSince1970 * 1_000_000_000))
     }
 
-    public static let stop = ControlMessage(type: "stop")
+    public static let stop = ControlMessage(type: ControlType.stop)
 
     public func line() -> Data {
         let encoder = JSONEncoder()
@@ -182,7 +174,7 @@ public struct IdleSettings: Equatable {
     public var freeAfterSeconds: Int64?
     public var stopAfterSeconds: Int64?
 
-    public static let defaultFreeMinutes: Int64 = 5
+    public static let defaultFreeMinutes = AgentContract.defaultFreeMinutes
 
     public init(freeAfterSeconds: Int64?, stopAfterSeconds: Int64?) {
         self.freeAfterSeconds = freeAfterSeconds
@@ -201,7 +193,7 @@ public struct IdleSettings: Equatable {
             let minutes = (object[key] as? NSNumber)?.int64Value ?? fallback
             return minutes > 0 ? minutes * 60 : nil
         }
-        return IdleSettings(freeAfterSeconds: seconds("FreeMemoryAfterMinutes", defaultFreeMinutes), stopAfterSeconds: seconds("StopEngineAfterMinutes", 0))
+        return IdleSettings(freeAfterSeconds: seconds(AgentContract.freeMemoryAfterMinutesKey, defaultFreeMinutes), stopAfterSeconds: seconds(AgentContract.stopEngineAfterMinutesKey, AgentContract.defaultStopMinutes))
     }
 
     public func stopDue(idleSeconds: Int64?) -> Bool {
@@ -227,7 +219,7 @@ public enum RequestHead {
     public static func fromDockyard(_ head: Data) -> Bool {
         for line in String(decoding: head, as: UTF8.self).components(separatedBy: "\r\n") {
             guard line.lowercased().hasPrefix("user-agent:") else { continue }
-            return line.dropFirst("user-agent:".count).trimmingCharacters(in: .whitespaces).hasPrefix("Dockyard")
+            return line.dropFirst("user-agent:".count).trimmingCharacters(in: .whitespaces).hasPrefix(AgentContract.userAgent)
         }
         return false
     }
@@ -322,7 +314,7 @@ public enum UserNetwork {
     public static let guest = "192.168.127.2"
     /// gvproxy maps this address to the Mac's 127.0.0.1; the agent blocks it, so host.docker.internal and its refused
     /// ports stay the only way from a container to this Mac.
-    public static let macLoopback = "192.168.127.254"
+    public static let macLoopback = AgentContract.macLoopbackNat
     /// The first datagram from a vfkit-style client, by which gvproxy learns where to send the guest's frames.
     public static let handshake = Data("VFKT".utf8)
 
@@ -352,10 +344,10 @@ public enum UserNetwork {
     }
 }
 
-/// Container domains on this Mac: they resolve to 127.77.0.1, a loopback alias Dockyard's LaunchDaemon adds at boot,
+/// Container domains on this Mac: they resolve to the address below, a loopback alias Dockyard's LaunchDaemon adds at boot,
 /// where ports 80 and 443 lead to the proxy's relay entry points in the guest. An address nothing else uses cannot clash
 /// with a server, or a published port, on 127.0.0.1:80.
 public enum DomainRelay {
-    public static let address = "127.77.0.1"
-    public static let ports: [(host: Int, guest: Int)] = [(80, 2382), (443, 2383)]
+    public static let address = AgentContract.domainRelayAddress
+    public static let ports = AgentContract.domainRelayPorts
 }
