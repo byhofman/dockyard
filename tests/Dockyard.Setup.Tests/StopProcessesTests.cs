@@ -53,11 +53,11 @@ public sealed class LinuxDashboardStopTests
         List<System.Diagnostics.Process> started = [];
         try
         {
-            // Copies of sh, which take --section as an argument where sleep would refuse to start.
+            // Links to sh, which takes --section as an argument where sleep would refuse to start. A link, not a copy: a file
+            // just written cannot be run (ETXTBSY) while a fork elsewhere in this process still holds it open.
             foreach (var name in new[] { LinuxLayout.DashboardName, LinuxLayout.DashboardName + "2" })
             {
-                File.Copy("/bin/sh", Path.Combine(folder, name));
-                File.SetUnixFileMode(Path.Combine(folder, name), (UnixFileMode)0b111_101_101);
+                File.CreateSymbolicLink(Path.Combine(folder, name), "/bin/sh");
             }
             started.Add(System.Diagnostics.Process.Start(Path.Combine(folder, LinuxLayout.DashboardName), ["-c", "sleep 30; :", "--section", "containers"]));
             started.Add(System.Diagnostics.Process.Start(Path.Combine(folder, LinuxLayout.DashboardName + "2"), ["-c", "sleep 30; :"]));
