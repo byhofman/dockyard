@@ -319,7 +319,7 @@ sealed class ShellViewModel : Observable
             await SetupSource.StartEngine(engine);
             Session.Start();
         }
-        catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or TimeoutException) { ShowError(e.Message); }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or TimeoutException) { ShowError(Failures.Explain(e, "engine start")); }
     }
 
     // What the background duties report: warnings go to the activity, errors are shown as well.

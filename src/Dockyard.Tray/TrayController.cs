@@ -151,7 +151,7 @@ sealed class TrayController : ITrayActions
         try { await action(); }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            problem = $"{what} failed: {e.Message}";
+            problem = $"{what} failed: {errors.Explain(e, what)}";
             failed = (what, action);
         }
         finally
@@ -206,7 +206,7 @@ sealed class TrayController : ITrayActions
         try { openTerminal(command()); }
         catch (InvalidOperationException e)
         {
-            problem = e.Message;
+            problem = errors.Explain(e, "terminal");
             failed = null;
             _ = Refresh();
         }
@@ -226,7 +226,7 @@ sealed class TrayController : ITrayActions
         try { Process.Start(ForChild(start))?.Dispose(); }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            problem = e.Message;
+            problem = errors.Explain(e, "start a process");
             failed = null;
             _ = Refresh();
         }

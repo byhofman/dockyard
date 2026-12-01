@@ -31,7 +31,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         {
             if (HeadlampUrl is { } url)
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
-                catch (Exception ex) { Shell.ShowError($"Could not open {url}: {ex.Message}"); }
+                catch (Exception ex) { Shell.ShowError($"Could not open {url}: {Failures.Explain(ex, "open")}"); }
             return Task.CompletedTask;
         }, () => !NeedsLinuxEngine && Selected is { IsRunning: true } && HasHeadlamp);
         CopyHeadlampTokenCommand = new Command(CopyHeadlampToken, () => HasKind && !NeedsLinuxEngine && Selected is { IsRunning: true });
@@ -46,7 +46,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         OpenUrlCommand = new Command<PublishedPort>(p =>
         {
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(p.Url) { UseShellExecute = true })?.Dispose(); }
-            catch (Exception ex) { Shell.ShowError($"Could not open {p.Url}: {ex.Message}"); }
+            catch (Exception ex) { Shell.ShowError($"Could not open {p.Url}: {Failures.Explain(ex, "open")}"); }
             return Task.CompletedTask;
         });
 
@@ -54,7 +54,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         {
             if (SharedFolder is { } folder)
                 try { Features.Files.FileManager.Open(folder); }
-                catch (Exception ex) { Shell.ShowError($"Could not open {folder}: {ex.Message}"); }
+                catch (Exception ex) { Shell.ShowError($"Could not open {folder}: {Failures.Explain(ex, "open")}"); }
             return Task.CompletedTask;
         });
 
@@ -476,7 +476,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         try { targets = pending is not null ? [KindImages.Choose(pending.To)] : KindImages.UpgradeTargets(cluster.KubernetesVersion); }
         catch (InvalidOperationException e)
         {
-            Shell.ShowError(e.Message);
+            Shell.ShowError(Failures.Explain(e, "cluster upgrade"));
             return;
         }
         var version = new DialogField("Kubernetes version", choices: targets.Select(i => i.Version).ToList()) { Choice = targets[0].Version };
@@ -581,7 +581,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         List<ClusterAddon> actual;
         bool actualNfs;
         try { (actual, actualNfs) = await new KindActions(exe, DockerContext, kubeconfig).Actual(cluster.Name, helm); }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.Text.Json.JsonException) { Shell.ShowError(ex.Message); return; }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.Text.Json.JsonException) { Shell.ShowError(Failures.Explain(ex, "clusters")); return; }
         var current = saved with
         {
             Addons = actual.Select(a => a.Release).ToList(),
@@ -644,7 +644,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
             await copy(await Headlamp.Token(new ClusterShell(DockerContext, c.Name)));
             Shell.ShowInfo($"An admin token for {c.Name} is on the clipboard, valid for a day; sign in to Headlamp with it");
         }
-        catch (Exception ex) { Shell.ShowError(ex.Message); }
+        catch (Exception ex) { Shell.ShowError(Failures.Explain(ex, "clusters")); }
     }
 
     async Task CopyKubeconfig()
@@ -656,7 +656,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
             await copy(await new KindActions(exe, DockerContext, kubeconfig).Kubeconfig(c.Name));
             Shell.ShowInfo($"The kubeconfig of {c.Name} is on the clipboard");
         }
-        catch (Exception ex) { Shell.ShowError(ex.Message); }
+        catch (Exception ex) { Shell.ShowError(Failures.Explain(ex, "clusters")); }
     }
 
     Task UseContext()

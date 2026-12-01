@@ -39,7 +39,7 @@ sealed class RegistriesViewModel : Observable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
-            Error = $"docker's config.json could not be read: {ex.Message}";
+            Error = $"docker's config.json could not be read: {Failures.Explain(ex, "registries")}";
         }
         finally { IsLoading = false; }
     }

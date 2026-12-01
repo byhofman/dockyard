@@ -174,7 +174,7 @@ sealed class FileBrowserViewModel : Observable, IDisposable
         catch (Exception e) when (e is DockerException or IOException or InvalidDataException or EngineUnavailableException or OperationCanceledException)
         {
             Status = null;
-            showError($"{path}: {e.Message}");
+            showError($"{path}: {Failures.Explain(e, "files")}");
         }
         finally { if (!token.IsCancellationRequested) Busy = false; }
     }
@@ -201,7 +201,7 @@ sealed class FileBrowserViewModel : Observable, IDisposable
         {
             if (version != opening) return;
             CloseFile();
-            showError($"{row.Path}: {e.Message}");
+            showError($"{row.Path}: {Failures.Explain(e, "files")}");
         }
         finally
         {
@@ -257,7 +257,7 @@ sealed class FileBrowserViewModel : Observable, IDisposable
             SaveCommand.Refresh();
             SetEditing(false);
         }
-        catch (Exception e) when (e is DockerException or IOException or EngineUnavailableException) { showError($"{entry.Name}: {e.Message}"); }
+        catch (Exception e) when (e is DockerException or IOException or EngineUnavailableException) { showError($"{entry.Name}: {Failures.Explain(e, "files")}"); }
         finally { Busy = false; }
     }
 
@@ -266,7 +266,7 @@ sealed class FileBrowserViewModel : Observable, IDisposable
         if (SelectedFile is not { } row) return;
         Busy = true;
         try { await source.SaveToAsync(row.Path, destination, lifetime.Token); }
-        catch (Exception e) when (e is DockerException or IOException or EngineUnavailableException) { showError($"{row.Name}: {e.Message}"); }
+        catch (Exception e) when (e is DockerException or IOException or EngineUnavailableException) { showError($"{row.Name}: {Failures.Explain(e, "files")}"); }
         finally { Busy = false; }
     }
 
@@ -279,7 +279,7 @@ sealed class FileBrowserViewModel : Observable, IDisposable
             await source.WriteAsync(directory, name, content, null, lifetime.Token);
             await Go(directory);
         }
-        catch (Exception e) when (e is DockerException or IOException or EngineUnavailableException) { showError($"{name}: {e.Message}"); }
+        catch (Exception e) when (e is DockerException or IOException or EngineUnavailableException) { showError($"{name}: {Failures.Explain(e, "files")}"); }
         finally { Busy = false; }
     }
 

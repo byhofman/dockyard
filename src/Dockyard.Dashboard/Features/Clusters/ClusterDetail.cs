@@ -41,7 +41,7 @@ sealed class ClusterDetail : Observable, IDisposable
         {
             if (row.HostFolder is { } folder)
                 try { Files.FileManager.Open(folder); }
-                catch (Exception ex) { StorageNote = $"Could not open {folder}: {ex.Message}"; }
+                catch (Exception ex) { StorageNote = $"Could not open {folder}: {Failures.Explain(ex, "volume folder")}"; }
             return Task.CompletedTask;
         });
     }
@@ -96,7 +96,7 @@ sealed class ClusterDetail : Observable, IDisposable
         catch (Exception ex) when (ex is InvalidOperationException or System.Text.Json.JsonException or Win32Exception or IOException)
         {
             Volumes.Clear();
-            StorageNote = ex.Message;
+            StorageNote = Failures.Explain(ex, "cluster volumes");
         }
         finally
         {

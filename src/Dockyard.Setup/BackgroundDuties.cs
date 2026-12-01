@@ -61,7 +61,7 @@ public sealed class BackgroundDuties
         try
         {
             try { await Start(progress, startEngine, loops, holding.Token); }
-            catch (Exception e) when (e is not OperationCanceledException) { progress.Report(new SetupProgress(e.Message, SetupProgressKind.Error)); }
+            catch (Exception e) when (e is not OperationCanceledException) { progress.Report(new SetupProgress(setup.Errors.Explain(e, "background duties"), SetupProgressKind.Error)); }
             while (yieldTo?.Invoke() != true) await Task.Delay(Times.Tick, ct);
         }
         catch (OperationCanceledException) { }
@@ -110,7 +110,7 @@ public sealed class BackgroundDuties
             catch (Exception e)
             {
                 Checked(all: false);
-                progress.Report(new SetupProgress($"Looking for updates failed: {e.Message}", SetupProgressKind.Warning));
+                progress.Report(new SetupProgress($"Looking for updates failed: {setup.Errors.Explain(e, "looking for updates")}", SetupProgressKind.Warning));
             }
             try { await Task.Delay(Times.Tick, ct); }
             catch (OperationCanceledException) { return; }

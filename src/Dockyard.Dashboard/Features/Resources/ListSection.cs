@@ -30,7 +30,7 @@ abstract class ListSection : Observable
         Busy = what;
         using var working = Shell.Activity.Working(what);
         try { await action(); }
-        catch (Exception ex) { Shell.ShowError(ex.Message); }
+        catch (Exception ex) { Shell.ShowError(Failures.Explain(ex, what)); }
         finally { Busy = null; }
     }
 
@@ -47,7 +47,7 @@ abstract class ListSection : Observable
             {
                 Busy = items.Count == 1 ? $"{verb} {name(items[i])}…" : $"{verb} {i + 1} of {items.Count}: {name(items[i])}…";
                 try { await action(client, items[i]); }
-                catch (Exception ex) { failed.Add($"{name(items[i])}: {ex.Message}"); }
+                catch (Exception ex) { failed.Add($"{name(items[i])}: {Failures.Explain(ex, verb)}"); }
             }
         }
         finally { Busy = null; }

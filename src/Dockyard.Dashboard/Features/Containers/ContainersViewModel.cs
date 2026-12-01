@@ -384,7 +384,7 @@ sealed class ContainersViewModel : ListSection, ISearchable
         try { command.Start(); }
         catch (Exception ex)
         {
-            Shell.ShowError($"Could not open a terminal: {ex.Message}");
+            Shell.ShowError($"Could not open a terminal: {Failures.Explain(ex, "terminal")}");
         }
         return Task.CompletedTask;
     }
@@ -392,7 +392,7 @@ sealed class ContainersViewModel : ListSection, ISearchable
     Task OpenPort(PublishedPort port)
     {
         try { Process.Start(new ProcessStartInfo(port.Url) { UseShellExecute = true })?.Dispose(); }
-        catch (Exception ex) { Shell.ShowError($"Could not open {port.Url}: {ex.Message}"); }
+        catch (Exception ex) { Shell.ShowError($"Could not open {port.Url}: {Failures.Explain(ex, "open")}"); }
         return Task.CompletedTask;
     }
 }
