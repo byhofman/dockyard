@@ -24,8 +24,8 @@ abstract class WindowsDockyardTools : IDockyardSource
 
 // For a Windows without winget: changing the tools takes the administrator step.
 [SupportedOSPlatform("windows")]
-sealed class WindowsDockyardSource : WindowsDockyardTools
+sealed class WindowsDockyardSource(ComponentReleases releases) : WindowsDockyardTools
 {
-    public override Task Install(Action<string> log, CliTool tool) => WindowsSetup.MachineComponent(log, tool.Id, installed: true);
-    public override Task Remove(Action<string> log, CliTool tool) => WindowsSetup.MachineComponent(log, tool.Id, installed: false);
+    public override Task Install(Action<string> log, CliTool tool) => WindowsSetup.MachineComponent(releases, log, tool.Id, installed: true);
+    public override Task Remove(Action<string> log, CliTool tool) => WindowsSetup.MachineComponent(releases, log, tool.Id, installed: false);
 }
