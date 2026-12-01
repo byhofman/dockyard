@@ -41,6 +41,8 @@ public sealed class CliTests
     [InlineData(new[] { "cluster", "frob", "dev" }, "dockyard cluster --help")]
     [InlineData(new[] { "update", "nope", "--check" }, "dockyard update --help")]
     [InlineData(new[] { "--typo" }, "dockyard --help")]
+    [InlineData(new[] { "domain", "add", "bad_name" }, "dockyard domain add --help")]
+    [InlineData(new[] { "domain", "rm" }, "dockyard domain rm --help")]
     public void A_wrong_argument_points_at_the_help_of_its_own_command(string[] args, string help) =>
         Assert.Equal(help, Commands.HelpFor(args));
 
@@ -50,6 +52,52 @@ public sealed class CliTests
     [InlineData("component", "rm", "--help")]
     [InlineData("engine", "list", "--help")]
     public void Docker_s_names_work_too(params string[] args) => Assert.Equal(0, Run(args));
+
+    [Fact]
+    public void The_help_lists_every_command_of_the_tree_and_each_group_every_command_of_its_own()
+    {
+        static string Help(params string[] args)
+        {
+            using var h = new CliHarness();
+            Assert.Equal(0, CliApp.Create(h.Environment).Run(args));
+            return h.Output;
+        }
+        static bool Lists(string help, string name) =>
+            help.Split('\n').Any(l => System.Text.RegularExpressions.Regex.IsMatch(l, $@"^\s+{System.Text.RegularExpressions.Regex.Escape(name)}\b"));
+
+        var top = Help("--help");
+        foreach (var node in CliApp.Tree.Where(n => n is not CliCommand { Hidden: true }))
+            Assert.True(Lists(top, node.Name), $"dockyard --help does not list {node.Name}");
+        foreach (var branch in CliApp.Tree.OfType<CliBranch>())
+        {
+            var help = Help(branch.Name, "--help");
+            foreach (var command in branch.Commands)
+                Assert.True(Lists(help, command.Name), $"dockyard {branch.Name} --help does not list {command.Name}");
+        }
+        Assert.Equal(CliApp.Tree.OfType<CliBranch>().Select(b => b.Name), CliApp.Branches.Keys);
+    }
+
+    public static TheoryData<string> ClusterCommands => [.. CliApp.Tree.OfType<CliBranch>().Single(b => b.Name == "cluster").Commands.Select(c => c.Name)];
+
+    [Theory]
+    [MemberData(nameof(ClusterCommands))]
+    public void Every_cluster_command_s_name_carries_the_one_cluster_name_rule(string command)
+    {
+        var settings = CliApp.Tree.OfType<CliBranch>().Single(b => b.Name == "cluster").Commands.Single(c => c.Name == command).Settings;
+        if (command == "ls") { Assert.DoesNotContain(settings.GetProperties(), p => p.GetCustomAttributes(typeof(CommandArgumentAttribute), true).Length > 0); return; }
+        var name = Assert.Single(settings.GetProperties(), p => p.GetCustomAttributes(typeof(CommandArgumentAttribute), true)
+            .OfType<CommandArgumentAttribute>().Any(a => a.ValueName == "name"));
+        Assert.NotNull(name.GetCustomAttributes(typeof(ClusterNameAttribute), true).SingleOrDefault());
+    }
+
+    [Theory]
+    [MemberData(nameof(ClusterCommands))]
+    public void A_bad_cluster_name_is_refused_with_the_same_message_by_every_cluster_command(string command)
+    {
+        if (command == "ls") return;
+        var e = Assert.ThrowsAny<CommandAppException>(() => Run(command == "load" ? ["cluster", command, "Not_A_Name", "myapp:1.0"] : ["cluster", command, "Not_A_Name"]));
+        Assert.Equal(ClusterNameAttribute.Message, e.Message);
+    }
 
     [Fact]
     public void Every_command_the_help_hint_names_has_help()
@@ -79,6 +127,22 @@ public sealed class CliTests
         Assert.Equal("There is no cluster dev. Clusters: ckad, test", Clusters.Missing("dev", ["ckad", "test"]));
         Assert.Contains("dockyard cluster create dev", Clusters.Missing("dev", []));
     }
+
+    [Fact]
+    public async Task A_docker_command_that_fails_is_an_error_with_dockers_message_not_an_empty_answer()
+    {
+        if (Kind.CliLocator.Locate("docker") is null) { Assert.Skip("No docker CLI"); return; }
+        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => Kind.DockerCommand.Output("read the nodes of dev", ["--context", "dockyard-test-no-such-context", "ps", "-a"]));
+        Assert.StartsWith("Could not read the nodes of dev: ", e.Message);
+        Assert.Contains("dockyard-test-no-such-context", e.Message);
+    }
+
+    [Theory]
+    [InlineData("Error: No such object: dev-control-plane", true)]
+    [InlineData("error: no such object: dev-control-plane", true)]
+    [InlineData("Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?", false)]
+    public void Only_a_missing_control_plane_reads_as_no_cluster(string error, bool missing) =>
+        Assert.Equal(missing, Kind.DockerCommand.NoSuchObject(error));
 
     [Fact]
     public void Cluster_options_are_checked_where_they_are_read()

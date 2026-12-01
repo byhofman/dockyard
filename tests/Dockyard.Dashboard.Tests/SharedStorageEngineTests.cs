@@ -19,19 +19,19 @@ public sealed class SharedStorageEngineTests
         try
         {
             await actions.Create(name, workers: 1, storage: ClusterStorage.HostFolder);
-            var helper = SharedStorage.Images((await SharedStorage.Docker(SharedStorage.ImagesArgs(context, controlPlane))).Output)!.Value.Helper;
+            var helper = SharedStorage.Images((await DockerCommand.Run(SharedStorage.ImagesArgs(context, controlPlane))).Output)!.Value.Helper;
             var manifest = string.Join("\n---\n",
                 $"apiVersion: v1\nkind: Namespace\nmetadata:\n  name: {ns}",
                 $"apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: data\n  namespace: {ns}\nspec:\n  accessModes: [ReadWriteMany]\n  storageClassName: shared\n  resources:\n    requests:\n      storage: 1Gi",
                 Pod("on-control-plane", controlPlane, ns, helper),
                 Pod("on-worker", name + "-worker", ns, helper));
-            var applied = await SharedStorage.Docker(SharedStorage.ApplyArgs(context, controlPlane, manifest));
+            var applied = await DockerCommand.Run(ClusterShell.ApplyArgs(context, controlPlane, manifest));
             Assert.True(applied.ExitCode == 0, applied.Error);
-            var wait = await SharedStorage.Docker(["--context", context, "exec", controlPlane, "kubectl", "--kubeconfig", "/etc/kubernetes/admin.conf",
+            var wait = await DockerCommand.Run(["--context", context, "exec", controlPlane, "kubectl", "--kubeconfig", "/etc/kubernetes/admin.conf",
                 "-n", ns, "wait", "--for=condition=Ready", "pod/on-control-plane", "pod/on-worker", "--timeout=180s"]);
             Assert.True(wait.ExitCode == 0, wait.Error);
             await Task.Delay(2000);
-            var files = await SharedStorage.Docker(["--context", context, "run", "--rm", "-v", SharedStorage.HostPath + ":/s", "alpine", "ls", $"/s/{ns}/data/files"]);
+            var files = await DockerCommand.Run(["--context", context, "run", "--rm", "-v", SharedStorage.HostPath + ":/s", "alpine", "ls", $"/s/{ns}/data/files"]);
             Assert.Equal(["on-control-plane.txt", "on-worker.txt"], files.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Order());
 
             var volume = (await ClusterVolumes.Read(context, name)).Single(v => v.Namespace == ns && v.Claim == "data");
@@ -40,7 +40,7 @@ public sealed class SharedStorageEngineTests
         finally
         {
             try { await actions.Delete(name); } catch (Exception) { }
-            await SharedStorage.Docker(["--context", context, "run", "--rm", "-v", SharedStorage.HostPath + ":/s", "alpine", "rm", "-rf", "/s/" + ns]);
+            await DockerCommand.Run(["--context", context, "run", "--rm", "-v", SharedStorage.HostPath + ":/s", "alpine", "rm", "-rf", "/s/" + ns]);
             Directory.Delete(dir, recursive: true);
         }
     }

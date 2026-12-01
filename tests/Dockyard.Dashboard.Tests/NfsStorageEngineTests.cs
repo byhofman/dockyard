@@ -22,34 +22,34 @@ public sealed class NfsStorageEngineTests
             ClusterDefinitions.Save(name, new ClusterDefinition(KindCli.Config(1), ClusterStorage.Nfs, []));
             await PushWants();
             await actions.Create(name, workers: 1, storage: ClusterStorage.Nfs, helm: helm);
-            var helper = SharedStorage.Images((await SharedStorage.Docker(SharedStorage.ImagesArgs(context, controlPlane))).Output)!.Value.Helper;
+            var helper = SharedStorage.Images((await DockerCommand.Run(SharedStorage.ImagesArgs(context, controlPlane))).Output)!.Value.Helper;
             var manifest = string.Join("\n---\n",
                 $"apiVersion: v1\nkind: Namespace\nmetadata:\n  name: {ns}",
                 $"apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: data\n  namespace: {ns}\nspec:\n  accessModes: [ReadWriteMany]\n  storageClassName: {NfsStorage.ClassName}\n  resources:\n    requests:\n      storage: 1Gi",
                 Pod("on-control-plane", controlPlane, ns, helper),
                 Pod("on-worker", name + "-worker", ns, helper));
-            var applied = await SharedStorage.Docker(SharedStorage.ApplyArgs(context, controlPlane, manifest));
+            var applied = await DockerCommand.Run(ClusterShell.ApplyArgs(context, controlPlane, manifest));
             Assert.True(applied.ExitCode == 0, applied.Error);
-            var wait = await SharedStorage.Docker(["--context", context, "exec", controlPlane, "kubectl", "--kubeconfig", "/etc/kubernetes/admin.conf",
+            var wait = await DockerCommand.Run(["--context", context, "exec", controlPlane, "kubectl", "--kubeconfig", "/etc/kubernetes/admin.conf",
                 "-n", ns, "wait", "--for=condition=Ready", "pod/on-control-plane", "pod/on-worker", "--timeout=300s"]);
             Assert.True(wait.ExitCode == 0, wait.Error + wait.Output);
             var files = (ExitCode: 1, Output: "", Error: "");
             for (var i = 0; i < 30 && files.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length < 2; i++)
             {
                 await Task.Delay(1000);
-                files = await SharedStorage.Docker(["--context", context, "exec", NfsStorage.ContainerName, "ls", $"/export/{ns}/data"]);
+                files = await DockerCommand.Run(["--context", context, "exec", NfsStorage.ContainerName, "ls", $"/export/{ns}/data"]);
             }
             Assert.Equal(["on-control-plane.txt", "on-worker.txt"], files.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Order());
 
             var volume = (await ClusterVolumes.Read(context, name)).Single(v => v.Namespace == ns && v.Claim == "data");
             Assert.Equal((VolumeProvider.Nfs, "Bound", $"{NfsStorage.ContainerName}:/{ns}/data"), (volume.Provider, volume.Status, volume.Where));
-            var mountpoint = await SharedStorage.Docker(["--context", context, "volume", "inspect", "-f", "{{.Mountpoint}}", Engine.KindNfsServer.VolumeName]);
+            var mountpoint = await DockerCommand.Run(["--context", context, "volume", "inspect", "-f", "{{.Mountpoint}}", Engine.KindNfsServer.VolumeName]);
             Assert.Equal($"{mountpoint.Output.Trim()}/{ns}/data", volume.EnginePath);
         }
         finally
         {
             try { await actions.Delete(name); } catch (Exception) { }
-            await SharedStorage.Docker(["--context", context, "exec", NfsStorage.ContainerName, "rm", "-rf", "/export/" + ns]);
+            await DockerCommand.Run(["--context", context, "exec", NfsStorage.ContainerName, "rm", "-rf", "/export/" + ns]);
             ClusterDefinitions.Remove(name);
             await PushWants();
             Directory.Delete(dir, recursive: true);
