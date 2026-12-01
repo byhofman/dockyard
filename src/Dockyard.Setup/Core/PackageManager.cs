@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
-using Dockyard.Core;
 
-namespace Dockyard.Hosts;
+namespace Dockyard.Core;
 
 // The system's own way of installing a tool, so that the tool updates the way the user updates everything else.
 interface IPackageManager

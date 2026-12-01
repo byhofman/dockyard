@@ -13,10 +13,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
     ToolComponents Tools => new(new Homebrew(runner), new MacDockyardSource(runner, parts), () => Settings.Load().Source, new ToolLedger(Path.Combine(Paths.SettingsDir, "package-tools.json")));
     MacSetup Setup => new(runner, parts, vm, Tools);
 
-    public static IReadOnlyList<EngineInfo> EngineTable { get; } =
-        [new(EngineId.Linux, "Linux", "Linux containers", "Dockyard VM (Virtualization.framework)", MacLayout.Context, "unix://" + MacLayout.DockerSocket, Component.LinuxEngine)];
-
-    public IReadOnlyList<EngineInfo> Engines => EngineTable;
+    public IReadOnlyList<EngineInfo> Engines => EngineTables.Mac;
 
     public IReadOnlyList<ComponentInfo> Components => Catalog;
 
@@ -126,6 +123,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
 
     public bool HasDashboard => MacComponents.HasDashboard;
     public string? DashboardExe => Path.Combine(MacLayout.AppBase, MacLayout.DashboardName);
+    public string CliExe => MacLayout.CliExe;
 
     // The dashboard's bundle brings the engine's parts, so the helper the host's launch agent names moves with it either way.
     public async Task<bool> SetDashboard(Action<string> log, bool installed)
