@@ -15,7 +15,11 @@ sealed class DomainTable(Func<DockerClient> connect, string choicesFile, Action<
 
     static Dictionary<string, int> LoadChoices(string file)
     {
-        try { return JsonSerializer.Deserialize(File.ReadAllText(file), AgentApiJson.Default.DictionaryStringInt32) ?? []; }
+        try
+        {
+            var choices = JsonSerializer.Deserialize(File.ReadAllText(file), AgentApiJson.Default.DictionaryStringInt32) ?? [];
+            return choices.Where(c => PortNumber.IsValid(c.Value)).ToDictionary();
+        }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return []; }
     }
 

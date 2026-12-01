@@ -60,5 +60,5 @@ public static class DomainNames
     }
 
     public static int? LabelPort(IReadOnlyDictionary<string, string>? labels) =>
-        labels is not null && (labels.TryGetValue(PortLabel, out var a) || labels.TryGetValue(OrbStackPortLabel, out a)) && int.TryParse(a, out var port) && port is > 0 and <= 65535 ? port : null;
+        labels is not null && (labels.TryGetValue(PortLabel, out var a) || labels.TryGetValue(OrbStackPortLabel, out a)) && int.TryParse(a, out var port) && PortNumber.IsValid(port) ? port : null;
 }
