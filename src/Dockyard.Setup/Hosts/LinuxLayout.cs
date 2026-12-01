@@ -31,6 +31,8 @@ static class LinuxLayout
     public static string TrayDir => TrayDirWhere(File.Exists);
     public static string InstalledExe => Path.Combine(TrayDir, TrayName);
     public static string Dashboard => Path.Combine(DashboardDir, DashboardName);
+    // Launchers start the dashboard by its whole path, often with --section <name>.
+    public static string DashboardProcesses => ProcessPatterns.Executable($"{DashboardPackageDir}/{DashboardName}", $"{DashboardHomeDir}/{DashboardName}");
     public static string CliExe => Path.Combine(CliDir, Cli);
     public const string InstalledMarker = "/etc/dockyard/installed";
     public const string PolkitRule = "/etc/polkit-1/rules.d/50-dockyard.rules";
