@@ -5,19 +5,28 @@ using Dockyard.Setup.Tests;
 
 namespace Dockyard.Tray.Tests;
 
-public sealed class TrayControllerTests : IDisposable
+public sealed class TrayControllerTests : IAsyncDisposable
 {
     readonly TempSettings settings = new();
     readonly Dockyard.Core.ErrorLog errors = new(Path.Combine(Path.GetTempPath(), $"dockyard-tray-errors-{Guid.NewGuid():N}.log"));
+    readonly List<TrayController> made = [];
 
-    public void Dispose()
+    // A controller's background work, such as the container list a refresh starts, can still be writing to the log.
+    public async ValueTask DisposeAsync()
     {
+        foreach (var controller in made) await controller.Settled();
         settings.Dispose();
         File.Delete(errors.File);
     }
 
+    TrayController Made(TrayController controller)
+    {
+        made.Add(controller);
+        return controller;
+    }
+
     TrayController Controller(FakeHost host, Action? quit = null, Func<DashboardCommand, bool>? send = null) =>
-        new(Facade.For(host, settings), quit ?? (() => { }), send ?? (_ => true), errors: errors);
+        Made(new(Facade.For(host, settings), quit ?? (() => { }), send ?? (_ => true), errors: errors));
 
     [Fact]
     public async Task A_shell_item_opens_a_terminal_running_dockyard_ctx_for_that_context()
@@ -27,7 +36,7 @@ public sealed class TrayControllerTests : IDisposable
         try
         {
             List<Dockyard.Core.ShellTerminal.Command> opened = [];
-            var controller = new TrayController(Facade.For(new FakeHost { Installed = true }, settings, [kubeconfig]), () => { }, _ => true, opened.Add, onPath: _ => true, errors: errors);
+            var controller = Made(new TrayController(Facade.For(new FakeHost { Installed = true }, settings, [kubeconfig]), () => { }, _ => true, opened.Add, onPath: _ => true, errors: errors));
 
             await controller.Refresh();
             controller.Menu.Visible.Single(i => i.Header == "Open a shell on…").Items.Single().Click!();
@@ -43,7 +52,7 @@ public sealed class TrayControllerTests : IDisposable
     public void Opened_without_a_dashboard_shows_dockyard_help_in_a_terminal()
     {
         List<Dockyard.Core.ShellTerminal.Command> opened = [];
-        var controller = new TrayController(Facade.For(new FakeHost { Installed = true }, settings), () => { }, _ => false, opened.Add, onPath: _ => true, errors: errors);
+        var controller = Made(new TrayController(Facade.For(new FakeHost { Installed = true }, settings), () => { }, _ => false, opened.Add, onPath: _ => true, errors: errors));
 
         controller.Opened();
 
@@ -58,7 +67,7 @@ public sealed class TrayControllerTests : IDisposable
         {
             List<string> sent = [];
             List<Dockyard.Core.ShellTerminal.Command> opened = [];
-            var controller = new TrayController(Facade.For(new FakeHost { Installed = true, Dashboard = true, DashboardExe = exe }, settings), () => { }, line => { sent.Add(line.ToWire()); return true; }, opened.Add, onPath: _ => true, errors: errors);
+            var controller = Made(new TrayController(Facade.For(new FakeHost { Installed = true, Dashboard = true, DashboardExe = exe }, settings), () => { }, line => { sent.Add(line.ToWire()); return true; }, opened.Add, onPath: _ => true, errors: errors));
 
             controller.Opened();
 
@@ -168,6 +177,17 @@ public sealed class TrayControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task Settled_waits_for_the_container_list_a_refresh_started_and_its_line_in_the_log()
+    {
+        var controller = Controller(new FakeHost { Installed = true, Running = _ => Task.FromResult(true) });
+
+        await controller.Refresh();
+        await controller.Settled();
+
+        Assert.Contains("Listing containers", File.ReadAllText(errors.File));
+    }
+
+    [Fact]
     public async Task A_failed_start_says_so_in_the_menu_and_Try_again_runs_it_again()
     {
         var starts = 0;
@@ -204,7 +224,7 @@ public sealed class TrayControllerTests : IDisposable
     public void Update_without_a_dashboard_runs_dockyard_update_in_a_terminal()
     {
         List<Dockyard.Core.ShellTerminal.Command> opened = [];
-        var controller = new TrayController(Facade.For(new FakeHost { Installed = true }, settings), () => { }, _ => false, opened.Add, onPath: _ => true, errors: errors);
+        var controller = Made(new TrayController(Facade.For(new FakeHost { Installed = true }, settings), () => { }, _ => false, opened.Add, onPath: _ => true, errors: errors));
 
         controller.Update();
 
@@ -218,7 +238,7 @@ public sealed class TrayControllerTests : IDisposable
         try
         {
             List<string> sent = [];
-            var controller = new TrayController(Facade.For(new FakeHost { Installed = true, Dashboard = true, DashboardExe = exe }, settings), () => { }, line => { sent.Add(line.ToWire()); return true; }, errors: errors);
+            var controller = Made(new TrayController(Facade.For(new FakeHost { Installed = true, Dashboard = true, DashboardExe = exe }, settings), () => { }, line => { sent.Add(line.ToWire()); return true; }, errors: errors));
 
             controller.Update();
 
