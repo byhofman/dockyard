@@ -7,14 +7,14 @@ static class MachineSetup
 {
     // Returns true when a reboot is needed.
     // runningCli: the dockyard command that runs setup, when it is the one asking.
-    public static async Task<bool> Install(Action<string> log, string userSid, string userName, int keepPid, bool engineOnly, IReadOnlyCollection<Component> without,
+    public static async Task<bool> Install(ComponentReleases releases, Action<string> log, string userSid, string userName, int keepPid, bool engineOnly, IReadOnlyCollection<Component> without,
         ToolSource source, string? runningCli)
     {
         InUseFiles.CleanUp(Paths.DockerDir);
         InUseFiles.CleanUp(Paths.AppDir);
         // First, so that a setup that stops halfway leaves the command that finishes it.
         await MachineApps.AddDefenderExclusions(log);
-        if (InstallsCli(without)) await MachineApps.InstallCli(log, MachineApps.CliFile(runningCli, Updates.LocalAssets));
+        if (InstallsCli(without)) await MachineApps.InstallCli(releases, log, MachineApps.CliFile(runningCli, releases.LocalAssets));
         else MachineApps.RemoveCli(log);
         var withWindows = !without.Contains(Component.Engine);
         var withLinux = !without.Contains(Component.LinuxEngine);
@@ -32,7 +32,7 @@ static class MachineSetup
         await InstallTools(log, without, source);
         await MachineApps.InstallCredentialHelper(log);
         log(Hosts.InstallPhases.Start(Hosts.InstallPhases.Dockyard));
-        await InstallApps(log, keepPid, tray: !without.Contains(Component.Tray), dashboard: !engineOnly);
+        await InstallApps(releases, log, keepPid, tray: !without.Contains(Component.Tray), dashboard: !engineOnly);
         if (withLinux)
         {
             log(Hosts.InstallPhases.Start(Hosts.InstallPhases.ContainerDomains));
@@ -51,14 +51,14 @@ static class MachineSetup
         File.WriteAllText(marker, "");
     }
 
-    static async Task InstallApps(Action<string> log, int keepPid, bool tray, bool dashboard)
+    static async Task InstallApps(ComponentReleases releases, Action<string> log, int keepPid, bool tray, bool dashboard)
     {
         MachineApps.StopApps(keepPid);
         Directory.CreateDirectory(Paths.AppDir);
         MachineApps.InstallHost(log, keepPid);
-        if (tray) await MachineApps.InstallTray(log);
+        if (tray) await MachineApps.InstallTray(releases, log);
         else MachineApps.RemoveTray(log);
-        if (dashboard) await MachineApps.InstallDashboard(log, Updates.LocalAssets);
+        if (dashboard) await MachineApps.InstallDashboard(releases, log, releases.LocalAssets);
         else if (Paths.HasDashboard) MachineApps.RemoveDashboard(log);
         else log("The dashboard is not installed");
     }
@@ -88,7 +88,7 @@ static class MachineSetup
     }
 
     // tag: the release of the CLI or the tray to put in place, the latest when there is none.
-    public static async Task Update(Action<string> log, Component component, string? tag, int keepPid, ToolSource source)
+    public static async Task Update(ComponentReleases releases, Action<string> log, Component component, string? tag, int keepPid, ToolSource source)
     {
         if (Tools.Find(component) is { } tool)
         {
@@ -101,12 +101,12 @@ static class MachineSetup
             // Defender's rule goes by path, and an update can bring a file that is not excluded yet.
             case Component.DockyardCli:
                 await MachineApps.AddDefenderExclusions(log);
-                await MachineApps.InstallCli(log, null, tag);
+                await MachineApps.InstallCli(releases, log, null, tag);
                 break;
             case Component.Tray:
                 await MachineApps.AddDefenderExclusions(log);
                 MachineApps.StopApps(keepPid, trayOnly: true);
-                await MachineApps.InstallTray(log, tag);
+                await MachineApps.InstallTray(releases, log, tag);
                 Shell.StartUnelevated(Paths.AppExe);
                 break;
             default: throw new ArgumentException($"{component} is not a machine component");
@@ -217,7 +217,7 @@ static class MachineSetup
     public static IEnumerable<string> RemovalOrder(IEnumerable<string> files, string running) =>
         files.OrderBy(f => string.Equals(f, running, StringComparison.OrdinalIgnoreCase));
 
-    public static async Task SetComponent(Action<string> log, Component component, bool installed, string userSid, string userName, ToolSource source, int keepPid = 0)
+    public static async Task SetComponent(ComponentReleases releases, Action<string> log, Component component, bool installed, string userSid, string userName, ToolSource source, int keepPid = 0)
     {
         if (Tools.Find(component) is { } tool)
         {
@@ -241,29 +241,29 @@ static class MachineSetup
                 break;
             case Component.Tray:
                 MachineApps.StopApps(keepPid, trayOnly: true);
-                if (installed) await MachineApps.InstallTray(log);
+                if (installed) await MachineApps.InstallTray(releases, log);
                 else MachineApps.RemoveTray(log);
                 break;
             case Component.DockyardCli:
                 if (!installed) { MachineApps.RemoveCli(log); break; }
                 await MachineApps.AddDefenderExclusions(log);
-                await MachineApps.InstallCli(log, MachineApps.CliFile(null, Updates.LocalAssets));
+                await MachineApps.InstallCli(releases, log, MachineApps.CliFile(null, releases.LocalAssets));
                 break;
             default: throw new ArgumentException($"{component} cannot be changed here");
         }
     }
 
-    public static async Task UpdateDashboard(Action<string> log, string? tag, int keepPid)
+    public static async Task UpdateDashboard(ComponentReleases releases, Action<string> log, string? tag, int keepPid)
     {
         MachineApps.StopApps(keepPid, dashboardOnly: true);
         await MachineApps.AddDefenderExclusions(log);
-        await MachineApps.InstallDashboard(log, null, tag);
+        await MachineApps.InstallDashboard(releases, log, null, tag);
     }
 
-    public static async Task SetDashboard(Action<string> log, bool installed, int keepPid)
+    public static async Task SetDashboard(ComponentReleases releases, Action<string> log, bool installed, int keepPid)
     {
         MachineApps.StopApps(keepPid, dashboardOnly: true);
-        if (installed) await MachineApps.InstallDashboard(log, Updates.LocalAssets);
+        if (installed) await MachineApps.InstallDashboard(releases, log, releases.LocalAssets);
         else MachineApps.RemoveDashboard(log);
     }
 

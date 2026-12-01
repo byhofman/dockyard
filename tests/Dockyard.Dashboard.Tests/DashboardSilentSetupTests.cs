@@ -45,13 +45,14 @@ public sealed class DashboardSilentSetupTests
         public List<string[]> Workers { get; } = [];
         public int Attached { get; private set; }
         public bool SetupCreated { get; private set; }
+        public string? SetupAssets { get; private set; }
         public bool HasDesktop { get; init; } = true;
         public bool HasTerminal { get; init; }
 
         public int Run(params string[] args) => Program.Run(args, new Launch(
             IsWorker: a => a.Contains("--machine-install"),
             Worker: a => { Workers.Add(a); return 42; },
-            Setup: () => { SetupCreated = true; return Setup; },
+            Setup: assets => { SetupCreated = true; SetupAssets = assets; return Setup; },
             Out: Out,
             Error: Error,
             HasDesktop: HasDesktop,
@@ -147,12 +148,12 @@ public sealed class DashboardSilentSetupTests
         var folder = Directory.CreateTempSubdirectory("dockyard-assets-").FullName;
         try
         {
-            new Harness().Run("--setup", "--silent", "--assets", folder);
-            Assert.Equal(folder, DockyardSetup.LocalAssets);
+            var h = new Harness();
+            h.Run("--setup", "--silent", "--assets", folder);
+            Assert.Equal(folder, h.SetupAssets);
         }
         finally
         {
-            DockyardSetup.LocalAssets = null;
             Directory.Delete(folder);
         }
     }

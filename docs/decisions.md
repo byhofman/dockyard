@@ -17,6 +17,25 @@ config and `apply` through an argument are spelled there alone, and the add-ons,
 `ClusterShell`. Tests fail when another file reads `EngineSession.ContextName` for a command, falls back to `default`
 by hand, or names the control plane or admin.conf.
 
+## 2026-12-01: Each host has its own ComponentReleases; nothing about update checks is process-wide
+
+Audit finding code-19 (#290). Updates held settable statics (`InstalledComponent`, `IncludePrereleases`, `LocalAssets`)
+that every facade constructor and the elevated worker overwrote, and whose defaults said nothing was installed, so an
+update whose `requires` was not met was offered. The index, requirement and download logic is now `ComponentReleases`,
+an instance made with what is installed, whether prereleases count and the `--assets` folder, none of them optional:
+- **Owned by the host**, because the hosts are what download: Windows from `Updates.Installed`, the Linux and Mac
+  components from their own `Installed`. The facade no longer touches it; the elevated worker makes its own from
+  `--assets`, as before.
+- **`--assets` is given when the setup is made**: `DockyardSetup.ForThisMachine(assets)`/`ForCommandLine(assets)`,
+  `HostFactory.Create(assets)`, and the CLI's and the dashboard's factories take it, instead of a static the app set
+  first. `Elevation.Run` passes it on explicitly; the steps that download nothing pass none.
+- **Prereleases** are read from settings.json at each check, as the hosts read the download source.
+- `Updates` keeps what is stateless: titles, Windows' version probes, the index parser, `RequirementsMet`, `ReleaseTag`.
+  `Updates.Http` stays the one shared `HttpClient` for pinned tool downloads (no setup writes it; only `PinnedTests`
+  swap it, alone in their collection); `ComponentReleases` takes its own client, so its tests run in parallel.
+- A test reflects over `Updates`, `ComponentReleases` and `DockyardSetup` for any settable static, and checks that
+  `ComponentReleases`' inputs have no default.
+
 ## 2026-12-01: Setup stops a Linux dashboard by its whole path, in either install folder
 
 Follow-up of #295 (the Mac rule of #353) and #294. `LinuxLayout.DashboardProcesses` matches the command line of

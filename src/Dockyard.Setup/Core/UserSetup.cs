@@ -15,12 +15,12 @@ static partial class UserSetup
     // Windows 11 22H2; older builds ignore the setting and warn at every WSL start.
     const int MirroredNetworkingBuild = 22621;
 
-    public static async Task Install(Action<string> log, string? image = null, IReadOnlyCollection<Component>? without = null)
+    public static async Task Install(ComponentReleases releases, Action<string> log, string? image = null, IReadOnlyCollection<Component>? without = null)
     {
         var withLinux = without?.Contains(Component.LinuxEngine) != true;
         if (withLinux)
         {
-            await SetupDistro(log, image);
+            await SetupDistro(releases, log, image);
             await ApplyGuest(new WslDistro(ProcessRunner.Instance), log);
         }
         await CreateContexts(log, without);
@@ -106,10 +106,10 @@ static partial class UserSetup
     }
 
     // The app that ran setup finishes it after the restart, and opens the dashboard at Tools when that was chosen.
-    public static void ResumeAfterReboot(RunningApp app, bool openDashboard, Action<string> log)
+    public static void ResumeAfterReboot(RunningApp app, bool openDashboard, string? localAssets, Action<string> log)
     {
         using var key = Registry.CurrentUser.CreateSubKey(RunOnceKey);
-        key.SetValue(Paths.AppName, ResumeCommand(app, openDashboard, Updates.LocalAssets));
+        key.SetValue(Paths.AppName, ResumeCommand(app, openDashboard, localAssets));
         log("Setup carries on by itself after the restart");
     }
 
@@ -199,13 +199,13 @@ static partial class UserSetup
     }
 
     // --image, then a dockyard-linux-*.tar.gz given with --assets; without either the release asset is downloaded.
-    public static string? FindLocalImage(string? explicitPath)
+    static string? FindLocalImage(ComponentReleases releases, string? explicitPath)
     {
         if (explicitPath is not null) return File.Exists(explicitPath) ? explicitPath : throw new FileNotFoundException("Image not found", explicitPath);
-        return Updates.LocalAsset(Updates.ImageAsset);
+        return releases.LocalAsset(Updates.ImageAsset);
     }
 
-    static async Task SetupDistro(Action<string> log, string? image)
+    static async Task SetupDistro(ComponentReleases releases, Action<string> log, string? image)
     {
         var distro = new WslDistro(ProcessRunner.Instance);
         if (await distro.Exists())
@@ -214,12 +214,12 @@ static partial class UserSetup
             return;
         }
 
-        var tarball = FindLocalImage(image);
+        var tarball = FindLocalImage(releases, image);
         string? downloaded = null;
         if (tarball is null)
         {
             log("Downloading the Linux engine image");
-            tarball = downloaded = await Updates.DownloadImage(Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}"));
+            tarball = downloaded = await releases.DownloadImage(Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}"));
         }
         try
         {
@@ -275,9 +275,9 @@ static partial class UserSetup
         await Shell.Run(Paths.DockerCli, "context", "rm", "-f", name);
     }
 
-    public static async Task EnableLinuxEngine(Action<string> log)
+    public static async Task EnableLinuxEngine(ComponentReleases releases, Action<string> log)
     {
-        await SetupDistro(log, null);
+        await SetupDistro(releases, log, null);
         await ApplyGuest(new WslDistro(ProcessRunner.Instance), log);
         await AddContext(WindowsHost.LinuxContext, Paths.LinuxHost);
     }

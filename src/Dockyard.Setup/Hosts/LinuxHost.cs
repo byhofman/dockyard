@@ -16,11 +16,11 @@ sealed class LinuxHost : IEngineHost
     readonly LinuxTrust trust;
     readonly ToolComponents tools;
 
-    public LinuxHost(ICommandRunner runner)
+    public LinuxHost(ICommandRunner runner, string? localAssets = null)
     {
         this.runner = runner;
         var root = new LinuxRoot(runner);
-        components = new LinuxComponents(runner, root);
+        components = new LinuxComponents(runner, root, localAssets);
         tools = new ToolComponents(new LinuxPackages(root), new LinuxDockyardSource(runner, root), () => Settings.Load().Source, new ToolLedger(Path.Combine(Paths.SettingsDir, "package-tools.json")));
         setup = new LinuxSetup(root, components, tools);
         trust = new LinuxTrust(root);
@@ -115,7 +115,7 @@ sealed class LinuxHost : IEngineHost
     }
 
     public Task<SemVer?> Installed(Component component) => Tool(component) is { } tool ? tools.Installed(tool) : components.Installed(component);
-    public Task<Release?> Latest(Component component) => Tool(component) is { } tool ? tools.Latest(tool) : LinuxComponents.Latest(component);
+    public Task<Release?> Latest(Component component) => Tool(component) is { } tool ? tools.Latest(tool) : components.Latest(component);
 
     public async Task<bool> SetComponent(Action<string> log, Component component, bool installed, bool removeData = false)
     {
