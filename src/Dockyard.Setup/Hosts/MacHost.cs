@@ -116,6 +116,12 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
         return restart;
     }
 
+    // The new bundle's VM image, run by MacScripts.SwapScript once the bundle is in place.
+    public async Task ApplyGuest(Action<string> log)
+    {
+        if (File.Exists(MacLayout.VmConfig)) await vm.PrepareForInstall(log);
+    }
+
     // The dockyard command is a file of its own in ~/.dockyard/cli, outside the tray's and the dashboard's bundles.
     public bool SelfUpdateStops(Component app) => false;
 

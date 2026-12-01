@@ -60,6 +60,7 @@ static class MacScripts
         pkill -f {Shell.ShQuote(BundleAppsPattern(bundle, exists))}
         rm -rf {Shell.ShQuote(bundle + ".old")}
         mv {Shell.ShQuote(bundle)} {Shell.ShQuote(bundle + ".old")} && mv {Shell.ShQuote(newBundle)} {Shell.ShQuote(bundle)} && rm -rf {Shell.ShQuote(bundle + ".old")}
+        {Shell.ShQuote(bundle + "/Contents/MacOS/" + DashboardName)} {GuestStep.Mode} >/dev/null 2>&1
         open {Shell.ShQuote(bundle)}
 
         """.ReplaceLineEndings("\n");

@@ -103,7 +103,15 @@ sealed class WindowsHost : IEngineHost
 
         if (components.FirstOrDefault(c => c.Component == Component.Tray) is { Release: { } tray })
             await WindowsSetup.UpdateTray(releases, pinned, log, tray);
+
+        await GuestStep.Run(runner, GuestStep.Copies(components.Where(c => c.Release is not null).Select(c => c.Component), Paths.DockyardCliExe, Paths.DashboardExe, File.Exists), log);
         return false;
+    }
+
+    public async Task ApplyGuest(Action<string> log)
+    {
+        if (!LinuxEngineWanted || !await distro.Exists()) return;
+        await wsl.Apply(await UserSetup.ApplyGuest(distro, log));
     }
 
     public async Task<bool> SetComponent(Action<string> log, Component component, bool installed, bool removeData = false)

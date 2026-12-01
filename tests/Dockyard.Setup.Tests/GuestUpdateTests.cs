@@ -13,10 +13,10 @@ namespace Dockyard.Setup.Tests;
 public sealed class GuestUpdateTests
 {
     const string Init = "/usr/local/sbin/dockyard-init";
-    const string NewInit = "#!/bin/sh\necho new\n";
+    internal const string NewInit = "#!/bin/sh\necho new\n";
     const string NewWslConf = "[boot]\nsystemd=false\n";
 
-    static byte[] Bundle()
+    internal static byte[] Bundle()
     {
         using var output = new MemoryStream();
         using (var gzip = new GZipStream(output, CompressionLevel.Fastest, leaveOpen: true))
@@ -30,7 +30,7 @@ public sealed class GuestUpdateTests
 
     static string Sha(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
     static string Sha(string text) => Sha(Encoding.UTF8.GetBytes(text));
-    static string StartedWith(string init) => $"{WslPaths.EngineRuns}\n{Sha(init)}  {Init}\n{Sha(NewWslConf)}  /etc/wsl.conf\n";
+    internal static string StartedWith(string init) => $"{WslPaths.EngineRuns}\n{Sha(init)}  {Init}\n{Sha(NewWslConf)}  /etc/wsl.conf\n";
 
     static async Task<(GuestRestart Restart, FakeRunner Runner, List<string> Log)> Apply(byte[] bundle, string marker, string started)
     {
