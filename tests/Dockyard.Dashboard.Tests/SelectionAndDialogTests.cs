@@ -222,8 +222,8 @@ public sealed class SelectionAndDialogTests
     [Fact]
     public void Worker_nodes_are_asked_for_through_a_kind_config()
     {
-        Assert.Equal(0, ClustersViewModel.Workers("None"));
-        Assert.Equal(2, ClustersViewModel.Workers("2"));
+        Assert.Equal(0, ClusterCreateDialog.Workers("None"));
+        Assert.Equal(2, ClusterCreateDialog.Workers("2"));
         Assert.Equal("kind: Cluster\napiVersion: kind.x-k8s.io/v1alpha4\nnodes:\n- role: control-plane\n- role: worker\n- role: worker\n", KindCli.Config(2));
         Assert.Equal(["create", "cluster", "--name", "dev", "--kubeconfig", "own", "--config", "c.yaml"], KindCli.Create("dev", "own", "c.yaml"));
     }
