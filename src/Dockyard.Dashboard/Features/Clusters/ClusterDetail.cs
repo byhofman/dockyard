@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Features.Containers;
-using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Parts.Files;
+using Dockyard.Dashboard.Parts.Logs;
 using Dockyard.Engine;
 using Dockyard.Hosts;
 using Dockyard.Kind;
@@ -40,7 +42,7 @@ sealed class ClusterDetail : Observable, IDisposable
         OpenVolumeFolderCommand = new Command<ClusterVolumeRow>(row =>
         {
             if (row.HostFolder is { } folder)
-                try { Files.FileManager.Open(folder); }
+                try { FileManager.Open(folder); }
                 catch (Exception ex) { StorageNote = $"Could not open {folder}: {Failures.Explain(ex, "volume folder")}"; }
             return Task.CompletedTask;
         });

@@ -1,5 +1,5 @@
 using System.Text;
-using Dockyard.Dashboard.Features.Files;
+using Dockyard.Dashboard.Parts.Files;
 using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Tests;

@@ -2,7 +2,10 @@ using PublishedPort = Dockyard.Dashboard.Store.PublishedPort;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Parts.Logs;
+using Dockyard.Dashboard.Parts.Terminals;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
@@ -366,7 +369,7 @@ sealed class ContainersViewModel : ListSection, ISearchable
     }
 
     internal ProcessCommand ExecTerminal(ContainerItem item, TerminalApp terminal) =>
-        Features.Containers.ExecCommand.Build(Session.CliContext, item.Id, item.Name, Session.IsWindowsEngine, terminal, DockerCli.Path());
+        Parts.Terminals.ExecCommand.Build(Session.CliContext, item.Id, item.Name, Session.IsWindowsEngine, terminal, DockerCli.Path());
 
     Task Exec(ContainerItem item)
     {
@@ -375,7 +378,7 @@ sealed class ContainersViewModel : ListSection, ISearchable
             Shell.ShowError($"{item.Name} is not running.");
             return Task.CompletedTask;
         }
-        if (Features.Containers.ExecCommand.FindTerminal() is not { } terminal)
+        if (Parts.Terminals.ExecCommand.FindTerminal() is not { } terminal)
         {
             Shell.ShowError("No terminal found. Set the TERMINAL environment variable to your terminal emulator.");
             return Task.CompletedTask;

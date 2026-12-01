@@ -1,6 +1,5 @@
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Features;
-using Dockyard.Dashboard.Features.Clusters;
-using Dockyard.Dashboard.Shell;
 
 namespace Dockyard.Dashboard.Tests;
 

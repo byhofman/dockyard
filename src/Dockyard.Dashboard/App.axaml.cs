@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Setup;
 using Dockyard.Shared;
@@ -73,7 +74,7 @@ public partial class App : Application
             window.Show();
             if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
             window.Activate();
-        }), Shell.Failures.Write);
+        }), Failures.Write);
 
         window.Opened += (_, _) =>
         {

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Headless;
+using Dockyard.Dashboard.Common;
 
 [assembly: AvaloniaTestApplication(typeof(Dockyard.Dashboard.Tests.TestApp))]
 
@@ -13,5 +14,5 @@ static class TestApp
 static class TestSettings
 {
     [System.Runtime.CompilerServices.ModuleInitializer]
-    internal static void KeepInMemory() => Dockyard.Dashboard.Features.Resources.DashboardSettings.KeepInMemory();
+    internal static void KeepInMemory() => DashboardSettings.KeepInMemory();
 }

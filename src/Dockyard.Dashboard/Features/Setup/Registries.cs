@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
-using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Common;
 using Dockyard.Engine;
 using Dockyard.Kind;
 

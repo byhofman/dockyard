@@ -1,7 +1,8 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
-using Dockyard.Dashboard.Features.Containers;
-using Dockyard.Dashboard.Features.Files;
+using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Parts.Files;
+using Dockyard.Dashboard.Parts.Terminals;
 using Dockyard.Engine;
 using Dockyard.Engine.Transport;
 
@@ -82,7 +83,7 @@ public sealed class ImageAndVolumeEngineTests
             if (OperatingSystem.IsWindows() && engine.Context == "linux")
             {
                 var mountpoint = (await client.GetNodeAsync($"volumes/{volume}", ct))["Mountpoint"]!.GetValue<string>();
-                var at = Features.Resources.VolumeLocation.For(Features.Resources.HostOs.Windows, Dockyard.Core.EngineId.Linux, EndpointKind.NamedPipe, false, volume, "local", mountpoint);
+                var at = Features.Resources.VolumeLocation.For(HostOs.Windows, Dockyard.Core.EngineId.Linux, EndpointKind.NamedPipe, false, volume, "local", mountpoint);
                 Assert.NotNull(at.Path);
                 Assert.True(FileManager.CanOpen(at.Path), at.Path);
                 Assert.Equal("Contoso report", File.ReadAllText(Path.Combine(at.Path, "report.txt")));

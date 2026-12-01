@@ -1,6 +1,6 @@
 namespace Dockyard.Dashboard.Store;
 
-sealed record ProjectRow(Features.Resources.ComposeProject Project, bool IsExpanded)
+sealed record ProjectRow(ComposeProject Project, bool IsExpanded)
 {
     public string Name => Project.Name;
     public string Summary => Project.Summary;

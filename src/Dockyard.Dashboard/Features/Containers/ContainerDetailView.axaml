@@ -3,8 +3,9 @@
              xmlns:ctl="using:Dockyard.Dashboard.Controls"
              xmlns:cont="using:Dockyard.Dashboard.Features.Containers"
              xmlns:controls="using:Dockyard.Dashboard.Controls"
-             xmlns:files="using:Dockyard.Dashboard.Features.Files"
+             xmlns:files="using:Dockyard.Dashboard.Parts.Files"
              xmlns:store="using:Dockyard.Dashboard.Store"
+             xmlns:logs="using:Dockyard.Dashboard.Parts.Logs"
              x:Class="Dockyard.Dashboard.Features.Containers.ContainerDetailView"
              x:DataType="cont:ContainerDetailViewModel">
 
@@ -56,7 +57,7 @@
 
     <TabControl SelectedIndex="{Binding SelectedTab}" Margin="4,0,4,0">
       <TabItem Header="Logs">
-        <cont:LogsPane DataContext="{Binding Logs}" OpenCommand="{Binding $parent[UserControl].((cont:ContainerDetailViewModel)DataContext).OpenLogsCommand}"
+        <logs:LogsPane DataContext="{Binding Logs}" OpenCommand="{Binding $parent[UserControl].((cont:ContainerDetailViewModel)DataContext).OpenLogsCommand}"
                        OpenTip="Open in the log panel at the bottom, where logs can go side by side" />
       </TabItem>
 

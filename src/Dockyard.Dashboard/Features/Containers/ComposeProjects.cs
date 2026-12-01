@@ -1,6 +1,5 @@
 using Avalonia.Threading;
-using Dockyard.Dashboard.Features.Resources;
-using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Store;
 
 namespace Dockyard.Dashboard.Features.Containers;

@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Shell;
 
 namespace Dockyard.Dashboard.Tests;

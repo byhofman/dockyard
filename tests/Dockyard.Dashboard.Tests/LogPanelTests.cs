@@ -1,3 +1,4 @@
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Shell;
 
 namespace Dockyard.Dashboard.Tests;
