@@ -19,8 +19,7 @@ namespace Dockyard.Dashboard.Tests;
 // choice is remembered per list, and picks, kept picks and search reveal work under any order.
 public sealed class SortedListTests
 {
-    static Task Ui(Func<Task> test) =>
-        HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SortedListTests).Assembly).Dispatch(test, TestContext.Current.CancellationToken);
+    static Task Ui(Func<Task> test) => HeadlessUi.Run(test);
 
     static ContainerItem Item(string id, string name, string image, string state = "running", Dictionary<string, string>? labels = null)
     {
