@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Build context: the repository root (image/build.ps1, image/build-vm.ps1).
+# Build context: the repository root (image/build.sh).
 ARG ALPINE=3.24
 FROM alpine:${ALPINE} AS rootfs
 ARG DOCKER

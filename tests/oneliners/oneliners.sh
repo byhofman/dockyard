@@ -16,7 +16,7 @@ for tool in apt-get apt dpkg dnf rpm yum zypper pacman sudo pkexec dockerd osasc
 done
 
 # Serves components.json from the index release and the other files from the release the URL names, here cli/9.9.9 or
-# cli/1.2.3 (DOCKYARD_VERSION); any other release is a 404.
+# cli/v1.2.3 (DOCKYARD_VERSION); any other release is a 404.
 cat > "$bin/curl" <<CURL
 #!/bin/sh
 echo "curl \$*" >> "$work/curl.log"
@@ -31,7 +31,7 @@ while [ \$# -gt 0 ]; do
 done
 case "\$url" in
   */releases/download/index/components.json) file="$assets/components.json" ;;
-  */releases/download/cli/9.9.9/*|*/releases/download/cli/1.2.3/*) file="$assets/\${url##*/}" ;;
+  */releases/download/cli/9.9.9/*|*/releases/download/cli/v1.2.3/*) file="$assets/\${url##*/}" ;;
   *) file="" ;;
 esac
 [ -n "\$file" ] && [ -f "\$file" ] || { echo "curl: 404 \$url" >&2; exit 22; }
@@ -121,7 +121,7 @@ scenario() {
 
   good_sums; reset
   env PATH="$bin:$PATH" DOCKYARD_VERSION=1.2.3 sh "$script" >/dev/null 2>&1 || true
-  grep -q '/releases/download/cli/1.2.3/' "$work/curl.log" && ! grep -q 'components.json' "$work/curl.log" \
+  grep -q '/releases/download/cli/v1.2.3/' "$work/curl.log" && ! grep -q 'components.json' "$work/curl.log" \
     && pass "DOCKYARD_VERSION names the command's release" || fail "$name: $(cat "$work/curl.log")"
 
   good_sums; reset
@@ -144,8 +144,37 @@ scenario() {
   [ "$rc" -ne 0 ] && [ ! -f "$work/dockyard-runs" ] && pass "fails without components.json" || fail "$name: ran without an index"
 }
 
-scenario "install.sh" install.sh dockyard-linux-x64 Linux x86_64
+scenario "install.sh on Linux" install.sh dockyard-linux-x64 Linux x86_64
+scenario "install.sh on macOS" install.sh dockyard-macos-arm64 Darwin arm64
 scenario "install-mac.sh" install-mac.sh dockyard-macos-arm64 Darwin arm64
+
+echo "== install-mac.sh is install.sh"
+cmp -s "$root/install.sh" "$root/install-mac.sh" && pass "the same file" || fail "install-mac.sh differs from install.sh"
+
+echo "== only the cli entry's own tag, as install.ps1 and component-assets.sh read it"
+cp "$assets/components.json" "$assets/components.json.kept"
+index_case() {
+  printf '%s\n' "$1" > "$assets/components.json"; good_sums; reset
+  rc=0; env PATH="$bin:$PATH" FAKE_OS=Linux FAKE_ARCH=x86_64 sh "$root/install.sh" >/dev/null 2>&1 || rc=$?
+}
+index_case '{"cli":{"prerelease":{"version":"1.2.3-beta.1","tag":"cli/v1.2.3"},"version":"9.9.9","tag":"cli/9.9.9"}}'
+[ "$rc" -eq 0 ] && grep -q '/releases/download/cli/9.9.9/' "$work/curl.log" && ! grep -q '/cli/v1.2.3/' "$work/curl.log" \
+  && pass "the stable release, wherever its prerelease stands" || fail "took $(grep -o '/download/cli/[^/]*' "$work/curl.log" | head -n 1)"
+index_case '{"cli":{"prerelease":{"version":"1.2.3-beta.1","tag":"cli/v1.2.3"}}}'
+[ "$rc" -ne 0 ] && [ ! -f "$work/dockyard-runs" ] && pass "a prerelease alone is no release" || fail "installed a prerelease"
+index_case '{"dashboard":{"version":"9.9.1","tag":"cli/v1.2.3","requires":{"cli":"1.2.3"}},"cli":{"version":"9.9.9","tag":"cli/9.9.9"}}'
+[ "$rc" -eq 0 ] && grep -q '/releases/download/cli/9.9.9/' "$work/curl.log" && ! grep -q '/cli/v1.2.3/' "$work/curl.log" \
+  && pass "not another entry's tag" || fail "took another entry's tag"
+index_case '{"tray":{"version":"9.8.0","tag":"tray/9.8.0","cli":{"tag":"cli/9.9.9"}}}'
+[ "$rc" -ne 0 ] && [ ! -f "$work/dockyard-runs" ] && pass "a nested cli key is not the cli entry" || fail "ran without a cli entry"
+mv "$assets/components.json.kept" "$assets/components.json"
+
+echo "== other platforms are refused"
+for platform in Linux/aarch64 Darwin/x86_64 MINGW64_NT-10.0/x86_64; do
+  good_sums; reset
+  rc=0; env PATH="$bin:$PATH" FAKE_OS="${platform%/*}" FAKE_ARCH="${platform#*/}" sh "$root/install.sh" >/dev/null 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] && [ ! -f "$work/curl.log" ] && pass "$platform downloads nothing" || fail "$platform: exit $rc"
+done
 
 echo "== asset names match what the CLI's release must have"
 for script_asset in dockyard-linux-x64 dockyard-macos-arm64 dockyard-windows-x64.exe; do
