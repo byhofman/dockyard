@@ -10,40 +10,36 @@ using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Features.Containers;
 
-sealed class ContainersViewModel : Observable, ISearchable
+sealed class ContainersViewModel : ListSection, ISearchable
 {
-    readonly ShellViewModel shell;
     readonly StatsSampler sampler;
     readonly DashboardSettings settings = DashboardSettings.Current;
-    object? selectedRow;
+    readonly Selection<object> selection;
     IDisposable? detail;
-    bool rebuilding;
-    bool syncing;
-    HashSet<string> pickedKeys = [];
-    string? busy;
 
-    public ContainersViewModel(ShellViewModel shell, EngineSession session)
+    public ContainersViewModel(ShellViewModel shell, EngineSession session, ComposeProjects.Runner? compose = null) : base(shell, session)
     {
-        this.shell = shell;
-        Session = session;
         sampler = new StatsSampler(session);
+        Compose = new ComposeProjects(session, shell.Activity, settings, shell.Open, compose);
+        selection = new Selection<object>(() => Store.Rows, RowKey, r => r is not SystemRow and not ContainerItem { IsSystem: true });
+        selection.Changed += _ => OnPicked();
 
         // Dockyard's own containers come back by themselves, so Stop says what switches their feature off instead.
         ToggleCommand = new Command<ContainerItem>(i =>
         {
-            if (!i.IsSystem) return Act(i, c => i.IsRunning ? c.StopContainerAsync(i.Id) : c.StartContainerAsync(i.Id));
-            if (!i.IsRunning) return Act(i, c => c.StartContainerAsync(i.Id));
+            if (!i.IsSystem) return i.IsRunning ? Stop([i]) : Start([i]);
+            if (!i.IsRunning) return Start([i]);
             StopSystem(i);
             return Task.CompletedTask;
         });
-        RestartCommand = new Command<ContainerItem>(i => Act(i, c => c.RestartContainerAsync(i.Id)));
+        RestartCommand = new Command<ContainerItem>(i => Restart([i]));
         AskRemoveCommand = new Command<ContainerItem>(i => { if (!i.IsSystem) AskRemove([i]); return Task.CompletedTask; });
         ExecCommand = new Command<ContainerItem>(Exec);
         OpenPortCommand = new Command<PublishedPort>(OpenPort);
         ToggleProjectCommand = new Command<ProjectRow>(p => { Store.ToggleProject(p.Name); return Task.CompletedTask; });
         ProjectStartStopCommand = new Command<ProjectRow>(p => WithProject(p, d => d.StartOrStop()));
-        ProjectRestartCommand = new Command<ProjectRow>(p => WithProject(p, d => d.RestartCommand.CanExecute(null) ? Run(d.RestartCommand) : Task.CompletedTask));
-        ProjectDownCommand = new Command<ProjectRow>(p => { AskDown(p.Project); return Task.CompletedTask; });
+        ProjectRestartCommand = new Command<ProjectRow>(p => WithProject(p, d => d.RestartCommand.CanExecute(null) ? d.Restart() : Task.CompletedTask));
+        ProjectDownCommand = new Command<ProjectRow>(p => { Compose.AskDown(p.Project); return Task.CompletedTask; });
         ToggleClusterCommand = new Command<ClusterRow>(k => { Store.ToggleProject(k.Key); return Task.CompletedTask; });
         ToggleSystemCommand = new Command<SystemRow>(_ => { Store.ToggleProject(SystemRow.Key); return Task.CompletedTask; });
         ClusterStartStopCommand = new Command<ClusterRow>(k => shell.Clusters?.StartOrStop(k.Cluster) ?? Task.CompletedTask);
@@ -51,7 +47,7 @@ sealed class ContainersViewModel : Observable, ISearchable
 
         StartPickedCommand = new Command(() => StartOrStopPicked(stop: false), () => PickedContainers.Any(c => !c.IsRunning) || PickedClusters.Any(c => !c.IsRunning));
         StopPickedCommand = new Command(() => StartOrStopPicked(stop: true), () => PickedContainers.Any(c => c.IsRunning) || PickedClusters.Any(c => c.Nodes.Any(n => n.IsRunning)));
-        RestartPickedCommand = new Command(() => Bulk("Restarting", PickedContainers, (c, i) => c.RestartContainerAsync(i.Id)), () => PickedContainers.Count > 0);
+        RestartPickedCommand = new Command(() => Restart(PickedContainers), () => PickedContainers.Count > 0);
         RemovePickedCommand = new Command(() => { AskRemove(PickedContainers); return Task.CompletedTask; }, () => PickedContainers.Count > 0);
         LogsPickedCommand = new Command(OpenPickedLogs, () => PickedContainers.Count > 1);
         ClearSelectionCommand = new Command(() => { SelectedRow = null; return Task.CompletedTask; });
@@ -61,17 +57,11 @@ sealed class ContainersViewModel : Observable, ISearchable
         }, () => shell.Tools.HasCompose);
         shell.Tools.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ToolCheck.HasCompose)) OpenComposeFileCommand.Refresh(); };
 
-        SelectedItems.CollectionChanged += (_, _) => { if (!rebuilding && !syncing) OnPicked(); };
         Store.SetRecents(settings.RecentCompose);
         Store.ShowSystem = settings.ShowSystemContainers;
-        Store.RowsChanging += () =>
-        {
-            rebuilding = true;
-            pickedKeys = SelectedItems.Select(RowKey).ToHashSet();
-        };
+        Store.RowsChanging += selection.Keep;
         Store.RowsChanged += () =>
         {
-            rebuilding = false;
             RestoreSelection();
             Raise(nameof(IsEmpty), nameof(Summary));
             sampler.Update();
@@ -80,7 +70,8 @@ sealed class ContainersViewModel : Observable, ISearchable
         session.PropertyChanged += OnSessionChanged;
     }
 
-    public EngineSession Session { get; }
+    // Up, stop, down and the compose files the list remembers, for the rows here and the project's detail alike.
+    public ComposeProjects Compose { get; }
 
     public string Summary
     {
@@ -120,9 +111,9 @@ sealed class ContainersViewModel : Observable, ISearchable
     public Command RemovePickedCommand { get; }
     public Command ClearSelectionCommand { get; }
 
-    public ObservableCollection<object> SelectedItems { get; } = [];
-    public int SelectionCount => SelectedItems.Count;
-    public bool HasMany => SelectionCount > 1;
+    public ObservableCollection<object> SelectedItems => selection.Items;
+    public int SelectionCount => selection.Count;
+    public bool HasMany => selection.HasMany;
 
     public string SelectionText
     {
@@ -133,10 +124,11 @@ sealed class ContainersViewModel : Observable, ISearchable
         }
     }
 
+    // Dockyard's own rows cannot be picked, so all is every row but those.
     public bool? AllSelected
     {
-        get => SelectionCount == 0 ? false : SelectionCount == Pickable.Count ? true : null;
-        set => Pick(value == true ? Pickable : []);
+        get => selection.All;
+        set => selection.All = value;
     }
 
     // What switches the container's feature off: a setting, in Settings, or the cluster it serves.
@@ -144,8 +136,8 @@ sealed class ContainersViewModel : Observable, ISearchable
     {
         var service = item.Labels.GetValueOrDefault(ContainerLabels.Service);
         string? setting = service switch { "dns" or "etcd" => "domains", "proxy" => "proxy", _ => null };
-        if (setting is not null) shell.ShowSection(SectionId.Settings);
-        shell.ShowInfo(SystemHint(item));
+        if (setting is not null) Shell.ShowSection(SectionId.Settings);
+        Shell.ShowInfo(SystemHint(item));
     }
 
     internal static string SystemHint(ContainerItem item) => item.Labels.GetValueOrDefault(ContainerLabels.Service) switch
@@ -157,8 +149,6 @@ sealed class ContainersViewModel : Observable, ISearchable
         "nfs" => $"{item.Name} serves NFS storage to the kind clusters that use it, and goes when the last of them is deleted.",
         _ => $"{item.Name} is one of Dockyard's own containers, which Dockyard starts and removes itself.",
     };
-
-    List<object> Pickable => Store.Rows.Where(r => r is not SystemRow and not ContainerItem { IsSystem: true }).ToList();
 
     // A picked project stands for all of its containers.
     public IReadOnlyList<ContainerItem> PickedContainers => SelectedItems
@@ -189,24 +179,27 @@ sealed class ContainersViewModel : Observable, ISearchable
     // A cluster's nodes start control plane first, and its load balancer proxies go with it, so clusters go through Clusters.
     async Task StartOrStopPicked(bool stop)
     {
-        if (shell.Clusters is { } clusters)
+        if (Shell.Clusters is { } clusters)
             foreach (var cluster in PickedClusters.Where(c => stop ? c.Nodes.Any(n => n.IsRunning) : !c.IsRunning))
                 await (stop ? clusters.Stop(cluster) : clusters.Start(cluster));
         var containers = PickedContainers.Where(c => c.IsRunning == stop).ToList();
-        if (containers.Count > 0)
-            await Bulk(stop ? "Stopping" : "Starting", containers, (c, i) => stop ? c.StopContainerAsync(i.Id) : c.StartContainerAsync(i.Id));
+        if (containers.Count > 0) await (stop ? Stop(containers) : Start(containers));
     }
 
-    public ToolCheck Tools => shell.Tools;
+    Task Start(IReadOnlyList<ContainerItem> items) => Each("Starting", items, i => i.Name, (c, i) => c.StartContainerAsync(i.Id));
+    Task Stop(IReadOnlyList<ContainerItem> items) => Each("Stopping", items, i => i.Name, (c, i) => c.StopContainerAsync(i.Id));
+    Task Restart(IReadOnlyList<ContainerItem> items) => Each("Restarting", items, i => i.Name, (c, i) => c.RestartContainerAsync(i.Id));
+
+    public ToolCheck Tools => Shell.Tools;
 
     public void OpenLogs(string key, string title, IReadOnlyList<LogSource> sources)
     {
-        if (Session.Client is { } client) shell.Logs.Open(key, title, client, sources);
+        if (Session.Client is { } client) Shell.Logs.Open(key, title, client, sources);
     }
 
     public void OpenLogsSideBySide(IReadOnlyList<(string Title, LogSource Source)> containers)
     {
-        if (Session.Client is { } client) shell.Logs.OpenSideBySide(client, containers);
+        if (Session.Client is { } client) Shell.Logs.OpenSideBySide(client, containers);
     }
 
     // A container started with a TTY has a raw log stream rather than a multiplexed one, and each says which it is.
@@ -224,21 +217,18 @@ sealed class ContainersViewModel : Observable, ISearchable
         OpenLogsSideBySide(picked);
     }
 
-    public string? Busy { get => busy; private set { if (Set(ref busy, value)) Raise(nameof(IsBusy)); } }
-    public bool IsBusy => busy is not null;
-
     public object? SelectedRow
     {
-        get => selectedRow;
+        get => selection.Single;
         set
         {
-            if (rebuilding) return;
-            Pick(value is null ? [] : [value]);
+            if (selection.IsRebuilding) return;
+            selection.Pick(value is null ? [] : [value]);
         }
     }
 
-    public ContainerItem? Selected => selectedRow as ContainerItem;
-    public ProjectRow? SelectedProject => selectedRow as ProjectRow;
+    public ContainerItem? Selected => SelectedRow as ContainerItem;
+    public ProjectRow? SelectedProject => SelectedRow as ProjectRow;
 
     public object? Detail
     {
@@ -262,42 +252,18 @@ sealed class ContainersViewModel : Observable, ISearchable
     public void Reveal(object row)
     {
         if (row is ContainerItem { InProject: true } inProject) Store.Expand(inProject.Project);
-        object? shown = row switch
-        {
-            ContainerItem c => Store.Rows.OfType<ContainerItem>().FirstOrDefault(r => r.Id == c.Id),
-            ProjectRow p => Store.FindProject(p.Name),
-            _ => null,
-        };
-        Pick(shown is null ? [] : [shown]);
+        if (row is ContainerItem or ProjectRow) selection.PickKey(RowKey(row));
+        else selection.Pick([]);
     }
 
     public void SetVisible(string id, bool visible) => sampler.SetVisible(id, visible);
 
     public void CloseDetail() => SelectedRow = null;
 
-    public bool IsRecent(string project) => settings.RecentCompose.Any(r => r.Project == project);
-
-    public void ForgetRecent(string project)
-    {
-        settings.RecentCompose.RemoveAll(r => r.Project == project);
-        settings.Save();
-        Store.SetRecents(settings.RecentCompose);
-    }
-
-    // The compose file a running project was started from, when docker did not record it.
-    public void UseComposeFile(string project, string path)
-    {
-        settings.AddRecent(path, project);
-        settings.Save();
-        Store.SetRecents(settings.RecentCompose);
-    }
-
     public async Task OpenComposeFile(string path)
     {
         var name = ComposeCli.DefaultProjectName(path);
-        settings.AddRecent(path, name);
-        settings.Save();
-        Store.SetRecents(settings.RecentCompose);
+        Compose.Remember(path, name);
         if (Store.FindProject(name) is { } row)
         {
             SelectedRow = row;
@@ -320,25 +286,14 @@ sealed class ContainersViewModel : Observable, ISearchable
         _ => "",
     };
 
-    void Pick(IReadOnlyList<object> rows)
-    {
-        syncing = true;
-        try
-        {
-            SelectedItems.Clear();
-            foreach (var row in rows) SelectedItems.Add(row);
-        }
-        finally { syncing = false; }
-        OnPicked();
-    }
-
     void OnPicked()
     {
-        selectedRow = SelectedItems.Count == 1 ? SelectedItems[0] : null;
-        Raise(nameof(SelectedRow), nameof(SelectionCount), nameof(HasMany), nameof(SelectionText), nameof(AllSelected));
+        RaiseSelection();
         foreach (var c in new[] { StartPickedCommand, StopPickedCommand, RestartPickedCommand, RemovePickedCommand, LogsPickedCommand }) c.Refresh();
-        ShowDetail(selectedRow);
+        ShowDetail(selection.Single);
     }
+
+    void RaiseSelection() => Raise(nameof(SelectedRow), nameof(SelectionCount), nameof(HasMany), nameof(SelectionText), nameof(AllSelected));
 
     void ShowDetail(object? row)
     {
@@ -352,9 +307,9 @@ sealed class ContainersViewModel : Observable, ISearchable
         detail?.Dispose();
         Detail = row switch
         {
-            ContainerItem item => new ContainerDetailViewModel(this, Session, item, shell.ShowError),
-            ProjectRow p => new ComposeDetailViewModel(this, Session, p.Project, shell.ShowError, shell.Activity, shell.Tools),
-            ClusterRow k when shell.Clusters is { } clusters && clusters.Select(k.Cluster.Name) => new Features.Clusters.ClusterDetail(clusters, k.Cluster, this, () => SelectedRow = null),
+            ContainerItem item => new ContainerDetailViewModel(this, Session, item, Shell.ShowError),
+            ProjectRow p => new ComposeDetailViewModel(this, Session, p.Project, Shell.ShowError, Shell.Tools),
+            ClusterRow k when Shell.Clusters is { } clusters && clusters.Select(k.Cluster.Name) => new Features.Clusters.ClusterDetail(clusters, k.Cluster, this, () => SelectedRow = null),
             _ => null,
         };
     }
@@ -363,36 +318,20 @@ sealed class ContainersViewModel : Observable, ISearchable
     // container exists, also when the filter hides it.
     void RestoreSelection()
     {
-        var rows = Store.Rows.Where(r => pickedKeys.Contains(RowKey(r))).ToList();
-        syncing = true;
-        try
-        {
-            SelectedItems.Clear();
-            foreach (var row in rows) SelectedItems.Add(row);
-        }
-        finally { syncing = false; }
-
+        var rows = selection.Restore(announce: false);
         if (Detail is ComposeDetailViewModel compose && Store.FindProject(compose.Project.Name) is { } p) compose.Update(p.Project);
-        var keepHidden = rows.Count == 0 && Detail is ContainerDetailViewModel d && Store.Get(d.Item.Id) is not null;
-        if (keepHidden)
+        if (rows.Count == 0 && Detail is ContainerDetailViewModel d && Store.Get(d.Item.Id) is not null)
         {
-            selectedRow = null;
-            Raise(nameof(SelectedRow), nameof(SelectionCount), nameof(HasMany), nameof(SelectionText), nameof(AllSelected));
+            RaiseSelection();
             return;
         }
-        OnPicked();
+        selection.Announce();
     }
 
     Task WithProject(ProjectRow row, Func<ComposeDetailViewModel, Task> action)
     {
         SelectedRow = row;
         return Detail is ComposeDetailViewModel d ? action(d) : Task.CompletedTask;
-    }
-
-    static Task Run(System.Windows.Input.ICommand command)
-    {
-        command.Execute(null);
-        return Task.CompletedTask;
     }
 
     void OnSessionChanged(object? sender, PropertyChangedEventArgs e)
@@ -408,31 +347,6 @@ sealed class ContainersViewModel : Observable, ISearchable
         }
     }
 
-    async Task Act(ContainerItem item, Func<DockerClient, Task> action)
-    {
-        if (Session.Client is not { } client) return;
-        try { await action(client); }
-        catch (Exception ex) { shell.ShowError($"{item.Name}: {ex.Message}"); }
-    }
-
-    // Start, stop and restart need no question; the bar says how far it is, and failures come together in one toast.
-    async Task Bulk(string verb, IReadOnlyList<ContainerItem> items, Func<DockerClient, ContainerItem, Task> action)
-    {
-        if (Session.Client is not { } client || items.Count == 0 || IsBusy) return;
-        var failed = new List<string>();
-        try
-        {
-            for (var i = 0; i < items.Count; i++)
-            {
-                Busy = items.Count == 1 ? $"{verb} {items[i].Name}…" : $"{verb} {i + 1} of {items.Count}: {items[i].Name}…";
-                try { await action(client, items[i]); }
-                catch (Exception ex) { failed.Add($"{items[i].Name}: {ex.Message}"); }
-            }
-        }
-        finally { Busy = null; }
-        if (failed.Count > 0) shell.ShowError(string.Join("\n", failed));
-    }
-
     public void AskRemove(IReadOnlyList<ContainerItem> items)
     {
         if (items.Count == 0) return;
@@ -441,31 +355,8 @@ sealed class ContainersViewModel : Observable, ISearchable
         var message = items.Count == 1
             ? (items[0].IsRunning ? "It is running and is stopped first. " : "") + "Its own changes to files go with it; volumes stay."
             : (running > 0 ? $"{(running == 1 ? "1 of them is" : $"{running} of them are")} running and stopped first. " : "") + "Their own changes to files go with them; volumes stay.";
-        shell.Open(new Dialog(title, message, "Remove", d => d.ForEach(items, "Removing", i => i.Name,
+        Shell.Open(new Dialog(title, message, "Remove", d => d.ForEach(items, "Removing", i => i.Name,
             i => (Session.Client ?? throw new InvalidOperationException("The engine is not connected.")).RemoveContainerAsync(i.Id, force: i.IsRunning)), danger: true));
-    }
-
-    public void AskDown(ComposeProject project)
-    {
-        var volumes = DialogField.Check("Also remove its volumes, with the data in them", isChecked: false);
-        var images = DialogField.Check("Also remove the images it built or pulled", isChecked: false);
-        // Off by default: a project downed now is often upped again later from the same file.
-        var forget = DialogField.Check("Also take it off the list here", isChecked: false);
-        List<DialogField> fields = [volumes, images, .. IsRecent(project.Name) ? [forget] : Array.Empty<DialogField>()];
-        shell.Open(new Dialog($"Remove the containers of {project.Name}?",
-            "Stops and removes the project's containers and networks (docker compose down). Its volumes and images stay unless you tick them here, and Up makes the containers again from the compose file.",
-            "Remove containers",
-            d => ComposeDown(project, d, volumes.IsChecked, images.IsChecked, forget.IsChecked), danger: true, fields: fields));
-    }
-
-    async Task ComposeDown(ComposeProject project, Dialog dialog, bool volumes = false, bool images = false, bool forget = false)
-    {
-        var context = Session.CliContext;
-        string[] verb = ["down", .. volumes ? ["--volumes"] : Array.Empty<string>(), .. images ? ["--rmi", "all"] : Array.Empty<string>()];
-        dialog.Report($"docker compose {string.Join(' ', verb)} {project.Name}…");
-        var exit = await CliRunner.Run(ComposeCli.Args(context, project, verb), line => { if (line.Trim().Length > 0) dialog.Report(line.Trim()); }, Session.IsWindowsEngine);
-        if (exit != 0) throw new InvalidOperationException($"docker compose down failed for {project.Name} (exit code {exit}). {dialog.Progress}");
-        if (forget) await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => ForgetRecent(project.Name));
     }
 
     internal ProcessCommand ExecTerminal(ContainerItem item, TerminalApp terminal) =>
@@ -475,19 +366,19 @@ sealed class ContainersViewModel : Observable, ISearchable
     {
         if (!item.IsRunning)
         {
-            shell.ShowError($"{item.Name} is not running.");
+            Shell.ShowError($"{item.Name} is not running.");
             return Task.CompletedTask;
         }
         if (Features.Containers.ExecCommand.FindTerminal() is not { } terminal)
         {
-            shell.ShowError("No terminal found. Set the TERMINAL environment variable to your terminal emulator.");
+            Shell.ShowError("No terminal found. Set the TERMINAL environment variable to your terminal emulator.");
             return Task.CompletedTask;
         }
         var command = ExecTerminal(item, terminal);
         try { command.Start(); }
         catch (Exception ex)
         {
-            shell.ShowError($"Could not open a terminal: {ex.Message}");
+            Shell.ShowError($"Could not open a terminal: {ex.Message}");
         }
         return Task.CompletedTask;
     }
@@ -495,7 +386,7 @@ sealed class ContainersViewModel : Observable, ISearchable
     Task OpenPort(PublishedPort port)
     {
         try { Process.Start(new ProcessStartInfo(port.Url) { UseShellExecute = true })?.Dispose(); }
-        catch (Exception ex) { shell.ShowError($"Could not open {port.Url}: {ex.Message}"); }
+        catch (Exception ex) { Shell.ShowError($"Could not open {port.Url}: {ex.Message}"); }
         return Task.CompletedTask;
     }
 }
