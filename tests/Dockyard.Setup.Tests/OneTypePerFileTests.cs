@@ -8,18 +8,29 @@ namespace Dockyard.Setup.Tests;
 // partial type. Nested types stay inside their type's file.
 public sealed class OneTypePerFileTests
 {
+    public static TheoryData<string> Folders()
+    {
+        var folders = new TheoryData<string>();
+        foreach (var parent in new[] { "src", "tests" })
+            foreach (var dir in Directory.EnumerateDirectories(Path.Combine(Root(), parent)).Order(StringComparer.Ordinal))
+                folders.Add($"{parent}/{Path.GetFileName(dir)}");
+        return folders;
+    }
+
+    [Fact]
+    public void Every_csharp_file_is_in_a_folder_the_rule_covers()
+    {
+        var root = Root();
+        var outside = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+            .Where(f => !f.Split('/').Any(part => part is "bin" or "obj"))
+            .Where(f => f.Split('/') is not ["src" or "tests", _, _, ..])
+            .ToList();
+        Assert.True(outside.Count == 0, string.Join("\n", outside));
+    }
+
     [Theory]
-    [InlineData("src/Dockyard.Setup")]
-    [InlineData("tests/Dockyard.Setup.Tests")]
-    [InlineData("src/Dockyard.Agent")]
-    [InlineData("src/Dockyard.Engine")]
-    [InlineData("src/Dockyard.Host")]
-    [InlineData("src/Dockyard.Kind")]
-    [InlineData("src/Dockyard.Cli")]
-    [InlineData("tests/Dockyard.Agent.Tests")]
-    [InlineData("tests/Dockyard.Engine.Tests")]
-    [InlineData("tests/Dockyard.Cli.Tests")]
-    [InlineData("tests/Dockyard.InstallTests")]
+    [MemberData(nameof(Folders))]
     public void Every_file_declares_one_top_level_type_named_after_it(string folder)
     {
         var root = Path.Combine(Root(), folder);

@@ -5,8 +5,6 @@ using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Parts.Files;
 
-sealed record Crumb(string Name, string Path, bool IsLast);
-
 // One folder and at most one open file, from a container, a volume or an image.
 sealed class FileBrowserViewModel : Observable, IDisposable
 {

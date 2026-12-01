@@ -132,7 +132,9 @@ type's file. There is no exception for small types: a record, an enum, a delegat
 each get a file of their own, or become nested in the one type that uses them. Test projects follow the same rule, so a
 fake shared by several test classes is a file of its own. Files that declare no type (top-level statements) are left
 alone. `OneTypePerFileTests` parses each file with Roslyn and fails on a second type or a file name that matches none;
-it lists the folders it covers, so the rest of `src` and `tests` join it as they are split.
+it covers every folder under `src` and `tests`, found on disk, and fails on a C# file anywhere else, so a new project
+is under the rule from its first file. A view's code-behind is `View.axaml.cs`, a part of the view's partial class.
+(#287 closed with the dashboard, the tray and `src/Shared`, findings 31, 42, 60.)
 
 ## 2026-12-01: The tray's controller keeps what it starts in the background, and says when it has settled
 
