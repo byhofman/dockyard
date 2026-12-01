@@ -1,3 +1,4 @@
+using Dockyard.Core;
 using System.Text.RegularExpressions;
 
 namespace Dockyard.Setup.Tests;
