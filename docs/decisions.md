@@ -2,6 +2,27 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: After an update of the dockyard command or the dashboard, the new copy puts its engine part in place
+
+#404. Both apps carry the engine part (the WSL guest bundle on Windows, the agent on Linux; on a Mac the dashboard's
+bundle carries the VM image), but only setup's guest step put it in place, so a running engine kept the old agent and
+init after the dashboard's Updates or `dockyard update` until setup ran again. The process that runs an update is the
+old copy and carries the old part, so it starts each new copy it put in place with `--guest-step` (`GuestStep`), a worker
+mode both apps take before anything else, as they do the elevated `--machine-*` steps; the worker runs the host's
+`ApplyGuest` and prints what it did, which the update shows. Not `dockyard setup --silent`, as X7 suggested: setup would
+also ask for administrator rights and redo everything else, and the dashboard has no silent setup of its own to run.
+- **Windows:** the guest step as setup runs it (`UserSetup.ApplyGuest`), then `WslEngine.Apply`: so #402's rule holds —
+  the agent alone restarts, the engine restarts when a start-time file changed, and an engine that does not run is
+  left stopped with the new files in place. Nothing when the Linux engine was removed or its distro is gone.
+- **Linux:** the system's dockerd reads none of Dockyard's files at start, so the only part is the agent. A different
+  agent than the installed one goes in place through a new `setup-linux.sh agent` step (root, one approval), which
+  restarts the agent's service only while docker runs. An install without an agent is left to setup.
+- **Mac:** a CLI update without a dashboard bundle already refreshed the VM files and ran `PrepareForInstall`. A bundle
+  update is swapped in after the app exits, so `SwapScript` runs the new bundle's dashboard with `--guest-step`, which
+  runs `PrepareForInstall` (`EngineRestartRule.ForImage`) before the bundle is opened again.
+- Updated in the order the update ran them, the dockyard command first; the hash check makes the dashboard's step a
+  no-op when both carry the same bundle. A step that fails is said and the update stands: the apps were replaced.
+
 ## 2026-12-01: Whether the Linux engine runs, for a Docker update, is asked of the distro
 
 #405. Setup replaces dockyard-host in its administrator step, and the engine keeps running without it, so in the user

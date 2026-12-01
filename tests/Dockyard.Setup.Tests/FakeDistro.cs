@@ -11,6 +11,9 @@ sealed class FakeDistro : ICommandRunner
     public bool Booted { get; set; } = true;
     public bool DockerdRuns { get; set; } = true;
     public List<string> Commands { get; } = [];
+    // What /etc/dockyard-guest holds, and what the running engine's dockyard-init recorded as it started.
+    public string Marker { get; set; } = "";
+    public string Started { get; set; } = "";
 
     public Task<ShellResult> Run(string file, params string[] args)
     {
@@ -21,6 +24,9 @@ sealed class FakeDistro : ICommandRunner
     ShellResult Answer(string[] args)
     {
         if (args is ["-l", "--running", "-q"]) return Booted ? new(0, "dockyard\n", "") : new(1, "There are no running distributions.\n", "");
+        if (args is ["-d", ..]) Booted = true;
+        if (args.Length > 0 && args[^1] == WslDistro.GuestMarker) return new(0, Marker, "");
+        if (args.Contains(WslPaths.EngineStartedScript)) return new(0, DockerdRuns ? $"{WslPaths.EngineRuns}\n{Started}" : "", "");
         if (args is ["-l", "-q"]) return new(0, "dockyard\n", "");
         if (args.Contains("pidof") && args[^1] == "dockerd") return new(DockerdRuns ? 0 : 1, DockerdRuns ? "42\n" : "", "");
         if (args.Contains(WslPaths.StopEngineScript))

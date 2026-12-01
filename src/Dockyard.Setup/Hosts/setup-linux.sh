@@ -2,6 +2,7 @@
 # Dockyard setup for Linux, run as root (pkexec): setup-linux.sh install <user> [agent] [daemon.json] [dns-upstreams] | uninstall "" [daemon.json] | packages
 #   | add-bin <tool> <file> | remove-bin <tool> | add-tool <tool> [kubernetes-minor] | remove-tool <tool> | daemon-json "" <file>
 #   | declare-domain <domain> <certificate> | remove-domain <domain>
+#   | agent "" <agent>
 set -eu
 
 action="${1:?usage: setup-linux.sh install <user> | uninstall | packages}"
@@ -499,6 +500,8 @@ case "$action" in
   # $2 is the domain here, and $3 its certificate for declare-domain.
   declare-domain) declare_domain ;;
   remove-domain) remove_domain ;;
+  # $3 is the new agent here.
+  agent) install_agent ;;
   install) install_packages; configure; grant_socket_access; install_tray_host; install_libsecret; install_agent; route_domains; keep_dns; apply_daemon_json ;;
   uninstall)
     untrust_ca

@@ -19,8 +19,8 @@ sealed record Launch(
 {
     // The console is read only once it is attached: a Windows app that looks at it before has none, and keeps none.
     public static Launch ForThisMachine(Func<SectionId?, int>? window = null) => new(
-        DockyardSetup.IsElevatedWorker,
-        DockyardSetup.RunElevatedWorker,
+        DockyardSetup.IsWorker,
+        DockyardSetup.RunWorker,
         assets => new HeadlessSetup(DockyardSetup.ForCommandLine(assets)),
         new LateWriter(() => Console.Out),
         new LateWriter(() => Console.Error),

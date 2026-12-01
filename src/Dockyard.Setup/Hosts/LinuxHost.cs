@@ -14,6 +14,7 @@ sealed class LinuxHost : IEngineHost
     readonly LinuxComponents components;
     readonly LinuxSetup setup;
     readonly LinuxTrust trust;
+    readonly LinuxAgent agent;
     readonly ToolComponents tools;
 
     public LinuxHost(ICommandRunner runner, string? localAssets = null)
@@ -24,6 +25,7 @@ sealed class LinuxHost : IEngineHost
         tools = new ToolComponents(new LinuxPackages(root), new LinuxDockyardSource(runner, root, components.Downloader), () => Settings.Load().Source, new ToolLedger(Path.Combine(Paths.SettingsDir, "package-tools.json")));
         setup = new LinuxSetup(root, components, tools);
         trust = new LinuxTrust(root);
+        agent = new LinuxAgent(root);
     }
 
     // Docker's own pieces are the Engine package's business here; the other tools are each their own.
@@ -162,8 +164,11 @@ sealed class LinuxHost : IEngineHost
                     await this.components.UpdateCli(log, tag);
                     break;
             }
+        await GuestStep.Run(runner, GuestStep.Copies(apps.Select(a => a.Component), LinuxLayout.CliExe, LinuxLayout.Dashboard, File.Exists), log);
         return apps.Any(a => a.Component == ((IEngineHost)this).SelfComponent);
     }
+
+    public Task ApplyGuest(Action<string> log) => agent.Update(log);
 
     // Each app is a package or tarball of its own, from its own release.
     internal static IReadOnlyList<(Component Component, string Tag)> AppUpdates(IReadOnlyList<(Component Component, Release? Release)> components) =>
