@@ -38,25 +38,5 @@ static class Tools
         _ => throw new ArgumentException($"{tool.Title} has no download of its own"),
     };
 
-    static string? ArchiveEntry(CliTool tool) => tool == Helm ? $"{Os}-{Arch}/{tool.FileName}" : null;
-
-    public static async Task Download(CliTool tool, string target)
-    {
-        var release = Pinned(tool);
-        if (ArchiveEntry(tool) is not { } entry)
-        {
-            await Core.Pinned.Download(release, target);
-            return;
-        }
-        var archive = target + ".archive";
-        try
-        {
-            await Core.Pinned.Download(release, archive);
-            Archives.Extract(archive, entry, target);
-        }
-        finally
-        {
-            File.Delete(archive);
-        }
-    }
+    internal static string? ArchiveEntry(CliTool tool) => tool == Helm ? $"{Os}-{Arch}/{tool.FileName}" : null;
 }

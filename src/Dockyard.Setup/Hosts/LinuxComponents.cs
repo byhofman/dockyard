@@ -6,10 +6,11 @@ namespace Dockyard.Hosts;
 // What Dockyard installs on a Linux host: its three apps (the command, the tray and the dashboard), each as a package or,
 // where there is no apt or dnf, as a tarball, and the Docker packages it keeps up to date and their plugins.
 [SupportedOSPlatform("linux")]
-sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, string? localAssets = null)
+sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, HttpClient http, string? localAssets = null)
 {
     ComponentReleases? releases;
-    ComponentReleases Releases => releases ??= ComponentReleases.For(Installed, localAssets);
+    ComponentReleases Releases => releases ??= ComponentReleases.For(Installed, localAssets, http);
+    public PinnedDownloads Downloader { get; } = new(http);
 
     static readonly string[] Packages = ["docker-ce", "docker-ce-cli", "containerd.io", "docker-buildx-plugin", "docker-compose-plugin"];
 
@@ -22,12 +23,12 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, string? loca
 
     public async Task<SemVer?> Installed(Component component) => component switch
     {
-        Component.SystemDocker => Updates.ParseVersion((await runner.Run("dockerd", "--version")).Output),
-        Component.Compose => Updates.ParseVersion((await runner.Run("docker", "compose", "version", "--short")).Output),
-        Component.Buildx => Updates.ParseVersion((await runner.Run("docker", "buildx", "version")).Output),
+        Component.SystemDocker => SemVer.FindPlain((await runner.Run("dockerd", "--version")).Output),
+        Component.Compose => SemVer.FindPlain((await runner.Run("docker", "compose", "version", "--short")).Output),
+        Component.Buildx => SemVer.FindPlain((await runner.Run("docker", "buildx", "version")).Output),
         Component.DockyardCli => HasCli ? await AppVersion(App.Cli) : null,
         Component.Tray => HasTray ? await AppVersion(App.Tray) : null,
-        Component.Dashboard => HasDashboard ? Updates.ParseOwnVersion((await runner.Run(LinuxLayout.Dashboard, "--version")).Output) : null,
+        Component.Dashboard => HasDashboard ? SemVer.Find((await runner.Run(LinuxLayout.Dashboard, "--version")).Output) : null,
         _ => null,
     };
 
@@ -37,7 +38,7 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, string? loca
     static string HomeDir(App app) => app switch { App.Cli => LinuxLayout.HomeDir, App.Dashboard => LinuxLayout.DashboardHomeDir, _ => LinuxLayout.TrayHomeDir };
     static bool IsPackaged(App app) => Dir(app) == app switch { App.Cli => LinuxLayout.PackageDir, App.Dashboard => LinuxLayout.DashboardPackageDir, _ => LinuxLayout.TrayPackageDir };
     static string PackageName(App app) => app switch { App.Cli => "dockyard", App.Dashboard => "dockyard-dashboard", _ => "dockyard-tray" };
-    static string ReleaseOf(App app) => app switch { App.Cli => Updates.CliComponent, App.Dashboard => Updates.DashboardComponent, _ => Updates.TrayComponent };
+    static string ReleaseOf(App app) => app switch { App.Cli => ComponentIndex.CliComponent, App.Dashboard => ComponentIndex.DashboardComponent, _ => ComponentIndex.TrayComponent };
     static string PackagePattern(App app, string? packageManager) => app switch
     {
         App.Cli => LinuxLayout.AppPackage(packageManager),
@@ -59,22 +60,22 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, string? loca
         if (!IsPackaged(app))
         {
             var file = LinuxLayout.VersionFileIn(Dir(app));
-            return File.Exists(file) ? Updates.ParseOwnVersion(await File.ReadAllTextAsync(file)) : null;
+            return File.Exists(file) ? SemVer.Find(await File.ReadAllTextAsync(file)) : null;
         }
         var dpkg = await root.TryRun("dpkg-query", "-W", "-f", "${Version}", PackageName(app));
         var version = dpkg is { ExitCode: 0 } ? dpkg.Output : (await root.TryRun("rpm", "-q", "--qf", "%{VERSION}", PackageName(app)))?.Output;
         // Packages write a prerelease as 0.13.0~beta.1, so that it sorts before 0.13.0 as semver does.
-        return Updates.ParseOwnVersion(version?.Replace('~', '-'));
+        return SemVer.Find(version?.Replace('~', '-'));
     }
 
     public async Task<Release?> Latest(Component component) => component switch
     {
-        Component.SystemDocker => Updates.LinuxDocker,
-        Component.Compose => Updates.LinuxCompose,
-        Component.Buildx => Updates.LinuxBuildx,
-        Component.DockyardCli => await Releases.LatestComponentAsset(Updates.CliComponent, LinuxLayout.AppPackage("apt")),
-        Component.Dashboard => await Releases.LatestComponentAsset(Updates.DashboardComponent, LinuxLayout.DashboardPackage("apt")),
-        Component.Tray => await Releases.LatestComponentAsset(Updates.TrayComponent, LinuxLayout.TrayPackage("apt")),
+        Component.SystemDocker => DockerReleases.LinuxDocker,
+        Component.Compose => DockerReleases.LinuxCompose,
+        Component.Buildx => DockerReleases.LinuxBuildx,
+        Component.DockyardCli => await Releases.LatestComponentAsset(ComponentIndex.CliComponent, LinuxLayout.AppPackage("apt")),
+        Component.Dashboard => await Releases.LatestComponentAsset(ComponentIndex.DashboardComponent, LinuxLayout.DashboardPackage("apt")),
+        Component.Tray => await Releases.LatestComponentAsset(ComponentIndex.TrayComponent, LinuxLayout.TrayPackage("apt")),
         _ => null,
     };
 
@@ -235,7 +236,7 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, string? loca
             Directory.CreateDirectory(home);
             foreach (var stale in LinuxLayout.FilesNotIn(Directory.GetFiles(home), Directory.GetFiles(folder))) File.Delete(stale);
             foreach (var file in Directory.GetFiles(folder)) File.Move(file, Path.Combine(home, Path.GetFileName(file)), overwrite: true);
-            await File.WriteAllTextAsync(LinuxLayout.VersionFileIn(home), Updates.ParseOwnVersion(Path.GetFileName(tarball))?.ToString() ?? "");
+            await File.WriteAllTextAsync(LinuxLayout.VersionFileIn(home), SemVer.Find(Path.GetFileName(tarball))?.ToString() ?? "");
             if (app == App.Cli)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(LinuxLayout.HomeLink)!);

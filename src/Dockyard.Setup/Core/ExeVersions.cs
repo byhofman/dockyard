@@ -11,9 +11,9 @@ static class ExeVersions
 
     public static async Task<SemVer?> Of(string path, Func<Task<string?>> output)
     {
-        if (Stamp(path) is not { } stamp) return Updates.ParseVersion(await output());
+        if (Stamp(path) is not { } stamp) return SemVer.FindPlain(await output());
         if (known.TryGetValue(stamp.File, out var seen) && seen.Length == stamp.Length && seen.Written == stamp.Written) return seen.Version;
-        var version = Updates.ParseVersion(await output());
+        var version = SemVer.FindPlain(await output());
         known[stamp.File] = (stamp.Length, stamp.Written, version);
         return version;
     }

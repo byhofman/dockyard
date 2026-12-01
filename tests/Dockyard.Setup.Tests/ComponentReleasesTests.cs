@@ -6,7 +6,7 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
-public sealed class UpdatesTests : IDisposable
+public sealed class ComponentReleasesTests : IDisposable
 {
     const string Base = "https://github.com/byhofman/dockyard/releases";
     readonly FakeGitHub github = new();
@@ -51,8 +51,8 @@ public sealed class UpdatesTests : IDisposable
         ServeRelease("cli/1.2.3", "dockyard_1.2.3_amd64.deb", "app");
         ServeRelease("tray/1.1.0", "Dockyard.Tray.zip", "tray");
 
-        var release = await Releases.LatestComponentAsset(Updates.CliComponent, LinuxLayout.AppPackage("apt"));
-        var tray = await Releases.LatestComponentAsset(Updates.TrayComponent, Updates.TrayZipPattern);
+        var release = await Releases.LatestComponentAsset(ComponentIndex.CliComponent, LinuxLayout.AppPackage("apt"));
+        var tray = await Releases.LatestComponentAsset(ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern);
 
         Assert.Equal(new Version(1, 2, 3), release!.Version);
         Assert.Equal("cli/1.2.3", release.Tag);
@@ -67,14 +67,14 @@ public sealed class UpdatesTests : IDisposable
     [InlineData("Dockyard.Dashboard.zip", false)]
     [InlineData("dockyard-windows-x64.exe", false)]
     public void The_Windows_tray_is_found_by_its_own_asset_name(string asset, bool matches) =>
-        Assert.Equal(matches, System.Text.RegularExpressions.Regex.IsMatch(asset, Updates.TrayZipPattern));
+        Assert.Equal(matches, System.Text.RegularExpressions.Regex.IsMatch(asset, ComponentIndex.TrayZipPattern));
 
     [Fact]
     public async Task Without_its_component_in_the_index_nothing_is_downloaded()
     {
         github.Serve($"{Base}/download/index/components.json", """{ "tray": { "version": "1.1.0", "tag": "tray/1.1.0" } }""");
 
-        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => Releases.DownloadComponentAsset(Updates.EngineComponent, Updates.ImageAsset, dir));
+        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => Releases.DownloadComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.ImageAsset, dir));
 
         Assert.Contains("which engine release is the latest", e.Message);
     }
@@ -84,9 +84,9 @@ public sealed class UpdatesTests : IDisposable
     {
         github.Serve($"{Base}/download/index/components.json", """{ "cli": { "version": "3.0.0", "tag": "cli/3.0.0" }, "dashboard": { "version": "3.0.0", "tag": "dashboard/3.0.0" } }""");
         ServeRelease("dashboard/v1.1.0", "Dockyard.Dashboard.zip", "installed dashboard");
-        installed = c => Task.FromResult<SemVer?>(c == Updates.DashboardComponent ? new Version(1, 1, 0) : new Version(2, 0, 0));
+        installed = c => Task.FromResult<SemVer?>(c == ComponentIndex.DashboardComponent ? new Version(1, 1, 0) : new Version(2, 0, 0));
 
-        var file = await Releases.DownloadComponentAsset(Updates.DashboardComponent, Updates.DashboardZipPattern, dir);
+        var file = await Releases.DownloadComponentAsset(ComponentIndex.DashboardComponent, ComponentIndex.DashboardZipPattern, dir);
 
         Assert.Equal("installed dashboard", File.ReadAllText(file));
         Assert.DoesNotContain(github.Requested, url => url.Contains("/cli/"));
@@ -97,9 +97,9 @@ public sealed class UpdatesTests : IDisposable
     {
         github.Serve($"{Base}/download/index/components.json", """{ "cli": { "version": "2.0.0", "tag": "cli/2.0.0" }, "engine": { "version": "1.4.0", "tag": "engine/1.4.0" } }""");
         ServeRelease("engine/1.4.0", "dockyard-vm-1.4.0-aarch64.tar.gz", "vm");
-        installed = c => Task.FromResult<SemVer?>(c == Updates.CliComponent ? new Version(2, 0, 0) : null);
+        installed = c => Task.FromResult<SemVer?>(c == ComponentIndex.CliComponent ? new Version(2, 0, 0) : null);
 
-        var file = await Releases.DownloadComponentAsset(Updates.EngineComponent, Updates.VmAsset, dir);
+        var file = await Releases.DownloadComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.VmAsset, dir);
 
         Assert.Equal("vm", File.ReadAllText(file));
     }
@@ -109,9 +109,9 @@ public sealed class UpdatesTests : IDisposable
     {
         github.Serve($"{Base}/download/index/components.json", """{ "cli": { "version": "2.0.0", "tag": "cli/2.0.0" }, "engine": { "version": "1.4.0", "tag": "engine/1.4.0", "requires": { "cli": "3.0.0" } } }""");
         ServeRelease("engine/1.4.0", "dockyard-vm-1.4.0-aarch64.tar.gz", "vm");
-        installed = c => Task.FromResult<SemVer?>(c == Updates.CliComponent ? new Version(2, 0, 0) : null);
+        installed = c => Task.FromResult<SemVer?>(c == ComponentIndex.CliComponent ? new Version(2, 0, 0) : null);
 
-        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => Releases.DownloadComponentAsset(Updates.EngineComponent, Updates.VmAsset, dir));
+        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => Releases.DownloadComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.VmAsset, dir));
 
         Assert.Contains("cli 3.0.0", e.Message);
         Assert.DoesNotContain(github.Requested, url => url.Contains("engine/1.4.0/dockyard-vm"));
@@ -124,8 +124,8 @@ public sealed class UpdatesTests : IDisposable
         File.WriteAllText(Path.Combine(dir, "dockyard-vm-1.4.0-aarch64.tar.gz"), "local");
         var target = Directory.CreateTempSubdirectory().FullName;
         assets = dir;
-        installed = c => Task.FromResult<SemVer?>(c == Updates.CliComponent ? new Version(2, 0, 0) : null);
-        try { Assert.Equal("local", File.ReadAllText(await Releases.DownloadComponentAsset(Updates.EngineComponent, Updates.VmAsset, target))); }
+        installed = c => Task.FromResult<SemVer?>(c == ComponentIndex.CliComponent ? new Version(2, 0, 0) : null);
+        try { Assert.Equal("local", File.ReadAllText(await Releases.DownloadComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.VmAsset, target))); }
         finally { Directory.Delete(target, recursive: true); }
     }
 
@@ -139,8 +139,8 @@ public sealed class UpdatesTests : IDisposable
         installed = _ => Task.FromResult<SemVer?>(new Version(1, 0, 0));
         try
         {
-            Assert.Equal("named", File.ReadAllText(await Releases.DownloadComponentAsset(Updates.TrayComponent, Updates.TrayZipPattern, target, tag: "tray/1.3.0")));
-            Assert.Equal("local", File.ReadAllText(await Releases.DownloadComponentAsset(Updates.TrayComponent, Updates.TrayZipPattern, Path.Combine(target, "again"))));
+            Assert.Equal("named", File.ReadAllText(await Releases.DownloadComponentAsset(ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern, target, tag: "tray/1.3.0")));
+            Assert.Equal("local", File.ReadAllText(await Releases.DownloadComponentAsset(ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern, Path.Combine(target, "again"))));
         }
         finally { Directory.Delete(target, recursive: true); }
     }
@@ -151,12 +151,12 @@ public sealed class UpdatesTests : IDisposable
         github.Serve($"{Base}/download/index/components.json",
             """{ "dashboard": { "version": "2.0.0", "tag": "dashboard/2.0.0", "requires": { "cli": "2.0.0", "tray": "1.5.0" } } }""");
         ServeRelease("dashboard/2.0.0", "Dockyard.Dashboard.zip", "dashboard");
-        Dictionary<string, Version> versions = new() { [Updates.CliComponent] = new(2, 0, 0), [Updates.TrayComponent] = new(1, 4, 0) };
+        Dictionary<string, Version> versions = new() { [ComponentIndex.CliComponent] = new(2, 0, 0), [ComponentIndex.TrayComponent] = new(1, 4, 0) };
         installed = c => Task.FromResult<SemVer?>(versions.GetValueOrDefault(c));
 
-        Assert.Null(await Releases.LatestComponentAsset(Updates.DashboardComponent, Updates.DashboardZipPattern));
-        versions[Updates.TrayComponent] = new(1, 5, 0);
-        Assert.Equal("dashboard/2.0.0", (await Releases.LatestComponentAsset(Updates.DashboardComponent, Updates.DashboardZipPattern))!.Tag);
+        Assert.Null(await Releases.LatestComponentAsset(ComponentIndex.DashboardComponent, ComponentIndex.DashboardZipPattern));
+        versions[ComponentIndex.TrayComponent] = new(1, 5, 0);
+        Assert.Equal("dashboard/2.0.0", (await Releases.LatestComponentAsset(ComponentIndex.DashboardComponent, ComponentIndex.DashboardZipPattern))!.Tag);
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public sealed class UpdatesTests : IDisposable
     {
         ServeRelease("cli/1.2.3", "dockyard-linux-1.2.3-x86_64.tar.gz", "image");
 
-        var file = await Releases.DownloadComponentAsset(Updates.EngineComponent, Updates.ImageAsset, dir, tag: "cli/1.2.3");
+        var file = await Releases.DownloadComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.ImageAsset, dir, tag: "cli/1.2.3");
 
         Assert.Equal("image", File.ReadAllText(file));
         Assert.DoesNotContain(github.Requested, url => url.Contains("api.github.com"));
@@ -175,7 +175,7 @@ public sealed class UpdatesTests : IDisposable
     {
         ServeRelease("cli/1.2.3", "dockyard-windows-x64.exe", "tampered", sums: $"{Sum("original")}  dockyard-windows-x64.exe\n");
 
-        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => Releases.DownloadComponentAsset(Updates.CliComponent, Updates.CliAssetPattern, dir, tag: "cli/1.2.3"));
+        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => Releases.DownloadComponentAsset(ComponentIndex.CliComponent, ComponentIndex.CliAssetPattern, dir, tag: "cli/1.2.3"));
 
         Assert.Contains("Checksum mismatch", e.Message);
         Assert.Empty(Directory.GetFiles(dir));
@@ -186,7 +186,7 @@ public sealed class UpdatesTests : IDisposable
     {
         ServeRelease("cli/1.2.3", "dockyard-windows-x64.exe", "app");
 
-        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => Releases.DownloadComponentAsset(Updates.CliComponent, @"^other\.zip$", dir, tag: "cli/1.2.3"));
+        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => Releases.DownloadComponentAsset(ComponentIndex.CliComponent, @"^other\.zip$", dir, tag: "cli/1.2.3"));
 
         Assert.Equal(@"Release cli/1.2.3 has no ^other\.zip$", e.Message);
     }
@@ -198,9 +198,9 @@ public sealed class UpdatesTests : IDisposable
     {
         github.Refuse = status;
 
-        var e = await Assert.ThrowsAsync<HttpRequestException>(() => Releases.LatestComponentAsset(Updates.CliComponent, Updates.CliAssetPattern));
+        var e = await Assert.ThrowsAsync<HttpRequestException>(() => Releases.LatestComponentAsset(ComponentIndex.CliComponent, ComponentIndex.CliAssetPattern));
 
-        Assert.True(Updates.IsRateLimited(e));
+        Assert.True(Downloads.IsRateLimited(e));
         Assert.Contains("github.com is refusing or limiting requests", e.Message);
         Assert.DoesNotContain("net_http", e.Message);
     }
@@ -208,9 +208,9 @@ public sealed class UpdatesTests : IDisposable
     [Fact]
     public async Task Any_other_failure_names_what_could_not_be_fetched()
     {
-        var e = await Assert.ThrowsAsync<HttpRequestException>(() => Releases.DownloadComponentAsset(Updates.CliComponent, Updates.CliAssetPattern, dir, tag: "cli/9.9.9"));
+        var e = await Assert.ThrowsAsync<HttpRequestException>(() => Releases.DownloadComponentAsset(ComponentIndex.CliComponent, ComponentIndex.CliAssetPattern, dir, tag: "cli/9.9.9"));
 
-        Assert.False(Updates.IsRateLimited(e));
+        Assert.False(Downloads.IsRateLimited(e));
         Assert.Equal($"Could not get {Base}/download/cli/9.9.9/SHA256SUMS: github.com answered 404 (NotFound).", e.Message);
     }
 
@@ -220,7 +220,7 @@ public sealed class UpdatesTests : IDisposable
         File.WriteAllText(Path.Combine(dir, "dockyard-linux-9.9.9-x86_64.tar.gz"), "planted");
         assets = null;
 
-        Assert.Null(Releases.LocalAsset(Updates.ImageAsset));
+        Assert.Null(Releases.LocalAsset(ComponentIndex.ImageAsset));
     }
 
     [Fact]
@@ -231,7 +231,7 @@ public sealed class UpdatesTests : IDisposable
         assets = dir;
         try
         {
-            Assert.Equal(Path.Combine(dir, "dockyard-linux-0.10.0-x86_64.tar.gz"), Releases.LocalAsset(Updates.ImageAsset));
+            Assert.Equal(Path.Combine(dir, "dockyard-linux-0.10.0-x86_64.tar.gz"), Releases.LocalAsset(ComponentIndex.ImageAsset));
         }
         finally
         {
@@ -249,13 +249,13 @@ public sealed class UpdatesTests : IDisposable
         ServeRelease("dashboard/2.0.0", "Dockyard.Dashboard.zip", "stable");
         ServeRelease("dashboard/2.1.0-beta.1", "Dockyard.Dashboard.zip", "beta");
         ComponentReleases With(string cli, bool prereleases) =>
-            new(c => Task.FromResult<SemVer?>(c == Updates.CliComponent ? SemVer.Find(cli) : null), () => prereleases, null, new HttpClient(github, disposeHandler: false));
+            new(c => Task.FromResult<SemVer?>(c == ComponentIndex.CliComponent ? SemVer.Find(cli) : null), () => prereleases, null, new HttpClient(github, disposeHandler: false));
         var old = With("2.0.0", prereleases: false);
         var stable = With("3.0.0", prereleases: false);
         var beta = With("3.0.0", prereleases: true);
 
         var found = await Task.WhenAll(Enumerable.Range(0, 20).Select(i =>
-            (i % 3 == 0 ? old : i % 3 == 1 ? stable : beta).LatestComponentAsset(Updates.DashboardComponent, Updates.DashboardZipPattern)));
+            (i % 3 == 0 ? old : i % 3 == 1 ? stable : beta).LatestComponentAsset(ComponentIndex.DashboardComponent, ComponentIndex.DashboardZipPattern)));
 
         for (var i = 0; i < found.Length; i++)
             Assert.Equal(i % 3 == 0 ? null : i % 3 == 1 ? "dashboard/2.0.0" : "dashboard/2.1.0-beta.1", found[i]?.Tag);
@@ -270,9 +270,9 @@ public sealed class UpdatesTests : IDisposable
         var without = new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, null, new HttpClient(github, disposeHandler: false));
         try
         {
-            Assert.Equal("local", File.ReadAllText(await withFolder.DownloadComponentAsset(Updates.TrayComponent, Updates.TrayZipPattern, target)));
-            Assert.Null(without.LocalAsset(Updates.TrayZipPattern));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => without.DownloadComponentAsset(Updates.TrayComponent, Updates.TrayZipPattern, Path.Combine(target, "none")));
+            Assert.Equal("local", File.ReadAllText(await withFolder.DownloadComponentAsset(ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern, target)));
+            Assert.Null(without.LocalAsset(ComponentIndex.TrayZipPattern));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => without.DownloadComponentAsset(ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern, Path.Combine(target, "none")));
         }
         finally { Directory.Delete(target, recursive: true); }
     }
@@ -281,12 +281,14 @@ public sealed class UpdatesTests : IDisposable
     public void Nothing_about_releases_is_process_wide_and_nothing_has_a_default()
     {
         const System.Reflection.BindingFlags Static = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
-        foreach (var type in new[] { typeof(Updates), typeof(ComponentReleases), typeof(DockyardSetup) })
+        foreach (var type in new[] { typeof(ComponentIndex), typeof(ComponentReleases), typeof(Downloads), typeof(PinnedDownloads), typeof(Pinned), typeof(DockerReleases), typeof(DockyardSetup) })
         {
-            Assert.DoesNotContain(type.GetFields(Static), f => !f.IsLiteral && !f.IsInitOnly && f.FieldType != typeof(HttpClient));
+            Assert.DoesNotContain(type.GetFields(Static), f => !f.IsLiteral && !f.IsInitOnly);
             Assert.DoesNotContain(type.GetProperties(Static), p => p.SetMethod is not null);
         }
+        Assert.DoesNotContain(typeof(DockyardSetup).Assembly.GetTypes().SelectMany(t => t.GetFields(Static | System.Reflection.BindingFlags.DeclaredOnly)), f => f.FieldType == typeof(HttpClient));
         var constructor = Assert.Single(typeof(ComponentReleases).GetConstructors());
-        Assert.All(constructor.GetParameters().Where(p => p.Name is "installed" or "includePrereleases" or "localAssets"), p => Assert.False(p.HasDefaultValue));
+        Assert.All(constructor.GetParameters(), p => Assert.False(p.HasDefaultValue));
+        Assert.All(Assert.Single(typeof(PinnedDownloads).GetConstructors()).GetParameters(), p => Assert.False(p.HasDefaultValue));
     }
 }

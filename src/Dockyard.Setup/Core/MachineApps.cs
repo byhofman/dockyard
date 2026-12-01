@@ -11,17 +11,17 @@ static class MachineApps
 {
     public static readonly (Component Component, string File, Release Release)[] Plugins =
     [
-        (Component.Compose, "docker-compose.exe", Updates.WindowsCompose),
-        (Component.Buildx, "docker-buildx.exe", Updates.WindowsBuildx),
+        (Component.Compose, "docker-compose.exe", DockerReleases.WindowsCompose),
+        (Component.Buildx, "docker-buildx.exe", DockerReleases.WindowsBuildx),
     ];
 
-    public static async Task UpdatePlugin(Action<string> log, Component component)
+    public static async Task UpdatePlugin(PinnedDownloads pinned, Action<string> log, Component component)
     {
         var plugin = Plugins.Single(p => p.Component == component);
         Directory.CreateDirectory(Paths.PluginDir);
         var target = Path.Combine(Paths.PluginDir, plugin.File);
         var incoming = target + ".new";
-        await Pinned.Download(plugin.Release, incoming);
+        await pinned.Download(plugin.Release, incoming);
         InUseFiles.MoveAside(target);
         File.Move(incoming, target);
         log($"{plugin.File} {plugin.Release.Tag}");
@@ -36,12 +36,12 @@ static class MachineApps
         log($"Removed {plugin.File}");
     }
 
-    public static async Task InstallTool(Action<string> log, CliTool tool)
+    public static async Task InstallTool(PinnedDownloads pinned, Action<string> log, CliTool tool)
     {
         Directory.CreateDirectory(Paths.DockerDir);
         var target = Paths.ToolExe(tool);
         var incoming = target + ".new";
-        await Tools.Download(tool, incoming);
+        await pinned.Tool(tool, incoming);
         InUseFiles.MoveAside(target);
         File.Move(incoming, target);
         log($"{tool.Command} {Tools.Pinned(tool).Tag}");
@@ -56,13 +56,13 @@ static class MachineApps
     }
 
     // Not worth failing an install over: without it docker login just keeps working the way it did.
-    public static async Task InstallCredentialHelper(Action<string> log)
+    public static async Task InstallCredentialHelper(PinnedDownloads pinned, Action<string> log)
     {
         if (File.Exists(Paths.CredentialHelper)) return;
         try
         {
             var release = Pinned.CredentialHelper("wincred", "windows-amd64.exe");
-            await Pinned.Download(release, Paths.CredentialHelper);
+            await pinned.Download(release, Paths.CredentialHelper);
             log($"Credential helper {release.Tag}");
         }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException or IOException)
@@ -103,7 +103,7 @@ static class MachineApps
     public static async Task InstallTray(ComponentReleases releases, Action<string> log, string? tag = null)
     {
         Directory.CreateDirectory(Paths.AppDir);
-        if (tag is null && releases.LocalAsset(Updates.TrayZipPattern) is null && await TrayInPlace(releases) is { } current)
+        if (tag is null && releases.LocalAsset(ComponentIndex.TrayZipPattern) is null && await TrayInPlace(releases) is { } current)
         {
             log($"The Dockyard tray {current} is in place");
             return;
@@ -112,7 +112,7 @@ static class MachineApps
         try
         {
             log("Downloading the Dockyard tray");
-            var zip = await releases.DownloadComponentAsset(Updates.TrayComponent, Updates.TrayZipPattern, download, tag);
+            var zip = await releases.DownloadComponentAsset(ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern, download, tag);
             AppFiles.Extract(zip, Paths.AppDir, AppFiles.TrayManifest);
             log($"Installed {Paths.AppExe}");
         }
@@ -125,8 +125,8 @@ static class MachineApps
     // The installed tray, when it is the version a download would bring and every file it brought is still there.
     static async Task<SemVer?> TrayInPlace(ComponentReleases releases)
     {
-        if (await Updates.Installed(Component.Tray) is not { } installed || !AppFiles.AllPresent(Paths.AppDir, AppFiles.TrayManifest)) return null;
-        try { return await releases.VersionToDownload(Updates.TrayComponent) == installed ? installed : null; }
+        if (await WindowsVersions.Installed(Component.Tray) is not { } installed || !AppFiles.AllPresent(Paths.AppDir, AppFiles.TrayManifest)) return null;
+        try { return await releases.VersionToDownload(ComponentIndex.TrayComponent) == installed ? installed : null; }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException) { return null; }
     }
 
@@ -161,7 +161,7 @@ static class MachineApps
             if (file is null)
             {
                 log("Downloading the dockyard command");
-                file = await releases.DownloadComponentAsset(Updates.CliComponent, Updates.CliAssetPattern, download, tag);
+                file = await releases.DownloadComponentAsset(ComponentIndex.CliComponent, ComponentIndex.CliAssetPattern, download, tag);
             }
             if (!string.Equals(Path.GetFullPath(file), Paths.DockyardCliExe, StringComparison.OrdinalIgnoreCase))
             {
@@ -193,7 +193,7 @@ static class MachineApps
     // first install needs no download for it. From the tray or the dashboard, which are not it, the folder --assets names
     // or else the CLI's own release.
     public static string? CliFile(string? runningCli, string? assetsDir) =>
-        runningCli ?? (assetsDir is null ? null : Directory.EnumerateFiles(assetsDir).FirstOrDefault(f => Regex.IsMatch(Path.GetFileName(f), Updates.CliAssetPattern)));
+        runningCli ?? (assetsDir is null ? null : Directory.EnumerateFiles(assetsDir).FirstOrDefault(f => Regex.IsMatch(Path.GetFileName(f), ComponentIndex.CliAssetPattern)));
 
     // Dockyard.Dashboard.zip from the folder --assets names, or the release tagged, or else the latest. A download goes to
     // Program Files, which only administrators can write, so nothing can swap it between the check and the extraction.
@@ -204,7 +204,7 @@ static class MachineApps
         if (zip is null || !File.Exists(zip))
         {
             log("Downloading the dashboard");
-            zip = downloaded = await releases.DownloadComponentAsset(Updates.DashboardComponent, Updates.DashboardZipPattern, Path.Combine(Paths.AppDir, $".download-{Guid.NewGuid():N}"), tag);
+            zip = downloaded = await releases.DownloadComponentAsset(ComponentIndex.DashboardComponent, ComponentIndex.DashboardZipPattern, Path.Combine(Paths.AppDir, $".download-{Guid.NewGuid():N}"), tag);
         }
         try
         {

@@ -28,11 +28,11 @@ sealed class MacDockyardSource(ICommandRunner runner, MacComponents parts) : IDo
     public async Task Install(Action<string> log, CliTool tool)
     {
         if (tool == Tools.Docker) await parts.InstallCli(log, MacLayout.Cli);
-        else if (Plugin(tool) is not null) await MacComponents.InstallPlugin(log, tool.Command, Pinned(tool)!);
+        else if (Plugin(tool) is not null) await parts.InstallPlugin(log, tool.Command, Pinned(tool)!);
         else
         {
             Directory.CreateDirectory(MacLayout.BinDir);
-            await Tools.Download(tool, File(tool));
+            await parts.Downloader.Tool(tool, File(tool));
             log($"{tool.Command} {Tools.Pinned(tool).Tag} in {MacLayout.BinDir}");
         }
     }

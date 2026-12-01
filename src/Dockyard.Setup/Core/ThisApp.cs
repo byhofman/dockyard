@@ -22,8 +22,8 @@ static class ThisApp
     // The released component each app is (its tag's prefix); the tray and anything else run as neither.
     public static string? OwnComponent(RunningApp app) => app switch
     {
-        RunningApp.Cli => Updates.CliComponent,
-        RunningApp.Dashboard => Updates.DashboardComponent,
+        RunningApp.Cli => ComponentIndex.CliComponent,
+        RunningApp.Dashboard => ComponentIndex.DashboardComponent,
         _ => null,
     };
 

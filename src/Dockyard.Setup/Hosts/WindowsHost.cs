@@ -17,15 +17,18 @@ sealed class WindowsHost : IEngineHost
     readonly Winget winget;
     readonly ToolComponents tools;
     readonly ComponentReleases releases;
+    readonly PinnedDownloads pinned;
 
     public WindowsHost(ICommandRunner runner, string? localAssets = null)
     {
         this.runner = runner;
-        releases = ComponentReleases.For(Updates.Installed, localAssets);
+        var http = Downloads.NewClient();
+        releases = ComponentReleases.For(WindowsVersions.Installed, localAssets, http);
+        pinned = new PinnedDownloads(http);
         distro = new WslDistro(runner);
-        wsl = new WslEngine(distro);
+        wsl = new WslEngine(distro, pinned);
         winget = new Winget(runner);
-        tools = new ToolComponents(winget, new WindowsDockyardSource(releases), () => Settings.Load().Source, MachineTools.Ledger);
+        tools = new ToolComponents(winget, new WindowsDockyardSource(releases, pinned), () => Settings.Load().Source, MachineTools.Ledger);
     }
 
     public IReadOnlyList<EngineInfo> Engines => EngineTables.Windows;
@@ -36,17 +39,17 @@ sealed class WindowsHost : IEngineHost
 
     public static IReadOnlyList<ComponentInfo> CatalogFor(bool desktop) =>
     [
-        new(Component.DockyardCli, Updates.Title(Component.DockyardCli), Flag: "cli", Note: "The dockyard command. It or the dashboard has to stay: either one updates and uninstalls Dockyard."),
-        new(Component.DockerCli, Updates.Title(Component.DockerCli), RequiredBecause: "both engines, Compose and Buildx are used through it.", RequiredFlag: "docker-cli"),
-        new(Component.Engine, Updates.Title(Component.Engine), Flag: "windows-engine", Note: "Windows containers. Its images stay when you remove it. One engine has to stay.", IsEngine: true),
-        new(Component.LinuxEngine, Updates.Title(Component.LinuxEngine), CheckNeedsEngine: EngineId.Linux, Flag: "linux-engine", Note: "Linux containers. Its images stay when you remove it. One engine has to stay.", IsEngine: true),
-        new(Component.Compose, Updates.Title(Component.Compose), Flag: "compose", Note: "Needs the Docker CLI. The dashboard's Compose actions use it."),
-        new(Component.Buildx, Updates.Title(Component.Buildx), Flag: "buildx", Note: "Needs the Docker CLI. docker build uses it."),
+        new(Component.DockyardCli, ComponentTitles.Of(Component.DockyardCli), Flag: "cli", Note: "The dockyard command. It or the dashboard has to stay: either one updates and uninstalls Dockyard."),
+        new(Component.DockerCli, ComponentTitles.Of(Component.DockerCli), RequiredBecause: "both engines, Compose and Buildx are used through it.", RequiredFlag: "docker-cli"),
+        new(Component.Engine, ComponentTitles.Of(Component.Engine), Flag: "windows-engine", Note: "Windows containers. Its images stay when you remove it. One engine has to stay.", IsEngine: true),
+        new(Component.LinuxEngine, ComponentTitles.Of(Component.LinuxEngine), CheckNeedsEngine: EngineId.Linux, Flag: "linux-engine", Note: "Linux containers. Its images stay when you remove it. One engine has to stay.", IsEngine: true),
+        new(Component.Compose, ComponentTitles.Of(Component.Compose), Flag: "compose", Note: "Needs the Docker CLI. The dashboard's Compose actions use it."),
+        new(Component.Buildx, ComponentTitles.Of(Component.Buildx), Flag: "buildx", Note: "Needs the Docker CLI. docker build uses it."),
         Tools.Kind.Info with { Note = "Local Kubernetes clusters in containers. Needs the Linux engine; the dashboard makes and runs its clusters with it." },
         Tools.Kubectl.Info,
         Tools.Helm.Info,
-        new(Component.Tray, Updates.Title(Component.Tray), Flag: "tray", Note: "Optional. Keeps the engines in the notification area and starts at logon.", Default: desktop),
-        new(Component.Dashboard, Updates.Title(Component.Dashboard), Flag: "dashboard", Note: "Optional. The only Dockyard window: containers, clusters, Setup and Settings.", Default: desktop),
+        new(Component.Tray, ComponentTitles.Of(Component.Tray), Flag: "tray", Note: "Optional. Keeps the engines in the notification area and starts at logon.", Default: desktop),
+        new(Component.Dashboard, ComponentTitles.Of(Component.Dashboard), Flag: "dashboard", Note: "Optional. The only Dockyard window: containers, clusters, Setup and Settings.", Default: desktop),
     ];
 
     public bool IsInstalled => IsInstalledWhere(File.Exists);
@@ -75,9 +78,9 @@ sealed class WindowsHost : IEngineHost
     public Task UseContext(EngineId engine) => runner.Check(Paths.DockerCli, "context", "use", EngineTables.Windows.First(e => e.Engine == engine).Context);
 
     public Task<SemVer?> Installed(Component component) =>
-        Tools.Find(component) is { } tool ? tools.Installed(tool) : Updates.Installed(component);
+        Tools.Find(component) is { } tool ? tools.Installed(tool) : WindowsVersions.Installed(component);
     public Task<Release?> Latest(Component component) =>
-        Tools.Find(component) is { } tool ? tools.Latest(tool) : Updates.Latest(releases, component);
+        Tools.Find(component) is { } tool ? tools.Latest(tool) : WindowsVersions.Latest(releases, component);
     public Task<string?> Source(Component component) => Tools.Find(component) is { } tool ? tools.Source(tool) : Task.FromResult<string?>("Dockyard");
 
     public async Task<bool> Update(Action<string> log, IReadOnlyList<(Component Component, Release? Release)> components)
@@ -93,13 +96,13 @@ sealed class WindowsHost : IEngineHost
             await wsl.Update(log, linux);
 
         if (components.FirstOrDefault(c => c.Component == Component.DockyardCli) is { Release: { } cli })
-            await WindowsSetup.UpdateCli(releases, log, cli);
+            await WindowsSetup.UpdateCli(releases, pinned, log, cli);
 
         if (components.FirstOrDefault(c => c.Component == Component.Dashboard) is { Release: { } dashboard })
             await WindowsSetup.UpdateDashboard(releases, log, dashboard);
 
         if (components.FirstOrDefault(c => c.Component == Component.Tray) is { Release: { } tray })
-            await WindowsSetup.UpdateTray(releases, log, tray);
+            await WindowsSetup.UpdateTray(releases, pinned, log, tray);
         return false;
     }
 
@@ -113,7 +116,7 @@ sealed class WindowsHost : IEngineHost
                 return await SetTray(log, installed);
             case Component.LinuxEngine:
                 // First: a declined approval then leaves everything as it was.
-                await WindowsSetup.MachineComponent(releases, log, component, installed);
+                await WindowsSetup.MachineComponent(releases, pinned, log, component, installed);
                 if (installed)
                 {
                     await UserSetup.EnableLinuxEngine(releases, log);
@@ -131,11 +134,11 @@ sealed class WindowsHost : IEngineHost
         if (Tools.Find(component) is { } tool)
         {
             if (installed) await RemoveUserCopy(log, tool);
-            await WindowsSetup.MachineComponent(releases, log, component, installed);
+            await WindowsSetup.MachineComponent(releases, pinned, log, component, installed);
             if (installed) await FindWingetPlugins(log);
             return false;
         }
-        await WindowsSetup.MachineComponent(releases, log, component, installed);
+        await WindowsSetup.MachineComponent(releases, pinned, log, component, installed);
         if (component == Component.Engine && installed) await UserSetup.AddContext(Paths.WindowsContext, Paths.WindowsHost);
         return false;
     }
@@ -209,7 +212,7 @@ sealed class WindowsHost : IEngineHost
     async Task<bool> SetTray(Action<string> log, bool installed)
     {
         // First: a declined approval then leaves everything as it was.
-        await WindowsSetup.MachineComponent(releases, log, Component.Tray, installed);
+        await WindowsSetup.MachineComponent(releases, pinned, log, Component.Tray, installed);
         UserSetup.SetTrayLogon(installed);
         if (installed) StartApp();
         return false;
@@ -221,7 +224,7 @@ sealed class WindowsHost : IEngineHost
     {
         foreach (var tool in Tools.All.Where(t => !request.Without.Contains(t.Id))) await RemoveUserCopy(log, tool);
         log("Administrator step");
-        var reboot = await WindowsSetup.MachineInstall(releases, log, request.Dashboard, request.Without);
+        var reboot = await WindowsSetup.MachineInstall(releases, pinned, log, request.Dashboard, request.Without);
         log("User step");
         var withLinux = !request.Without.Contains(Component.LinuxEngine);
         var hadDistro = withLinux && await distro.Exists();
