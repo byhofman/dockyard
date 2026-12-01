@@ -110,8 +110,7 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
     async Task<string> Stop(bool idle = false)
     {
         if (keepAlive is { HasExited: false } || Answers())
-            await Run("wsl.exe", "-d", WslPaths.DistroName, "-u", "root", "-e", "sh", "-c",
-                "pid=$(pidof dockerd) || exit 0; kill -TERM $pid; i=0; while pidof dockerd >/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done; ! pidof dockerd >/dev/null");
+            await Run("wsl.exe", "-d", WslPaths.DistroName, "-u", "root", "-e", "sh", "-c", WslPaths.StopEngineScript);
         if (idle && relay is not null)
         {
             ports?.Cancel();
