@@ -68,7 +68,7 @@ public sealed class PinnedTests : IDisposable
         if (!OperatingSystem.IsWindows()) return;
         IDockyardSource source = new WindowsDockyardSource();
         foreach (var tool in Tools.All)
-            Assert.Equal(await Updates.Latest(Enum.Parse<Component>(tool.Id)), source.Pinned(tool));
+            Assert.Equal(await Updates.Latest(tool.Id), source.Pinned(tool));
     }
 
     [Fact]

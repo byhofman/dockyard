@@ -7,45 +7,46 @@ namespace Dockyard.Hosts;
 [SupportedOSPlatform("macos")]
 sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? helperAnswers = null) : IEngineHost
 {
-    public const string Engine = "linux";
     readonly MacVm vm = new(runner, ping, helperAnswers);
     readonly MacComponents parts = new(runner);
     readonly MacTrust trust = new(runner);
     ToolComponents Tools => new(new Homebrew(runner), new MacDockyardSource(runner, parts), () => Settings.Load().Source, new ToolLedger(Path.Combine(Paths.SettingsDir, "package-tools.json")));
     MacSetup Setup => new(runner, parts, vm, Tools);
 
-    public IReadOnlyList<EngineInfo> Engines { get; } =
-        [new(Engine, "Linux", "Linux containers", "Dockyard VM (Virtualization.framework)", MacLayout.Context, "unix://" + MacLayout.DockerSocket)];
+    public static IReadOnlyList<EngineInfo> EngineTable { get; } =
+        [new(EngineId.Linux, "Linux", "Linux containers", "Dockyard VM (Virtualization.framework)", MacLayout.Context, "unix://" + MacLayout.DockerSocket, Component.LinuxEngine)];
+
+    public IReadOnlyList<EngineInfo> Engines => EngineTable;
 
     public IReadOnlyList<ComponentInfo> Components => Catalog;
 
     public static IReadOnlyList<ComponentInfo> Catalog { get; } =
     [
-        new(nameof(Component.DockyardCli), Updates.Title(Component.DockyardCli), Flag: "cli", Note: "The dockyard command. It or the dashboard has to stay: either one updates and uninstalls Dockyard."),
-        new("LinuxEngine", "Docker Engine (Linux VM)", RequiredBecause: "it runs your containers, and it is the only engine here. Uninstall removes it.", RequiredFlag: "linux-engine"),
-        new(nameof(Component.DockerCli), "Docker CLI", RequiredBecause: "the engine, Compose and Buildx are used through it.", RequiredFlag: "docker-cli"),
-        new("Compose", "Docker Compose", Flag: "compose", Note: "Needs the Docker CLI. The dashboard's Compose actions use it."),
-        new("Buildx", "Docker Buildx", Flag: "buildx", Note: "Needs the Docker CLI. docker build uses it."),
-        Core.Tools.Kind.Component,
-        Core.Tools.Kubectl.Component,
-        Core.Tools.Helm.Component,
-        new(ComponentRules.TrayId, "Dockyard menu bar app", Flag: "tray", Note: "Optional. Keeps the engine in the menu bar and starts at login."),
-        new(ComponentRules.DashboardId, "Dashboard", Flag: "dashboard", Note: "Optional. Opens from the menu bar."),
+        new(Component.DockyardCli, Updates.Title(Component.DockyardCli), Flag: "cli", Note: "The dockyard command. It or the dashboard has to stay: either one updates and uninstalls Dockyard."),
+        new(Component.LinuxEngine, "Docker Engine (Linux VM)", RequiredBecause: "it runs your containers, and it is the only engine here. Uninstall removes it.", RequiredFlag: "linux-engine"),
+        new(Component.DockerCli, "Docker CLI", RequiredBecause: "the engine, Compose and Buildx are used through it.", RequiredFlag: "docker-cli"),
+        new(Component.Compose, "Docker Compose", Flag: "compose", Note: "Needs the Docker CLI. The dashboard's Compose actions use it."),
+        new(Component.Buildx, "Docker Buildx", Flag: "buildx", Note: "Needs the Docker CLI. docker build uses it."),
+        Core.Tools.Kind.Info,
+        Core.Tools.Kubectl.Info,
+        Core.Tools.Helm.Info,
+        new(Component.Tray, "Dockyard menu bar app", Flag: "tray", Note: "Optional. Keeps the engine in the menu bar and starts at login."),
+        new(Component.Dashboard, "Dashboard", Flag: "dashboard", Note: "Optional. Opens from the menu bar."),
     ];
 
     public bool IsInstalled => MacLayout.IsInstalled(File.Exists);
 
-    public Task<bool> IsRunning(string engine) => vm.IsRunning();
-    public Task Start(string engine) => vm.Start();
-    public Task Stop(string engine) => vm.Stop();
+    public Task<bool> IsRunning(EngineId engine) => vm.IsRunning();
+    public Task Start(EngineId engine) => vm.Start();
+    public Task Stop(EngineId engine) => vm.Stop();
 
-    public string ActiveEngine() => Engine;
+    public EngineId ActiveEngine() => EngineId.Linux;
 
-    public Task UseContext(string engine) => runner.Check(MacLayout.Docker, "context", "use", MacLayout.Context);
+    public Task UseContext(EngineId engine) => runner.Check(MacLayout.Docker, "context", "use", MacLayout.Context);
 
-    public Task<SemVer?> Installed(string component) => Core.Tools.Find(component) is { } tool ? Tools.Installed(tool) : parts.Installed(component);
-    public Task<Release?> Latest(string component) => Core.Tools.Find(component) is { } tool ? Tools.Latest(tool) : MacComponents.Latest(component);
-    public Task<string?> Source(string component) => Core.Tools.Find(component) is { } tool ? Tools.Source(tool) : Task.FromResult<string?>("Dockyard");
+    public Task<SemVer?> Installed(Component component) => Core.Tools.Find(component) is { } tool ? Tools.Installed(tool) : parts.Installed(component);
+    public Task<Release?> Latest(Component component) => Core.Tools.Find(component) is { } tool ? Tools.Latest(tool) : MacComponents.Latest(component);
+    public Task<string?> Source(Component component) => Core.Tools.Find(component) is { } tool ? Tools.Source(tool) : Task.FromResult<string?>("Dockyard");
 
     public string CaDirectory => Path.Combine(MacLayout.DataDir, "ca");
     public ICaKeyStore CaKeys => new KeychainCaKey(MacLayout.LoginKeychain);
@@ -76,10 +77,10 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
 
     public Task ApplyEngineConfiguration(Action<string> log) => vm.ApplyEngineConfiguration(log);
 
-    public Task<string?> ReadEngineSettings(string engine) => Task.FromResult<string?>(RenderedEngineSettings.Read());
-    public Task ApplyEngineSettings(Action<string> log, string engine, string json) => RenderedEngineSettings.Apply(log, json, vm.ApplyEngineConfiguration);
+    public Task<string?> ReadEngineSettings(EngineId engine) => Task.FromResult<string?>(RenderedEngineSettings.Read());
+    public Task ApplyEngineSettings(Action<string> log, EngineId engine, string json) => RenderedEngineSettings.Apply(log, json, vm.ApplyEngineConfiguration);
 
-    public async Task<bool> Update(Action<string> log, IReadOnlyList<(string Component, Release? Release)> components)
+    public async Task<bool> Update(Action<string> log, IReadOnlyList<(Component Component, Release? Release)> components)
     {
         var tools = Tools;
         var restart = false;
@@ -92,9 +93,9 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
             }
             switch (component)
             {
-                case "LinuxEngine": await vm.Update(log); break;
+                case Component.LinuxEngine: await vm.Update(log); break;
                 // The command, and dockyard-host and the VM files with it where no bundle brings its own.
-                case nameof(Component.DockyardCli):
+                case Component.DockyardCli:
                     await parts.PlaceCli(log, release?.Tag);
                     if (!MacLayout.HasBundleHelper)
                     {
@@ -103,7 +104,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
                     }
                     restart = true;
                     break;
-                case ComponentRules.TrayId:
+                case Component.Tray:
                     await parts.PlaceTray(log, release?.Tag);
                     StartApp();
                     break;
@@ -119,7 +120,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
     }
 
     // The dockyard command is a file of its own in ~/.dockyard/cli, outside the tray's and the dashboard's bundles.
-    public bool SelfUpdateStops(string app) => false;
+    public bool SelfUpdateStops(Component app) => false;
 
     public bool RunsFromInstallLocation => MacSetup.RunsFromInstallLocation;
 
@@ -140,17 +141,17 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
         return false;
     }
 
-    public async Task<bool> SetComponent(Action<string> log, string component, bool installed, bool removeData = false)
+    public async Task<bool> SetComponent(Action<string> log, Component component, bool installed, bool removeData = false)
     {
-        if (component == ComponentRules.DashboardId) return await SetDashboard(log, installed);
-        if (component == nameof(Component.DockyardCli))
+        if (component == Component.Dashboard) return await SetDashboard(log, installed);
+        if (component == Component.DockyardCli)
         {
             if (installed) await parts.PlaceCli(log);
             else MacComponents.RemoveCli(log);
             await Setup.LinkCli(log, installed);
             return false;
         }
-        if (component == ComponentRules.TrayId)
+        if (component == Component.Tray)
         {
             if (installed)
             {
@@ -188,7 +189,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
 
     public string DoneMessage(bool reboot) => File.Exists(MacLayout.LaunchAgent) ? "Done. Dockyard runs in the menu bar." : "Done. Dockyard and the docker command are ready.";
 
-    public Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<string> keep) => Setup.Uninstall(log, removeData, silent, this);
+    public Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<Component> keep) => Setup.Uninstall(log, removeData, silent, this);
 
     public void ReleaseResources() => vm.ReleaseResources();
 }

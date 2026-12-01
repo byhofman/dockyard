@@ -65,7 +65,7 @@ static class Https
         if (AgentClient.For(DockerEndpoint.Parse(host.Engines[0].Endpoint)) is not { } agent) return;
         var leaf = LocalCa.Leaf(ca, DateTimeOffset.UtcNow);
         // Setup has just restarted the agent when the engine runs, and it sets up its rules before it answers.
-        var attempts = await host.IsRunning(host.Engines[0].Id) ? 15 : 1;
+        var attempts = await host.IsRunning(host.Engines[0].Engine) ? 15 : 1;
         for (var attempt = 1; ; attempt++)
         {
             try

@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using Dockyard.Dashboard.Features.Clusters;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Engine;
+using Dockyard.Hosts;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Tests;
@@ -18,9 +19,9 @@ public sealed class FacadeWiringTests
         {
             var setup = new RecordingSetup();
             var shell = new ShellViewModel(setup);
-            await shell.StartEngine("linux");
+            await shell.StartEngine(EngineId.Linux);
             var dialog = new Dialog("Switch", "", "Switch", _ => Task.CompletedTask);
-            await Assert.ThrowsAsync<TimeoutException>(() => shell.Switch("win", dialog, TimeSpan.FromMilliseconds(50)));
+            await Assert.ThrowsAsync<TimeoutException>(() => shell.Switch(EngineId.Windows, dialog, TimeSpan.FromMilliseconds(50)));
             Assert.Equal(["start linux", "use win"], setup.Calls);
         }, TestContext.Current.CancellationToken);
     }
@@ -34,12 +35,12 @@ public sealed class FacadeWiringTests
             var setup = new RecordingSetup();
             setup.Set(SettingDefinitions.StopOtherEngineOnSwitch, SettingDefinitions.Off);
             var shell = new ShellViewModel(setup);
-            shell.AskSwitch("win");
+            shell.AskSwitch(EngineId.Windows);
             Assert.Contains("The Linux engine keeps running", shell.Dialog!.Message);
             shell.Dialog.CancelCommand.Execute(null);
 
             setup.Set(SettingDefinitions.StopOtherEngineOnSwitch, SettingDefinitions.On);
-            shell.AskSwitch("win");
+            shell.AskSwitch(EngineId.Windows);
             Assert.Contains("The Linux engine stops", shell.Dialog!.Message);
         }, TestContext.Current.CancellationToken);
     }

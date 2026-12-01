@@ -31,16 +31,16 @@ static class InstallPhases
     public static string Warning(string line) => WarningMarker + line;
     public static string? ReadWarning(string line) => line.StartsWith(WarningMarker, StringComparison.Ordinal) ? line[WarningMarker.Length..] : null;
 
-    static bool HasKubernetesTools(IReadOnlyCollection<string> without) => Tools.Standalone.Any(t => !without.Contains(t.Id));
+    static bool HasKubernetesTools(IReadOnlyCollection<Component> without) => Tools.Standalone.Any(t => !without.Contains(t.Id));
 
     public static string WindowsFeatures(bool windowsEngine, bool linuxEngine) =>
         windowsEngine && linuxEngine ? "Windows features and WSL" : windowsEngine ? "Windows features" : "WSL";
 
     // The machine half runs elevated first, then the user's half, which holds the Linux engine.
-    public static IReadOnlyList<string> Windows(IReadOnlyCollection<string> without, bool trustHttps)
+    public static IReadOnlyList<string> Windows(IReadOnlyCollection<Component> without, bool trustHttps)
     {
-        var windowsEngine = !without.Contains(nameof(Component.Engine));
-        var linuxEngine = !without.Contains(nameof(Component.LinuxEngine));
+        var windowsEngine = !without.Contains(Component.Engine);
+        var linuxEngine = !without.Contains(Component.LinuxEngine);
         return
         [
             WindowsFeatures(windowsEngine, linuxEngine),
@@ -58,7 +58,7 @@ static class InstallPhases
         [Dockyard, MacTools, Administrator, LinuxVm, .. trustHttps ? [TrustedHttps] : Array.Empty<string>()];
 
     // One administrator run installs the packages and sets up the engine, so they are one step.
-    public static IReadOnlyList<string> Linux(IReadOnlyCollection<string> without, bool trustHttps) =>
+    public static IReadOnlyList<string> Linux(IReadOnlyCollection<Component> without, bool trustHttps) =>
     [
         Dockyard,
         DockerEngine,

@@ -15,22 +15,22 @@ public sealed class RunningAppTests
         Assert.Equal(Enum.Parse<RunningApp>(app), ThisApp.Of(assembly));
 
     [Theory]
-    [InlineData("Cli", false, "DockyardCli")]
-    [InlineData("Cli", true, "DockyardCli")]
-    [InlineData("Dashboard", false, ComponentRules.DashboardId)]
-    [InlineData("Dashboard", true, ComponentRules.DashboardId)]
-    [InlineData("Tray", true, ComponentRules.DashboardId)]
-    [InlineData("Tray", false, "DockyardCli")]
-    [InlineData("Other", false, "DockyardCli")]
-    public void Dockyard_itself_is_the_running_app_and_for_the_tray_the_dashboard_when_there_is_one(string app, bool hasDashboard, string self) =>
+    [InlineData("Cli", false, Component.DockyardCli)]
+    [InlineData("Cli", true, Component.DockyardCli)]
+    [InlineData("Dashboard", false, Component.Dashboard)]
+    [InlineData("Dashboard", true, Component.Dashboard)]
+    [InlineData("Tray", true, Component.Dashboard)]
+    [InlineData("Tray", false, Component.DockyardCli)]
+    [InlineData("Other", false, Component.DockyardCli)]
+    public void Dockyard_itself_is_the_running_app_and_for_the_tray_the_dashboard_when_there_is_one(string app, bool hasDashboard, Component self) =>
         Assert.Equal(self, ThisApp.SelfComponent(Enum.Parse<RunningApp>(app), hasDashboard));
 
     [Theory]
     [InlineData("Cli", null)]
     [InlineData("Other", null)]
-    [InlineData("Dashboard", ComponentRules.DashboardId)]
-    [InlineData("Tray", ComponentRules.TrayId)]
-    public void Only_the_tray_and_the_dashboard_hand_steps_over(string app, string? caller) =>
+    [InlineData("Dashboard", Component.Dashboard)]
+    [InlineData("Tray", Component.Tray)]
+    public void Only_the_tray_and_the_dashboard_hand_steps_over(string app, Component? caller) =>
         Assert.Equal(caller, ThisApp.Caller(Enum.Parse<RunningApp>(app)));
 
     const string Cli = "/x/dockyard";

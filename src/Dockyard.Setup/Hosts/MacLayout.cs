@@ -89,8 +89,8 @@ static class MacLayout
     static string? ExistingBundleHere() => ExistingBundle(LoginItemHere(), UserApplications);
 
     // The dashboard's bundle is updated as a whole; the tray's is a component of its own.
-    public static Release? BundleUpdate(IEnumerable<(string Component, Release? Release)> batch) =>
-        batch.Where(c => c.Component == ComponentRules.DashboardId).Select(c => c.Release).FirstOrDefault(r => r is not null);
+    public static Release? BundleUpdate(IEnumerable<(Component Component, Release? Release)> batch) =>
+        batch.Where(c => c.Component == Component.Dashboard).Select(c => c.Release).FirstOrDefault(r => r is not null);
 
     public static string BundleLocation => InstallLocation(AppContext.BaseDirectory, UserApplications, ExistingBundleHere());
     public static string TrayBundle => InstallLocation(AppContext.BaseDirectory, UserApplications, ExistingTrayBundle(LoginItemHere(), UserApplications), TrayBundleName);
