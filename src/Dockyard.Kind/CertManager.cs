@@ -59,7 +59,7 @@ static partial class CertManager
         var until = DateTime.UtcNow + TimeSpan.FromMinutes(3);
         while (true)
         {
-            var (exit, output, error) = await SharedStorage.Docker(SharedStorage.ApplyArgs(context, cluster + "-control-plane", manifest));
+            var (exit, output, error) = await DockerCommand.Run(ClusterShell.ApplyArgs(context, cluster + "-control-plane", manifest));
             if (exit == 0)
             {
                 foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) onLine?.Invoke(line);
@@ -77,7 +77,7 @@ static partial class CertManager
     {
         var issuer = DomainIssuerName(domain);
         foreach (var what in new[] { new[] { "clusterissuer", issuer }, ["secret", issuer, "--namespace", "cert-manager"] })
-            await SharedStorage.Docker(["--context", context, "exec", cluster + "-control-plane", "kubectl", "--kubeconfig", SharedStorage.AdminConfig,
+            await DockerCommand.Run(["--context", context, "exec", cluster + "-control-plane", "kubectl", "--kubeconfig", ClusterShell.AdminConfig,
                 "delete", .. what, "--ignore-not-found"]);
     }
 }

@@ -36,7 +36,7 @@ static class NfsStorage
         if (helm is null) throw new InvalidOperationException("The cluster runs, but NFS storage goes in with Helm, which is not installed.");
         await ClusterAddons.Install(helm, Driver, kubeconfig, cluster, scratch, onLine);
         onLine?.Invoke("Adding the nfs storage class");
-        var (exit, output, error) = await SharedStorage.Docker(SharedStorage.ApplyArgs(context, cluster + "-control-plane", StorageClass));
+        var (exit, output, error) = await DockerCommand.Run(ClusterShell.ApplyArgs(context, cluster + "-control-plane", StorageClass));
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) onLine?.Invoke(line);
         if (exit != 0) throw new InvalidOperationException($"Could not add the nfs storage class to {cluster}: {error.Trim()}");
         await SharedStorage.KindDefault(context, cluster, isDefault: false);
@@ -46,7 +46,7 @@ static class NfsStorage
     public static async Task Remove(string context, string cluster, string kubeconfig, string helm, Action<string>? onLine)
     {
         await ClusterAddons.Uninstall(helm, Driver, kubeconfig, cluster, onLine);
-        var (exit, _, error) = await SharedStorage.Docker(["--context", context, "exec", cluster + "-control-plane", "kubectl", "--kubeconfig", SharedStorage.AdminConfig,
+        var (exit, _, error) = await DockerCommand.Run(["--context", context, "exec", cluster + "-control-plane", "kubectl", "--kubeconfig", ClusterShell.AdminConfig,
             "delete", "storageclass", ClassName, "--ignore-not-found"]);
         if (exit != 0) throw new InvalidOperationException($"Could not remove the nfs storage class from {cluster}: {error.Trim()}");
         await SharedStorage.KindDefault(context, cluster, isDefault: true);

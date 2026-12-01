@@ -1,4 +1,3 @@
-using System.Diagnostics;
 
 namespace Dockyard.Kind;
 
@@ -76,13 +75,8 @@ static class ClusterAddons
     public static async Task Uninstall(string helm, ClusterAddon addon, string kubeconfig, string cluster, Action<string>? onLine)
     {
         onLine?.Invoke($"Removing {addon.Title}");
-        var psi = new ProcessStartInfo(helm) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var a in new[] { "uninstall", addon.Release, "--namespace", addon.Namespace, "--kubeconfig", kubeconfig, "--kube-context", KindKubeconfig.Key(cluster), "--ignore-not-found" })
-            psi.ArgumentList.Add(a);
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start helm");
-        var error = await process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        if (process.ExitCode != 0) throw new InvalidOperationException($"{addon.Title} was not removed: {error.Trim()}");
+        var (exit, _, error) = await CliProcess.Run(helm, ["uninstall", addon.Release, "--namespace", addon.Namespace, "--kubeconfig", kubeconfig, "--kube-context", KindKubeconfig.Key(cluster), "--ignore-not-found"]);
+        if (exit != 0) throw new InvalidOperationException($"{addon.Title} was not removed: {error.Trim()}");
     }
 
     public static async Task Install(string helm, ClusterAddon addon, string kubeconfig, string cluster, string scratch, Action<string>? onLine, string? step = null)
@@ -98,15 +92,7 @@ static class ClusterAddons
 
     static async Task<(int Exit, string Error)> Helm(string helm, IEnumerable<string> args, Action<string>? onLine)
     {
-        var psi = new ProcessStartInfo(helm) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var a in args) psi.ArgumentList.Add(a);
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start helm");
-        var error = new System.Text.StringBuilder();
-        process.OutputDataReceived += (_, e) => { if (e.Data is { Length: > 0 } line) onLine?.Invoke(line); };
-        process.ErrorDataReceived += (_, e) => { if (e.Data is not null) lock (error) error.AppendLine(e.Data); };
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-        await process.WaitForExitAsync();
-        return (process.ExitCode, error.ToString());
+        var (exit, _, error) = await CliProcess.Run(helm, [.. args], onOutputLine: line => { if (line.Length > 0) onLine?.Invoke(line); });
+        return (exit, error);
     }
 }
