@@ -112,4 +112,41 @@ public sealed class ContainerStoreTests
         Assert.False(item.HasUsage);
         Assert.Empty(item.CpuHistory);
     }
+
+    // Docker marks a container dead while it removes it, so a read that raced the destroy event returns it as dead.
+    [Fact]
+    public void A_removed_container_read_back_as_dead_does_not_return()
+    {
+        var store = new ContainerStore();
+        store.Reset([C("1", "web"), C("2", "db")]);
+
+        store.Remove("1");
+        store.Upsert(C("1", "web", "dead"));
+        store.Reset([C("1", "web", "dead"), C("2", "db")]);
+
+        Assert.Null(store.Get("1"));
+        Assert.Equal(["db"], Describe(store.Rows));
+    }
+
+    [Fact]
+    public void A_container_docker_reports_dead_shows_as_dead()
+    {
+        var store = new ContainerStore();
+        store.Reset([C("1", "web", "dead")]);
+        store.Upsert(C("2", "db", "dead"));
+
+        Assert.Equal(["db", "web"], Describe(store.Rows));
+    }
+
+    [Fact]
+    public void After_an_engine_switch_the_new_engine_lists_what_it_has()
+    {
+        var store = new ContainerStore();
+        store.Reset([C("1", "web")]);
+        store.Remove("1");
+        store.Clear();
+
+        store.Reset([C("1", "web")]);
+        Assert.NotNull(store.Get("1"));
+    }
 }
