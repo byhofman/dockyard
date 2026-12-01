@@ -16,12 +16,23 @@ sealed record OsRelease(string Id, IReadOnlyList<string> IdLike, string? Codenam
             values.GetValueOrDefault("UBUNTU_CODENAME") ?? values.GetValueOrDefault("VERSION_CODENAME"));
     }
 
-    public bool HasPackages => PackageManager is "apt" or "dnf";
+    public static OsRelease? ThisMachine() => File.Exists("/etc/os-release") ? Parse(File.ReadAllText("/etc/os-release")) : null;
 
-    public string? PackageManager => new[] { Id }.Concat(IdLike).Select(id => id switch
+    // setup-linux.sh has the same mapping as a case statement; a test runs both on the same os-release files.
+    public string? Family => new[] { Id }.Concat(IdLike).Select(FamilyOf).FirstOrDefault(f => f is not null);
+
+    // Dockyard's own packages, and the kubectl and helm repositories, exist for these two only.
+    public bool HasPackages => Family is "apt" or "dnf";
+
+    public string? PackageManager => HasPackages ? Family : null;
+
+    static string? FamilyOf(string id) => id switch
     {
         "ubuntu" or "debian" => "apt",
         "fedora" or "rhel" or "centos" => "dnf",
+        "arch" => "pacman",
+        "suse" or "sles" => "zypper",
+        _ when id.StartsWith("opensuse", StringComparison.Ordinal) => "zypper",
         _ => null,
-    }).FirstOrDefault(p => p is not null);
+    };
 }

@@ -10,6 +10,8 @@ public static class DockerContext
     public static string DefaultHost =>
         OperatingSystem.IsWindows() ? "npipe:////./pipe/docker_engine" : EngineEndpoints.EngineSocketUri;
 
+    public static string ConfigFile(Func<string, string?>? env = null) => Path.Combine(ConfigDir(env ?? Environment.GetEnvironmentVariable), "config.json");
+
     public static string ConfigDir(Func<string, string?> env) =>
         env("DOCKER_CONFIG") is { Length: > 0 } dir
             ? dir
