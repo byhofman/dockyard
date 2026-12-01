@@ -79,4 +79,30 @@ public sealed class HostAnswerTests
             stop.Cancel();
         }
     }
+
+    [Fact]
+    public void Requests_stay_as_they_are_on_the_wire_and_parse_back()
+    {
+        Assert.Equal(["status", "attach", "start", "stop", "domains on", "domains off"], Enum.GetValues<HostRequest>().Select(HostPipe.Wire));
+        Assert.All(Enum.GetValues<HostRequest>(), r => Assert.Equal(r, HostPipe.Parse(HostPipe.Wire(r))));
+        Assert.Null(HostPipe.Parse("reboot"));
+        Assert.Equal("no relay", HostPipe.Failure(HostPipe.Error("no relay")));
+    }
+
+    [Fact]
+    public async Task A_request_dockyard_host_does_not_know_is_answered_with_an_error()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var (name, stop) = await Serve(HostPipe.Ok);
+        using (stop)
+        {
+            await using var pipe = new System.IO.Pipes.NamedPipeClientStream(".", name, System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.Asynchronous);
+            await pipe.ConnectAsync(5000, TestContext.Current.CancellationToken);
+            using var reader = new StreamReader(pipe);
+            await using var writer = new StreamWriter(pipe) { AutoFlush = true };
+            await writer.WriteLineAsync("reboot");
+            Assert.Equal("unknown request reboot", HostPipe.Failure(await reader.ReadLineAsync(TestContext.Current.CancellationToken)));
+            stop.Cancel();
+        }
+    }
 }

@@ -22,25 +22,25 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
     bool asleep;
     static readonly TimeSpan IdleCheck = TimeSpan.FromSeconds(30);
 
-    public async Task<string> Handle(string request)
+    public async Task<string> Handle(HostRequest request)
     {
         await gate.WaitAsync();
         try
         {
             return request switch
             {
-                "status" => Answers() ? HostPipe.Running : HostPipe.Stopped,
-                "attach" => await Attach() ? HostPipe.Running : HostPipe.Stopped,
-                "start" => await Start(),
-                "stop" => await Stop(),
-                "domains on" => StartDomains(),
-                "domains off" => StopDomains(forget: true),
-                _ => $"error unknown request {request}",
+                HostRequest.Status => Answers() ? HostPipe.Running : HostPipe.Stopped,
+                HostRequest.Attach => await Attach() ? HostPipe.Running : HostPipe.Stopped,
+                HostRequest.Start => await Start(),
+                HostRequest.Stop => await Stop(),
+                HostRequest.DomainsOn => StartDomains(),
+                HostRequest.DomainsOff => StopDomains(forget: true),
+                _ => HostPipe.Error($"unknown request {request}"),
             };
         }
         catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException)
         {
-            return $"error {e.Message}";
+            return HostPipe.Error(e.Message);
         }
         finally { gate.Release(); }
     }
@@ -99,11 +99,11 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
         var deadline = DateTime.UtcNow.AddSeconds(90);
         while (DateTime.UtcNow < deadline)
         {
-            if (keepAlive.HasExited) return $"error the {WslPaths.DistroName} distro stopped while starting (exit code {keepAlive.ExitCode})";
+            if (keepAlive.HasExited) return HostPipe.Error($"the {WslPaths.DistroName} distro stopped while starting (exit code {keepAlive.ExitCode})");
             if (await Attach()) return HostPipe.Ok;
             await Task.Delay(1000);
         }
-        return "error the Linux engine did not answer within 90 seconds";
+        return HostPipe.Error("the Linux engine did not answer within 90 seconds");
     }
 
     // Stopped for being idle, the pipes stay, so the next docker command starts it again.
@@ -172,7 +172,7 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
             if (!asleep) return relay is null ? "The Linux engine is stopped" : null;
             log("A docker command starts the Linux engine again");
             var started = await Start();
-            return started == HostPipe.Ok ? null : started["error ".Length..];
+            return HostPipe.Failure(started);
         }
         finally { gate.Release(); }
     }
