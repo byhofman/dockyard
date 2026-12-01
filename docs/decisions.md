@@ -274,6 +274,16 @@ on the vsock ports and starts its parts: `DockerProxy` (also used by the Windows
 `GuestSystem` (clock and power-off) and `Processes` (the process runner for NetworkRules, the API server and the saver).
 Behaviour is unchanged: the code moved as it was, catches and log lines included; `AgentPartsTests` test each part.
 
+## 2026-12-01: The dashboard tests share one headless app, started before the first test
+
+A full run failed now and then in Avalonia's headless set-up with "a different thread owns it". Avalonia's UI thread is
+whichever thread first asks `Dispatcher.UIThread`, and the default per-test isolation set that back to nobody between
+tests. Dashboard code posts to the UI thread from background threads (`ActivityLog.Note`, `Dialog.Report`, `CliRunner`,
+the log readers), so a test's background work or a test running beside it that asked in that gap became the UI thread,
+and the next test's set-up failed. The tests now run with `AvaloniaTestIsolationLevel.PerAssembly`, as the app itself
+runs: one UI thread for the whole run, claimed by an assembly fixture (`TestApp.Started`) before any test starts.
+`HeadlessUiTests` asks for the UI thread from another thread while tests start and fails if it ever gets another one.
+
 ## 2026-12-01: Async dashboard tests run their whole body on the headless UI thread through HeadlessUi
 
 Found while running S14's compose tests for real. `HeadlessUnitTestSession` has no `Dispatch` for a `Func<Task>`; such a
