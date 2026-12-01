@@ -51,16 +51,16 @@ static partial class CertManager
         """;
 
     // cert-manager's webhook takes a moment after Helm returns, and refuses the ClusterIssuer until it answers.
-    public static async Task AddIssuer(string context, string cluster, string pem, Action<string>? onLine, string? domain = null)
+    public static async Task AddIssuer(ClusterShell cluster, string pem, Action<string>? onLine, string? domain = null)
     {
         if (Parse(pem) is not { } issued) throw new InvalidOperationException("Dockyard gave no certificate authority for the cluster");
         var issuer = domain is null ? IssuerName : DomainIssuerName(domain);
-        onLine?.Invoke($"Adding the ClusterIssuer {issuer}, for names under {domain ?? $"{cluster}.{DomainNames.Zone}"}");
+        onLine?.Invoke($"Adding the ClusterIssuer {issuer}, for names under {domain ?? $"{cluster.Name}.{DomainNames.Zone}"}");
         var manifest = domain is null ? IssuerManifest(issued.Chain, issued.Key) : IssuerManifest(issued.Chain, issued.Key, issuer, issuer);
         var until = DateTime.UtcNow + TimeSpan.FromMinutes(3);
         while (true)
         {
-            var (exit, output, error) = await DockerCommand.Run(ClusterShell.ApplyArgs(context, cluster + "-control-plane", manifest));
+            var (exit, output, error) = await cluster.Apply(manifest);
             if (exit == 0)
             {
                 foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) onLine?.Invoke(line);
@@ -74,11 +74,10 @@ static partial class CertManager
     // A declared domain's issuer is named after the domain, and its secret too.
     public static string DomainIssuerName(string domain) => $"{IssuerName}-{domain}";
 
-    public static async Task RemoveIssuer(string context, string cluster, string domain)
+    public static async Task RemoveIssuer(ClusterShell cluster, string domain)
     {
         var issuer = DomainIssuerName(domain);
         foreach (var what in new[] { new[] { "clusterissuer", issuer }, ["secret", issuer, "--namespace", "cert-manager"] })
-            await DockerCommand.Run(["--context", context, "exec", cluster + "-control-plane", "kubectl", "--kubeconfig", ClusterShell.AdminConfig,
-                "delete", .. what, "--ignore-not-found"]);
+            await cluster.Kubectl(["delete", .. what, "--ignore-not-found"]);
     }
 }

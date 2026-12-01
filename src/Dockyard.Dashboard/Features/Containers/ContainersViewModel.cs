@@ -460,13 +460,16 @@ sealed class ContainersViewModel : Observable, ISearchable
 
     async Task ComposeDown(ComposeProject project, Dialog dialog, bool volumes = false, bool images = false, bool forget = false)
     {
-        var context = Session.ContextName.Length > 0 ? Session.ContextName : "default";
+        var context = Session.CliContext;
         string[] verb = ["down", .. volumes ? ["--volumes"] : Array.Empty<string>(), .. images ? ["--rmi", "all"] : Array.Empty<string>()];
         dialog.Report($"docker compose {string.Join(' ', verb)} {project.Name}…");
         var exit = await CliRunner.Run(ComposeCli.Args(context, project, verb), line => { if (line.Trim().Length > 0) dialog.Report(line.Trim()); }, Session.IsWindowsEngine);
         if (exit != 0) throw new InvalidOperationException($"docker compose down failed for {project.Name} (exit code {exit}). {dialog.Progress}");
         if (forget) await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => ForgetRecent(project.Name));
     }
+
+    internal ProcessCommand ExecTerminal(ContainerItem item, TerminalApp terminal) =>
+        Features.Containers.ExecCommand.Build(Session.CliContext, item.Id, item.Name, Session.IsWindowsEngine, terminal, DockerCli.Path());
 
     Task Exec(ContainerItem item)
     {
@@ -480,7 +483,7 @@ sealed class ContainersViewModel : Observable, ISearchable
             shell.ShowError("No terminal found. Set the TERMINAL environment variable to your terminal emulator.");
             return Task.CompletedTask;
         }
-        var command = Features.Containers.ExecCommand.Build(Session.ContextName, item.Id, item.Name, Session.IsWindowsEngine, terminal, DockerCli.Path());
+        var command = ExecTerminal(item, terminal);
         try { command.Start(); }
         catch (Exception ex)
         {

@@ -3,8 +3,10 @@ namespace Dockyard.Kind;
 // Creating, making again and deleting a cluster with what follows it along: its definition, the agent's wants, its load
 // balancer's proxies, and a definition kept aside when making it again failed. The CLI and the dashboard both go through
 // this, so a failure leaves the same state whichever made the cluster.
-sealed class ClusterLifecycle(KindActions actions, string context, Func<Task> pushWants, Func<string, Task<string>> clusterCa)
+sealed class ClusterLifecycle(KindActions actions, string dockerContext, Func<Task> pushWants, Func<string, Task<string>> clusterCa)
 {
+    readonly string context = Dockyard.Engine.DockerContext.ForCli(dockerContext);
+
     // Where the agent does not look, so nothing runs for a cluster that is not there.
     public static string LostFolder => Path.Combine(ClusterDefinitions.Folder, "lost");
 

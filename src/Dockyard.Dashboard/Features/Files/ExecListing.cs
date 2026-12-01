@@ -23,7 +23,7 @@ static class ExecListing
         ["--context", context, "exec", container, "sh", "-c", Script, "sh", directory];
 
     // Null when the container cannot answer this way (stopped, no shell, no stat): the caller reads the archive instead.
-    public static async Task<IReadOnlyList<FileEntry>?> ListAsync(string context, string container, string directory, CancellationToken ct)
+    public static async Task<IReadOnlyList<FileEntry>?> ListAsync(IReadOnlyList<string> args, string directory, CancellationToken ct)
     {
         var psi = new ProcessStartInfo(DockerCli.Path())
         {
@@ -34,7 +34,7 @@ static class ExecListing
             StandardOutputEncoding = System.Text.Encoding.UTF8,
             StandardErrorEncoding = System.Text.Encoding.UTF8,
         };
-        foreach (var a in Args(context, container, directory)) psi.ArgumentList.Add(a);
+        foreach (var a in args) psi.ArgumentList.Add(a);
         try
         {
             using var process = Process.Start(psi);

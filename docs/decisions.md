@@ -2,6 +2,21 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: docker, kind and kubectl get one context: the one the dashboard shows, or default
+
+Audit findings code-51 and code-74 (#304). `DockerContext.ForCli` is the rule: the context named, or `default` while
+none is. The dashboard asks `EngineSession.CliContext` (its resolved context through that rule); Kind applies it in
+`KindActions`, `ClusterLifecycle`, `ClusterShell` and `KindCli.Environment`. The copies disagreed: seven sent `default`
+when the session had no context yet, while the container and image terminals, the image scan and kind's
+`DOCKER_CONTEXT` passed the empty string, which docker reads as "the current context" at the moment it starts. Chosen:
+`default` everywhere. It is what `DockerContext.Resolve` itself falls back to, and an explicit name means kind and the
+docker execs that follow it reach the same engine even when the current context changes between them; an empty value
+let them differ. In practice the session has a context before any of these run, so nothing visible changes.
+`ClusterShell` is the only way to a cluster's kubectl: the control plane's name (`<cluster>-control-plane`), the admin
+config and `apply` through an argument are spelled there alone, and the add-ons, storage, backup and the CLI take a
+`ClusterShell`. Tests fail when another file reads `EngineSession.ContextName` for a command, falls back to `default`
+by hand, or names the control plane or admin.conf.
+
 ## 2026-12-01: Setup stops a Linux dashboard by its whole path, in either install folder
 
 Follow-up of #295 (the Mac rule of #353) and #294. `LinuxLayout.DashboardProcesses` matches the command line of
