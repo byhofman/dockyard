@@ -1,15 +1,9 @@
 using System.Diagnostics;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Dockyard.Core;
 using Dockyard.Shared;
 
 namespace Dockyard.Setup;
-
-// The app that closed for a step it handed over, to open again with what the step did.
-internal sealed record Reopen(string Exe, string Done);
-
-public sealed record HandedOverResult(bool Ok, string Message, DateTimeOffset At);
 
 // A step an app handed over and closed for: the command that finishes it leaves the result beside the settings and opens
 // the app again, which shows it.
@@ -69,7 +63,3 @@ public static class HandedOver
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
     }
 }
-
-[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
-[JsonSerializable(typeof(HandedOverResult))]
-partial class HandedOverJson : JsonSerializerContext;
