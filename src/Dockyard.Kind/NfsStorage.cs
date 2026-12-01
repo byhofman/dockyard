@@ -42,6 +42,13 @@ static class NfsStorage
         await SharedStorage.KindDefault(cluster, isDefault: false);
     }
 
+    // A change to NFS adds it and any other change removes it; one to or from the host folder needs the cluster made again.
+    public static NfsChange Change(ClusterStorage from, ClusterStorage to)
+    {
+        if (from == to) return NfsChange.Leave;
+        return to == ClusterStorage.Nfs ? NfsChange.Add : NfsChange.Remove;
+    }
+
     // Claims on the class stay, and the dockyard-nfs server keeps the files.
     public static async Task Remove(ClusterShell cluster, string kubeconfig, string helm, Action<string>? onLine)
     {

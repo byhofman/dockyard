@@ -91,19 +91,21 @@ sealed class Clusters(Action<string> log)
         ? $"There is no cluster {name}, nor any other: dockyard cluster create {name} makes it"
         : $"There is no cluster {name}. Clusters: {string.Join(", ", names)}";
 
-    public async Task Create(string name, int workers, IReadOnlyList<ClusterAddon> addons, ClusterStorage storage, bool loadBalancer, IReadOnlyList<int> ports, string? definition, string? kubernetes = null)
+    public async Task Create(string name, ClusterRequest request)
     {
         await RequireLinuxEngine();
-        if (workers is < 0 or > 10) throw new UsageException("--workers takes 0 to 10");
-        definition ??= KindCli.Config(workers, storage == ClusterStorage.HostFolder);
-        if (ClusterDefinitions.Problem(definition) is { } problem) throw new InvalidOperationException(problem);
-        var helm = addons.Count > 0 || storage == ClusterStorage.Nfs
+        if (request.Workers is < 0 or > 10) throw new UsageException("--workers takes 0 to 10");
+        var yaml = request.Definition ?? KindCli.Config(request.Workers, request.Storage == ClusterStorage.HostFolder);
+        if (ClusterDefinitions.Problem(yaml) is { } problem) throw new InvalidOperationException(problem);
+        var helm = request.Addons.Count > 0 || request.Storage == ClusterStorage.Nfs
             ? CliLocator.Locate("helm") ?? throw new InvalidOperationException("The add-ons and NFS storage go in with Helm, which is not installed: dockyard component add helm")
             : null;
-        var image = KindImages.Choose(kubernetes);
-        var file = await Lifecycle().Create(name, new ClusterDefinition(definition, storage, addons.Select(a => a.Release).ToList(), loadBalancer, ports, image.Version), helm, log);
+        var file = await Lifecycle().Create(name, Definition(request, yaml), helm, log);
         log($"kubectl now uses {KindKubeconfig.Key(name)}, from {file}");
     }
+
+    internal static ClusterDefinition Definition(ClusterRequest request, string yaml) => new(yaml, request.Storage, request.Addons.Select(a => a.Release).ToList(),
+        LoadBalancer: request.LoadBalancer, Ports: request.Ports, KubernetesVersion: KindImages.Choose(request.Kubernetes).Version);
 
     // The engine's agent keeps the cloud provider, the forwarder and dockyard-nfs running from the definitions.
     static async Task PushWants()
@@ -181,8 +183,7 @@ sealed class Clusters(Action<string> log)
         var wantedStorage = storage is null ? saved.Storage : Storage(storage);
         if (wantedStorage != saved.Storage && (wantedStorage == ClusterStorage.HostFolder || saved.Storage == ClusterStorage.HostFolder))
             throw new InvalidOperationException("The shared host folder is mounted on each node when kind makes it: change it with dockyard cluster recreate and --file");
-        bool? nfs = wantedStorage == saved.Storage ? null : wantedStorage == ClusterStorage.Nfs;
-        await Actions().EditAddons(name, saved.AddonList, wanted, helm, ClusterCa, log, nfs);
+        await Actions().EditAddons(name, saved.AddonList, wanted, NfsStorage.Change(saved.Storage, wantedStorage), helm, ClusterCa, log);
         ClusterDefinitions.Save(name, saved with { Addons = wanted.Select(a => a.Release).ToList(), Storage = wantedStorage });
         await PushWants();
         log($"{name} is changed");
