@@ -22,6 +22,19 @@ sealed class FakeHost : IEngineHost
     public IReadOnlyList<EngineInfo> Engines => EngineTable;
     public IReadOnlyList<ComponentInfo> Components { get; init; } = [new(Component.DockyardCli, "Dockyard CLI"), new(Component.Tray, "Dockyard tray", Flag: "tray"), new(Component.Dashboard, "Dashboard", Flag: "dashboard")];
     public HashSet<Component> Missing { get; } = [];
+    public Dictionary<EngineId, string> EngineFiles { get; } = [];
+    public List<EngineId> EngineReads { get; } = [];
+    public List<(EngineId Engine, string Json)> EngineWrites { get; } = [];
+    public Task<string?> ReadEngineSettings(EngineId engine)
+    {
+        EngineReads.Add(engine);
+        return Task.FromResult(EngineFiles.GetValueOrDefault(engine));
+    }
+    public Task ApplyEngineSettings(Action<string> log, EngineId engine, string json)
+    {
+        EngineWrites.Add((engine, json));
+        return Task.CompletedTask;
+    }
     public bool IsInstalled => Installed;
     public bool RunsFromInstallLocation => false;
     public bool HasDashboard => Dashboard;
