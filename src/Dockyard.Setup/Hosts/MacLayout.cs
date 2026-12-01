@@ -24,7 +24,8 @@ static class MacLayout
     public static string Docker => File.Exists(DockerCli) ? DockerCli
         : Homebrew.FindPrefix() is { } prefix && File.Exists(Path.Combine(prefix, "bin", "docker")) ? Path.Combine(prefix, "bin", "docker")
         : DockerCli;
-    public static string PluginDir => Path.Combine(Home, ".docker", "cli-plugins");
+    public static string PluginDir => PluginDirIn(Environment.GetEnvironmentVariable);
+    public static string PluginDirIn(Func<string, string?> env) => Path.Combine(DockerContext.ConfigDir(env), "cli-plugins");
     public static string DockerSocket => Path.Combine(DataDir, EngineEndpoints.MacEngineSocketName);
     public static string ControlSocket => Path.Combine(DataDir, "run", "vm.sock");
     public static string VmConfig => Path.Combine(DataDir, "vm.json");
@@ -114,8 +115,7 @@ static class MacLayout
     public const string EmbeddedTrayName = "Dockyard";
     public static bool EmbedsTray(Func<string, bool> exists, string appBase) => exists(Path.Combine(appBase, EmbeddedTrayName));
 
-    // pgrep -f and pkill -f match an extended regular expression anywhere in the whole command line.
-    public static string ProcessPattern(string executable) => "^" + EreEscape(executable) + "( |$)";
+    public static string ProcessPattern(string executable) => ProcessPatterns.Executable(executable);
 
     // A bundle's dashboard, and the tray of a bundle from before the tray had its own, but never its dockyard-host. With the
     // whole command line to match, a space ends the name, so the old tray's bare "Dockyard" is asked for only where it is.
@@ -123,10 +123,8 @@ static class MacLayout
     {
         var macos = bundle + "/Contents/MacOS/";
         string[] names = EmbedsTray(exists, macos) ? [DashboardName, EmbeddedTrayName] : [DashboardName];
-        return "^" + EreEscape(macos) + "(" + string.Join('|', names.Select(EreEscape)) + ")( |$)";
+        return "^" + ProcessPatterns.Ere(macos) + "(" + string.Join('|', names.Select(ProcessPatterns.Ere)) + ")( |$)";
     }
-
-    static string EreEscape(string text) => Regex.Replace(text, @"[\\.\[\]()*+?{}|^$]", @"\$0");
 
     // Without the dashboard there is no Dockyard.app, and the engine's parts are the CLI's: dockyard-host and the VM files
     // in ~/.dockyard. With the dashboard's bundle its own come first.
