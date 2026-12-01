@@ -10,15 +10,3 @@ public enum ToolSource
     [JsonStringEnumMemberName("package-manager")] PackageManager,
     [JsonStringEnumMemberName("dockyard")] Dockyard,
 }
-
-public static class ToolSourceArgument
-{
-    public static string Argument(this ToolSource source) => source == ToolSource.Dockyard ? "dockyard" : "package-manager";
-
-    public static ToolSource? Parse(string? argument) => argument switch
-    {
-        "dockyard" => ToolSource.Dockyard,
-        "package-manager" => ToolSource.PackageManager,
-        _ => null,
-    };
-}
