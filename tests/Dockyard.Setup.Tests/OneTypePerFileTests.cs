@@ -20,6 +20,10 @@ public sealed class OneTypePerFileTests
     [InlineData("tests/Dockyard.Engine.Tests")]
     [InlineData("tests/Dockyard.Cli.Tests")]
     [InlineData("tests/Dockyard.InstallTests")]
+    [InlineData("src/Shared")]
+    [InlineData("src/Dockyard.Tray")]
+    [InlineData("tests/Dockyard.Tray.Tests")]
+    [InlineData("tests/Shared")]
     public void Every_file_declares_one_top_level_type_named_after_it(string folder)
     {
         var root = Path.Combine(Root(), folder);

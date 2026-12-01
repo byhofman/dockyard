@@ -2,18 +2,6 @@ using System.IO.Pipes;
 
 namespace Dockyard.Shared;
 
-// What Dockyard.Setup asks dockyard-host for.
-enum HostRequest
-{
-    Status,
-    // Take on an engine that already runs.
-    Attach,
-    Start,
-    Stop,
-    DomainsOn,
-    DomainsOff,
-}
-
 // How Dockyard.Setup asks dockyard-host for something: a line with the request, a line with the answer, on a pipe only this
 // user can open.
 static class HostPipe
