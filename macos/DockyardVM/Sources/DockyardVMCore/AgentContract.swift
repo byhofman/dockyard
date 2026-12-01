@@ -20,6 +20,16 @@ public enum ControlType {
     public static let stop = "stop"
 }
 
+/// The lines on run/vm.sock: a command from setup and the helper's reply.
+public enum VmControl {
+    public static let status = "status"
+    public static let start = "start"
+    public static let stop = "stop"
+    public static let starting = "starting"
+    public static let stopping = "stopping"
+    public static let unknown = "unknown command"
+}
+
 /// The JSON keys the agent reads and writes.
 public enum ControlKeys {
     public static let message: Set<String> = ["availableKb", "freeAfterSeconds", "idleSeconds", "ports", "totalKb", "type", "unixNs"]

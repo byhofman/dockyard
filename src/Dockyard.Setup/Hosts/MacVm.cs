@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Runtime.Versioning;
 using System.Text;
 using Dockyard.Core;
+using Dockyard.Engine;
 
 namespace Dockyard.Hosts;
 
@@ -26,7 +27,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
             // A helper that answers while its engine does not is starting or stopping, and holds the disk images either way.
             var until = DateTime.UtcNow + HelperPatience;
             // One that stopped its VM for being idle boots it again.
-            if (await Task.Run(helperAnswers)) await SendControl("start");
+            if (await Task.Run(helperAnswers)) await SendControl(VmControl.Start);
             while (await Task.Run(helperAnswers) && DateTime.UtcNow < until)
             {
                 if (await Task.Run(ping)) return;
@@ -54,7 +55,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
 
     public async Task Stop()
     {
-        var asked = File.Exists(MacLayout.ControlSocket) && await SendControl("stop");
+        var asked = File.Exists(MacLayout.ControlSocket) && await SendControl(VmControl.Stop);
         // A helper this process did not start still holds the disk images until it exits, and a new VM cannot attach them before that.
         if (asked && vm is null)
         {
@@ -102,7 +103,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
     {
         if (vm is { HasExited: false })
         {
-            SendControl("stop").Wait(TimeSpan.FromSeconds(2));
+            SendControl(VmControl.Stop).Wait(TimeSpan.FromSeconds(2));
             if (!vm.WaitForExit(TimeSpan.FromSeconds(25))) vm.Kill();
         }
         vm?.Dispose();
