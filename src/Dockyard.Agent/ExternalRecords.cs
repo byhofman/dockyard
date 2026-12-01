@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using Dockyard.Engine;
 
 namespace Dockyard.Agent;
 
@@ -12,8 +13,8 @@ sealed record ExternalRecord(string Cluster, string Name, IPAddress Address);
 // /dockyard/<cluster>/internal/dockyard/<host>/<id> holding {"host": "<address>", ...}.
 static class ExternalRecords
 {
-    public const string Prefix = "/dockyard/";
-    public static string Endpoint => $"http://{GuestAddresses.Dns}:{GuestAddresses.EtcdPort}";
+    public const string Prefix = ExternalDnsStore.Prefix;
+    public static string Endpoint => ExternalDnsStore.Endpoint;
 
     public static string RangeRequest() => new JsonObject
     {
