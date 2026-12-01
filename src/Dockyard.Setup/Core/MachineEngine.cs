@@ -129,6 +129,9 @@ static class MachineEngine
 
     public static async Task Configure(Action<string> log, string userSid, string userName)
     {
+        var existing = File.Exists(DaemonJsonFile) ? File.ReadAllText(DaemonJsonFile) : null;
+        var config = DaemonJson.WithAccessFor(existing, Paths.WindowsHost, ResolvesTo(userName, userSid) ? userName : null);
+
         if ((await Shell.Run("net.exe", "localgroup", "docker-users")).ExitCode != 0)
             await Shell.Check("net.exe", "localgroup", "docker-users", "/add", "/comment:Access to the Windows Docker engine");
         var add = await Shell.Run("net.exe", "localgroup", "docker-users", userName, "/add");
@@ -142,10 +145,7 @@ static class MachineEngine
             $"Add-MpPreference -ControlledFolderAccessAllowedApplications {Shell.PsQuote(Paths.DockerdExe)}");
 
         Directory.CreateDirectory(Paths.DaemonConfigDir);
-        var daemonJson = Path.Combine(Paths.DaemonConfigDir, "daemon.json");
-        var existing = File.Exists(daemonJson) ? File.ReadAllText(daemonJson) : null;
-        var config = DaemonJson.WithAccessFor(existing, Paths.WindowsHost, ResolvesTo(userName, userSid) ? userName : null);
-        File.WriteAllText(daemonJson, config);
+        File.WriteAllText(DaemonJsonFile, config);
         var changed = existing != config;
 
         if (!ServiceExists())
@@ -174,7 +174,7 @@ static class MachineEngine
         }
     }
 
-    public static string DaemonJsonFile => Path.Combine(Paths.DaemonConfigDir, "daemon.json");
+    public static string DaemonJsonFile => DaemonJson.FilePath;
 
     // The user's edit, with the pipe and its access put back. A running engine restarts with it; one that will not is given
     // back the file it had.
