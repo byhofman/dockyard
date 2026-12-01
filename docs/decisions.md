@@ -2,6 +2,17 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: Setup stops a Linux dashboard by its whole path, in either install folder
+
+Follow-up of #295 (the Mac rule of #353) and #294. `LinuxLayout.DashboardProcesses` matches the command line of
+`/usr/lib/dockyard-dashboard/dockyard-dashboard` or the tarball's `~/.local/lib/dockyard-dashboard/dockyard-dashboard`,
+then a space or the end, as `MacLayout.ProcessPattern` does; both share `ProcessPatterns`, which escapes for pgrep's
+POSIX regular expressions. `/dockyard-dashboard$` missed a dashboard started with `--section <name>`, which is how the
+CLI, the tray and setup start it, so an update or removal left it running. Both folders count because a package and a
+tarball can change places in one setup run. On macOS docker's CLI plugins go to `DockerContext.ConfigDir`'s
+`cli-plugins` (`$DOCKER_CONFIG/cli-plugins`, by default `~/.docker/cli-plugins`), the folder docker looks in; a test
+fails when another file than DockerContext.cs builds `.docker/config.json` or `.docker/cli-plugins`.
+
 ## 2026-12-01: Clearing Activity keeps only the steps of work that still runs
 
 #349. Clear empties the Activity log and sets the status bar to **Ready**; finished work and errors leave both. Work that

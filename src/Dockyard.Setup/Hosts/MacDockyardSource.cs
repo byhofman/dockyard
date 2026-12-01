@@ -4,7 +4,7 @@ using Dockyard.Core;
 namespace Dockyard.Hosts;
 
 // The Dockyard source on a Mac without Homebrew: the CLI and the other tools in ~/.dockyard/bin, the plugins in
-// ~/.docker/cli-plugins.
+// docker's cli-plugins folder ($DOCKER_CONFIG/cli-plugins, by default ~/.docker/cli-plugins).
 [SupportedOSPlatform("macos")]
 sealed class MacDockyardSource(ICommandRunner runner, MacComponents parts) : IDockyardSource
 {
