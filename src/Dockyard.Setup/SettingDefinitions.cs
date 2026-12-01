@@ -39,7 +39,7 @@ public static class SettingDefinitions
     // The package manager's name, as the first choice of the source setting.
     public static string PackageManager => OperatingSystem.IsWindows() ? "winget"
         : OperatingSystem.IsMacOS() ? "Homebrew"
-        : File.Exists("/etc/os-release") && OsRelease.Parse(File.ReadAllText("/etc/os-release")).PackageManager is { } family ? family
+        : OsRelease.ThisMachine()?.PackageManager is { } family ? family
         : "apt or dnf";
 
     // Grouped as a front end shows them: domains and HTTPS, then the engine, then the shell; the download source sits with

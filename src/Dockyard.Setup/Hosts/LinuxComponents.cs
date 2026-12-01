@@ -101,8 +101,7 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
     public async Task ChangePlugin(Action<string> log, Component component, bool installed)
     {
         var os = OsRelease.Parse(await File.ReadAllTextAsync("/etc/os-release"));
-        var family = os.PackageManager ?? new[] { os.Id }.Concat(os.IdLike).Select(id => id switch { "arch" => "pacman", "opensuse" or "suse" or "sles" => "zypper", _ => null }).FirstOrDefault(f => f is not null);
-        if (family is null && os.Id.StartsWith("opensuse", StringComparison.Ordinal)) family = "zypper";
+        var family = os.Family;
         var package = PluginPackage(family, component);
         if (installed)
         {
