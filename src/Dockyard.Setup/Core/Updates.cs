@@ -44,8 +44,8 @@ static partial class Updates
         Component.Dashboard => File.Exists(Paths.DashboardExe) ? ParseOwnVersion(System.Diagnostics.FileVersionInfo.GetVersionInfo(Paths.DashboardExe).ProductVersion) : null,
         Component.Compose => await PluginVersion("docker-compose.exe", "version", "--short"),
         Component.Buildx => await PluginVersion("docker-buildx.exe", "version"),
-        Component.Kind or Component.Kubectl or Component.Helm => await OwnToolVersion(Tools.Find(c.ToString())!),
-        Component.LinuxEngine => Settings.Load().RemovedComponents.Contains(nameof(Component.LinuxEngine)) ? null : await new WslDistro(ProcessRunner.Instance).DockerVersion(),
+        Component.Kind or Component.Kubectl or Component.Helm => await OwnToolVersion(Tools.Find(c)!),
+        Component.LinuxEngine => Settings.Load().RemovedComponents.Contains(ComponentIds.Name(Component.LinuxEngine)) ? null : await new WslDistro(ProcessRunner.Instance).DockerVersion(),
         // Setup runs from a download and can be newer than what is installed, so not this process's own version.
         Component.Tray => File.Exists(Paths.AppExe) ? ParseOwnVersion(System.Diagnostics.FileVersionInfo.GetVersionInfo(Paths.AppExe).ProductVersion) : null,
         _ => null,
@@ -60,7 +60,7 @@ static partial class Updates
         Component.Buildx => WindowsBuildx,
         Component.LinuxEngine => LinuxDocker,
         Component.Tray => await LatestComponentAsset(TrayComponent, TrayZipPattern),
-        Component.Kind or Component.Kubectl or Component.Helm => Tools.Pinned(Tools.Find(c.ToString())!),
+        Component.Kind or Component.Kubectl or Component.Helm => Tools.Pinned(Tools.Find(c)!),
         _ => null,
     };
 

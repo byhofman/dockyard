@@ -323,9 +323,9 @@ public sealed class MacInstallTests : IDisposable
     {
         var release = new Release(new Version(2, 0, 0), "dashboard/2.0.0", null);
         var tray = new Release(new Version(2, 1, 0), "tray/v2.1.0", null);
-        Assert.Same(release, MacLayout.BundleUpdate([(ComponentRules.TrayId, tray), (ComponentRules.DashboardId, release)]));
-        Assert.Null(MacLayout.BundleUpdate([("Compose", null), (ComponentRules.TrayId, tray)]));
-        Assert.Null(MacLayout.BundleUpdate([(ComponentRules.DashboardId, null), (nameof(Component.DockyardCli), release)]));
+        Assert.Same(release, MacLayout.BundleUpdate([(Component.Tray, tray), (Component.Dashboard, release)]));
+        Assert.Null(MacLayout.BundleUpdate([(Component.Compose, null), (Component.Tray, tray)]));
+        Assert.Null(MacLayout.BundleUpdate([(Component.Dashboard, null), (Component.DockyardCli, release)]));
         Assert.Null(MacLayout.BundleUpdate([]));
     }
 
@@ -387,9 +387,9 @@ public sealed class MacInstallTests : IDisposable
     }
 
     [Theory]
-    [InlineData(ComponentRules.DashboardId)]
-    [InlineData(ComponentRules.TrayId)]
-    public void Updating_the_dockyard_command_leaves_the_apps_running(string app)
+    [InlineData(Component.Dashboard)]
+    [InlineData(Component.Tray)]
+    public void Updating_the_dockyard_command_leaves_the_apps_running(Component app)
     {
         IEngineHost host = new MacHost(new FakeRunner());
 
@@ -403,7 +403,7 @@ public sealed class MacInstallTests : IDisposable
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "macOS host");
         var runner = new FakeRunner();
 
-        await new MacHost(runner, ping: () => true).Start(MacHost.Engine);
+        await new MacHost(runner, ping: () => true).Start(EngineId.Linux);
 
         Assert.Empty(runner.Commands);
     }
@@ -438,7 +438,7 @@ public sealed class MacInstallTests : IDisposable
         var runner = new FakeRunner();
         var polls = 0;
 
-        await new MacHost(runner, ping: () => ++polls > 3, helperAnswers: () => true).Start(MacHost.Engine);
+        await new MacHost(runner, ping: () => ++polls > 3, helperAnswers: () => true).Start(EngineId.Linux);
 
         Assert.Empty(runner.Commands);
     }
@@ -453,7 +453,7 @@ public sealed class MacInstallTests : IDisposable
         
 
         // Past the wait, the host goes on to prepare and spawn; the home here has no install, which ends the attempt.
-        await Assert.ThrowsAnyAsync<Exception>(() => new MacHost(runner, ping: () => false, helperAnswers: () => answers-- > 0).Start(MacHost.Engine));
+        await Assert.ThrowsAnyAsync<Exception>(() => new MacHost(runner, ping: () => false, helperAnswers: () => answers-- > 0).Start(EngineId.Linux));
 
         Assert.True(answers <= 0, "the helper was still answering when the start moved on");
         Assert.DoesNotContain(runner.Commands, c => c.Contains(" run "));

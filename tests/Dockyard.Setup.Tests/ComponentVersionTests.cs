@@ -76,8 +76,8 @@ public sealed class ComponentVersionTests
     public async Task The_facade_points_each_component_s_version_at_the_host()
     {
         using var settings = new TempSettings();
-        var host = new FakeHost { Installed = true, SelfComponent = ComponentRules.DashboardId };
-        host.Missing.Add("DockyardCli");
+        var host = new FakeHost { Installed = true, SelfComponent = Component.Dashboard };
+        host.Missing.Add(Component.DockyardCli);
         _ = Facade.For(host, settings);
 
         Assert.Equal(Installed, await Updates.InstalledComponent(Updates.DashboardComponent));

@@ -129,7 +129,7 @@ public sealed class ToolsTests
             {
                 KeepableOnUninstall = ["Engine", "LinuxEngine"],
                 Rows = [.. PrototypeScreens.MacRows(installed: true),
-                    new ComponentRow("Engine", "Docker Engine (Windows)", "Docker", "29.0.2", "29.0.2", SettingDefinitions.DockyardSource, "it runs Windows containers.", null, null, CanAdd: false, CanRemove: false, CanUpdate: false)],
+                    new ComponentRow("Engine", "Docker Engine (Windows)", "Docker", "29.0.2", "29.0.2", SettingDefinitions.DockyardSource, "it runs Windows containers.", null, null, CanAdd: false, CanRemove: false, CanUpdate: false) { HoldsContainers = true }],
             };
             var (window, shell, tools) = Open(setup);
             tools.UninstallCommand.Execute(null);

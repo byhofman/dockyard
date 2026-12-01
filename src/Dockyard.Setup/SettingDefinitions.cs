@@ -59,7 +59,7 @@ public static class SettingDefinitions
                 SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, EngineGroup),
         ];
         // A Linux host's engine has no VM to give memory back from.
-        if ((vm ?? !OperatingSystem.IsLinux()) && engines.Any(e => e.Id == EngineSettings.Linux))
+        if ((vm ?? !OperatingSystem.IsLinux()) && engines.Any(e => e.Engine == EngineId.Linux))
         {
             all.Add(new(FreeMemoryWhenIdle, "Free memory when idle",
                 "When no container has run and no docker command was connected for this long, the Linux engine gives its unused memory back to this computer.",
@@ -75,8 +75,8 @@ public static class SettingDefinitions
                 "Switching between the Linux and Windows engines stops the one you leave.",
                 SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, EngineGroup));
         foreach (var engine in engines)
-            all.Add(new(EngineFilePrefix + engine.Id, $"{engine.Name} engine settings", EngineFileDescription(engine.Id),
-                SettingKind.EngineFile, null, LinuxEngineOnly: false, NeedsAdmin: engine.Id == EngineSettings.Windows, EngineGroup));
+            all.Add(new(EngineFilePrefix + engine.Id, $"{engine.Name} engine settings", EngineFileDescription(engine.Engine),
+                SettingKind.EngineFile, null, LinuxEngineOnly: false, NeedsAdmin: engine.Engine == EngineId.Windows, EngineGroup));
         // The shells first: the two settings after them say they apply there.
         var chooses = shells is { Count: > 0 };
         if (chooses)
@@ -112,7 +112,7 @@ public static class SettingDefinitions
         ? "Where the two settings below apply. A WSL distro gets kubectl's shortcuts in its login shell (bash, zsh or fish), not dockctx, which needs the dockyard command. A shell taken off the list loses both."
         : "Where the two settings below apply. A shell taken off the list loses both.";
 
-    static string EngineFileDescription(string engine) => engine == EngineSettings.Windows
+    static string EngineFileDescription(EngineId engine) => engine == EngineId.Windows
         ? "C:\\ProgramData\\docker\\config\\daemon.json. Applying asks for administrator approval and restarts the engine if it runs."
         : "The engine's daemon.json. Dockyard adds \"dns\" and your proxy. Applying restarts the engine, which stops containers without a restart policy.";
 }

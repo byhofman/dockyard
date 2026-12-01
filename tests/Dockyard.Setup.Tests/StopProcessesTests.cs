@@ -35,19 +35,19 @@ public sealed class LinuxUpdateTests
     [Fact]
     public void Each_app_updates_from_its_own_release_and_brings_nothing_of_the_other_along()
     {
-        Assert.Equal([(ComponentRules.DashboardId, "dashboard/2.1.0")], LinuxHost.AppUpdates([(ComponentRules.DashboardId, Dashboard), ("Kind", null)]));
-        Assert.Equal([(nameof(Component.DockyardCli), "cli/2.0.0")], LinuxHost.AppUpdates([(nameof(Component.DockyardCli), Cli)]));
-        Assert.Equal([(ComponentRules.DashboardId, "dashboard/2.1.0"), (nameof(Component.DockyardCli), "cli/2.0.0")],
-            LinuxHost.AppUpdates([(ComponentRules.DashboardId, Dashboard), (nameof(Component.DockyardCli), Cli)]));
-        Assert.Empty(LinuxHost.AppUpdates([(ComponentRules.DashboardId, null)]));
+        Assert.Equal([(Component.Dashboard, "dashboard/2.1.0")], LinuxHost.AppUpdates([(Component.Dashboard, Dashboard), (Component.Kind, null)]));
+        Assert.Equal([(Component.DockyardCli, "cli/2.0.0")], LinuxHost.AppUpdates([(Component.DockyardCli, Cli)]));
+        Assert.Equal([(Component.Dashboard, "dashboard/2.1.0"), (Component.DockyardCli, "cli/2.0.0")],
+            LinuxHost.AppUpdates([(Component.Dashboard, Dashboard), (Component.DockyardCli, Cli)]));
+        Assert.Empty(LinuxHost.AppUpdates([(Component.Dashboard, null)]));
     }
 
     [Fact]
     public void The_tray_updates_from_its_own_release_alone()
     {
         var tray = new Release(new Version(2, 2, 0), "tray/v2.2.0", null);
-        Assert.Equal([(ComponentRules.TrayId, "tray/v2.2.0")], LinuxHost.AppUpdates([(ComponentRules.TrayId, tray), ("Kind", null)]));
-        Assert.Empty(LinuxHost.AppUpdates([(ComponentRules.TrayId, null)]));
+        Assert.Equal([(Component.Tray, "tray/v2.2.0")], LinuxHost.AppUpdates([(Component.Tray, tray), (Component.Kind, null)]));
+        Assert.Empty(LinuxHost.AppUpdates([(Component.Tray, null)]));
     }
 }
 
