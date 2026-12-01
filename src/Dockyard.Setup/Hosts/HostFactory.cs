@@ -1,3 +1,5 @@
+using Dockyard.Core;
+
 namespace Dockyard.Hosts;
 
 static class HostFactory

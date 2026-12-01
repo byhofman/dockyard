@@ -7,7 +7,7 @@ namespace Dockyard.Hosts;
 // Paths and generated files for macOS, kept free of platform annotations so they are testable anywhere.
 static class MacLayout
 {
-    public const string Context = "dockyard";
+    public const string Context = EngineTables.MacContext;
     public const string LaunchAgentLabel = "com.byhofman.dockyard";
     public static Release Cli => Pinned.Docker("mac", "aarch64", "tgz");
     public static Release Compose => Pinned.Compose("docker-compose-darwin-aarch64");
@@ -17,7 +17,7 @@ static class MacLayout
     public static Release GvproxyRelease => Pinned.Gvproxy("gvproxy-darwin");
 
     public static string Home => Paths.UserProfile;
-    public static string DataDir => Path.Combine(Home, ".dockyard");
+    public static string DataDir => EngineTables.MacDataDir;
     public static string BinDir => Path.Combine(DataDir, "bin");
     public static string DockerCli => Path.Combine(BinDir, "docker");
     // Dockyard's own docker where it put one, otherwise Homebrew's.
@@ -26,7 +26,7 @@ static class MacLayout
         : DockerCli;
     public static string PluginDir => PluginDirIn(Environment.GetEnvironmentVariable);
     public static string PluginDirIn(Func<string, string?> env) => Path.Combine(DockerContext.ConfigDir(env), "cli-plugins");
-    public static string DockerSocket => Path.Combine(DataDir, EngineEndpoints.MacEngineSocketName);
+    public static string DockerSocket => EngineTables.MacSocket;
     public static string ControlSocket => Path.Combine(DataDir, "run", "vm.sock");
     public static string VmConfig => Path.Combine(DataDir, "vm.json");
     public static string PluginLinksDir => Path.Combine(DataDir, "plugin-links");

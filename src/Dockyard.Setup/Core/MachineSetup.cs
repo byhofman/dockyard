@@ -18,12 +18,12 @@ static class MachineSetup
         else MachineApps.RemoveCli(log);
         var withWindows = !without.Contains(Component.Engine);
         var withLinux = !without.Contains(Component.LinuxEngine);
-        log(Hosts.InstallPhases.Start(Hosts.InstallPhases.WindowsFeatures(withWindows, withLinux)));
+        log(InstallPhases.Start(InstallPhases.WindowsFeatures(withWindows, withLinux)));
         var reboot = withWindows && await MachineEngine.EnableContainersFeature(log);
         if (withLinux) reboot |= await InstallWsl(log);
         if (withWindows)
         {
-            log(Hosts.InstallPhases.Start(Hosts.InstallPhases.WindowsEngine));
+            log(InstallPhases.Start(InstallPhases.WindowsEngine));
             await MachineEngine.Update(log, onlyIfNewer: true);
             await MachineEngine.Configure(log, userSid, userName);
         }
@@ -31,11 +31,11 @@ static class MachineSetup
         MachineApps.AddToMachinePath(Paths.DockerDir);
         await InstallTools(log, without, source);
         await MachineApps.InstallCredentialHelper(log);
-        log(Hosts.InstallPhases.Start(Hosts.InstallPhases.Dockyard));
+        log(InstallPhases.Start(InstallPhases.Dockyard));
         await InstallApps(releases, log, keepPid, tray: !without.Contains(Component.Tray), dashboard: !engineOnly);
         if (withLinux)
         {
-            log(Hosts.InstallPhases.Start(Hosts.InstallPhases.ContainerDomains));
+            log(InstallPhases.Start(InstallPhases.ContainerDomains));
             await RouteDomains(log);
         }
         else await UnrouteDomains();
@@ -68,12 +68,12 @@ static class MachineSetup
     static async Task InstallTools(Action<string> log, IReadOnlyCollection<Component> without, ToolSource source)
     {
         var tools = MachineTools.For(source);
-        log(Hosts.InstallPhases.Start(Hosts.InstallPhases.DockerCli));
+        log(InstallPhases.Start(InstallPhases.DockerCli));
         if (tools.Packages is { } winget && !await winget.IsAvailable()) log("winget is not available, so the tools come from Dockyard, in Program Files");
         var kubernetes = Tools.Standalone.Any(t => !without.Contains(t.Id));
         foreach (var tool in Tools.All)
         {
-            if (kubernetes && tool == Tools.Standalone[0]) log(Hosts.InstallPhases.Start(Hosts.InstallPhases.KubernetesTools));
+            if (kubernetes && tool == Tools.Standalone[0]) log(InstallPhases.Start(InstallPhases.KubernetesTools));
             if (without.Contains(tool.Id))
             {
                 await tools.RemoveDockyardCopy(log, tool);
@@ -182,7 +182,7 @@ static class MachineSetup
         .. keep.Contains(Component.LinuxEngine) ? [Paths.HostExe] : Array.Empty<string>(),
         .. keep.Contains(Component.DockerCli) ? [Paths.DockerExe, Paths.CredentialHelper] : Array.Empty<string>(),
         .. MachineApps.Plugins.Where(p => keep.Contains(p.Component)).Select(p => Path.Combine(Paths.PluginDir, p.File)),
-        .. Tools.Standalone.Where(t => keep.Contains(t.Id)).SelectMany(t => Hosts.Winget.MachineFiles(t).Append(Paths.ToolExe(t))),
+        .. Tools.Standalone.Where(t => keep.Contains(t.Id)).SelectMany(t => Winget.MachineFiles(t).Append(Paths.ToolExe(t))),
     ];
 
     // Only what Dockyard put in the Docker folder, by the component it belongs to: docker and its credential helpers, the

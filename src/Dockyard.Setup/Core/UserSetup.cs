@@ -1,6 +1,5 @@
 using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
-using Dockyard.Hosts;
 using Microsoft.Win32;
 
 namespace Dockyard.Core;
@@ -126,7 +125,7 @@ static partial class UserSetup
         if (Environment.OSVersion.Version.Build < MirroredNetworkingBuild) return;
         // Seen on Windows Server 2025: in mirrored mode WSL comes up with no network interfaces, and 127.0.0.1:2375 no longer
         // reaches the engine from Windows.
-        if (!Hosts.WindowsHost.IsClientSku(Hosts.OsInfo.InstallationType())) return;
+        if (!OsInfo.IsClientSku(OsInfo.InstallationType())) return;
         var existing = File.Exists(Paths.WslConfigFile) ? File.ReadAllText(Paths.WslConfigFile) : null;
         if (WslConfig.WithMirroredNetworking(existing) is not { } updated) return;
         File.WriteAllText(Paths.WslConfigFile, updated);
@@ -156,9 +155,9 @@ static partial class UserSetup
         if (!keepsLinux) await EngineConfig.ApplyClientProxy(Paths.LinuxHost, null);
         if (File.Exists(Paths.DockerCli))
         {
-            string[] gone = [.. keepsLinux ? Array.Empty<string>() : [WindowsHost.LinuxContext], .. keepsWindows ? Array.Empty<string>() : [WindowsHost.WindowsContext]];
+            string[] gone = [.. keepsLinux ? Array.Empty<string>() : [Paths.LinuxContext], .. keepsWindows ? Array.Empty<string>() : [Paths.WindowsContext]];
             var current = (await Shell.Run(Paths.DockerCli, "context", "show")).Output.Trim();
-            if (gone.Contains(current)) await Shell.Run(Paths.DockerCli, "context", "use", keepsLinux ? WindowsHost.LinuxContext : keepsWindows ? WindowsHost.WindowsContext : "default");
+            if (gone.Contains(current)) await Shell.Run(Paths.DockerCli, "context", "use", keepsLinux ? Paths.LinuxContext : keepsWindows ? Paths.WindowsContext : "default");
             if (gone.Length > 0)
             {
                 await Shell.Run(Paths.DockerCli, ["context", "rm", "-f", .. gone]);
@@ -237,12 +236,12 @@ static partial class UserSetup
     {
         var withLinux = without?.Contains(Component.LinuxEngine) != true;
         var withWindows = without?.Contains(Component.Engine) != true;
-        if (withLinux) await AddContext(WindowsHost.LinuxContext, Paths.LinuxHost);
-        else await RemoveContext(WindowsHost.LinuxContext, WindowsHost.WindowsContext, log);
-        if (withWindows) await AddContext(WindowsHost.WindowsContext, Paths.WindowsHost);
-        else await RemoveContext(WindowsHost.WindowsContext, WindowsHost.LinuxContext, log);
+        if (withLinux) await AddContext(Paths.LinuxContext, Paths.LinuxHost);
+        else await RemoveContext(Paths.LinuxContext, Paths.WindowsContext, log);
+        if (withWindows) await AddContext(Paths.WindowsContext, Paths.WindowsHost);
+        else await RemoveContext(Paths.WindowsContext, Paths.LinuxContext, log);
         var current = (await Shell.Check(Paths.DockerCli, "context", "show")).Trim();
-        if (current is not (WindowsHost.LinuxContext or WindowsHost.WindowsContext)) await Shell.Check(Paths.DockerCli, "context", "use", withLinux ? WindowsHost.LinuxContext : WindowsHost.WindowsContext);
+        if (current is not (Paths.LinuxContext or Paths.WindowsContext)) await Shell.Check(Paths.DockerCli, "context", "use", withLinux ? Paths.LinuxContext : Paths.WindowsContext);
         log(withLinux && withWindows ? "Docker contexts: linux (default), win" : $"Docker context: {(withLinux ? "linux" : "win")}");
     }
 
@@ -279,12 +278,12 @@ static partial class UserSetup
     {
         await SetupDistro(releases, log, null);
         await ApplyGuest(new WslDistro(ProcessRunner.Instance), log);
-        await AddContext(WindowsHost.LinuxContext, Paths.LinuxHost);
+        await AddContext(Paths.LinuxContext, Paths.LinuxHost);
     }
 
     public static async Task DisableLinuxEngine(Action<string> log, bool removeData)
     {
-        await RemoveContext(WindowsHost.LinuxContext, WindowsHost.WindowsContext, log);
+        await RemoveContext(Paths.LinuxContext, Paths.WindowsContext, log);
         var distro = new WslDistro(ProcessRunner.Instance);
         if (!await distro.Exists()) return;
         if (removeData)
