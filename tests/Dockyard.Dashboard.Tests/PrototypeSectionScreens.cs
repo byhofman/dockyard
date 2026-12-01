@@ -157,7 +157,7 @@ public sealed partial class PrototypeScreens
 
     public static TheoryData<string> SectionScreens => new()
     {
-        "containers", "containers-cluster", "containers-cluster-logs", "containers-cluster-storage", "containers-compose-logs", "containers-no-kind", "containers-logs", "images", "volumes", "networks", "builds", "disk",
+        "containers", "containers-cluster", "containers-cluster-logs", "containers-cluster-storage", "containers-compose-logs", "containers-no-kind", "containers-logs", "containers-sorted", "images", "images-sorted", "volumes", "networks", "builds", "disk",
     };
 
     [Theory]
@@ -270,6 +270,17 @@ public sealed partial class PrototypeScreens
                 compose.SelectedTab = 2;
                 Lines(compose.Logs, "web-1 | GET /health 200");
                 break;
+            case "containers" when screen == "containers-sorted":
+                shell.Containers.Sort.Toggle(ContainerColumn.State);
+                // A project first: its detail reads nothing from the fixtures, where a container's would ask to inspect it.
+                shell.Containers.SelectedItems.Add(shell.Containers.Store.FindProject("contoso")!);
+                shell.Containers.SelectedItems.Add(shell.Containers.Store.Rows.OfType<ContainerItem>().First(c => c.Name == "elated_hopper"));
+                break;
+            case "images" when screen == "images-sorted":
+                var bySize = (ImagesViewModel)shell.CurrentSection.Content;
+                bySize.Sort.Toggle(ImageColumn.Size);
+                bySize.Selected = bySize.Rows.First(r => r.Reference == "postgres:17-alpine");
+                break;
             case "images":
                 var images = (ImagesViewModel)shell.CurrentSection.Content;
                 images.Selected = images.Rows.First(r => r.Reference == "contoso/web:2.4");
@@ -304,6 +315,17 @@ public sealed partial class PrototypeScreens
         }
         window.Close();
         shell.Containers.Shutdown();
+        // The order is remembered in the settings every screen shares, so a sorted screen puts the lists' own back.
+        if (shell.Containers.Sort.Column != ContainerColumn.Type || shell.Containers.Sort.Descending)
+        {
+            shell.Containers.Sort.Toggle(ContainerColumn.Type);
+            if (shell.Containers.Sort.Descending) shell.Containers.Sort.Toggle(ContainerColumn.Type);
+        }
+        if (shell.Sections.Select(s => s.Content).OfType<ImagesViewModel>().Single().Sort is { } imageSort && (imageSort.Column != ImageColumn.Name || imageSort.Descending))
+        {
+            imageSort.Toggle(ImageColumn.Name);
+            if (imageSort.Descending) imageSort.Toggle(ImageColumn.Name);
+        }
     }
 
     static void Raise(object target, params string[] names) =>

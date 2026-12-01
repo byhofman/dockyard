@@ -21,7 +21,7 @@
   </UserControl.DataTemplates>
 
   <Grid x:Name="Root" ColumnDefinitions="*,8,420">
-    <DockPanel>
+    <DockPanel Grid.IsSharedSizeScope="True">
       <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="16,14,16,6" IsVisible="{Binding Session.IsConnected}">
         <ctl:HeaderRow>
           <StackPanel Orientation="Horizontal">
@@ -87,9 +87,24 @@
         </StackPanel>
       </StackPanel>
 
+      <Grid DockPanel.Dock="Top" Margin="16,0,16,2" IsVisible="{Binding Session.IsConnected}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="36" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" SharedSizeGroup="Actions" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Margin="-2,0,0,0">
+          <ctl:SortHeader Text="Type" Column="{x:Static store:ContainerColumn.Type}" Sort="{Binding Sort}" />
+          <ctl:SortHeader Text="Name" Column="{x:Static store:ContainerColumn.Name}" Sort="{Binding Sort}" />
+          <ctl:SortHeader Text="Image" Column="{x:Static store:ContainerColumn.Image}" Sort="{Binding Sort}" />
+        </StackPanel>
+        <ctl:SortHeader Grid.Column="2" Text="State" Column="{x:Static store:ContainerColumn.State}" Sort="{Binding Sort}" HorizontalAlignment="Right" Margin="12,0,-2,0" />
+        <Border Grid.Column="3" />
+      </Grid>
       <Panel>
         <ListBox x:Name="List" Classes="rows" Padding="0,6" ItemsSource="{Binding Store.Rows}" SelectionMode="Multiple" SelectedItems="{Binding SelectedItems}"
-                 Grid.IsSharedSizeScope="True" IsVisible="{Binding Session.IsConnected}">
+                 IsVisible="{Binding Session.IsConnected}">
           <ListBox.DataTemplates>
             <DataTemplate DataType="store:ProjectRow">
               <Grid>
