@@ -124,12 +124,12 @@ sealed class WindowsHost : IEngineHost
                 if (installed)
                 {
                     await UserSetup.EnableLinuxEngine(log);
-                    if (tray.Started) tray.StartDomainRelay();
+                    if (tray.Started) await WindowsTrayServices.StartDomainRelay();
                     return false;
                 }
                 await wsl.Stop();
                 await UserSetup.DisableLinuxEngine(log, removeData);
-                tray.StopDomainRelay();
+                await WindowsTrayServices.StopDomainRelay();
                 return false;
             case nameof(Component.Engine) when !installed:
                 await UserSetup.RemoveContext("win", "linux", log);
@@ -310,7 +310,7 @@ sealed class WindowsHost : IEngineHost
         }
     }
 
-    public void StartTrayServices() => tray.Start(LinuxEngineWanted, wsl.RelayToEngine);
+    public void StartTrayServices(Action<string> warn) => tray.Start(LinuxEngineWanted, wsl.RelayToEngine, warn);
 
     public void ReleaseResources() => wsl.ReleaseResources();
 }
