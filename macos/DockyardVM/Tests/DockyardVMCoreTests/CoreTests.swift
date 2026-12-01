@@ -133,4 +133,18 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(UserNetwork.locate(helperDirectory: "/Applications/Dockyard.app/Contents/MacOS", home: "/Users/me", exists: { $0 == setup }), setup)
         XCTAssertNil(UserNetwork.locate(helperDirectory: "/x", home: "/Users/me", exists: { _ in false }))
     }
+
+    func testControlMessagesUseTheAgentsKeys() throws {
+        let message = ControlMessage(type: ControlType.memory, ports: [PublishedPort(protocol: "tcp", hostIp: "0.0.0.0", port: 80)], totalKb: 1,
+                                     availableKb: 1, unixNs: 1, freeAfterSeconds: 1, idleSeconds: 1)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: message.line()) as? [String: Any])
+        XCTAssertEqual(Set(object.keys), ControlKeys.message)
+        let port = try XCTUnwrap((object["ports"] as? [[String: Any]])?.first)
+        XCTAssertEqual(Set(port.keys), ControlKeys.publishedPort)
+    }
+
+    func testFramesAndHeadersAreTheAgents() {
+        XCTAssertEqual(UdpFrame.encode(Data("abc".utf8)), Data(AgentContract.udpFrameOfAbc))
+        XCTAssertEqual(PublishedPort(protocol: "tcp", hostIp: "0.0.0.0", port: 80).forwardHeader, AgentContract.forwardHeaderOfTcp80)
+    }
 }

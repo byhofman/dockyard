@@ -1,4 +1,5 @@
 using System.Text;
+using Dockyard.Engine;
 
 namespace Dockyard.Agent;
 
@@ -9,10 +10,10 @@ sealed class VsockHostDialer : IHostDialer
 
     public async Task<IConnection> Dial(int port, CancellationToken ct)
     {
-        var connection = await VsockTransport.Connect(HostCid, GuestAddresses.HostProxyPort, ct);
+        var connection = await VsockTransport.Connect(HostCid, VsockPorts.HostDial, ct);
         try
         {
-            await connection.Stream.WriteAsync(Encoding.ASCII.GetBytes($"tcp {port}\n"), ct);
+            await connection.Stream.WriteAsync(Encoding.ASCII.GetBytes($"{new ForwardHeader(ForwardProtocol.Tcp, port)}\n"), ct);
             return connection;
         }
         catch
