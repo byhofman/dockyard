@@ -108,4 +108,28 @@ public sealed class DockerEndpointTests
     [InlineData("tcp://10.0.0.5:2375", false)]
     public void Only_engines_of_dockyards_own_have_an_agent(string endpoint, bool has) =>
         Assert.Equal(has, AgentClient.For(DockerEndpoint.Parse(endpoint)) is not null);
+
+    [Theory]
+    [InlineData("npipe:////./pipe/dockyard_linux", "npipe:////./pipe/dockyard_linux_agent")]
+    [InlineData("unix:///var/run/docker.sock", "unix:///run/dockyard/agent.sock")]
+    [InlineData("unix:///run/docker.sock", "unix:///run/dockyard/agent.sock")]
+    public void The_agent_is_where_the_agent_and_dockyard_host_serve_it(string engine, string agent) =>
+        Assert.Equal(agent, AgentClient.For(DockerEndpoint.Parse(engine))!.Endpoint.Uri);
+
+    [Fact]
+    public void The_Macs_agent_socket_is_next_to_dockyard_hosts_control_socket() =>
+        Assert.Equal("/Users/a/.dockyard/run/agent.sock",
+            AgentClient.For(DockerEndpoint.Parse("unix:///Users/a/.dockyard/docker.sock"))!.Endpoint.Address);
+
+    [Fact]
+    public void Dockyards_endpoints_and_addresses_stay_as_they_are_on_the_wire()
+    {
+        Assert.Equal(("dockyard_linux", "dockyard_linux_agent", "/run/dockyard/agent.sock", "/var/run/docker.sock", 2375),
+            (EngineEndpoints.WslEnginePipe, EngineEndpoints.WslAgentPipe, EngineEndpoints.AgentSocket, EngineEndpoints.EngineSocket, EngineEndpoints.WslEnginePort));
+        Assert.Equal((2375, 2376, 2377, 2378, 2379), (VsockPorts.Docker, VsockPorts.Forward, VsockPorts.Control, VsockPorts.HostDial, VsockPorts.Api));
+        Assert.Equal(("198.19.250.1", "198.19.250.254", "127.77.0.1", "dockyard.internal"),
+            (GuestAddresses.DnsAddress, GuestAddresses.HostAddress, GuestAddresses.HostLoopbackAddress, DomainNames.Zone));
+        Assert.Equal(("http://198.19.250.1:2379", "/dockyard/dev/"), (ExternalDnsStore.Endpoint, ExternalDnsStore.ClusterPrefix("dev")));
+        Assert.Equal([2353, 2354, 2375, 2376, 2377, 2378, 2379, 2380, 2381, 2382, 2383, 2384], GuestAddresses.RefusedOnHost.Order());
+    }
 }

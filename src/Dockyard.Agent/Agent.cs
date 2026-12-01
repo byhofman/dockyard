@@ -11,7 +11,6 @@ namespace Dockyard.Agent;
 
 sealed partial class Agent(ITransport transport, Action<string> log, AgentApi? api = null, ResourceSaver? saver = null)
 {
-    internal const string DockerSocket = "/var/run/docker.sock";
     static readonly TimeSpan MemoryInterval = TimeSpan.FromSeconds(5);
     static readonly TimeSpan TrimInterval = TimeSpan.FromHours(1);
 
@@ -26,10 +25,10 @@ sealed partial class Agent(ITransport transport, Action<string> log, AgentApi? a
     public async Task Run(CancellationToken ct)
     {
         await Task.WhenAll(
-            Serve(Ports.Docker, ProxyDocker, ct),
-            Serve(Ports.Forward, Forward, ct),
-            Serve(Ports.Control, Control, ct),
-            Serve(Ports.Api, (client, token) => api is null ? Task.CompletedTask : api.Handle(client.Stream, token), ct),
+            Serve(VsockPorts.Docker, ProxyDocker, ct),
+            Serve(VsockPorts.Forward, Forward, ct),
+            Serve(VsockPorts.Control, Control, ct),
+            Serve(VsockPorts.Api, (client, token) => api is null ? Task.CompletedTask : api.Handle(client.Stream, token), ct),
             WatchPorts(ct),
             WatchHostNetwork(ct),
             ReportMemory(ct),
@@ -63,7 +62,7 @@ sealed partial class Agent(ITransport transport, Action<string> log, AgentApi? a
         }
     }
 
-    Task ProxyDocker(IConnection client, CancellationToken ct) => ProxyDocker(client, DockerSocket, ct, saver: saver);
+    Task ProxyDocker(IConnection client, CancellationToken ct) => ProxyDocker(client, EngineEndpoints.EngineSocket, ct, saver: saver);
 
     internal static async Task ProxyDocker(IConnection client, string dockerSocket, CancellationToken ct, bool windowsPaths = false, ResourceSaver? saver = null)
     {
@@ -174,7 +173,7 @@ sealed partial class Agent(ITransport transport, Action<string> log, AgentApi? a
         var writer = new StreamWriter(client.Stream, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
         lock (controlLock) control = writer;
         log("control connected");
-        Send(new ControlMessage { Type = "ports", Ports = ports });
+        Send(new ControlMessage { Type = ControlTypes.Ports, Ports = ports });
 
         using var reader = new StreamReader(client.Stream);
         try
@@ -184,13 +183,13 @@ sealed partial class Agent(ITransport transport, Action<string> log, AgentApi? a
                 var message = JsonSerializer.Deserialize(line, ControlJson.Default.ControlMessage);
                 switch (message?.Type)
                 {
-                    case "clock" when message.UnixNs is { } ns:
+                    case ControlTypes.Clock when message.UnixNs is { } ns:
                         SetClock(ns);
                         break;
-                    case "saver" when saver is not null:
+                    case ControlTypes.Saver when saver is not null:
                         saver.FreeAfter = message.FreeAfterSeconds is > 0 and var seconds ? TimeSpan.FromSeconds(seconds) : null;
                         break;
-                    case "stop":
+                    case ControlTypes.Stop:
                         await Stop();
                         return;
                 }
@@ -215,7 +214,7 @@ sealed partial class Agent(ITransport transport, Action<string> log, AgentApi? a
 
     async Task WatchPorts(CancellationToken ct)
     {
-        using var docker = new DockerClient(DockerEndpoint.Parse("unix://" + DockerSocket));
+        using var docker = new DockerClient(DockerEndpoint.Parse(EngineEndpoints.EngineSocketUri));
         while (!ct.IsCancellationRequested)
         {
             try
@@ -249,7 +248,7 @@ sealed partial class Agent(ITransport transport, Action<string> log, AgentApi? a
             ports = next;
         }
         log("ports: " + string.Join(", ", next.Select(p => $"{p.Protocol}/{p.Port}")));
-        Send(new ControlMessage { Type = "ports", Ports = next });
+        Send(new ControlMessage { Type = ControlTypes.Ports, Ports = next });
     }
 
     static string? ReadIfThere(string file)
@@ -274,7 +273,7 @@ sealed partial class Agent(ITransport transport, Action<string> log, AgentApi? a
         while (!ct.IsCancellationRequested)
         {
             var info = MemoryInfo.Parse(await File.ReadAllTextAsync("/proc/meminfo", ct));
-            Send(new ControlMessage { Type = "memory", TotalKb = info.TotalKb, AvailableKb = info.AvailableKb, IdleSeconds = (long?)saver?.Idle?.TotalSeconds });
+            Send(new ControlMessage { Type = ControlTypes.Memory, TotalKb = info.TotalKb, AvailableKb = info.AvailableKb, IdleSeconds = (long?)saver?.Idle?.TotalSeconds });
             await Task.Delay(MemoryInterval, ct);
         }
     }
