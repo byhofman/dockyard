@@ -17,14 +17,14 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
     public static bool HasCli => File.Exists(LinuxLayout.CliExe);
     public static bool HasTray => File.Exists(LinuxLayout.InstalledExe);
 
-    public async Task<SemVer?> Installed(string component) => component switch
+    public async Task<SemVer?> Installed(Component component) => component switch
     {
-        "Engine" => Updates.ParseVersion((await runner.Run("dockerd", "--version")).Output),
-        "Compose" => Updates.ParseVersion((await runner.Run("docker", "compose", "version", "--short")).Output),
-        "Buildx" => Updates.ParseVersion((await runner.Run("docker", "buildx", "version")).Output),
-        nameof(Component.DockyardCli) => HasCli ? await AppVersion(App.Cli) : null,
-        ComponentRules.TrayId => HasTray ? await AppVersion(App.Tray) : null,
-        ComponentRules.DashboardId => HasDashboard ? Updates.ParseOwnVersion((await runner.Run(LinuxLayout.Dashboard, "--version")).Output) : null,
+        Component.SystemDocker => Updates.ParseVersion((await runner.Run("dockerd", "--version")).Output),
+        Component.Compose => Updates.ParseVersion((await runner.Run("docker", "compose", "version", "--short")).Output),
+        Component.Buildx => Updates.ParseVersion((await runner.Run("docker", "buildx", "version")).Output),
+        Component.DockyardCli => HasCli ? await AppVersion(App.Cli) : null,
+        Component.Tray => HasTray ? await AppVersion(App.Tray) : null,
+        Component.Dashboard => HasDashboard ? Updates.ParseOwnVersion((await runner.Run(LinuxLayout.Dashboard, "--version")).Output) : null,
         _ => null,
     };
 
@@ -43,10 +43,10 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
     };
     static string TarballPattern(App app) => app switch { App.Cli => LinuxLayout.Tarball, App.Dashboard => LinuxLayout.DashboardTarball, _ => LinuxLayout.TrayTarball };
 
-    public static bool IsPackagedApp(string component) => IsPackaged(component switch
+    public static bool IsPackagedApp(Component component) => IsPackaged(component switch
     {
-        ComponentRules.DashboardId => App.Dashboard,
-        ComponentRules.TrayId => App.Tray,
+        Component.Dashboard => App.Dashboard,
+        Component.Tray => App.Tray,
         _ => App.Cli,
     });
 
@@ -64,14 +64,14 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
         return Updates.ParseOwnVersion(version?.Replace('~', '-'));
     }
 
-    public static async Task<Release?> Latest(string component) => component switch
+    public static async Task<Release?> Latest(Component component) => component switch
     {
-        "Engine" => Updates.LinuxDocker,
-        "Compose" => Updates.LinuxCompose,
-        "Buildx" => Updates.LinuxBuildx,
-        nameof(Component.DockyardCli) => await Updates.LatestComponentAsset(Updates.CliComponent, LinuxLayout.AppPackage("apt")),
-        ComponentRules.DashboardId => await Updates.LatestComponentAsset(Updates.DashboardComponent, LinuxLayout.DashboardPackage("apt")),
-        ComponentRules.TrayId => await Updates.LatestComponentAsset(Updates.TrayComponent, LinuxLayout.TrayPackage("apt")),
+        Component.SystemDocker => Updates.LinuxDocker,
+        Component.Compose => Updates.LinuxCompose,
+        Component.Buildx => Updates.LinuxBuildx,
+        Component.DockyardCli => await Updates.LatestComponentAsset(Updates.CliComponent, LinuxLayout.AppPackage("apt")),
+        Component.Dashboard => await Updates.LatestComponentAsset(Updates.DashboardComponent, LinuxLayout.DashboardPackage("apt")),
+        Component.Tray => await Updates.LatestComponentAsset(Updates.TrayComponent, LinuxLayout.TrayPackage("apt")),
         _ => null,
     };
 
@@ -90,15 +90,15 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root)
         if (r.ExitCode != 0) throw new InvalidOperationException($"{command[0]} failed ({r.ExitCode})");
     }
 
-    static string PluginPackage(string? packageManager, string component) => (packageManager, component) switch
+    static string PluginPackage(string? packageManager, Component component) => (packageManager, component) switch
     {
-        ("apt" or "dnf", "Compose") => "docker-compose-plugin",
-        ("apt" or "dnf", "Buildx") => "docker-buildx-plugin",
-        (_, "Compose") => "docker-compose",
+        ("apt" or "dnf", Component.Compose) => "docker-compose-plugin",
+        ("apt" or "dnf", Component.Buildx) => "docker-buildx-plugin",
+        (_, Component.Compose) => "docker-compose",
         _ => "docker-buildx",
     };
 
-    public async Task ChangePlugin(Action<string> log, string component, bool installed)
+    public async Task ChangePlugin(Action<string> log, Component component, bool installed)
     {
         var os = OsRelease.Parse(await File.ReadAllTextAsync("/etc/os-release"));
         var family = os.PackageManager ?? new[] { os.Id }.Concat(os.IdLike).Select(id => id switch { "arch" => "pacman", "opensuse" or "suse" or "sles" => "zypper", _ => null }).FirstOrDefault(f => f is not null);

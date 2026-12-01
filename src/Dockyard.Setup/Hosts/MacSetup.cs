@@ -15,7 +15,7 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
     public async Task Install(Action<string> log, InstallRequest request, IEngineHost host)
     {
         log(InstallPhases.Start(InstallPhases.Dockyard));
-        var cli = !request.Without.Contains(nameof(Component.DockyardCli));
+        var cli = !request.Without.Contains(Component.DockyardCli);
         var helperMoved = await PlaceApps(log, request.Dashboard, request.Tray, cli);
 
         log(InstallPhases.Start(InstallPhases.MacTools));

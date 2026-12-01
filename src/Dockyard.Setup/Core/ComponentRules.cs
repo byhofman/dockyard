@@ -5,21 +5,19 @@ namespace Dockyard.Core;
 // What can be added and removed, on what grounds, and what stays removed across a rerun of setup.
 static class ComponentRules
 {
-    public const string DashboardId = "Dashboard";
-    public const string TrayId = "Tray";
     public const string LastAppReason = "Dockyard needs an app to update and uninstall it: keep the CLI or the dashboard";
-    static string[] Apps => ThisApp.Components;
+    static Component[] Apps => ThisApp.Components;
 
     // Every name --with and --without accept on any system. Whether it exists on this one is a host's catalog's business.
     public static readonly string[] KnownFlags = ["cli", "dashboard", "tray", "compose", "buildx", "kind", "kubectl", "helm", "linux-engine", "windows-engine"];
 
     public static ComponentInfo? ByFlag(IEnumerable<ComponentInfo> catalog, string flag) => catalog.FirstOrDefault(c => c.Flag == flag);
 
-    // Why this cannot be removed right now, or null when it can. present: the ids installed at the moment.
-    public static string? WhyNotRemovable(IReadOnlyList<ComponentInfo> catalog, string id, IReadOnlySet<string> present)
+    // Why this cannot be removed right now, or null when it can. present: the components installed at the moment.
+    public static string? WhyNotRemovable(IReadOnlyList<ComponentInfo> catalog, Component id, IReadOnlySet<Component> present)
     {
         var component = catalog.FirstOrDefault(c => c.Id == id);
-        if (component is null) return $"There is no {id} here";
+        if (component is null) return $"There is no {ComponentIds.Name(id)} here";
         if (component.RequiredBecause is { } reason) return $"{component.Title} is required: {reason}";
         if (component.IsEngine && !catalog.Any(c => c.IsEngine && c.Id != id && present.Contains(c.Id)))
             return $"{component.Title} is the last engine left, and Dockyard does nothing without one. Uninstall removes Dockyard altogether.";
@@ -29,7 +27,7 @@ static class ComponentRules
     }
 
     // Problems with a silent request, before anything changes. removedBefore holds the dashboard when it is not there.
-    public static IReadOnlyList<string> Problems(IReadOnlyList<ComponentInfo> catalog, IReadOnlyList<string> with, IReadOnlyList<string> without, IReadOnlyCollection<string> removedBefore)
+    public static IReadOnlyList<string> Problems(IReadOnlyList<ComponentInfo> catalog, IReadOnlyList<string> with, IReadOnlyList<string> without, IReadOnlyCollection<Component> removedBefore)
     {
         List<string> problems = [];
         foreach (var flag in with.Concat(without))
@@ -37,7 +35,7 @@ static class ComponentRules
         foreach (var flag in without)
             if (catalog.FirstOrDefault(c => c.RequiredFlag == flag) is { RequiredBecause: { } reason } required) problems.Add($"{required.Title} is required: {reason}");
 
-        var gone = new HashSet<string>(removedBefore);
+        var gone = new HashSet<Component>(removedBefore);
         foreach (var flag in without) if (ByFlag(catalog, flag) is { } c) gone.Add(c.Id);
         foreach (var flag in with) if (ByFlag(catalog, flag) is { } c) gone.Remove(c.Id);
         var engines = catalog.Where(c => c.IsEngine).ToList();
@@ -48,14 +46,14 @@ static class ComponentRules
         return problems;
     }
 
-    public static List<string> Removed(IEnumerable<ComponentInfo> catalog, IEnumerable<string> before, IEnumerable<string> with, IEnumerable<string> without)
+    public static List<Component> Removed(IEnumerable<ComponentInfo> catalog, IEnumerable<Component> before, IEnumerable<string> with, IEnumerable<string> without)
     {
         var list = catalog.ToList();
-        var removed = new HashSet<string>(before);
+        var removed = new HashSet<Component>(before);
         foreach (var flag in without) if (ByFlag(list, flag) is { } c) removed.Add(c.Id);
         foreach (var flag in with) if (ByFlag(list, flag) is { } c) removed.Remove(c.Id);
         // The dashboard has its own way of staying gone: whether its files are there.
-        removed.Remove(DashboardId);
-        return removed.Order().ToList();
+        removed.Remove(Component.Dashboard);
+        return removed.OrderBy(ComponentIds.Name, StringComparer.Ordinal).ToList();
     }
 }

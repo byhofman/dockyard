@@ -184,7 +184,7 @@ sealed class ToolsViewModel : Observable
     // What deleting images and containers can still take: those of the engines that go, none when every engine stays.
     internal string? DeleteDataText(IReadOnlyCollection<string> kept)
     {
-        var engines = Items.Where(i => i.Row.Installed is not null && i.Row.Id is "Engine" or "LinuxEngine").ToList();
+        var engines = Items.Where(i => i.Row.Installed is not null && i.Row.HoldsContainers).ToList();
         var going = engines.Where(e => !kept.Contains(e.Row.Id)).ToList();
         if (going.Count == engines.Count) return "Also delete my images and containers";
         return going.Count == 0 ? null : $"Also delete the images and containers of {string.Join(" and ", going.Select(e => e.Row.Title))}";

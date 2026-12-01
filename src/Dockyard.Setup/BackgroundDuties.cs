@@ -80,9 +80,9 @@ public sealed class BackgroundDuties
         _ = Https.KeepCertificateCurrent(host, ct);
         _ = LookForUpdates(progress, ct);
         if (!startEngine || !settings.StartActiveAtLogon) return;
-        var engine = host.Engines.FirstOrDefault(e => e.Id == host.ActiveEngine()) ?? host.Engines[0];
+        var engine = host.Engines.FirstOrDefault(e => e.Engine == host.ActiveEngine()) ?? host.Engines[0];
         progress.Report(new SetupProgress($"Starting the {engine.Name} engine"));
-        await host.Start(engine.Id);
+        await host.Start(engine.Engine);
     }
 
     // One failed look, or a handler that throws, is reported and tried again later; the looking never stops by itself.

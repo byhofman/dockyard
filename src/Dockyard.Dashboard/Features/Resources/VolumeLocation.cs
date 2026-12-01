@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Dockyard.Engine.Transport;
+using Dockyard.Hosts;
 
 namespace Dockyard.Dashboard.Features.Resources;
 
@@ -21,7 +22,7 @@ sealed partial record VolumeLocation(string? Path, string Note)
         _ => "the file manager",
     };
 
-    public static VolumeLocation For(HostOs host, string context, EndpointKind endpoint, bool windowsEngine, string name, string driver, string mountpoint)
+    public static VolumeLocation For(HostOs host, EngineId? engine, EndpointKind endpoint, bool windowsEngine, string name, string driver, string mountpoint)
     {
         if (driver != "local")
             return new(null, $"The {driver} driver keeps this volume's data itself, so there is no folder of it to open. Export a copy instead.");
@@ -34,7 +35,7 @@ sealed partial record VolumeLocation(string? Path, string Note)
                 return new(null, "Volumes live on the disk of Dockyard's Linux VM, not on this Mac's, so Finder cannot open them where they are. Export a copy to a folder and it opens in Finder.");
             case HostOs.Windows when windowsEngine && endpoint == EndpointKind.NamedPipe && IsWindowsVolumePath(mountpoint, name):
                 return new(mountpoint, "On this computer's disk, in the Windows engine's folder, which normally only administrators can open.");
-            case HostOs.Windows when !windowsEngine && context == "linux" && endpoint == EndpointKind.NamedPipe && IsLinuxVolumePath(mountpoint, name):
+            case HostOs.Windows when !windowsEngine && engine == EngineId.Linux && endpoint == EndpointKind.NamedPipe && IsLinuxVolumePath(mountpoint, name):
                 return new($@"\\wsl.localhost\{WslDistro}" + mountpoint.Replace('/', '\\'), "Opens through WSL, in Dockyard's Linux engine. What you change there changes the volume.");
             case HostOs.Linux when !windowsEngine && endpoint == EndpointKind.Unix && IsLinuxVolumePath(mountpoint, name):
                 return new(mountpoint, "On this computer's disk, in Docker's folder, which normally only root can open.");

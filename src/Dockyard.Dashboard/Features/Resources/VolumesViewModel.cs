@@ -47,7 +47,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
     }
     public HostOs Host { get; init; } = VolumeLocation.CurrentHost;
     public VolumeLocation? Location => Selected is { } v && Session.Client is { } c
-        ? VolumeLocation.For(Host, Session.ContextName, c.Endpoint.Kind, c.IsWindows, v.Name, v.Driver, v.Mountpoint)
+        ? VolumeLocation.For(Host, Session.Engine, c.Endpoint.Kind, c.IsWindows, v.Name, v.Driver, v.Mountpoint)
         : null;
     public bool CanOpenLocation => Location?.Path is not null;
     public string OpenLocationText => Host switch { HostOs.Windows => "Open in Explorer", HostOs.MacOS => "Show in Finder", _ => "Open folder" };
