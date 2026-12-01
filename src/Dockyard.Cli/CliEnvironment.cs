@@ -16,6 +16,8 @@ sealed record CliEnvironment(Func<string?, DockyardSetup> NewSetup, IAnsiConsole
     // Opens the address in the person's browser; false when there is none to open it in.
     public Func<string, bool> Browser { get; init; } = SystemBrowser.Open;
 
+    public Dockyard.Core.ErrorLog Errors { get; init; } = Dockyard.Core.ErrorLog.For("cli");
+
     // localAssets: the folder --assets names, which Dockyard's own files come from instead of a download.
     public DockyardSetup Setup(string? localAssets = null) => NewSetup(localAssets);
 
@@ -41,7 +43,7 @@ sealed class SystemDashboardLauncher : IDashboardLauncher
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            System.Console.Error.WriteLine($"The dashboard could not be opened: {e.Message}");
+            System.Console.Error.WriteLine($"The dashboard could not be opened: {Dockyard.Core.ErrorLog.For("cli").Explain(e, "opening the dashboard")}");
         }
     }
 }

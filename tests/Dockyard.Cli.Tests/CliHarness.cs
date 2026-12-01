@@ -87,7 +87,9 @@ sealed class CliHarness : IDisposable
     // The folder --assets named when the command made its DockyardSetup.
     public string? SetupAssets { get; private set; }
 
-    public CliEnvironment Environment => new(assets => { SetupAssets = assets; return Setup; }, Console, error, HasTerminal, HasDesktop, Launcher, Shell);
+    public string ErrorLogFile => Path.Combine(Path.GetDirectoryName(settings.File)!, "cli-errors.log");
+
+    public CliEnvironment Environment => new(assets => { SetupAssets = assets; return Setup; }, Console, error, HasTerminal, HasDesktop, Launcher, Shell) { Errors = new Dockyard.Core.ErrorLog(ErrorLogFile) };
 
     public int Run(params string[] args) => Commands.Execute(args, Environment);
 
