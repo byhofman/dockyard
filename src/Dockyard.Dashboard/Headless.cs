@@ -33,11 +33,11 @@ sealed record Launch(
     bool HasDesktop,
     Func<bool> HasTerminal,
     Action AttachConsole,
-    Func<string?, int> Window,
-    Action<string> OpenDashboard)
+    Func<SectionId?, int> Window,
+    Action<SectionId> OpenDashboard)
 {
     // The console is read only once it is attached: a Windows app that looks at it before has none, and keeps none.
-    public static Launch ForThisMachine(Func<string?, int>? window = null) => new(
+    public static Launch ForThisMachine(Func<SectionId?, int>? window = null) => new(
         DockyardSetup.IsElevatedWorker,
         DockyardSetup.RunElevatedWorker,
         () => new HeadlessSetup(DockyardSetup.ForCommandLine()),
@@ -50,12 +50,12 @@ sealed record Launch(
         OpenInNewProcess);
 
     // A process of its own, so that this one can exit when the setup is done.
-    static void OpenInNewProcess(string section)
+    static void OpenInNewProcess(SectionId section)
     {
-        if (LocalPipe.TrySend(LocalPipe.DashboardName, $"show {section}") || Environment.ProcessPath is null) return;
+        if (DashboardPipe.TrySend(new DashboardCommand.Show(section)) || Environment.ProcessPath is null) return;
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath, ["--section", section]) { UseShellExecute = false })?.Dispose();
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath, DashboardPipe.Arguments(section)) { UseShellExecute = false })?.Dispose();
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
@@ -93,7 +93,7 @@ static class Headless
                 case AppAction.Setup:
                 {
                     var code = setup.Setup(command.Setup with { Headless = !launch.HasDesktop }, progress, CancellationToken.None).GetAwaiter().GetResult();
-                    if (code == DockyardSetup.Ok && command.Setup.OpenDashboard) launch.OpenDashboard("tools");
+                    if (code == DockyardSetup.Ok && command.Setup.OpenDashboard) launch.OpenDashboard(SectionId.Tools);
                     return code;
                 }
                 case AppAction.Update:
@@ -134,15 +134,19 @@ static class Headless
     }
 
     // Opening the window takes nothing but --section <name>.
-    public static string? Section(IReadOnlyList<string> args, out IReadOnlyList<string> problems)
+    public static SectionId? Section(IReadOnlyList<string> args, out IReadOnlyList<string> problems)
     {
         List<string> found = [];
-        string? section = null;
+        SectionId? section = null;
         for (var i = 0; i < args.Count; i++)
         {
             if (args[i] == "--section")
             {
-                if (i + 1 < args.Count && !args[i + 1].StartsWith('-')) section = args[++i];
+                if (i + 1 < args.Count && !args[i + 1].StartsWith('-'))
+                {
+                    section = DashboardPipe.Section(args[++i]);
+                    if (section is null) found.Add($"Unknown section {args[i]}: one of {DashboardPipe.Names}");
+                }
                 else found.Add("--section needs a value");
             }
             else found.Add(args[i].StartsWith('-') ? $"Unknown option {args[i]}" : $"Unexpected argument {args[i]}");

@@ -1,3 +1,4 @@
+using Dockyard.Shared;
 using Dockyard.Setup;
 using Dockyard.Setup.Tests;
 
@@ -9,7 +10,7 @@ public sealed class TrayControllerTests : IDisposable
 
     public void Dispose() => settings.Dispose();
 
-    TrayController Controller(FakeHost host, Action? quit = null, Func<string, bool>? send = null) =>
+    TrayController Controller(FakeHost host, Action? quit = null, Func<DashboardCommand, bool>? send = null) =>
         new(Facade.For(host, settings), quit ?? (() => { }), send ?? (_ => true));
 
     [Fact]
@@ -51,7 +52,7 @@ public sealed class TrayControllerTests : IDisposable
         {
             List<string> sent = [];
             List<Dockyard.Core.ShellTerminal.Command> opened = [];
-            var controller = new TrayController(Facade.For(new FakeHost { Installed = true, Dashboard = true, DashboardExe = exe }, settings), () => { }, line => { sent.Add(line); return true; }, opened.Add, onPath: _ => true);
+            var controller = new TrayController(Facade.For(new FakeHost { Installed = true, Dashboard = true, DashboardExe = exe }, settings), () => { }, line => { sent.Add(line.ToWire()); return true; }, opened.Add, onPath: _ => true);
 
             controller.Opened();
 
@@ -73,7 +74,7 @@ public sealed class TrayControllerTests : IDisposable
     public void Quit_tells_the_dashboard_to_quit_and_then_quits_the_tray()
     {
         List<string> events = [];
-        var controller = Controller(new FakeHost { Installed = true }, quit: () => events.Add("tray quit"), send: line => { events.Add("sent " + line); return true; });
+        var controller = Controller(new FakeHost { Installed = true }, quit: () => events.Add("tray quit"), send: line => { events.Add("sent " + line.ToWire()); return true; });
 
         controller.Menu.Visible.Single(i => i.Header == "Quit").Click!();
 
@@ -171,7 +172,7 @@ public sealed class TrayControllerTests : IDisposable
         try
         {
             List<string> sent = [];
-            var controller = new TrayController(Facade.For(new FakeHost { Installed = true, Dashboard = true, DashboardExe = exe }, settings), () => { }, line => { sent.Add(line); return true; });
+            var controller = new TrayController(Facade.For(new FakeHost { Installed = true, Dashboard = true, DashboardExe = exe }, settings), () => { }, line => { sent.Add(line.ToWire()); return true; });
 
             controller.Update();
 

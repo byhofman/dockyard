@@ -11,7 +11,7 @@ public class HostPipeTests
         if (!OperatingSystem.IsWindows()) return;
         var name = $"dockyard-host-test-{Guid.NewGuid():N}";
         using var stop = new CancellationTokenSource();
-        var serving = HostPipe.Serve(request => Task.FromResult("echo " + request), stop.Token, name);
+        var serving = HostPipe.Serve(request => Task.FromResult("echo " + HostPipe.Wire(request)), stop.Token, name);
 
         for (var i = 0; i < 50; i++)
         {
@@ -42,13 +42,13 @@ public class HostPipeTests
         if (!OperatingSystem.IsWindows()) return;
         var name = $"dockyard-host-test-{Guid.NewGuid():N}";
         using var stop = new CancellationTokenSource();
-        var serving = HostPipe.Serve(request => Task.FromResult("echo " + request), stop.Token, name);
+        var serving = HostPipe.Serve(request => Task.FromResult("echo " + HostPipe.Wire(request)), stop.Token, name);
         for (var i = 0; i < 50 && !LocalPipe.Exists(name); i++) await Task.Delay(20);
 
         for (var i = 0; i < 20; i++)
         {
             Assert.True(LocalPipe.Exists(name));
-            Assert.Equal("echo status", await HostPipe.Ask("status", TimeSpan.FromSeconds(5), name));
+            Assert.Equal("echo status", await HostPipe.Ask(HostRequest.Status, TimeSpan.FromSeconds(5), name));
         }
 
         stop.Cancel();
@@ -63,7 +63,7 @@ public class HostPipeTests
         if (!OperatingSystem.IsWindows()) return;
         var name = $"dockyard-host-test-{Guid.NewGuid():N}";
         using var stop = new CancellationTokenSource();
-        var serving = HostPipe.Serve(request => Task.FromResult("echo " + request), stop.Token, name);
+        var serving = HostPipe.Serve(request => Task.FromResult("echo " + HostPipe.Wire(request)), stop.Token, name);
         for (var i = 0; i < 50 && !LocalPipe.Exists(name); i++) await Task.Delay(20);
 
         var missing = 0;
@@ -79,7 +79,7 @@ public class HostPipeTests
         var answers = await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => Task.Run(async () =>
         {
             List<string?> got = [];
-            for (var i = 0; i < 25; i++) got.Add(await HostPipe.Ask("status", TimeSpan.FromSeconds(10), name));
+            for (var i = 0; i < 25; i++) got.Add(await HostPipe.Ask(HostRequest.Status, TimeSpan.FromSeconds(10), name));
             return got;
         })));
         done.Cancel();

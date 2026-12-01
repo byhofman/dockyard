@@ -1,3 +1,4 @@
+using Dockyard.Shared;
 using Dockyard.Setup;
 using Dockyard.Setup.Tests;
 using Spectre.Console;
@@ -23,7 +24,7 @@ sealed class FakeShellLauncher : IShellLauncher
 sealed class RecordingLauncher : IDashboardLauncher
 {
     public List<string> Sections { get; } = [];
-    public void Open(string? dashboardExe, string section) => Sections.Add(section);
+    public void Open(string? dashboardExe, SectionId section) => Sections.Add(DashboardPipe.Wire(section));
 }
 
 // The keys a person would press, one after the other.

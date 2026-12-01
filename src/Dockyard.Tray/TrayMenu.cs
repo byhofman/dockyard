@@ -1,4 +1,5 @@
 using Dockyard.Core;
+using Dockyard.Shared;
 
 namespace Dockyard.Tray;
 
@@ -14,7 +15,7 @@ interface ITrayActions
     void Container(TrayContainer container, ContainerCommand command);
     void OpenWeb(int port);
     // The dashboard at a section, or where it was left when null.
-    void OpenDashboard(string? section);
+    void OpenDashboard(SectionId? section);
     void UseKubeContext(string name);
     void OpenShell(string context);
     void Update();
@@ -77,12 +78,12 @@ sealed class TrayMenu
         dashboardItems =
         [
             new TrayMenuItem { Header = "Open dashboard", Click = () => actions.OpenDashboard(null) },
-            new TrayMenuItem { Header = "Updates & components…", Click = () => actions.OpenDashboard("tools") },
-            new TrayMenuItem { Header = "Settings…", Click = () => actions.OpenDashboard("settings") },
+            new TrayMenuItem { Header = "Updates & components…", Click = () => actions.OpenDashboard(SectionId.Tools) },
+            new TrayMenuItem { Header = "Settings…", Click = () => actions.OpenDashboard(SectionId.Settings) },
         ];
         update = new TrayMenuItem { IsVisible = false, Click = actions.Update };
         tryAgain = new TrayMenuItem { Header = "Try again", IsVisible = false, Click = actions.TryAgain };
-        allContainers = new TrayMenuItem { Header = "All containers…", Click = () => actions.OpenDashboard("containers") };
+        allContainers = new TrayMenuItem { Header = "All containers…", Click = () => actions.OpenDashboard(SectionId.Containers) };
         toggle = new TrayMenuItem { Click = Toggle };
         Quit = new TrayMenuItem { Header = "Quit", Click = actions.Quit };
     }
