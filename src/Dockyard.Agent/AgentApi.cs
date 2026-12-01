@@ -22,6 +22,8 @@ sealed class AgentApi(DomainTable table, DomainProxy proxy, Services? services =
             switch (request?.Op)
             {
                 case AgentOps.Domains: return new AgentReply { Domains = table.List(), Https = proxy.HasCertificate };
+                case AgentOps.ChoosePort when request.Port is { } port && !PortNumber.IsValid(port):
+                    return new AgentReply { Error = $"{port} is not a port (1 to {PortNumber.Max})" };
                 case AgentOps.ChoosePort when request is { Container: { } container }:
                     table.Choose(container, request.Port);
                     return new AgentReply { Domains = table.List(), Https = proxy.HasCertificate };
