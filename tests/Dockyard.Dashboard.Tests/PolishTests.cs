@@ -239,15 +239,16 @@ public sealed class PolishTests
     {
         {
             var shell = new ShellViewModel(new RecordingSetup());
-            var error = typeof(ClustersViewModel).GetField("servicesError", Any)!;
+            var balancers = typeof(ClustersViewModel).GetField("balancers", Any)!.GetValue(shell.Clusters)!;
+            var error = typeof(LoadBalancerStatus).GetProperty(nameof(LoadBalancerStatus.ServicesError))!;
 
-            error.SetValue(shell.Clusters, "Load balancers for kind: the cloud provider is not running");
+            error.SetValue(balancers, "Load balancers for kind: the cloud provider is not running");
             UseEngine(shell, "win", windows: true, connected: true);
             Assert.True(shell.Clusters.Reload().IsCompleted);
             Assert.Equal("", shell.Clusters.ServicesError);
             Assert.False(shell.Clusters.HasServicesError);
 
-            error.SetValue(shell.Clusters, "Load balancers for kind: the cloud provider is not running");
+            error.SetValue(balancers, "Load balancers for kind: the cloud provider is not running");
             UseEngine(shell, "linux", windows: false, connected: false);
             Assert.True(shell.Clusters.Reload().IsCompleted);
             Assert.Equal("", shell.Clusters.ServicesError);
