@@ -131,11 +131,12 @@ public sealed class EngineImporter(DockerClient source, DockerClient target, Act
         }
         finally
         {
-            // What was copied must not turn into a failure over a helper image that is already gone.
-            foreach (var engine in new[] { source, target })
+            // Each engine has its own empty image. What was copied must not turn into a failure over one that is already gone.
+            foreach (var (engine, image, which) in new[] { (source, sourceImage, "source"), (target, targetImage, "target") })
             {
-                try { await engine.RemoveImageAsync(sourceImage, force: true, CancellationToken.None); }
-                catch (DockerException e) { log($"The temporary image {sourceImage} stays behind: {e.Message}"); }
+                try { await engine.RemoveImageAsync(image, force: true, CancellationToken.None); }
+                catch (NotFoundException) { }
+                catch (DockerException e) { log($"The temporary image {image} stays behind on the {which}: {e.Message}"); }
             }
         }
         return count;

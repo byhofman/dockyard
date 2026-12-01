@@ -9,7 +9,9 @@ sealed partial class ContainerItem(string id) : Observable
 {
     public const string ProjectLabel = "com.docker.compose.project";
     public const string ServiceLabel = "com.docker.compose.service";
-    const int HistoryLength = 60;
+    // Samples kept per chart: docker sends one a second, so this is how many seconds the sparklines show.
+    public const int HistoryLength = 60;
+    public static string HistoryText => $"Last {HistoryLength} seconds. Stats are only collected while this window is open.";
 
     string name = "", image = "", state = "", status = "", project = "", service = "";
     IReadOnlyList<PublishedPort> ports = [];
