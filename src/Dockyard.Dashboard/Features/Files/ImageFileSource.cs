@@ -7,35 +7,24 @@ namespace Dockyard.Dashboard.Features.Files;
 // and every folder after that comes from memory.
 sealed class ImageFileSource(DockerClient client, string holder, long imageSize) : IFileSource
 {
-    Task<FileTree>? tree;
+    readonly ArchiveTree tree = new(async (status, ct) =>
+    {
+        status.Report(Reading(imageSize, 0));
+        using var response = await client.GetArchiveAsync(holder, "/", ct);
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        return await FileTree.ReadAsync(stream, new Progress<long>(n => status.Report(Reading(imageSize, n))), ct);
+    });
 
     public string Root => "/";
     public bool CanWrite => false;
 
     public async Task<IReadOnlyList<FileEntry>> ListAsync(string directory, IProgress<string> status, CancellationToken ct)
     {
-        tree ??= Read(status, ct);
-        var read = await tree;
+        var read = await tree.Get(status, ct);
         return read.List(directory) ?? throw new DirectoryNotFoundException(directory);
     }
 
-    async Task<FileTree> Read(IProgress<string> status, CancellationToken ct)
-    {
-        try
-        {
-            status.Report(Reading(0));
-            using var response = await client.GetArchiveAsync(holder, "/", ct);
-            await using var stream = await response.Content.ReadAsStreamAsync(ct);
-            return await FileTree.ReadAsync(stream, new Progress<long>(n => status.Report(Reading(n))), ct);
-        }
-        catch
-        {
-            tree = null;
-            throw;
-        }
-    }
-
-    string Reading(long bytes) => imageSize > 0
+    static string Reading(long imageSize, long bytes) => imageSize > 0
         ? $"Reading the image's files: {Format.Bytes(bytes)} of about {Format.Bytes(imageSize)}"
         : $"Reading the image's files: {Format.Bytes(bytes)}";
 
@@ -50,6 +39,7 @@ sealed class ImageFileSource(DockerClient client, string holder, long imageSize)
 
     public async ValueTask DisposeAsync()
     {
+        tree.Dispose();
         // The engine may have stopped, which took the holder with it.
         try { await client.RemoveContainerAsync(holder, force: true); }
         catch (Exception e) when (e is DockerException or EngineUnavailableException) { }
