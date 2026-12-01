@@ -28,6 +28,7 @@ public sealed class DockerConfigTests : IDisposable
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public void The_active_engine_is_the_context_in_the_config_docker_reads(string? config, EngineId expected)
     {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The win context is an engine only on Windows");
         if (config is not null) File.WriteAllText(Path.Combine(dir, "config.json"), config);
         Assert.Equal(expected, WindowsHost.ActiveEngineIn(dir));
     }
