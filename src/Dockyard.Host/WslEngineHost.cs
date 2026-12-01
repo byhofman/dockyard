@@ -181,6 +181,7 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
     public async Task WatchIdle(CancellationToken ct)
     {
         var agent = AgentClient.For(DockerEndpoint.Parse(EngineEndpoints.WslEngineHost))!;
+        var failures = new FailureStretch(log, "Idle check");
         while (!ct.IsCancellationRequested)
         {
             await Task.Delay(IdleCheck, ct);
@@ -190,11 +191,12 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
                 if (relay is null || asleep) continue;
                 var wanted = IdleSettings.Read(IdleSettings.SettingsFile);
                 var idle = await agent.IdleAsync(wanted.FreeAfter, ct);
+                failures.Recovered();
                 if (!wanted.StopDue(idle)) continue;
                 log($"Idle for {(int)idle!.Value.TotalMinutes} minutes: stopping the Linux engine until the next docker command");
                 await Stop(idle: true);
             }
-            catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or System.Net.Sockets.SocketException or System.Text.Json.JsonException) { }
+            catch (Exception e) when (!ct.IsCancellationRequested) { failures.Failed(e); }
             finally { gate.Release(); }
         }
     }
@@ -207,6 +209,7 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
         _ = Task.Run(async () =>
         {
             using var forwarder = new LoopbackForwarder(log);
+            var failures = new FailureStretch(log, "Published ports on Windows' loopback");
             while (!token.IsCancellationRequested)
             {
                 try
@@ -216,11 +219,13 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
                     async Task Refresh() => forwarder.Apply(PublishedPorts.From(await docker.ListContainersAsync(all: false, token))
                         .Where(p => p.Protocol == "tcp").Select(p => p.Port));
                     await Refresh();
+                    failures.Recovered();
                     await foreach (var e in docker.EventsAsync(["container"], since, token))
                         if (e.Action is "start" or "die" or "destroy") await Refresh();
                 }
-                catch (Exception e) when (e is not OperationCanceledException)
+                catch (Exception e) when (!token.IsCancellationRequested)
                 {
+                    failures.Failed(e);
                     forwarder.Apply([]);
                 }
                 try { await Task.Delay(TimeSpan.FromSeconds(3), token); }

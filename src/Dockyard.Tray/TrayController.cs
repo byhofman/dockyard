@@ -27,14 +27,20 @@ sealed class TrayController : ITrayActions
     readonly Func<DashboardCommand, bool> sendToDashboard;
     readonly Action<ShellTerminal.Command> openTerminal;
     readonly Func<string, bool> onPath;
+    readonly ErrorLog errors;
+    readonly FailureStretch refreshing;
+    readonly FailureStretch listing;
 
-    public TrayController(DockyardSetup setup, Action quit, Func<DashboardCommand, bool>? sendToDashboard = null, Action<ShellTerminal.Command>? openTerminal = null, Func<string, bool>? onPath = null)
+    public TrayController(DockyardSetup setup, Action quit, Func<DashboardCommand, bool>? sendToDashboard = null, Action<ShellTerminal.Command>? openTerminal = null, Func<string, bool>? onPath = null, ErrorLog? errors = null)
     {
         this.setup = setup;
         this.quit = quit;
         this.sendToDashboard = sendToDashboard ?? DashboardPipe.TrySend;
         this.openTerminal = openTerminal ?? (command => Start(new ProcessStartInfo(command.File, command.Args)));
         this.onPath = onPath ?? ShellTerminal.OnPath;
+        this.errors = errors ?? ErrorLog.For("tray");
+        refreshing = new FailureStretch(this.errors.Write, "Refreshing the menu");
+        listing = new FailureStretch(this.errors.Write, "Listing containers");
         Menu = new TrayMenu(this);
     }
 
@@ -52,6 +58,7 @@ sealed class TrayController : ITrayActions
 
     public void Report(SetupProgress progress)
     {
+        if (progress.Kind is SetupProgressKind.Warning or SetupProgressKind.Error) errors.Write(progress.Line);
         if (progress.Kind != SetupProgressKind.Error) return;
         problem = progress.Line;
         problemFromDuty = !activeRunning;
@@ -59,11 +66,15 @@ sealed class TrayController : ITrayActions
         _ = Refresh();
     }
 
-    // Never throws: a tick that fails keeps what was shown, says so on stderr, and the next tick tries again.
+    // Never throws: a tick that fails keeps what was shown, writes why to the tray's log, and the next tick tries again.
     public async Task Refresh()
     {
-        try { await RefreshCore(); }
-        catch (Exception e) { Console.Error.WriteLine($"dockyard-tray: refresh failed: {e.Message}"); }
+        try
+        {
+            await RefreshCore();
+            refreshing.Recovered();
+        }
+        catch (Exception e) { refreshing.Failed(e); }
     }
 
     async Task RefreshCore()
@@ -105,17 +116,22 @@ sealed class TrayController : ITrayActions
         refreshingContainers = true;
         try
         {
+            // A list that cannot be read is emptied rather than kept: its Start and Stop would act on states that are gone.
             List<TrayContainer> found = [];
             if (running is not null)
             {
-                using var docker = Docker(running.Id);
-                found = TrayContainers.From(await docker.ListContainersAsync(all: true));
+                try
+                {
+                    using var docker = Docker(running.Id);
+                    found = TrayContainers.From(await docker.ListContainersAsync(all: true));
+                    listing.Recovered();
+                }
+                catch (Exception e) { listing.Failed(e); }
             }
             if (found.SequenceEqual(containers)) return;
             containers = found;
             await Refresh();
         }
-        catch (Exception) { }
         finally { refreshingContainers = false; }
     }
 

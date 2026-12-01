@@ -13,6 +13,23 @@ public sealed class AgentPartsTests : IDisposable
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-parts-").FullName;
     readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
+    [Fact]
+    public async Task The_domain_watcher_writes_a_failing_engine_to_the_log_once_and_keeps_trying()
+    {
+        List<string> lines = [];
+        var tries = 0;
+        var table = new DomainTable(() => { Interlocked.Increment(ref tries); throw new IOException("no engine here"); }, Path.Combine(dir, "domain-ports.json"), line => { lock (lines) lines.Add(line); });
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+
+        var running = table.Run(stop.Token);
+        while (Volatile.Read(ref tries) < 3) await Task.Delay(50, ct);
+        await stop.CancelAsync();
+        try { await running; }
+        catch (OperationCanceledException) { }
+
+        lock (lines) Assert.Equal(["container domains: watching containers: no engine here"], lines);
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(dir, recursive: true); }

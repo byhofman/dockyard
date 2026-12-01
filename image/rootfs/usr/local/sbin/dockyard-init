@@ -31,8 +31,21 @@ if [ "$tcp" = none ]; then
 fi
 
 # WSL: nothing else starts the agent. It leaves when dockerd does, so that it does not keep the distro alive by itself,
-# and a crash brings it back because that exits non-zero.
-(until dockyard-agent --mode=wsl; do sleep 1; done) >/dev/null 2>&1 &
+# and a crash brings it back because that exits non-zero. What it writes, and why it ended, goes to its log, kept under
+# 1 MB with the one before as .1.
+agent_log=/var/log/dockyard-agent.log
+keep_agent() {
+  while :; do
+    if [ "$(stat -c %s "$agent_log" 2>/dev/null || echo 0)" -ge 1048576 ]; then mv -f "$agent_log" "$agent_log.1"; fi
+    code=0
+    dockyard-agent --mode=wsl >>"$agent_log" 2>&1 || code=$?
+    [ "$code" -eq 0 ] && return 0
+    echo "dockyard-init: $(date -u +%Y-%m-%dT%H:%M:%SZ) dockyard-agent ended with exit code $code; starting it again" >>"$agent_log"
+    sleep 1
+  done
+}
+mkdir -p /var/log
+keep_agent </dev/null >/dev/null 2>&1 &
 # dockerd has no TCP listener of its own: whatever reaches a port here, every Windows user and web page can reach too.
 # The agent serves the engine to Windows only with the tray's token. DOCKYARD_TCP asks for a plain port, for tests.
 if [ -z "$tcp" ]; then
