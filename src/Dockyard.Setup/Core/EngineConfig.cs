@@ -10,10 +10,10 @@ static class EngineConfig
     public const string DnsAddress = "198.19.250.1";
     static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
-    static JsonObject Parse(string? json)
+    internal static JsonObject Parse(string? json, string file = "daemon.json")
     {
         try { return JsonNode.Parse(json ?? "{}") as JsonObject ?? []; }
-        catch (JsonException) { throw new InvalidOperationException("daemon.json is not valid JSON; it was left as it is"); }
+        catch (JsonException) { throw new InvalidOperationException($"{file} is not valid JSON; it was left as it is"); }
     }
 
     static bool HasOurDns(JsonObject config) =>
@@ -46,14 +46,16 @@ static class EngineConfig
     {
         var config = Parse(existing);
         config["dns"] = new JsonArray(DnsAddress);
-        // Only into a file with no proxies of its own, or back out of one this code wrote.
-        if (config["proxies"] is null or JsonObject { Count: > 0 } && (config["proxies"] is null || IsOurs(config["proxies"]!)))
+        if (ProxiesAreOursToWrite(config["proxies"]))
         {
             config.Remove("proxies");
             if (proxy is { IsEmpty: false } && JsonNode.Parse(Render(proxy))!["proxies"] is { } rendered) config["proxies"] = rendered.DeepClone();
         }
         return config.ToJsonString(Indented);
     }
+
+    // Only into a file with no proxies of its own, or back out of one this code wrote; an empty block is someone else's too.
+    static bool ProxiesAreOursToWrite(JsonNode? proxies) => proxies is null || proxies is JsonObject { Count: > 0 } block && IsOurs(block);
 
     // A loopback proxy goes through the agent's address, and every no-proxy list here starts with the same entries.
     static bool IsOurs(JsonNode proxies) => proxies["no-proxy"]?.GetValue<string>().StartsWith("localhost,127.0.0.1,::1,host.docker.internal", StringComparison.Ordinal) == true;
