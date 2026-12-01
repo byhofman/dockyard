@@ -2,6 +2,18 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: One label rule decides which of Dockyard's own containers are shown
+
+Audit findings code-44, -62 and -69 (#301). `ContainerLabels` in Dockyard.Engine holds `dockyard.helper`,
+`dockyard.service` and kind's node label, with the rule: a **helper** (a volume or image holder, a scan) is hidden
+everywhere, from the dashboard, the tray's list and an import, and gets no domain; a **service** (dockyard-dns, -proxy,
+-etcd, kind's cloud provider, dockyard-nfs) is shown under Dockyard's own row, is not managed by the user, gets no domain
+and does not count as use of the engine. The dashboard's `IsSystem` treated helpers as system containers too, which
+could never matter because the store had already dropped them; that branch is gone. Helpers getting no domain is new:
+before, a scan that was running got one for its few seconds. The empty image's name and the alpine pin are
+`HelperImages`. `OneDefinitionTests` fails when any source file other than the one that defines it spells one of these
+labels, images, sockets, pipes or addresses again.
+
 ## 2026-12-01: The agent's API, endpoints and ports are defined once in Dockyard.Engine, and the Mac's copy is generated
 
 Audit findings code-61, -68, -75 and -88 (#306). The request and reply types, the op names (`AgentOps`), where the agent
