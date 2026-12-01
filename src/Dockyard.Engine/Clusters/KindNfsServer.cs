@@ -5,7 +5,7 @@ public static class KindNfsServer
 {
     public const string ContainerName = "dockyard-nfs";
     public const string VolumeName = "dockyard-nfs";
-    const string Image = "alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f";
+    const string Image = HelperImages.Alpine;
 
     // The kernel's NFS server, version 4 only, so it needs neither rpcbind nor fixed ports. A volume, because the kernel
     // cannot export the container's own overlay filesystem. nfs-utils stays in the container once it is in.
@@ -22,5 +22,5 @@ public static class KindNfsServer
         """;
 
     public static ServiceContainerSpec Spec { get; } = new(ContainerName, Image, ["sh", "-c", Script.Replace("\r\n", "\n")],
-        new Dictionary<string, string> { [KindCloudProvider.ServiceLabel] = "nfs" }, [$"{VolumeName}:/export"], [], Privileged: true);
+        new Dictionary<string, string> { [ContainerLabels.Service] = "nfs" }, [$"{VolumeName}:/export"], [], Privileged: true);
 }
