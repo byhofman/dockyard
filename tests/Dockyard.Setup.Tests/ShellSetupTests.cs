@@ -120,12 +120,12 @@ public sealed class ShellSetupTests : IDisposable
         var places = Places(Os.Windows, distros: ["Ubuntu"], wsl: _ => new WslHome(distro, "/usr/bin/fish"));
         List<string> log = [];
 
-        Apply(Part.Kubectl, true, ["wsl:Ubuntu"], log.Add, places);
+        Add(Part.Kubectl, ["wsl:Ubuntu"], log.Add, places);
         var fish = Path.Combine(distro, ".config", "fish", "config.fish");
         Assert.Contains("kubectl completion fish | source", File.ReadAllText(fish));
         Assert.Empty(Missing(Part.Kubectl, ["wsl:Ubuntu"], places));
 
-        Apply(Part.Kubectl, false, ["wsl:Ubuntu"], log.Add, places);
+        Remove(Part.Kubectl, ["wsl:Ubuntu"], log.Add, places);
         Assert.Equal("", File.ReadAllText(fish));
         Assert.Equal("# mine\n", File.ReadAllText(Path.Combine(distro, ".bashrc")));
         Assert.False(File.Exists(Path.Combine(distro, ".zshrc")));
@@ -137,7 +137,7 @@ public sealed class ShellSetupTests : IDisposable
         var places = Places(Os.Windows, distros: ["Ubuntu"]);
         List<string> log = [];
 
-        Apply(Part.Kubectl, true, ["wsl:Ubuntu"], log.Add, places);
+        Add(Part.Kubectl, ["wsl:Ubuntu"], log.Add, places);
 
         Assert.Contains(log, l => l.Contains("WSL: Ubuntu") && l.Contains("Ubuntu is not here"));
         Assert.Equal(["WSL: Ubuntu"], Missing(Part.Kubectl, ["wsl:Ubuntu"], places));
@@ -161,12 +161,12 @@ public sealed class ShellSetupTests : IDisposable
         File.WriteAllText(powershell, "# mine\n");
         List<string> log = [];
 
-        Apply(Part.Kubectl, true, ["powershell"], log.Add, places);
+        Add(Part.Kubectl, ["powershell"], log.Add, places);
         Assert.Contains(Begin(Part.Kubectl), File.ReadAllText(powershell));
         Assert.False(File.Exists(pwsh));
         Assert.Single(log);
 
-        Apply(Part.Kubectl, false, ["powershell", "pwsh"], log.Add, places);
+        Remove(Part.Kubectl, ["powershell", "pwsh"], log.Add, places);
         Assert.Equal("# mine\n", File.ReadAllText(powershell));
         Assert.False(File.Exists(pwsh));
     }
@@ -175,21 +175,40 @@ public sealed class ShellSetupTests : IDisposable
 public sealed class ShellSettingTests : IDisposable
 {
     readonly TempSettings settings = new();
-    readonly List<(Part Part, bool Enabled, string Shells)> applied = [];
+    enum Edit { Added, Removed }
+    const Edit Added = Edit.Added;
+    const Edit Removed = Edit.Removed;
+
+    readonly List<(Part Part, Edit Edit, string Shells)> applied = [];
     readonly List<Target> available = [new("bash", "bash", true), new("zsh", "zsh", false), new("wsl:Ubuntu", "WSL: Ubuntu", false)];
 
     public void Dispose() => settings.Dispose();
 
-    DockyardSetup Setup(FakeHost host, Func<Part, IReadOnlyList<string>, IReadOnlyList<string>>? missing = null) => new(host, settings.Settings,
-        new ShellProfiles(() => available, (part, on, ids, _) => applied.Add((part, on, string.Join(",", ids))), missing ?? ((_, _) => [])));
+    DockyardSetup Setup(FakeHost host, Func<Part, IReadOnlyList<string>, IReadOnlyList<string>>? missing = null) => new(host, settings.Settings, new ShellProfiles
+    {
+        Available = () => available,
+        Add = (part, ids, _) => applied.Add((part, Added, string.Join(",", ids))),
+        Remove = (part, ids, _) => applied.Add((part, Removed, string.Join(",", ids))),
+        Missing = missing ?? ((_, _) => []),
+    });
+
+    [Fact]
+    public void Shell_profiles_are_changed_through_named_members_and_never_a_bare_flag()
+    {
+        var profiles = typeof(ShellProfiles).GetProperties();
+        Assert.Equal(["Available", "Add", "Remove", "Missing"], profiles.Where(p => p.Name != "User" && p.Name != "EqualityContract").Select(p => p.Name));
+        Assert.Empty(typeof(ShellProfiles).GetConstructors().Where(c => c.GetParameters().Length > 0 && c.GetParameters()[0].ParameterType != typeof(ShellProfiles)));
+        Assert.DoesNotContain(typeof(ShellSetup).GetMethods().Where(m => m.Name is "Add" or "Remove").SelectMany(m => m.GetParameters()), p => p.ParameterType == typeof(bool));
+        Assert.Null(typeof(ShellSetup).GetMethod("Apply"));
+    }
 
     [Fact]
     public void Dockctx_is_written_with_the_dockyard_command_without_being_asked_for()
     {
         Setup(new FakeHost()).ApplyShell(_ => { });
 
-        Assert.Contains((Part.Dockctx, true, "bash"), applied);
-        Assert.Contains((Part.Kubectl, false, "bash,zsh"), applied);
+        Assert.Contains((Part.Dockctx, Added, "bash"), applied);
+        Assert.Contains((Part.Kubectl, Removed, "bash,zsh"), applied);
     }
 
     [Fact]
@@ -201,7 +220,7 @@ public sealed class ShellSettingTests : IDisposable
         settings.Settings.RemovedComponents.Add(nameof(Component.DockyardCli));
         Setup(new FakeHost()).ApplyShell(_ => { });
 
-        Assert.Equal([(Part.Dockctx, false, "bash,zsh"), (Part.Dockctx, false, "bash,zsh")], applied.Where(a => a.Part == Part.Dockctx));
+        Assert.Equal([(Part.Dockctx, Removed, "bash,zsh"), (Part.Dockctx, Removed, "bash,zsh")], applied.Where(a => a.Part == Part.Dockctx));
     }
 
     [Fact]
@@ -248,10 +267,10 @@ public sealed class ShellSettingTests : IDisposable
 
         Assert.Equal("zsh,wsl:Ubuntu", setup.GetSetting(SettingDefinitions.Shells));
         Assert.Equal(["zsh", "wsl:Ubuntu"], Settings.Load(settings.File).Shells);
-        Assert.Contains((Part.Kubectl, false, "bash"), applied);
-        Assert.Contains((Part.Dockctx, false, "bash"), applied);
-        Assert.Contains((Part.Kubectl, true, "zsh,wsl:Ubuntu"), applied);
-        Assert.Contains((Part.Dockctx, true, "zsh"), applied);
+        Assert.Contains((Part.Kubectl, Removed, "bash"), applied);
+        Assert.Contains((Part.Dockctx, Removed, "bash"), applied);
+        Assert.Contains((Part.Kubectl, Added, "zsh,wsl:Ubuntu"), applied);
+        Assert.Contains((Part.Dockctx, Added, "zsh"), applied);
     }
 
     [Fact]
@@ -274,7 +293,7 @@ public sealed class ShellSettingTests : IDisposable
         Assert.Null(Settings.Load(settings.File).Shells);
         Assert.Equal(DockyardSetup.Ok, await setup.Setup(Asking("zsh"), new Progress<SetupProgress>(), CancellationToken.None));
         Assert.Equal(["zsh"], Settings.Load(settings.File).Shells);
-        Assert.Contains((Part.Dockctx, false, "bash"), applied);
+        Assert.Contains((Part.Dockctx, Removed, "bash"), applied);
     }
 
     [Fact]
@@ -283,13 +302,13 @@ public sealed class ShellSettingTests : IDisposable
         settings.Settings.KubectlShell = true;
         settings.Settings.Shells = ["bash", "wsl:Ubuntu"];
         Setup(new FakeHost()).ApplyShell(_ => { }, wsl: false);
-        Assert.Contains((Part.Kubectl, true, "bash"), applied);
+        Assert.Contains((Part.Kubectl, Added, "bash"), applied);
         Assert.DoesNotContain(applied, a => a.Shells.Contains("wsl:"));
 
         applied.Clear();
         settings.Settings.KubectlShell = false;
         Setup(new FakeHost()).ApplyShell(_ => { });
-        Assert.Contains((Part.Kubectl, false, "bash,zsh,wsl:Ubuntu"), applied);
+        Assert.Contains((Part.Kubectl, Removed, "bash,zsh,wsl:Ubuntu"), applied);
     }
 
     [Fact]
@@ -299,7 +318,7 @@ public sealed class ShellSettingTests : IDisposable
 
         await Setup(new FakeHost { Installed = true }).Uninstall(false, new Progress<SetupProgress>());
 
-        Assert.Contains((Part.Kubectl, false, "bash,zsh,wsl:Ubuntu"), applied);
-        Assert.Contains((Part.Dockctx, false, "bash,zsh,wsl:Ubuntu"), applied);
+        Assert.Contains((Part.Kubectl, Removed, "bash,zsh,wsl:Ubuntu"), applied);
+        Assert.Contains((Part.Dockctx, Removed, "bash,zsh,wsl:Ubuntu"), applied);
     }
 }

@@ -19,9 +19,10 @@ public sealed class NfsStorageEngineTests
         var ns = "dockyard-e2e-" + Guid.NewGuid().ToString("N")[..8];
         try
         {
-            ClusterDefinitions.Save(name, new ClusterDefinition(KindCli.Config(1), ClusterStorage.Nfs, []));
+            var definition = new ClusterDefinition(KindCli.Config(1), ClusterStorage.Nfs, []);
+            ClusterDefinitions.Save(name, definition);
             await PushWants();
-            await actions.Create(name, workers: 1, storage: ClusterStorage.Nfs, helm: helm);
+            await actions.Create(name, definition with { LoadBalancer = false }, helm, clusterCa: null, onLine: null);
             var helper = SharedStorage.Images((await new ClusterShell(context, name).Kubectl(SharedStorage.ImagesQuery)).Output)!.Value.Helper;
             var manifest = string.Join("\n---\n",
                 $"apiVersion: v1\nkind: Namespace\nmetadata:\n  name: {ns}",

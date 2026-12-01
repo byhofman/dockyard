@@ -12,6 +12,22 @@ and its line was lost. Now the next instance is made before a connected one is r
 the one read and the one waiting), one thread still handles the lines in order, and the test that resent a line until it
 arrived sends it once; a stress test sends 240 lines from six clients at once and needs every one.
 
+## 2026-12-01: Shell blocks, cluster create and add-on edits take named options
+
+Audit findings code-10, -67, -78, -85 (#291). A literal `true`, `false` or `null` decided whether a shell profile got
+Dockyard's block or lost it, whether a cluster got a load balancer, and whether NFS was added to, removed from or left
+on a running cluster. Each is now said by name:
+
+- **Shell profiles:** `ShellProfiles` has `Add` and `Remove`, set by name (required init properties, so a fake cannot
+  swap them by position), over `ShellSetup.Add`/`ShellSetup.Remove`.
+- **Cluster create:** `KindActions.Create` takes the `ClusterDefinition` itself; the load balancer (which publishes the
+  cluster's Ingress names), storage, add-ons, kind config and node image all come from it, so the CLI and the dashboard
+  can no longer pass a definition that disagrees with the other arguments. The CLI builds a `ClusterRequest` by name from
+  its options.
+- **NFS on a running cluster:** `NfsChange` (`Leave`, `Add`, `Remove`), decided once by `NfsStorage.Change(from, to)`
+  for the dashboard and the CLI alike.
+- **The agent's service containers:** `ServiceWant` (`Run`, `Remove`, `Leave`); dockyard-nfs's rule is `NfsWant`.
+
 ## 2026-12-01: The CLI's failures are plain words too; the exception goes to cli-errors.log
 
 Follow-up of #286. A command that failed printed the exception's own message, so a bug reached the terminal as "Object
