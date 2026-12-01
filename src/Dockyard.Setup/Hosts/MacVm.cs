@@ -39,7 +39,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
                 // Keeps vm.json on this app's kernel after the app moved, and the root image's modules matching that kernel after an update.
                 await Prepare(_ => { });
                 await WriteEngineConfig();
-                if (!await StartHost()) vm = runner.Spawn(MacLayout.Helper, "run", "--config", MacLayout.VmConfig);
+                if (!await StartHost()) vm = runner.Spawn(MacBundles.Helper, "run", "--config", MacLayout.VmConfig);
             }
             var process = vm;
             try
@@ -88,7 +88,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
     // A VM running on the previous image has to stop for the new one; with the same image it can keep running.
     public async Task PrepareForInstall(Action<string> log)
     {
-        var bundled = Path.Combine(MacLayout.Assets, "dockyard-release");
+        var bundled = Path.Combine(MacBundles.Assets, "dockyard-release");
         var changed = File.Exists(MacLayout.RootRelease) && File.Exists(bundled) && await File.ReadAllTextAsync(MacLayout.RootRelease) != await File.ReadAllTextAsync(bundled);
         var restart = changed && ping();
         if (restart) await Stop();
@@ -128,7 +128,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
 
     async Task<bool> StartHost()
     {
-        var plist = MacLayout.HostAgentPlist(MacLayout.Helper, MacLayout.VmConfig, Settings.Load().StartActiveAtLogon);
+        var plist = MacLaunchd.HostAgentPlist(MacBundles.Helper, MacLayout.VmConfig, Settings.Load().StartActiveAtLogon);
         var changed = !File.Exists(MacLayout.HostAgent) || await File.ReadAllTextAsync(MacLayout.HostAgent) != plist;
         if (changed)
         {
@@ -136,12 +136,12 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
             Directory.CreateDirectory(Path.GetDirectoryName(MacLayout.HostLog)!);
             await File.WriteAllTextAsync(MacLayout.HostAgent, plist);
         }
-        return (await runner.Run("/bin/sh", "-c", MacLayout.StartHost(changed))).ExitCode == 0;
+        return (await runner.Run("/bin/sh", "-c", MacLaunchd.StartHost(changed))).ExitCode == 0;
     }
 
     async Task Prepare(Action<string> log)
     {
-        var r = await runner.Run(MacLayout.Helper, "prepare", "--assets", MacLayout.Assets, "--config", MacLayout.VmConfig);
+        var r = await runner.Run(MacBundles.Helper, "prepare", "--assets", MacBundles.Assets, "--config", MacLayout.VmConfig);
         foreach (var line in (r.Output + r.Error).Split('\n', StringSplitOptions.RemoveEmptyEntries)) log("  " + line.Trim());
         if (r.ExitCode != 0) throw new InvalidOperationException($"Preparing the VM failed ({r.ExitCode})");
     }
