@@ -30,25 +30,6 @@ static class Pinned
 
     internal static IEnumerable<string> PinnedUrls => Checksums.Names(Sums);
 
-    public static Task Download(Release release, string target) => Download(release.DownloadUrl!, Sha256Of(release.DownloadUrl!), target);
-
-    // Only a file that matches ever reaches the target, executable; on a mismatch whatever was there stays.
-    internal static async Task Download(string url, string sha256, string target)
-    {
-        var incoming = target + ".verify";
-        try
-        {
-            await Updates.DownloadFile(url, incoming);
-            Checksums.VerifyHash(incoming, sha256, Path.GetFileName(new Uri(url).LocalPath));
-            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(incoming, (UnixFileMode)0b111_101_101);
-            File.Move(incoming, target, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(incoming);
-        }
-    }
-
     static Release GitHub(string repo, string key, string assetTemplate) =>
         Make(key, v => $"v{v}", v => $"https://github.com/{repo}/releases/download/v{v}/{assetTemplate.Replace("{tag}", $"v{v}")}");
 

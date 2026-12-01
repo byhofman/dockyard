@@ -254,13 +254,13 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
     }
 
     // dockyard-host runs the VM on Apple's NAT without it, which keeps Cloudflare WARP and other DNS proxies from starting.
-    static async Task InstallGvproxy(Action<string> log)
+    async Task InstallGvproxy(Action<string> log)
     {
         try
         {
             if (IsPinnedCopy(MacLayout.Gvproxy, Pinned.Sha256Of(MacLayout.GvproxyRelease.DownloadUrl!))) return;
             Directory.CreateDirectory(MacLayout.BinDir);
-            await Pinned.Download(MacLayout.GvproxyRelease, MacLayout.Gvproxy);
+            await components.Downloader.Download(MacLayout.GvproxyRelease, MacLayout.Gvproxy);
             log($"The VM's network, gvproxy {MacLayout.GvproxyRelease.Tag}");
         }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException or IOException)
@@ -277,14 +277,14 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
         catch (InvalidOperationException) { return false; }
     }
 
-    static async Task InstallCredentialHelper(Action<string> log)
+    async Task InstallCredentialHelper(Action<string> log)
     {
         try
         {
             if (!File.Exists(MacLayout.CredentialHelper))
             {
                 Directory.CreateDirectory(MacLayout.BinDir);
-                await Pinned.Download(MacLayout.CredentialHelperRelease, MacLayout.CredentialHelper);
+                await components.Downloader.Download(MacLayout.CredentialHelperRelease, MacLayout.CredentialHelper);
             }
             // docker finds the helper through the PATH: a store it cannot find would break every docker login, also from other Docker apps.
             if (File.Exists("/etc/paths.d/dockyard"))

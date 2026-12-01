@@ -20,8 +20,8 @@ sealed class LinuxHost : IEngineHost
     {
         this.runner = runner;
         var root = new LinuxRoot(runner);
-        components = new LinuxComponents(runner, root, localAssets);
-        tools = new ToolComponents(new LinuxPackages(root), new LinuxDockyardSource(runner, root), () => Settings.Load().Source, new ToolLedger(Path.Combine(Paths.SettingsDir, "package-tools.json")));
+        components = new LinuxComponents(runner, root, Downloads.NewClient(), localAssets);
+        tools = new ToolComponents(new LinuxPackages(root), new LinuxDockyardSource(runner, root, components.Downloader), () => Settings.Load().Source, new ToolLedger(Path.Combine(Paths.SettingsDir, "package-tools.json")));
         setup = new LinuxSetup(root, components, tools);
         trust = new LinuxTrust(root);
     }
@@ -38,7 +38,7 @@ sealed class LinuxHost : IEngineHost
     // The tray and the dashboard need a display: without one a new install leaves them out unless asked.
     public static IReadOnlyList<ComponentInfo> CatalogFor(bool desktop) =>
     [
-        new(Component.DockyardCli, Updates.Title(Component.DockyardCli), Flag: "cli", Note: "The dockyard command. It or the dashboard has to stay: either one updates and uninstalls Dockyard."),
+        new(Component.DockyardCli, ComponentTitles.Of(Component.DockyardCli), Flag: "cli", Note: "The dockyard command. It or the dashboard has to stay: either one updates and uninstalls Dockyard."),
         new(Component.SystemDocker, "Docker Engine & CLI", RequiredBecause: "it is what Dockyard starts and stops. It stays yours to remove with your package manager, also after uninstalling Dockyard.", RequiredFlag: "linux-engine"),
         new(Component.Compose, "Docker Compose", Flag: "compose", Note: "Needs Docker. The dashboard's Compose actions use it."),
         new(Component.Buildx, "Docker Buildx", Flag: "buildx", Note: "Needs Docker. docker build uses it."),

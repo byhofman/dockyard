@@ -354,7 +354,7 @@ static class MacLayout
     public static SemVer? BundleVersion(string infoPlist)
     {
         var m = Regex.Match(infoPlist, @"<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>");
-        return m.Success ? Updates.ParseOwnVersion(m.Groups[1].Value) : null;
+        return m.Success ? SemVer.Find(m.Groups[1].Value) : null;
     }
 
     // Another Docker app's plugin is usually a symlink into its bundle; it is put back on uninstall.

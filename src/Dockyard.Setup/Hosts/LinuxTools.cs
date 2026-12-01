@@ -21,22 +21,22 @@ sealed class LinuxPackages(LinuxRoot root) : IPackageManager
         if (Family == "apt")
         {
             var r = await root.TryRun("dpkg-query", "-W", "-f", "${db:Status-Status} ${Version}", tool.Command);
-            return r is { ExitCode: 0 } && r.Output.StartsWith("installed ", StringComparison.Ordinal) ? Updates.ParseVersion(r.Output) : null;
+            return r is { ExitCode: 0 } && r.Output.StartsWith("installed ", StringComparison.Ordinal) ? SemVer.FindPlain(r.Output) : null;
         }
         var rpm = await root.TryRun("rpm", "-q", "--qf", "%{VERSION}", tool.Command);
-        return rpm is { ExitCode: 0 } ? Updates.ParseVersion(rpm.Output) : null;
+        return rpm is { ExitCode: 0 } ? SemVer.FindPlain(rpm.Output) : null;
     }
 
     public async Task<SemVer?> Available(CliTool tool)
     {
         if (Family == "apt")
             return CandidateVersion((await root.TryRun("env", "LANG=C", "apt-cache", "policy", tool.Command))?.Output ?? "");
-        return Updates.ParseVersion((await root.TryRun("dnf", "-q", "repoquery", "--latest-limit=1", "--qf", "%{version}\n", tool.Command))?.Output);
+        return SemVer.FindPlain((await root.TryRun("dnf", "-q", "repoquery", "--latest-limit=1", "--qf", "%{version}\n", tool.Command))?.Output);
     }
 
     internal static SemVer? CandidateVersion(string policy) =>
         policy.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("Candidate:", StringComparison.Ordinal)) is { } line
-            ? Updates.ParseVersion(line)
+            ? SemVer.FindPlain(line)
             : null;
 
     // The setup script also takes away a copy Dockyard put in /usr/local/bin, which would come first on the PATH.
@@ -52,7 +52,7 @@ sealed class LinuxPackages(LinuxRoot root) : IPackageManager
 // The Dockyard source's tools in /usr/local/bin, where every shell finds them, each with a marker in /etc/dockyard: one without
 // a marker is someone else's and stays as it is.
 [SupportedOSPlatform("linux")]
-sealed class LinuxDockyardSource(ICommandRunner runner, LinuxRoot root) : IDockyardSource
+sealed class LinuxDockyardSource(ICommandRunner runner, LinuxRoot root, PinnedDownloads downloader) : IDockyardSource
 {
     public static string Bin(CliTool tool) => $"/usr/local/bin/{tool.Command}";
     public static string Marker(CliTool tool) => $"/etc/dockyard/{tool.Command}";
@@ -68,7 +68,7 @@ sealed class LinuxDockyardSource(ICommandRunner runner, LinuxRoot root) : IDocky
         try
         {
             var file = Path.Combine(dir, tool.Command);
-            await Tools.Download(tool, file);
+            await downloader.Tool(tool, file);
             // Root reads it through a path a normal user's temp folder may keep from it otherwise.
             File.SetUnixFileMode(dir, (UnixFileMode)0b111_101_101);
             await root.RunSetup(log, "add-bin", tool.Command, file);

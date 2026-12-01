@@ -7,7 +7,7 @@ static class MachineSetup
 {
     // Returns true when a reboot is needed.
     // runningCli: the dockyard command that runs setup, when it is the one asking.
-    public static async Task<bool> Install(ComponentReleases releases, Action<string> log, string userSid, string userName, int keepPid, bool engineOnly, IReadOnlyCollection<Component> without,
+    public static async Task<bool> Install(ComponentReleases releases, PinnedDownloads pinned, Action<string> log, string userSid, string userName, int keepPid, bool engineOnly, IReadOnlyCollection<Component> without,
         ToolSource source, string? runningCli)
     {
         InUseFiles.CleanUp(Paths.DockerDir);
@@ -24,13 +24,13 @@ static class MachineSetup
         if (withWindows)
         {
             log(InstallPhases.Start(InstallPhases.WindowsEngine));
-            await MachineEngine.Update(log, onlyIfNewer: true);
+            await MachineEngine.Update(pinned, log, onlyIfNewer: true);
             await MachineEngine.Configure(log, userSid, userName);
         }
         else await MachineEngine.Remove(log);
         MachineApps.AddToMachinePath(Paths.DockerDir);
-        await InstallTools(log, without, source);
-        await MachineApps.InstallCredentialHelper(log);
+        await InstallTools(pinned, log, without, source);
+        await MachineApps.InstallCredentialHelper(pinned, log);
         log(InstallPhases.Start(InstallPhases.Dockyard));
         await InstallApps(releases, log, keepPid, tray: !without.Contains(Component.Tray), dashboard: !engineOnly);
         if (withLinux)
@@ -65,9 +65,9 @@ static class MachineSetup
 
     // A tool left out loses only Dockyard's copy: winget's may be the user's. One that will not install is no reason to
     // fail the rest, but docker is.
-    static async Task InstallTools(Action<string> log, IReadOnlyCollection<Component> without, ToolSource source)
+    static async Task InstallTools(PinnedDownloads pinned, Action<string> log, IReadOnlyCollection<Component> without, ToolSource source)
     {
-        var tools = MachineTools.For(source);
+        var tools = MachineTools.For(source, pinned);
         log(InstallPhases.Start(InstallPhases.DockerCli));
         if (tools.Packages is { } winget && !await winget.IsAvailable()) log("winget is not available, so the tools come from Dockyard, in Program Files");
         var kubernetes = Tools.Standalone.Any(t => !without.Contains(t.Id));
@@ -88,16 +88,16 @@ static class MachineSetup
     }
 
     // tag: the release of the CLI or the tray to put in place, the latest when there is none.
-    public static async Task Update(ComponentReleases releases, Action<string> log, Component component, string? tag, int keepPid, ToolSource source)
+    public static async Task Update(ComponentReleases releases, PinnedDownloads pinned, Action<string> log, Component component, string? tag, int keepPid, ToolSource source)
     {
         if (Tools.Find(component) is { } tool)
         {
-            await MachineTools.For(source).Install(log, tool);
+            await MachineTools.For(source, pinned).Install(log, tool);
             return;
         }
         switch (component)
         {
-            case Component.Engine: await MachineEngine.Update(log, onlyIfNewer: false); break;
+            case Component.Engine: await MachineEngine.Update(pinned, log, onlyIfNewer: false); break;
             // Defender's rule goes by path, and an update can bring a file that is not excluded yet.
             case Component.DockyardCli:
                 await MachineApps.AddDefenderExclusions(log);
@@ -217,11 +217,11 @@ static class MachineSetup
     public static IEnumerable<string> RemovalOrder(IEnumerable<string> files, string running) =>
         files.OrderBy(f => string.Equals(f, running, StringComparison.OrdinalIgnoreCase));
 
-    public static async Task SetComponent(ComponentReleases releases, Action<string> log, Component component, bool installed, string userSid, string userName, ToolSource source, int keepPid = 0)
+    public static async Task SetComponent(ComponentReleases releases, PinnedDownloads pinned, Action<string> log, Component component, bool installed, string userSid, string userName, ToolSource source, int keepPid = 0)
     {
         if (Tools.Find(component) is { } tool)
         {
-            var tools = MachineTools.For(source);
+            var tools = MachineTools.For(source, pinned);
             if (installed) await tools.Install(log, tool);
             else await tools.Remove(log, tool);
             return;
@@ -236,7 +236,7 @@ static class MachineSetup
             case Component.Engine:
                 if (!installed) { await MachineEngine.Remove(log); break; }
                 if (await MachineEngine.EnableContainersFeature(log)) log("Windows has to restart before the Windows engine can run");
-                await MachineEngine.Update(log, onlyIfNewer: true);
+                await MachineEngine.Update(pinned, log, onlyIfNewer: true);
                 await MachineEngine.Configure(log, userSid, userName);
                 break;
             case Component.Tray:

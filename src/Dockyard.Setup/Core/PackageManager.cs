@@ -116,7 +116,7 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
         foreach (var line in output.Split('\n', '\r'))
         {
             var at = line.IndexOf(" " + id + " ", StringComparison.OrdinalIgnoreCase);
-            if (at >= 0) return Updates.ParseVersion(line[(at + id.Length + 2)..]);
+            if (at >= 0) return SemVer.FindPlain(line[(at + id.Length + 2)..]);
         }
         return null;
     }
@@ -173,7 +173,7 @@ sealed class Homebrew(ICommandRunner runner, string? prefix = null) : IPackageMa
     {
         try
         {
-            return Updates.ParseVersion(JsonNode.Parse(json)?["formulae"]?[0]?["versions"]?["stable"]?.GetValue<string>());
+            return SemVer.FindPlain(JsonNode.Parse(json)?["formulae"]?[0]?["versions"]?["stable"]?.GetValue<string>());
         }
         catch (System.Text.Json.JsonException) { return null; }
     }
