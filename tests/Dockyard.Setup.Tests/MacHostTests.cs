@@ -191,8 +191,8 @@ public sealed class MacUpdateTests
         {
             foreach (var name in new[] { MacLayout.DashboardName, "dockyard-host", MacLayout.DashboardName + "2" })
             {
-                File.Copy(sleep, Path.Combine(macos, name));
-                File.SetUnixFileMode(Path.Combine(macos, name), (UnixFileMode)0b111_101_101);
+                // A link, not a copy: a file just written cannot be run (ETXTBSY) while a fork elsewhere in this process still holds it open.
+                File.CreateSymbolicLink(Path.Combine(macos, name), sleep);
                 started.Add(System.Diagnostics.Process.Start(Path.Combine(macos, name), "30"));
             }
             var pgrep = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("pgrep", ["-f", MacBundles.BundleAppsPattern(bundle, File.Exists)]) { RedirectStandardOutput = true })!;
