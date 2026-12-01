@@ -8,15 +8,22 @@ namespace Dockyard.Agent.Tests;
 
 // The apps' AgentClient against the agent's AgentApi over a real socket: every call the client makes is one the agent
 // knows, with the fields it reads.
-public sealed class AgentWireTests : IDisposable
+public sealed class AgentWireTests : IAsyncDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-wire-").FullName;
     readonly CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+    readonly List<Task> serving = [];
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         cts.Cancel();
-        try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
+        Task[] running;
+        lock (serving) running = [.. serving];
+        await Task.WhenAll(running);
+        lock (serving) running = [.. serving];
+        await Task.WhenAll(running);
+        Directory.Delete(dir, recursive: true);
+        cts.Dispose();
     }
 
     [Fact]
@@ -58,19 +65,23 @@ public sealed class AgentWireTests : IDisposable
         var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         listener.Bind(new UnixDomainSocketEndPoint(path));
         listener.Listen(4);
-        _ = Task.Run(async () =>
+        lock (serving) serving.Add(Task.Run(async () =>
         {
             using (listener)
-                while (!cts.IsCancellationRequested)
+                try
                 {
-                    var socket = await listener.AcceptAsync(cts.Token);
-                    _ = Task.Run(async () =>
+                    while (true)
                     {
-                        await using var stream = new NetworkStream(socket, ownsSocket: true);
-                        try { await api.Handle(stream, cts.Token); } catch (Exception e) when (e is IOException or OperationCanceledException) { }
-                    });
+                        var socket = await listener.AcceptAsync(cts.Token);
+                        lock (serving) serving.Add(Task.Run(async () =>
+                        {
+                            await using var stream = new NetworkStream(socket, ownsSocket: true);
+                            try { await api.Handle(stream, cts.Token); } catch (Exception e) when (e is IOException or OperationCanceledException) { }
+                        }));
+                    }
                 }
-        });
+                catch (OperationCanceledException) { }
+        }));
         return path;
     }
 
