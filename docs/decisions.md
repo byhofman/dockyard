@@ -11,12 +11,21 @@ to the work that wrote them, and what such work notes after the clear is logged 
 
 ## 2026-12-01: The dashboard's container list ignores a container once docker removed it
 
-#347. Docker marks a container dead while it removes it, so a refresh that read the container in that window returned
-it as dead after its destroy event had already removed the row, and no later event removed it again: the row stayed
-for the session and opening it found nothing. ContainerStore remembers the ids it removed (docker never reuses a
+#347. Docker marks a container `dead` while it removes it, so a refresh that read the container in that window returned
+it as dead after its `destroy` event had already removed the row, and no later event removed it again: the row stayed
+for the session and opening it found nothing. `ContainerStore` remembers the ids it removed (docker never reuses a
 container id) and drops later reads of them, single or in a full list; the memory goes with an engine switch or loss.
 A container docker itself reports dead (a removal that failed) still shows as dead. The tray reads the whole list on each
 refresh and keeps no rows between reads, so it has no such state.
+
+## 2026-12-01: dockyard-host's pipe always has instances waiting, and an ask waits for one as long as it may
+
+From the flaky HostPipe tests (NEEDS-OWNER X1-2). `HostPipe.Serve` made the next instance only after handing a
+connected one off, so when the answer was quick the pipe name vanished for a moment and `Ask` took that for no
+dockyard-host. Now four accept loops each keep an instance waiting, making the next before letting one go, and `Ask`
+waits for a free instance until the request's own timeout instead of a fixed 2 seconds, after which a burst of asks under
+load timed out queued behind the one instance.
+
 ## 2026-12-01: A Linux host's package manager is the first os-release id that names one
 
 #293 (audit finding code-21). `OsRelease.Family` is the one mapping: `ID`, then each `ID_LIKE` in order, and the first
