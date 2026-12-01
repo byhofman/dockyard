@@ -3,16 +3,6 @@ using System.Text.RegularExpressions;
 
 namespace Dockyard.Dashboard.Common;
 
-// A colour from a program's output: one of the 16 terminal colours, which follow the theme, or an exact one.
-readonly record struct AnsiColor(int Index, byte R = 0, byte G = 0, byte B = 0)
-{
-    public bool IsPalette => Index >= 0;
-    public static AnsiColor Palette(int index) => new(index);
-    public static AnsiColor Rgb(byte r, byte g, byte b) => new(-1, r, g, b);
-}
-
-sealed record AnsiSpan(int Start, int Length, AnsiColor? Foreground, AnsiColor? Background, bool Bold, bool Dim, bool Italic, bool Underline);
-
 // SGR escapes (ESC [ … m) become spans over the plain text; every other escape and control character goes, as in TerminalText.
 static partial class AnsiText
 {
@@ -128,13 +118,4 @@ static partial class AnsiText
     // SGR first, then the escapes TerminalText drops.
     [GeneratedRegex(@"\x1b\[(?<sgr>[0-9;:]*)m|\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]")]
     private static partial Regex Escape();
-}
-
-sealed record AnsiLine(string Text, IReadOnlyList<AnsiSpan> Spans)
-{
-    public static AnsiLine From(string raw)
-    {
-        var (text, spans) = AnsiText.Parse(raw);
-        return new(text, spans);
-    }
 }
