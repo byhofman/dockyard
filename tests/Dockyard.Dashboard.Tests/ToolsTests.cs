@@ -1,3 +1,4 @@
+using Dockyard.Shared;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -17,7 +18,7 @@ public sealed class ToolsTests
     static (MainWindow Window, ShellViewModel Shell, ToolsViewModel Tools) Open(RecordingSetup setup)
     {
         var shell = new ShellViewModel(setup);
-        shell.ShowSection("Tools");
+        shell.ShowSection(SectionId.Tools);
         var window = new MainWindow { DataContext = shell, Width = 1240, Height = 760 };
         window.Show();
         Dispatcher.UIThread.RunJobs();

@@ -7,7 +7,7 @@ namespace Dockyard.Cli;
 
 interface IDashboardLauncher
 {
-    void Open(string? dashboardExe, string section);
+    void Open(string? dashboardExe, SectionId section);
 }
 
 // What a command runs against: the library, the terminal and the session it runs in. The tests bring their own.
@@ -28,13 +28,13 @@ sealed record CliEnvironment(Func<DockyardSetup> Setup, IAnsiConsole Console, Te
 
 sealed class SystemDashboardLauncher : IDashboardLauncher
 {
-    public void Open(string? dashboardExe, string section)
+    public void Open(string? dashboardExe, SectionId section)
     {
-        if (LocalPipe.TrySend(LocalPipe.DashboardName, $"show {section}")) return;
+        if (DashboardPipe.TrySend(new DashboardCommand.Show(section))) return;
         if (dashboardExe is null || !File.Exists(dashboardExe)) return;
         try
         {
-            Process.Start(new ProcessStartInfo(dashboardExe, ["--section", section]) { UseShellExecute = false })?.Dispose();
+            Process.Start(new ProcessStartInfo(dashboardExe, DashboardPipe.Arguments(section)) { UseShellExecute = false })?.Dispose();
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {

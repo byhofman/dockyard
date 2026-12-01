@@ -30,17 +30,17 @@ sealed class ShellViewModel : Observable
         Clusters = new ClustersViewModel(this, Session);
         Sections =
         [
-            new Section("Containers", Containers, Section.Resource("IconContainers")),
-            new Section("Images", new ImagesViewModel(this, Session), Section.Resource("IconImages")),
-            new Section("Volumes", new VolumesViewModel(this, Session), Section.Resource("IconVolumes")),
-            new Section("Networks", new NetworksViewModel(this, Session), Section.Resource("IconNetworks")),
-            new Section("Builds", new Features.Builds.BuildsViewModel(this, Session), Section.Resource("IconBuilds")),
-            new Section("Disk", new DiskViewModel(this, Session), Section.Resource("IconDisk")),
+            new Section(SectionId.Containers, "Containers", Containers, Section.Resource("IconContainers")),
+            new Section(SectionId.Images, "Images", new ImagesViewModel(this, Session), Section.Resource("IconImages")),
+            new Section(SectionId.Volumes, "Volumes", new VolumesViewModel(this, Session), Section.Resource("IconVolumes")),
+            new Section(SectionId.Networks, "Networks", new NetworksViewModel(this, Session), Section.Resource("IconNetworks")),
+            new Section(SectionId.Builds, "Builds", new Features.Builds.BuildsViewModel(this, Session), Section.Resource("IconBuilds")),
+            new Section(SectionId.Disk, "Disk", new DiskViewModel(this, Session), Section.Resource("IconDisk")),
         ];
         ToolsPage = new Features.Setup.ToolsViewModel(SetupSource, this);
         SettingsPage = new Features.Setup.SettingsViewModel(SetupSource, this, ToolsPage, new Features.Setup.RegistriesViewModel(registries ?? new Features.Setup.Registries(), this),
             new Features.Setup.DomainsViewModel(SetupSource, this));
-        Settings = new Section("Settings", SettingsPage, Section.Resource("IconSettings"));
+        Settings = new Section(SectionId.Settings, "Settings", SettingsPage, Section.Resource("IconSettings"));
         SettingsEntries = [Settings];
         currentSection = Sections[0];
         previousSection = currentSection;
@@ -52,11 +52,11 @@ sealed class ShellViewModel : Observable
         SettingsCommand = new Command(() =>
         {
             if (IsSettingsOpen) CurrentSection = previousSection;
-            else ShowSection("Settings");
+            else ShowSection(SectionId.Settings);
             return Task.CompletedTask;
         });
-        OpenToolsCommand = new Command(() => { ShowSection("Tools"); return Task.CompletedTask; });
-        OpenRegistriesCommand = new Command(() => { ShowSection("Registries"); return Task.CompletedTask; });
+        OpenToolsCommand = new Command(() => { ShowSection(SectionId.Tools); return Task.CompletedTask; });
+        OpenRegistriesCommand = new Command(() => { ShowSection(SectionId.Registries); return Task.CompletedTask; });
         ReportIssueCommand = new Command(() => { OpenUrl(Dockyard.Setup.IssueReport.Url("Dashboard", Version.TrimStart('v'))); return Task.CompletedTask; });
         StartEngineCommand = new Command(() => Session.Engine is { } engine ? StartEngine(engine) : Task.CompletedTask);
         ShowActivityCommand = new Command(() => { ShowActivity(); return Task.CompletedTask; });
@@ -103,29 +103,28 @@ sealed class ShellViewModel : Observable
     Section previousSection;
     public ObservableCollection<Toast> Toasts { get; } = [];
 
-    public void ShowSection(string title)
+    public void ShowSection(SectionId id)
     {
-        if (title.Equals("setup", StringComparison.OrdinalIgnoreCase))
+        switch (id)
         {
-            OpenSetup();
-            return;
+            case SectionId.Setup:
+                OpenSetup();
+                return;
+            case SectionId.Tools:
+                SettingsPage.ShowTools();
+                CurrentSection = Settings;
+                return;
+            case SectionId.Registries:
+                SettingsPage.ShowRegistries();
+                CurrentSection = Settings;
+                return;
+            default:
+                CurrentSection = Sections.Append(Settings).Single(s => s.Id == id);
+                return;
         }
-        if (title.Equals("tools", StringComparison.OrdinalIgnoreCase))
-        {
-            SettingsPage.ShowTools();
-            CurrentSection = Settings;
-            return;
-        }
-        if (title.Equals("registries", StringComparison.OrdinalIgnoreCase))
-        {
-            SettingsPage.ShowRegistries();
-            CurrentSection = Settings;
-            return;
-        }
-        if (Sections.Append(Settings).FirstOrDefault(s => s.Title.Equals(title, StringComparison.OrdinalIgnoreCase)) is { } section) CurrentSection = section;
     }
 
-    public static string? InitialSection { get; set; }
+    public static SectionId? InitialSection { get; set; }
 
     public Section CurrentSection
     {
@@ -337,7 +336,7 @@ sealed class ShellViewModel : Observable
         setup.Installed += () =>
         {
             Setup = null;
-            ShowSection("Containers");
+            ShowSection(SectionId.Containers);
         };
         setup.Closed += () => Setup = null;
         Setup = setup;

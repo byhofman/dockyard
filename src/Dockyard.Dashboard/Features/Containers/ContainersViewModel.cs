@@ -6,6 +6,7 @@ using Dockyard.Dashboard.Features.Resources;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
+using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Features.Containers;
 
@@ -143,7 +144,7 @@ sealed class ContainersViewModel : Observable, ISearchable
     {
         var service = item.Labels.GetValueOrDefault(ContainerLabels.Service);
         string? setting = service switch { "dns" or "etcd" => "domains", "proxy" => "proxy", _ => null };
-        if (setting is not null) shell.ShowSection("Settings");
+        if (setting is not null) shell.ShowSection(SectionId.Settings);
         shell.ShowInfo(SystemHint(item));
     }
 
