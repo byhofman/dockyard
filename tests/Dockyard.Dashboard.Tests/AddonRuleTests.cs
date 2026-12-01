@@ -85,7 +85,7 @@ public sealed class AddonRuleTests
         }
         finally
         {
-            ClusterDefinitions.Remove(name);
+            if (ClusterDefinitions.Load(name) is not null) ClusterDefinitions.Remove(name);
             Directory.Delete(dir, recursive: true);
         }
     }
