@@ -1,14 +1,4 @@
-
 namespace Dockyard.Core;
-
-// The Dockyard source: Dockyard's pinned download of a tool, for where no package manager brings it, or when the source is Dockyard.
-interface IDockyardSource
-{
-    Task<SemVer?> Installed(CliTool tool);
-    Release? Pinned(CliTool tool);
-    Task Install(Action<string> log, CliTool tool);
-    Task Remove(Action<string> log, CliTool tool);
-}
 
 // A tool comes from the package manager wherever there is one, and then takes the place of a copy Dockyard put there
 // earlier. Only without one, or when the user chose the source Dockyard, does the Dockyard source put its pinned copy in place.
