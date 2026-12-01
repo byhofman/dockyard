@@ -15,14 +15,15 @@ sealed class Command(Func<Task> run, Func<bool>? canRun = null) : ICommand
     public void Refresh() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
 }
 
-sealed class Command<T>(Func<T, Task> run) : ICommand
+sealed class Command<T>(Func<T, Task> run, Func<T, bool>? canRun = null) : ICommand
 {
-    public event EventHandler? CanExecuteChanged { add { } remove { } }
-    public bool CanExecute(object? parameter) => parameter is T;
+    public event EventHandler? CanExecuteChanged;
+    public bool CanExecute(object? parameter) => parameter is T value && (canRun?.Invoke(value) ?? true);
     public async void Execute(object? parameter)
     {
-        if (parameter is not T value) return;
+        if (parameter is not T value || !CanExecute(value)) return;
         try { await run(value); }
         catch (Exception ex) { Failures.Report(ex, "command"); }
     }
+    public void Refresh() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
 }
