@@ -41,6 +41,8 @@ public sealed class CliTests
     [InlineData(new[] { "cluster", "frob", "dev" }, "dockyard cluster --help")]
     [InlineData(new[] { "update", "nope", "--check" }, "dockyard update --help")]
     [InlineData(new[] { "--typo" }, "dockyard --help")]
+    [InlineData(new[] { "domain", "add", "bad_name" }, "dockyard domain add --help")]
+    [InlineData(new[] { "domain", "rm" }, "dockyard domain rm --help")]
     public void A_wrong_argument_points_at_the_help_of_its_own_command(string[] args, string help) =>
         Assert.Equal(help, Commands.HelpFor(args));
 
@@ -50,6 +52,30 @@ public sealed class CliTests
     [InlineData("component", "rm", "--help")]
     [InlineData("engine", "list", "--help")]
     public void Docker_s_names_work_too(params string[] args) => Assert.Equal(0, Run(args));
+
+    [Fact]
+    public void The_help_lists_every_command_of_the_tree_and_each_group_every_command_of_its_own()
+    {
+        static string Help(params string[] args)
+        {
+            using var h = new CliHarness();
+            Assert.Equal(0, CliApp.Create(h.Environment).Run(args));
+            return h.Output;
+        }
+        static bool Lists(string help, string name) =>
+            help.Split('\n').Any(l => System.Text.RegularExpressions.Regex.IsMatch(l, $@"^\s+{System.Text.RegularExpressions.Regex.Escape(name)}\b"));
+
+        var top = Help("--help");
+        foreach (var node in CliApp.Tree.Where(n => n is not CliCommand { Hidden: true }))
+            Assert.True(Lists(top, node.Name), $"dockyard --help does not list {node.Name}");
+        foreach (var branch in CliApp.Tree.OfType<CliBranch>())
+        {
+            var help = Help(branch.Name, "--help");
+            foreach (var command in branch.Commands)
+                Assert.True(Lists(help, command.Name), $"dockyard {branch.Name} --help does not list {command.Name}");
+        }
+        Assert.Equal(CliApp.Tree.OfType<CliBranch>().Select(b => b.Name), CliApp.Branches.Keys);
+    }
 
     [Fact]
     public void Every_command_the_help_hint_names_has_help()
