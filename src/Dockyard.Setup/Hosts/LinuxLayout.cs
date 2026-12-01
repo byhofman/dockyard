@@ -33,6 +33,8 @@ static class LinuxLayout
     public static string Dashboard => Path.Combine(DashboardDir, DashboardName);
     // Launchers start the dashboard by its whole path, often with --section <name>.
     public static string DashboardProcesses => ProcessPatterns.Executable($"{DashboardPackageDir}/{DashboardName}", $"{DashboardHomeDir}/{DashboardName}");
+    // The tray by its whole path, in either folder, with or without arguments.
+    public static string TrayProcesses => ProcessPatterns.Executable($"{TrayPackageDir}/{TrayName}", $"{TrayHomeDir}/{TrayName}");
     public static string CliExe => Path.Combine(CliDir, Cli);
     public const string InstalledMarker = "/etc/dockyard/installed";
     public const string PolkitRule = "/etc/polkit-1/rules.d/50-dockyard.rules";
@@ -55,7 +57,7 @@ static class LinuxLayout
 
     // The trays the two apps carried before the tray was a package of its own: one still running from them would run from
     // files their new package or tarball no longer has.
-    public static string EmbeddedTrays => $"^({string.Join('|', new[] { PackageDir, DashboardPackageDir, HomeDir, DashboardHomeDir }.Select(System.Text.RegularExpressions.Regex.Escape))})/{TrayName}$";
+    public static string EmbeddedTrays => ProcessPatterns.Executable([.. new[] { PackageDir, DashboardPackageDir, HomeDir, DashboardHomeDir }.Select(dir => $"{dir}/{TrayName}")]);
 
     // Setup puts in place the apps chosen that are not there yet, and the app it runs as, from a download, brings its own
     // version along; an app left out goes.

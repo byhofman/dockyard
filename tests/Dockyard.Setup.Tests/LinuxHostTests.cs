@@ -50,6 +50,8 @@ public sealed class LinuxHostTests
     [Theory]
     [InlineData("/usr/lib/dockyard/dockyard-tray", true)]
     [InlineData("/usr/lib/dockyard-dashboard/dockyard-tray", true)]
+    [InlineData("/usr/lib/dockyard/dockyard-tray --background", true)]
+    [InlineData("/usr/lib/dockyard/dockyard-tray2", false)]
     [InlineData("/usr/lib/dockyard-tray/dockyard-tray", false)]
     [InlineData("/usr/lib/dockyard/dockyard-cli", false)]
     public void Setup_stops_a_tray_still_running_from_an_apps_folder(string commandLine, bool stops)

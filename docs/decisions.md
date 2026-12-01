@@ -2,6 +2,15 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: Setup stops a Linux tray by its whole path, as it does the dashboard
+
+Follow-up of #295 and #358. `StopTray` matched `/dockyard-tray$`: any process whose command line ended in that name,
+such as a copy elsewhere, and not the installed tray when it was started with arguments. `LinuxLayout.TrayProcesses`
+matches `/usr/lib/dockyard-tray/dockyard-tray` or the tarball's `~/.local/lib/dockyard-tray/dockyard-tray`, then a space
+or the end, through `ProcessPatterns.Executable`; `EmbeddedTrays` (the trays the apps carried before) uses it too
+instead of .NET's `Regex.Escape`, which pgrep's POSIX expressions do not read the same way. A test fails when a file
+under src passes `StopMatching` a pattern written by hand.
+
 ## 2026-12-01: MacLayout holds only paths; the Mac's other jobs have a class each
 
 Audit finding code-20 (#289). `MacLayout` held paths, release pins, launchd plists, administrator scripts, bundle
