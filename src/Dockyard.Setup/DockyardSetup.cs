@@ -46,10 +46,27 @@ public sealed partial class DockyardSetup : IDisposable
     // Dockyard itself is being replaced, and the process that asked should exit.
     public event Action? ExitRequested;
 
-    // The elevated half of an install, which Windows starts as this program with --machine-*.
-    public static bool IsElevatedWorker(string[] args) => OperatingSystem.IsWindows() && Elevation.IsWorker(args);
-    public static int RunElevatedWorker(string[] args) =>
-        OperatingSystem.IsWindows() ? ElevatedWorker.Run(args) : throw new PlatformNotSupportedException("The elevated step is for Windows");
+    // A step this program runs for another copy of Dockyard and exits: the elevated half of an install, which Windows starts
+    // with --machine-*, or the engine part of a copy an update just put in place (GuestStep).
+    public static bool IsWorker(string[] args) => GuestStep.IsWorker(args) || OperatingSystem.IsWindows() && Elevation.IsWorker(args);
+    public static int RunWorker(string[] args) =>
+        GuestStep.IsWorker(args) ? RunGuestStep(HostFactory.Create(), Console.Out, Console.Error, ErrorLog.For("setup"))
+        : OperatingSystem.IsWindows() ? ElevatedWorker.Run(args)
+        : throw new PlatformNotSupportedException("The elevated step is for Windows");
+
+    internal static int RunGuestStep(IEngineHost host, TextWriter output, TextWriter error, ErrorLog errors)
+    {
+        try
+        {
+            host.ApplyGuest(output.WriteLine).GetAwaiter().GetResult();
+            return Ok;
+        }
+        catch (Exception e)
+        {
+            error.WriteLine(errors.Explain(e, "putting Dockyard's new engine part in place"));
+            return Failed;
+        }
+    }
 
     public const string DashboardFlag = "dashboard";
     public const string TrayFlag = "tray";

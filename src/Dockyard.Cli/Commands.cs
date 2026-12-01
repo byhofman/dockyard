@@ -9,7 +9,7 @@ static class Commands
 
     public static int Main(string[] args)
     {
-        if (DockyardSetup.IsElevatedWorker(args)) return DockyardSetup.RunElevatedWorker(args);
+        if (DockyardSetup.IsWorker(args)) return DockyardSetup.RunWorker(args);
         var code = Execute(args, CliEnvironment.ForThisMachine(), out var error);
         return Dockyard.Setup.HandedOver.Finish(code, error);
     }

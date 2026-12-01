@@ -30,6 +30,10 @@ interface IEngineHost
     // Finishes an install that had to wait for a reboot.
     Task Resume(Action<string> log) => Task.CompletedTask;
 
+    // This copy's engine part, put in place on an engine that is already set up, with the restart EngineRestartRule gives
+    // (GuestStep).
+    Task ApplyGuest(Action<string> log) => Task.CompletedTask;
+
     // Puts the settings in place, restarting the engine if it runs: it reads them only when it starts.
     Task ApplyEngineConfiguration(Action<string> log) => Task.CompletedTask;
 
