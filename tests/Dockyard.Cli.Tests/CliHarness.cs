@@ -56,7 +56,7 @@ sealed class CliHarness : IDisposable
     readonly StringWriter output = new();
     readonly StringWriter error = new();
 
-    public CliHarness(IReadOnlyList<Dockyard.Hosts.ComponentInfo>? catalog = null, string? kubeconfig = null)
+    public CliHarness(IReadOnlyList<Dockyard.Core.ComponentInfo>? catalog = null, string? kubeconfig = null)
     {
         Host = catalog is null ? new FakeHost() : new FakeHost { Components = catalog };
         var console = AnsiConsole.Create(new AnsiConsoleSettings
