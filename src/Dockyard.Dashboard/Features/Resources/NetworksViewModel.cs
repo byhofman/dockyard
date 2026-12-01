@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Sections;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 
@@ -10,7 +11,7 @@ sealed class NetworksViewModel : SelectableSection<NetworkRow>
     List<NetworkRow> all = [];
     ContainerItem? connectCandidate;
 
-    public NetworksViewModel(ShellViewModel shell, EngineSession session) : base(shell, session)
+    public NetworksViewModel(INotifier notices, EngineSession session) : base(notices, session)
     {
         RemoveCommand = new Command(() => { AskRemove(Picked); return Task.CompletedTask; }, () => Picked.Any(n => !n.IsBuiltIn));
         RemoveRowCommand = new Command<NetworkRow>(n => { AskRemove([n]); return Task.CompletedTask; });
@@ -19,7 +20,7 @@ sealed class NetworksViewModel : SelectableSection<NetworkRow>
             var unused = all.Where(n => !n.IsBuiltIn && n.Containers == 0).ToList();
             if (unused.Count == 0)
             {
-                Shell.ShowInfo("No unused networks to remove: every network of your own has a container on it.");
+                Notices.ShowInfo("No unused networks to remove: every network of your own has a container on it.");
                 return Task.CompletedTask;
             }
             Ask("Remove unused networks?", UnusedMessage(unused), "Remove", async d =>
@@ -127,7 +128,7 @@ sealed class NetworksViewModel : SelectableSection<NetworkRow>
     {
         var name = new DialogField("Name", placeholder: "my-network");
         var driver = new DialogField("Driver", choices: Drivers);
-        Shell.Open(new Dialog("Create a network", "", "Create", async d =>
+        Notices.Open(new Dialog("Create a network", "", "Create", async d =>
         {
             d.Report($"Creating {name.Value}…");
             await Client.CreateNetworkAsync(name.Value, driver.Value);

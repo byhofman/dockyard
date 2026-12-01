@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using Dockyard.Dashboard.Common;
-using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Sections;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 
@@ -28,8 +28,11 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
     string? error;
     bool loadingSteps;
 
-    public BuildsViewModel(ShellViewModel shell, EngineSession session) : base(shell, session)
+    readonly ToolCheck tools;
+
+    public BuildsViewModel(INotifier notices, EngineSession session, ToolCheck tools) : base(notices, session)
     {
+        this.tools = tools;
         RefreshCommand = new Command(Reload);
         RemoveCommand = new Command(() => { AskRemove(Picked); return Task.CompletedTask; }, () => SelectionCount > 0);
         RemoveRowCommand = new Command<BuildRecord>(b => { AskRemove([b]); return Task.CompletedTask; });
@@ -47,7 +50,7 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
 
     public string Hint =>
         Session.IsWindowsEngine ? "The Windows engine builds without BuildKit, which is what keeps a build history. Switch to Linux to see builds."
-        : !Shell.Tools.HasBuildx ? "The build history comes from Docker Buildx, which is not installed. Add it in Settings › Updates & components."
+        : !tools.HasBuildx ? "The build history comes from Docker Buildx, which is not installed. Add it in Settings › Updates & components."
         : error is not null ? error
         : all.Count == 0 ? "No builds yet. Every docker build on this engine shows up here, with its steps and logs."
         : "";
@@ -64,8 +67,8 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
 
     public override async Task Reload()
     {
-        await Shell.Tools.Current();
-        if (Session.IsWindowsEngine || !Session.IsConnected || !Shell.Tools.HasBuildx)
+        await tools.Current();
+        if (Session.IsWindowsEngine || !Session.IsConnected || !tools.HasBuildx)
         {
             all = [];
             error = null;
@@ -131,7 +134,7 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            Shell.ShowError($"Could not read build {build.Name}: {Failures.Explain(ex, "build")}");
+            Notices.ShowError($"Could not read build {build.Name}: {Failures.Explain(ex, "build")}");
         }
         finally
         {

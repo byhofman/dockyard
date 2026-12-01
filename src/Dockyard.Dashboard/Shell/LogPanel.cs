@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Parts.Logs;
+using Dockyard.Dashboard.Sections;
 using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Shell;
@@ -44,7 +45,7 @@ sealed class LogTab : Observable, IDisposable
 
 // The panel across the bottom of the window: the activity log, and logs opened from a container or compose project,
 // as tabs, or side by side.
-sealed class LogPanel : Observable
+sealed class LogPanel : Observable, ILogPanel
 {
     readonly ActivityLog activity;
     LogTab selected;
