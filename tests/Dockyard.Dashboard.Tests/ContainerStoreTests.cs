@@ -1,3 +1,4 @@
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 
@@ -50,7 +51,7 @@ public sealed class ContainerStoreTests
     {
         var store = new ContainerStore();
         store.Reset([C("1", "redis")]);
-        store.SetRecents([new Dockyard.Dashboard.Features.Resources.RecentCompose { Path = Path.Combine("src", "blog", "compose.yaml"), Project = "blog" }]);
+        store.SetRecents([new RecentCompose { Path = Path.Combine("src", "blog", "compose.yaml"), Project = "blog" }]);
         Assert.Equal(["#blog not running", "redis"], Describe(store.Rows));
     }
 

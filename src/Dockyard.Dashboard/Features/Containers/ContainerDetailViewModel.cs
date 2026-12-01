@@ -1,5 +1,7 @@
 using System.ComponentModel;
-using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Parts.Files;
+using Dockyard.Dashboard.Parts.Logs;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 
@@ -10,7 +12,7 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
     readonly EngineSession session;
     readonly Action<string> showError;
     InspectViewModel? inspect;
-    Features.Files.FileBrowserViewModel? files;
+    FileBrowserViewModel? files;
     string? domain;
     bool https;
     string domainPort = "";
@@ -47,12 +49,12 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
     public Command OpenLogsCommand { get; }
 
     // Made when the tab is opened: Avalonia only sets a tab's content then, and that is what starts the first listing.
-    public Features.Files.FileBrowserViewModel? Files => files ??= session.Client is { } client
-        ? new Features.Files.FileBrowserViewModel(new Features.Files.ContainerFileSource(client, Item.Id, "/", canWrite: true,
-            listFolder: session.IsWindowsEngine ? null : (dir, ct) => Features.Files.ExecListing.ListAsync(ListingArgs(dir), dir, ct)), showError)
+    public FileBrowserViewModel? Files => files ??= session.Client is { } client
+        ? new FileBrowserViewModel(new ContainerFileSource(client, Item.Id, "/", canWrite: true,
+            listFolder: session.IsWindowsEngine ? null : (dir, ct) => ExecListing.ListAsync(ListingArgs(dir), dir, ct)), showError)
         : null;
 
-    internal string[] ListingArgs(string directory) => Features.Files.ExecListing.Args(session.CliContext, Item.Id, directory);
+    internal string[] ListingArgs(string directory) => ExecListing.Args(session.CliContext, Item.Id, directory);
 
     public string? Domain { get => domain; private set { if (Set(ref domain, value)) Raise(nameof(HasDomain), nameof(DomainUrl)); } }
     public bool HasDomain => domain is not null;

@@ -1,4 +1,4 @@
-using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Features.Clusters;
 

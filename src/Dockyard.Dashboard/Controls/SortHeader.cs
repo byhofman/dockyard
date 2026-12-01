@@ -3,7 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Controls;
 

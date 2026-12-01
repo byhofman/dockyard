@@ -1,5 +1,5 @@
 using Avalonia;
-using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Shell;
 

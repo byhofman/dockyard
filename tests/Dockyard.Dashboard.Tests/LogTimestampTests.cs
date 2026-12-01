@@ -1,6 +1,6 @@
 using Avalonia.Headless;
-using Dockyard.Dashboard.Features.Containers;
-using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Parts.Logs;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Engine;
 

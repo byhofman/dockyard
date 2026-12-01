@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Dockyard.Dashboard.Controls"
+             xmlns:logs="using:Dockyard.Dashboard.Parts.Logs"
+             xmlns:common="using:Dockyard.Dashboard.Common"
+             x:Class="Dockyard.Dashboard.Parts.Logs.LogsPane"
+             x:DataType="logs:LogsViewModel">
+  <DockPanel>
+    <WrapPanel DockPanel.Dock="Top" Margin="12,8,12,6" ItemSpacing="8" LineSpacing="6">
+      <TextBox Width="190" PlaceholderText="Filter logs" Text="{Binding Search}" AutomationProperties.Name="Filter logs">
+        <TextBox.InnerLeftContent>
+          <PathIcon Data="{StaticResource IconSearch}" Margin="10,0,0,0" Foreground="{DynamicResource Muted}" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+      <ToggleButton Content="Follow" IsChecked="{Binding Follow}" ToolTip.Tip="Keep the newest line in view. Scrolling up stops it; scrolling to the end starts it again" />
+      <ToggleButton Content="Timestamps" IsChecked="{Binding ShowTimestamps}" />
+      <Button Command="{Binding $parent[logs:LogsPane].OpenCommand}" ToolTip.Tip="{Binding $parent[logs:LogsPane].OpenTip}"
+              IsVisible="{Binding $parent[logs:LogsPane].OpenCommand, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Classes="label"><PathIcon Data="{StaticResource IconExpand}" /><TextBlock Text="{Binding $parent[logs:LogsPane].OpenText}" /></StackPanel>
+      </Button>
+    </WrapPanel>
+    <Border DockPanel.Dock="Top" Classes="notice" Background="{DynamicResource WarnBg}" Margin="12,0,12,6" IsVisible="{Binding HasProblem}">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="2">
+          <TextBlock Foreground="{DynamicResource Warn}" Text="{Binding Problem}" TextWrapping="Wrap" />
+          <SelectableTextBlock Classes="muted small" Text="{Binding ProblemDetail}" TextWrapping="Wrap" MaxHeight="80" />
+        </StackPanel>
+        <Button Grid.Column="1" Classes="link" Content="Try again" Command="{Binding RetryCommand}" VerticalAlignment="Center" Margin="12,0,0,0" />
+      </Grid>
+    </Border>
+    <Panel>
+      <ctl:FollowingLogList Classes="log" Logs="{Binding}" Background="{DynamicResource Bg}"
+                            ScrollViewer.HorizontalScrollBarVisibility="Auto">
+        <ctl:FollowingLogList.ItemTemplate>
+          <DataTemplate DataType="common:LogRow">
+            <ctl:AnsiTextBlock Classes="mono" Classes.stderr="{Binding IsError}" Line="{Binding Line}" />
+          </DataTemplate>
+        </ctl:FollowingLogList.ItemTemplate>
+      </ctl:FollowingLogList>
+      <TextBlock Classes="muted" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" IsHitTestVisible="False"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16" />
+    </Panel>
+  </DockPanel>
+</UserControl>

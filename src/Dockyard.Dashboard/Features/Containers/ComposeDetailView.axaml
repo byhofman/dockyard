@@ -2,7 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="using:Dockyard.Dashboard.Controls"
              xmlns:cont="using:Dockyard.Dashboard.Features.Containers"
-             xmlns:res="using:Dockyard.Dashboard.Features.Resources"
+             xmlns:store="using:Dockyard.Dashboard.Store"
+             xmlns:logs="using:Dockyard.Dashboard.Parts.Logs"
              xmlns:sh="using:Dockyard.Shared"
              x:Class="Dockyard.Dashboard.Features.Containers.ComposeDetailView"
              x:DataType="cont:ComposeDetailViewModel">
@@ -51,7 +52,7 @@
       <StackPanel Margin="12,8,12,8">
       <ItemsControl ItemsSource="{Binding Project.Services}">
         <ItemsControl.ItemTemplate>
-          <DataTemplate DataType="res:ComposeService">
+          <DataTemplate DataType="store:ComposeService">
             <Grid ColumnDefinitions="*,Auto" Margin="0,2">
               <Button Classes="bare" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="-6,0,8,0" CommandParameter="{Binding}"
                       Command="{Binding $parent[UserControl].((cont:ComposeDetailViewModel)DataContext).OpenServiceCommand}"
@@ -105,7 +106,7 @@
       </TabItem>
 
       <TabItem Header="Logs">
-        <cont:LogsPane DataContext="{Binding Logs}" OpenCommand="{Binding $parent[UserControl].((cont:ComposeDetailViewModel)DataContext).OpenLogsCommand}"
+        <logs:LogsPane DataContext="{Binding Logs}" OpenCommand="{Binding $parent[UserControl].((cont:ComposeDetailViewModel)DataContext).OpenLogsCommand}"
                        OpenText="Side by side in log panel" OpenTip="Each container's logs in the log panel at the bottom, side by side" />
       </TabItem>
     </TabControl>
