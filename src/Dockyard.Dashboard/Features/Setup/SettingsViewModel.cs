@@ -93,11 +93,40 @@ sealed class SettingsViewModel : Observable
         string text;
         try { text = source.GetSetting(item.Definition.Key); }
         catch (InvalidOperationException ex) { shell?.ShowError(ex.Message); return Task.CompletedTask; }
-        var field = DialogField.Code("daemon.json", text, Dockyard.Shared.CodeLanguage.Json, JsonProblem);
-        shell?.Open(new Dialog(item.Definition.Title, item.Definition.Description, "Apply",
-            d => source.SetSetting(item.Definition.Key, d.Fields[0].Text, new DialogProgress(d)), fields: [field]));
+        ExternalEdit? external = null;
+        DialogField field = null!;
+        field = DialogField.Code("daemon.json", text, Dockyard.Shared.CodeLanguage.Json, JsonProblem,
+            "Open in editor", new Command(async () =>
+            {
+                external ??= ExternalEditor(item.Definition.Key[SettingDefinitions.EngineFilePrefix.Length..], saved =>
+                {
+                    field.Text = saved;
+                    field.Note = $"Your editor saved it at {DateTime.Now:t}. Apply applies it.";
+                });
+                var current = field.Text;
+                try
+                {
+                    await Task.Run(() => external.Open(current));
+                    field.Note = $"Open in your editor as {external.File}. Each save there shows here; Apply applies it.";
+                }
+                catch (ObjectDisposedException) { }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    field.Note = $"Could not open it in an editor: {ex.Message}";
+                }
+            }));
+        var dialog = new Dialog(item.Definition.Title, item.Definition.Description, "Apply",
+            d => source.SetSetting(item.Definition.Key, d.Fields[0].Text, new DialogProgress(d)), fields: [field]);
+        dialog.Closed += () => external?.Dispose();
+        shell?.Open(dialog);
         return Task.CompletedTask;
     }
+
+    // Where an engine's daemon.json is edited outside the dashboard; the action is called with each save there.
+    internal Func<string, Action<string>, ExternalEdit> ExternalEditor { get; set; } =
+        (engine, saved) => new ExternalEdit(ExternalEdit.FolderFor(engine), "daemon.json", saved);
+
+    internal Dialog? LastDialog { get; private set; }
 
     static string? JsonProblem(string json)
     {

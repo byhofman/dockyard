@@ -29,8 +29,9 @@ sealed class DialogField : Observable
     public static DialogField Secret(string label, string placeholder = "") => new(label, "", placeholder) { IsSecret = true };
 
     // A YAML or JSON text in the code editor; problem says what is wrong with it as it is typed.
-    public static DialogField Code(string label, string text, Shared.CodeLanguage language, Func<string, string?>? problem = null) =>
-        new(label, text) { IsCode = true, Language = language, problemOf = problem };
+    public static DialogField Code(string label, string text, Shared.CodeLanguage language, Func<string, string?>? problem = null,
+        string? actionText = null, Command? action = null) =>
+        new(label, text) { IsCode = true, Language = language, problemOf = problem, ActionText = actionText, ActionCommand = action };
 
     Func<string, string?>? problemOf;
     Func<string, string?>? warningOf;
@@ -42,6 +43,15 @@ sealed class DialogField : Observable
     public bool HasWarning => Warning is not null && !HasProblem;
 
     public bool IsShown { get => isShown; set => Set(ref isShown, value); }
+
+    // A link beside the label that does something with this field, such as opening its text elsewhere.
+    public string? ActionText { get; init; }
+    public Command? ActionCommand { get; init; }
+    public bool HasAction => ActionCommand is not null;
+
+    string? note;
+    public string? Note { get => note; set { if (Set(ref note, value)) Raise(nameof(HasNote)); } }
+    public bool HasNote => note is not null;
 
     public string Label { get; }
     public string Placeholder { get; }
