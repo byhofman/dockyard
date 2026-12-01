@@ -8,6 +8,7 @@ sealed class DashboardSettings
 
     public List<RecentCompose> RecentCompose { get; set; } = [];
     public Dictionary<string, double> PanelSizes { get; set; } = [];
+    public Dictionary<string, SavedSort> Sorts { get; set; } = [];
     public bool ShowSystemContainers { get; set; } = true;
     public bool ShowLogTimestamps { get; set; }
 
