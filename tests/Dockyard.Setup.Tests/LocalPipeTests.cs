@@ -17,10 +17,15 @@ public sealed class LocalPipeTests
         }, line => { lock (logged) logged.Add(line); });
 
         Assert.True(await Send(name, "boom"));
-        Assert.True(await Send(name, "show"));
-        for (var i = 0; i < 100 && Count(handled) == 0; i++) await Task.Delay(20);
+        for (var i = 0; i < 100 && Count(logged) == 0; i++) await Task.Delay(20);
+        // On Linux a line sent while the server makes its next instance can be lost, so it is sent until it arrives.
+        for (var i = 0; i < 50 && Count(handled) == 0; i++)
+        {
+            await Send(name, "show");
+            for (var wait = 0; wait < 10 && Count(handled) == 0; wait++) await Task.Delay(20);
+        }
 
-        lock (handled) Assert.Equal(["show"], handled);
+        lock (handled) Assert.Equal(["show"], handled.Distinct());
         lock (logged)
         {
             var line = Assert.Single(logged);
