@@ -3,6 +3,7 @@ using System.ComponentModel;
 using Dockyard.Dashboard.Features.Containers;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Engine;
+using Dockyard.Hosts;
 using Dockyard.Kind;
 
 namespace Dockyard.Dashboard.Features.Clusters;
@@ -87,7 +88,7 @@ sealed class ClusterDetail : Observable, IDisposable
         try
         {
             var volumes = await ReadVolumes();
-            var wsl = OperatingSystem.IsWindows() && owner.Session.ContextName == "linux";
+            var wsl = OperatingSystem.IsWindows() && owner.Session.Engine == EngineId.Linux;
             Volumes.Clear();
             foreach (var v in volumes) Volumes.Add(new ClusterVolumeRow(v, ClusterVolumes.HostFolder(v, wsl, OperatingSystem.IsLinux())));
             StorageNote = volumes.Count == 0 ? "No volumes yet: a persistent volume claim gets one from the storage class it names, or from the default class." : "";

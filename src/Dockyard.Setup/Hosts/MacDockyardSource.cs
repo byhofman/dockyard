@@ -19,9 +19,9 @@ sealed class MacDockyardSource(ICommandRunner runner, MacComponents parts) : IDo
 
     public Release? Pinned(CliTool tool) => tool.Id switch
     {
-        nameof(Component.DockerCli) => MacLayout.Cli,
-        nameof(Component.Compose) => MacLayout.Compose,
-        nameof(Component.Buildx) => MacLayout.Buildx,
+        Component.DockerCli => MacLayout.Cli,
+        Component.Compose => MacLayout.Compose,
+        Component.Buildx => MacLayout.Buildx,
         _ => Tools.Pinned(tool),
     };
 

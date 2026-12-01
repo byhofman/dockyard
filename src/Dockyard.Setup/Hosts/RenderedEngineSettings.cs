@@ -6,20 +6,20 @@ namespace Dockyard.Hosts;
 // Dockyard's settings, and an engine that will not start with a new one gets the previous one back.
 static class RenderedEngineSettings
 {
-    public static string Read() => EngineSettings.Load(EngineSettings.Linux);
+    public static string Read() => EngineSettings.Load(EngineId.Linux);
 
     public static async Task Apply(Action<string> log, string json, Func<Action<string>, Task> restart)
     {
         if (EngineSettings.Problem(json) is { } problem) throw new InvalidOperationException(problem);
         var previous = Read();
-        EngineSettings.Save(EngineSettings.Linux, json);
+        EngineSettings.Save(EngineId.Linux, json);
         try
         {
             await restart(log);
         }
         catch (Exception e) when (e is InvalidOperationException or TimeoutException)
         {
-            EngineSettings.Save(EngineSettings.Linux, previous);
+            EngineSettings.Save(EngineId.Linux, previous);
             await restart(log);
             throw new InvalidOperationException($"The Linux engine did not start with these settings, so it has the previous ones again ({e.Message})");
         }

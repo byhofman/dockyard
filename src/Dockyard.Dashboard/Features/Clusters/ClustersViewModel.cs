@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Dockyard.Dashboard.Features.Resources;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
+using Dockyard.Hosts;
 
 namespace Dockyard.Dashboard.Features.Clusters;
 
@@ -152,7 +153,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         : "Made without storage every node shares, so only the node-local \"standard\" class. The shared host folder can only be chosen when a cluster is created; NFS can be added under Add-ons.";
     // On Windows through WSL's share, on a Linux host where it is; on macOS it is inside the VM, with nothing to open.
     public string? SharedFolder => !HasSharedStorage ? null
-        : OperatingSystem.IsWindows() ? (Session.ContextName == "linux" ? SharedStorage.WindowsFolder(true) : null)
+        : OperatingSystem.IsWindows() ? (Session.Engine == EngineId.Linux ? SharedStorage.WindowsFolder(true) : null)
         : OperatingSystem.IsLinux() ? SharedStorage.HostPath
         : null;
     public bool HasSharedFolder => SharedFolder is not null;

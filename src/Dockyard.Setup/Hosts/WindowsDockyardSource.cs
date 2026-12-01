@@ -8,13 +8,13 @@ namespace Dockyard.Hosts;
 [SupportedOSPlatform("windows")]
 abstract class WindowsDockyardTools : IDockyardSource
 {
-    public Task<SemVer?> Installed(CliTool tool) => Updates.Installed(Enum.Parse<Component>(tool.Id));
+    public Task<SemVer?> Installed(CliTool tool) => Updates.Installed(tool.Id);
 
     public Release? Pinned(CliTool tool) => tool.Id switch
     {
-        nameof(Component.DockerCli) => Updates.WindowsDocker,
-        nameof(Component.Compose) => Updates.WindowsCompose,
-        nameof(Component.Buildx) => Updates.WindowsBuildx,
+        Component.DockerCli => Updates.WindowsDocker,
+        Component.Compose => Updates.WindowsCompose,
+        Component.Buildx => Updates.WindowsBuildx,
         _ => Tools.Pinned(tool),
     };
 

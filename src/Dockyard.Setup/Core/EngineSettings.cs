@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Dockyard.Hosts;
 
 namespace Dockyard.Core;
 
@@ -7,24 +8,21 @@ namespace Dockyard.Core;
 // file, so editing those has no lasting effect: the editor says so instead of leaving it to be found out.
 static class EngineSettings
 {
-    public const string Linux = "linux";
-    public const string Windows = "win";
-
     // dns points containers at Dockyard's agent, for container domains; proxies are this computer's proxy settings, written
     // only where the file has none of its own; hosts and group make the Windows engine's pipe Dockyard's and the user's.
-    public static IReadOnlyList<string> DockyardKeys(string engine) => engine == Windows ? ["hosts"] : ["dns"];
+    public static IReadOnlyList<string> DockyardKeys(EngineId engine) => engine == EngineId.Windows ? ["hosts"] : ["dns"];
 
-    public static string UserFile(string engine, string? settingsDir = null) =>
-        Path.Combine(settingsDir ?? Paths.SettingsDir, "engines", engine + ".daemon.json");
+    public static string UserFile(EngineId engine, string? settingsDir = null) =>
+        Path.Combine(settingsDir ?? Paths.SettingsDir, "engines", EngineIds.Name(engine) + ".daemon.json");
 
     // An engine whose file Dockyard renders: what the user put in it.
-    public static string Load(string engine, string? settingsDir = null)
+    public static string Load(EngineId engine, string? settingsDir = null)
     {
         var file = UserFile(engine, settingsDir);
         return File.Exists(file) ? File.ReadAllText(file) : "{}";
     }
 
-    public static void Save(string engine, string json, string? settingsDir = null)
+    public static void Save(EngineId engine, string json, string? settingsDir = null)
     {
         var file = UserFile(engine, settingsDir);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
@@ -52,7 +50,7 @@ static class EngineSettings
     static string FirstSentence(string message) => message.Split(". ")[0].TrimEnd('.');
 
     // Keys the user set that Dockyard writes over.
-    public static IReadOnlyList<string> Overridden(string engine, string json)
+    public static IReadOnlyList<string> Overridden(EngineId engine, string json)
     {
         if (Problem(json) is not null) return [];
         var config = JsonNode.Parse(json)!.AsObject();

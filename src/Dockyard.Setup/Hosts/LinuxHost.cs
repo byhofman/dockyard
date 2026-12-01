@@ -8,7 +8,6 @@ namespace Dockyard.Hosts;
 [SupportedOSPlatform("linux")]
 sealed class LinuxHost : IEngineHost
 {
-    public const string Engine = "linux";
 
     readonly ICommandRunner runner;
     readonly LinuxComponents components;
@@ -27,10 +26,12 @@ sealed class LinuxHost : IEngineHost
     }
 
     // Docker's own pieces are the Engine package's business here; the other tools are each their own.
-    static CliTool? Tool(string component) => Core.Tools.Standalone.FirstOrDefault(t => t.Id == component);
+    static CliTool? Tool(Component component) => Core.Tools.Standalone.FirstOrDefault(t => t.Id == component);
 
-    public IReadOnlyList<EngineInfo> Engines { get; } =
-        [new(Engine, "Linux", "Docker Engine", "system dockerd, started on demand", "default", "unix:///var/run/docker.sock")];
+    public static IReadOnlyList<EngineInfo> EngineTable { get; } =
+        [new(EngineId.Linux, "Linux", "Docker Engine", "system dockerd, started on demand", "default", "unix:///var/run/docker.sock")];
+
+    public IReadOnlyList<EngineInfo> Engines => EngineTable;
 
     public IReadOnlyList<ComponentInfo> Components => Catalog;
 
@@ -39,40 +40,40 @@ sealed class LinuxHost : IEngineHost
     // The tray and the dashboard need a display: without one a new install leaves them out unless asked.
     public static IReadOnlyList<ComponentInfo> CatalogFor(bool desktop) =>
     [
-        new(nameof(Component.DockyardCli), Updates.Title(Component.DockyardCli), Flag: "cli", Note: "The dockyard command. It or the dashboard has to stay: either one updates and uninstalls Dockyard."),
-        new("Engine", "Docker Engine & CLI", RequiredBecause: "it is what Dockyard starts and stops. It stays yours to remove with your package manager, also after uninstalling Dockyard.", RequiredFlag: "linux-engine"),
-        new("Compose", "Docker Compose", Flag: "compose", Note: "Needs Docker. The dashboard's Compose actions use it."),
-        new("Buildx", "Docker Buildx", Flag: "buildx", Note: "Needs Docker. docker build uses it."),
-        Core.Tools.Kind.Component,
-        Core.Tools.Kubectl.Component,
-        Core.Tools.Helm.Component,
-        new(ComponentRules.TrayId, "Dockyard tray", Flag: "tray", Note: "Optional. Keeps the engine in the system tray and starts at login.", Default: desktop),
-        new(ComponentRules.DashboardId, "Dashboard", Flag: "dashboard", Note: "Optional. A package of its own, so the dockyard command can go without it.", Default: desktop),
+        new(Component.DockyardCli, Updates.Title(Component.DockyardCli), Flag: "cli", Note: "The dockyard command. It or the dashboard has to stay: either one updates and uninstalls Dockyard."),
+        new(Component.SystemDocker, "Docker Engine & CLI", RequiredBecause: "it is what Dockyard starts and stops. It stays yours to remove with your package manager, also after uninstalling Dockyard.", RequiredFlag: "linux-engine"),
+        new(Component.Compose, "Docker Compose", Flag: "compose", Note: "Needs Docker. The dashboard's Compose actions use it."),
+        new(Component.Buildx, "Docker Buildx", Flag: "buildx", Note: "Needs Docker. docker build uses it."),
+        Core.Tools.Kind.Info,
+        Core.Tools.Kubectl.Info,
+        Core.Tools.Helm.Info,
+        new(Component.Tray, "Dockyard tray", Flag: "tray", Note: "Optional. Keeps the engine in the system tray and starts at login.", Default: desktop),
+        new(Component.Dashboard, "Dashboard", Flag: "dashboard", Note: "Optional. A package of its own, so the dockyard command can go without it.", Default: desktop),
     ];
 
     public bool IsInstalled => LinuxLayout.IsInstalled(File.Exists);
 
-    public async Task<bool> IsRunning(string engine) =>
+    public async Task<bool> IsRunning(EngineId engine) =>
         (await runner.Run("systemctl", "is-active", "--quiet", "docker.service")).ExitCode == 0;
 
-    public async Task Start(string engine)
+    public async Task Start(EngineId engine)
     {
         await runner.Check("systemctl", "start", "docker.socket", "docker.service");
         await Wait.For(() => File.Exists("/var/run/docker.sock"), TimeSpan.FromSeconds(30), "Docker engine");
     }
 
     // The socket is stopped too: otherwise any client (the dashboard reconnecting) would start the engine again right away.
-    public Task Stop(string engine) => runner.Check("systemctl", "stop", "docker.socket", "docker.service", "containerd.service");
+    public Task Stop(EngineId engine) => runner.Check("systemctl", "stop", "docker.socket", "docker.service", "containerd.service");
 
-    public string ActiveEngine() => Engine;
+    public EngineId ActiveEngine() => EngineId.Linux;
 
-    public Task UseContext(string engine) => runner.Check("docker", "context", "use", "default");
+    public Task UseContext(EngineId engine) => runner.Check("docker", "context", "use", "default");
 
     const string DaemonJson = "/etc/docker/daemon.json";
 
-    public async Task<string?> ReadEngineSettings(string engine) => File.Exists(DaemonJson) ? await File.ReadAllTextAsync(DaemonJson) : "{}";
+    public async Task<string?> ReadEngineSettings(EngineId engine) => File.Exists(DaemonJson) ? await File.ReadAllTextAsync(DaemonJson) : "{}";
 
-    public async Task<string?> ValidateEngineSettings(string engine, string json)
+    public async Task<string?> ValidateEngineSettings(EngineId engine, string json)
     {
         if (EngineSettings.Problem(json) is { } problem) return problem;
         var temp = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}.json");
@@ -87,7 +88,7 @@ sealed class LinuxHost : IEngineHost
     }
 
     // The agent's DNS stays in a file that names it; the rest is the system's Docker's, as the user wrote it.
-    public async Task ApplyEngineSettings(Action<string> log, string engine, string json)
+    public async Task ApplyEngineSettings(Action<string> log, EngineId engine, string json)
     {
         if (EngineSettings.Problem(json) is { } problem) throw new InvalidOperationException(problem);
         var existing = File.Exists(DaemonJson) ? await File.ReadAllTextAsync(DaemonJson) : null;
@@ -104,7 +105,7 @@ sealed class LinuxHost : IEngineHost
     }
 
     // Docker's own pieces come from the distribution's package manager, Dockyard too where there is apt or dnf.
-    public async Task<string?> Source(string component)
+    public async Task<string?> Source(Component component)
     {
         if (Tool(component) is { } tool) return await tools.Source(tool);
         var os = File.Exists("/etc/os-release") ? OsRelease.Parse(await File.ReadAllTextAsync("/etc/os-release")) : null;
@@ -114,22 +115,22 @@ sealed class LinuxHost : IEngineHost
             "opensuse" or "suse" or "sles" => "zypper",
             _ => id.StartsWith("opensuse", StringComparison.Ordinal) ? "zypper" : null,
         }).FirstOrDefault(f => f is not null));
-        return component is "Engine" or "Compose" or "Buildx" ? family
+        return component is Component.SystemDocker or Component.Compose or Component.Buildx ? family
             : LinuxComponents.IsPackagedApp(component) ? family : "Dockyard";
     }
 
-    public Task<SemVer?> Installed(string component) => Tool(component) is { } tool ? tools.Installed(tool) : components.Installed(component);
-    public Task<Release?> Latest(string component) => Tool(component) is { } tool ? tools.Latest(tool) : LinuxComponents.Latest(component);
+    public Task<SemVer?> Installed(Component component) => Tool(component) is { } tool ? tools.Installed(tool) : components.Installed(component);
+    public Task<Release?> Latest(Component component) => Tool(component) is { } tool ? tools.Latest(tool) : LinuxComponents.Latest(component);
 
-    public async Task<bool> SetComponent(Action<string> log, string component, bool installed, bool removeData = false)
+    public async Task<bool> SetComponent(Action<string> log, Component component, bool installed, bool removeData = false)
     {
-        if (component == ComponentRules.DashboardId) return await SetDashboard(log, installed);
-        if (component == nameof(Component.DockyardCli))
+        if (component == Component.Dashboard) return await SetDashboard(log, installed);
+        if (component == Component.DockyardCli)
         {
             await components.SetCli(log, installed);
             return false;
         }
-        if (component == ComponentRules.TrayId)
+        if (component == Component.Tray)
         {
             await setup.SetTray(log, installed);
             if (installed) StartApp();
@@ -141,14 +142,14 @@ sealed class LinuxHost : IEngineHost
             else await tools.Remove(log, tool);
             return false;
         }
-        if (component is not ("Compose" or "Buildx")) throw new InvalidOperationException($"{component} cannot be changed here");
+        if (component is not (Component.Compose or Component.Buildx)) throw new InvalidOperationException($"{ComponentIds.Name(component)} cannot be changed here");
         await components.ChangePlugin(log, component, installed);
         return false;
     }
 
-    public async Task<bool> Update(Action<string> log, IReadOnlyList<(string Component, Release? Release)> components)
+    public async Task<bool> Update(Action<string> log, IReadOnlyList<(Component Component, Release? Release)> components)
     {
-        if (components.Any(c => c.Component is "Engine" or "Compose" or "Buildx")) await this.components.UpdateDockerPackages(log);
+        if (components.Any(c => c.Component is Component.SystemDocker or Component.Compose or Component.Buildx)) await this.components.UpdateDockerPackages(log);
         foreach (var (component, _) in components)
             if (Tool(component) is { } tool) await tools.Install(log, tool);
         var apps = AppUpdates(components);
@@ -156,11 +157,11 @@ sealed class LinuxHost : IEngineHost
         foreach (var (component, tag) in apps)
             switch (component)
             {
-                case ComponentRules.DashboardId:
+                case Component.Dashboard:
                     await this.components.StopDashboard();
                     await this.components.UpdateDashboard(log, tag);
                     break;
-                case ComponentRules.TrayId:
+                case Component.Tray:
                     await this.components.StopTray();
                     await this.components.UpdateTray(log, tag);
                     StartApp();
@@ -173,8 +174,8 @@ sealed class LinuxHost : IEngineHost
     }
 
     // Each app is a package or tarball of its own, from its own release.
-    internal static IReadOnlyList<(string Component, string Tag)> AppUpdates(IReadOnlyList<(string Component, Release? Release)> components) =>
-        [.. components.Where(c => c.Component is nameof(Component.DockyardCli) or ComponentRules.DashboardId or ComponentRules.TrayId && c.Release is not null).Select(c => (c.Component, c.Release!.Tag))];
+    internal static IReadOnlyList<(Component Component, string Tag)> AppUpdates(IReadOnlyList<(Component Component, Release? Release)> components) =>
+        [.. components.Where(c => c.Component is Component.DockyardCli or Component.Dashboard or Component.Tray && c.Release is not null).Select(c => (c.Component, c.Release!.Tag))];
 
     public bool RunsFromInstallLocation => LinuxComponents.RunsFromInstallLocation;
 
@@ -205,9 +206,9 @@ sealed class LinuxHost : IEngineHost
     public string DoneMessage(bool reboot) => "Done. Dockyard and the docker command are ready.";
 
     // Docker's packages, the engine and the docker command among them, stay on Linux anyway.
-    public IReadOnlyList<string> KeepableOnUninstall { get; } = [.. Tools.Standalone.Select(t => t.Id)];
+    public IReadOnlyList<Component> KeepableOnUninstall { get; } = [.. Tools.Standalone.Select(t => t.Id)];
 
-    public Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<string> keep) => setup.Uninstall(log, removeData, silent, this, keep);
+    public Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<Component> keep) => setup.Uninstall(log, removeData, silent, this, keep);
 
     public void ReleaseResources() { }
 

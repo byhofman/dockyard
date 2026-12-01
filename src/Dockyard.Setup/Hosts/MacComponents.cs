@@ -14,12 +14,12 @@ sealed class MacComponents(ICommandRunner runner)
     public static bool HasTray => File.Exists(MacLayout.InstalledExe);
     public static bool EmbedsTray => MacLayout.EmbedsTray(File.Exists, MacLayout.AppBase);
 
-    public async Task<SemVer?> Installed(string component) => component switch
+    public async Task<SemVer?> Installed(Component component) => component switch
     {
-        "LinuxEngine" => File.Exists(MacLayout.RootRelease) ? MacLayout.DockerVersion(await File.ReadAllTextAsync(MacLayout.RootRelease)) : null,
-        nameof(Component.DockyardCli) => File.Exists(MacLayout.CliExe) ? Updates.ParseOwnVersion((await runner.Run(MacLayout.CliExe, "--version")).Output) : null,
-        ComponentRules.TrayId => HasTray ? InstalledBundleVersion(MacLayout.TrayBase) : null,
-        ComponentRules.DashboardId => await InstalledDashboardVersion(),
+        Component.LinuxEngine => File.Exists(MacLayout.RootRelease) ? MacLayout.DockerVersion(await File.ReadAllTextAsync(MacLayout.RootRelease)) : null,
+        Component.DockyardCli => File.Exists(MacLayout.CliExe) ? Updates.ParseOwnVersion((await runner.Run(MacLayout.CliExe, "--version")).Output) : null,
+        Component.Tray => HasTray ? InstalledBundleVersion(MacLayout.TrayBase) : null,
+        Component.Dashboard => await InstalledDashboardVersion(),
         _ => null,
     };
 
@@ -35,14 +35,14 @@ sealed class MacComponents(ICommandRunner runner)
 
     public static bool HasBundle => MacLayout.Bundle(MacLayout.AppBase + Path.DirectorySeparatorChar) is { } bundle && Directory.Exists(bundle);
 
-    public static async Task<Release?> Latest(string component) => component switch
+    public static async Task<Release?> Latest(Component component) => component switch
     {
-        "LinuxEngine" => File.Exists(Path.Combine(MacLayout.Assets, "dockyard-release")) && MacLayout.DockerVersion(
+        Component.LinuxEngine => File.Exists(Path.Combine(MacLayout.Assets, "dockyard-release")) && MacLayout.DockerVersion(
             await File.ReadAllTextAsync(Path.Combine(MacLayout.Assets, "dockyard-release"))) is { } bundled
             ? new Release(bundled, bundled.ToString(), null) : null,
-        nameof(Component.DockyardCli) => await Updates.LatestComponentAsset(Updates.CliComponent, MacLayout.CliAsset),
-        ComponentRules.DashboardId => await Updates.LatestComponentAsset(Updates.DashboardComponent, MacLayout.BundleZip),
-        ComponentRules.TrayId => await Updates.LatestComponentAsset(Updates.TrayComponent, MacLayout.TrayZip),
+        Component.DockyardCli => await Updates.LatestComponentAsset(Updates.CliComponent, MacLayout.CliAsset),
+        Component.Dashboard => await Updates.LatestComponentAsset(Updates.DashboardComponent, MacLayout.BundleZip),
+        Component.Tray => await Updates.LatestComponentAsset(Updates.TrayComponent, MacLayout.TrayZip),
         _ => null,
     };
 

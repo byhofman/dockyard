@@ -7,7 +7,7 @@ static class MachineSetup
 {
     // Returns true when a reboot is needed.
     // runningCli: the dockyard command that runs setup, when it is the one asking.
-    public static async Task<bool> Install(Action<string> log, string userSid, string userName, int keepPid, bool engineOnly, IReadOnlyCollection<string> without,
+    public static async Task<bool> Install(Action<string> log, string userSid, string userName, int keepPid, bool engineOnly, IReadOnlyCollection<Component> without,
         ToolSource source, string? runningCli)
     {
         InUseFiles.CleanUp(Paths.DockerDir);
@@ -16,8 +16,8 @@ static class MachineSetup
         await MachineApps.AddDefenderExclusions(log);
         if (InstallsCli(without)) await MachineApps.InstallCli(log, MachineApps.CliFile(runningCli, Updates.LocalAssets));
         else MachineApps.RemoveCli(log);
-        var withWindows = !without.Contains(nameof(Component.Engine));
-        var withLinux = !without.Contains(nameof(Component.LinuxEngine));
+        var withWindows = !without.Contains(Component.Engine);
+        var withLinux = !without.Contains(Component.LinuxEngine);
         log(Hosts.InstallPhases.Start(Hosts.InstallPhases.WindowsFeatures(withWindows, withLinux)));
         var reboot = withWindows && await MachineEngine.EnableContainersFeature(log);
         if (withLinux) reboot |= await InstallWsl(log);
@@ -32,7 +32,7 @@ static class MachineSetup
         await InstallTools(log, without, source);
         await MachineApps.InstallCredentialHelper(log);
         log(Hosts.InstallPhases.Start(Hosts.InstallPhases.Dockyard));
-        await InstallApps(log, keepPid, tray: !without.Contains(nameof(Component.Tray)), dashboard: !engineOnly);
+        await InstallApps(log, keepPid, tray: !without.Contains(Component.Tray), dashboard: !engineOnly);
         if (withLinux)
         {
             log(Hosts.InstallPhases.Start(Hosts.InstallPhases.ContainerDomains));
@@ -43,7 +43,7 @@ static class MachineSetup
         return reboot;
     }
 
-    public static bool InstallsCli(IReadOnlyCollection<string> without) => !without.Contains(nameof(Component.DockyardCli));
+    public static bool InstallsCli(IReadOnlyCollection<Component> without) => !without.Contains(Component.DockyardCli);
 
     public static void MarkInstalled(string marker)
     {
@@ -65,7 +65,7 @@ static class MachineSetup
 
     // A tool left out loses only Dockyard's copy: winget's may be the user's. One that will not install is no reason to
     // fail the rest, but docker is.
-    static async Task InstallTools(Action<string> log, IReadOnlyCollection<string> without, ToolSource source)
+    static async Task InstallTools(Action<string> log, IReadOnlyCollection<Component> without, ToolSource source)
     {
         var tools = MachineTools.For(source);
         log(Hosts.InstallPhases.Start(Hosts.InstallPhases.DockerCli));
@@ -90,7 +90,7 @@ static class MachineSetup
     // tag: the release of the CLI or the tray to put in place, the latest when there is none.
     public static async Task Update(Action<string> log, Component component, string? tag, int keepPid, ToolSource source)
     {
-        if (Tools.Find(component.ToString()) is { } tool)
+        if (Tools.Find(component) is { } tool)
         {
             await MachineTools.For(source).Install(log, tool);
             return;
@@ -113,9 +113,9 @@ static class MachineSetup
         }
     }
 
-    public static async Task Uninstall(Action<string> log, int keepPid, IReadOnlyCollection<string> keep)
+    public static async Task Uninstall(Action<string> log, int keepPid, IReadOnlyCollection<Component> keep)
     {
-        bool Keeps(Component c) => keep.Contains(c.ToString());
+        bool Keeps(Component c) => keep.Contains(c);
         MachineApps.StopApps(keepPid);
         await UnrouteDomains();
         MachineTrust.UntrustCa(log);
@@ -176,31 +176,31 @@ static class MachineSetup
     }
 
     // The files a kept component needs to keep working: Defender's exclusions for them stay too.
-    static IReadOnlyList<string> KeptFiles(IReadOnlyCollection<string> keep) =>
+    static IReadOnlyList<string> KeptFiles(IReadOnlyCollection<Component> keep) =>
     [
-        .. keep.Contains(nameof(Component.Engine)) ? [Paths.DockerdExe] : Array.Empty<string>(),
-        .. keep.Contains(nameof(Component.LinuxEngine)) ? [Paths.HostExe] : Array.Empty<string>(),
-        .. keep.Contains(nameof(Component.DockerCli)) ? [Paths.DockerExe, Paths.CredentialHelper] : Array.Empty<string>(),
-        .. MachineApps.Plugins.Where(p => keep.Contains(p.Component.ToString())).Select(p => Path.Combine(Paths.PluginDir, p.File)),
+        .. keep.Contains(Component.Engine) ? [Paths.DockerdExe] : Array.Empty<string>(),
+        .. keep.Contains(Component.LinuxEngine) ? [Paths.HostExe] : Array.Empty<string>(),
+        .. keep.Contains(Component.DockerCli) ? [Paths.DockerExe, Paths.CredentialHelper] : Array.Empty<string>(),
+        .. MachineApps.Plugins.Where(p => keep.Contains(p.Component)).Select(p => Path.Combine(Paths.PluginDir, p.File)),
         .. Tools.Standalone.Where(t => keep.Contains(t.Id)).SelectMany(t => Hosts.Winget.MachineFiles(t).Append(Paths.ToolExe(t))),
     ];
 
     // Only what Dockyard put in the Docker folder, by the component it belongs to: docker and its credential helpers, the
     // compose and buildx plugins, kind, kubectl and helm, and every other file at the top for the Windows engine. Other
     // plugins and folders, such as one Docker Desktop left, are not Dockyard's.
-    internal static IReadOnlyList<string> DockerFilesToRemove(string dockerDir, IEnumerable<string> files, IReadOnlyCollection<string> keep)
+    internal static IReadOnlyList<string> DockerFilesToRemove(string dockerDir, IEnumerable<string> files, IReadOnlyCollection<Component> keep)
     {
         var pluginDir = Path.Combine(dockerDir, "cli-plugins");
-        string? Owner(string file)
+        Component? Owner(string file)
         {
             var name = Path.GetFileName(file);
             if (string.Equals(Path.GetDirectoryName(file), pluginDir, StringComparison.OrdinalIgnoreCase))
-                return MachineApps.Plugins.Where(p => p.File.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(p => p.Component.ToString()).FirstOrDefault();
+                return MachineApps.Plugins.Where(p => p.File.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(p => (Component?)p.Component).FirstOrDefault();
             if (!string.Equals(Path.GetDirectoryName(file), Path.TrimEndingDirectorySeparator(dockerDir), StringComparison.OrdinalIgnoreCase)) return null;
             if (name.Equals("docker.exe", StringComparison.OrdinalIgnoreCase) || name.StartsWith("docker-credential", StringComparison.OrdinalIgnoreCase))
-                return nameof(Component.DockerCli);
+                return Component.DockerCli;
             if (Tools.Standalone.FirstOrDefault(t => name.Equals(t.Command + ".exe", StringComparison.OrdinalIgnoreCase)) is { } tool) return tool.Id;
-            return nameof(Component.Engine);
+            return Component.Engine;
         }
         return files.Where(f => Owner(f) is { } owner && !keep.Contains(owner)).ToList();
     }
@@ -219,7 +219,7 @@ static class MachineSetup
 
     public static async Task SetComponent(Action<string> log, Component component, bool installed, string userSid, string userName, ToolSource source, int keepPid = 0)
     {
-        if (Tools.Find(component.ToString()) is { } tool)
+        if (Tools.Find(component) is { } tool)
         {
             var tools = MachineTools.For(source);
             if (installed) await tools.Install(log, tool);
