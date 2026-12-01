@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using Dockyard.Core;
 using Dockyard.Engine;
 using Dockyard.Engine.Transport;
@@ -99,15 +100,22 @@ static class Https
     }
 
     // The agent keeps its certificate in memory only, so it has none after each engine start, and one lasts 90 days.
-    public static async Task KeepCertificateCurrent(IEngineHost host, CancellationToken ct)
+    public static Task KeepCertificateCurrent(IEngineHost host, Action<string> log, CancellationToken ct) =>
+        AgentClient.For(DockerEndpoint.Parse(host.Engines[0].Endpoint)) is { } agent
+            ? KeepCertificateCurrent(agent, host, Settings.Load, log, TimeSpan.FromSeconds(10), ct)
+            : Task.CompletedTask;
+
+    // An engine that is not running is not reported: this waits for it. Any other failure is, once per stretch: a locked
+    // keychain, an agent too old for a request, a bug.
+    internal static async Task KeepCertificateCurrent(AgentClient agent, IEngineHost host, Func<Settings> load, Action<string> log, TimeSpan every, CancellationToken ct)
     {
-        if (AgentClient.For(DockerEndpoint.Parse(host.Engines[0].Endpoint)) is not { } agent) return;
+        var failures = new FailureStretch(log, "Giving the engine its HTTPS certificate and domains");
         var given = DateTime.MinValue;
         var reachable = false;
         while (!ct.IsCancellationRequested)
         {
-            await Task.Delay(TimeSpan.FromSeconds(10), ct);
-            var settings = Settings.Load();
+            await Task.Delay(every, ct);
+            var settings = load();
             if (!settings.HttpsEnabled && settings.DeclaredDomains.Count == 0) continue;
             try
             {
@@ -126,8 +134,13 @@ static class Https
                     given = DateTime.UtcNow;
                 }
                 reachable = true;
+                failures.Recovered();
             }
-            catch (Exception e) when (e is not OperationCanceledException) { reachable = false; }
+            catch (Exception e) when (!ct.IsCancellationRequested)
+            {
+                reachable = false;
+                if (e is not (IOException or SocketException or TimeoutException or EngineUnavailableException or OperationCanceledException)) failures.Failed(e);
+            }
         }
     }
 }

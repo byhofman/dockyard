@@ -22,17 +22,20 @@ sealed class PortWatcher(Action<string> log, Action<ControlMessage> send)
     public async Task Watch(CancellationToken ct)
     {
         using var docker = new DockerClient(DockerEndpoint.Parse(EngineEndpoints.EngineSocketUri));
+        var failures = new FailureStretch(log, "ports: watching containers");
         while (!ct.IsCancellationRequested)
         {
             try
             {
                 var since = DateTimeOffset.UtcNow.AddSeconds(-1);
                 await Refresh(docker, ct);
+                failures.Recovered();
                 await foreach (var e in docker.EventsAsync(["container"], since, ct))
                     if (e.Action is "start" or "die" or "destroy" or "pause" or "unpause") await Refresh(docker, ct);
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (!ct.IsCancellationRequested)
             {
+                failures.Failed(e);
                 await Task.Delay(1000, ct);
             }
         }

@@ -4,11 +4,7 @@ namespace Dockyard.Dashboard.Shell;
 // when the window is up.
 static class Failures
 {
-    const long MaxLogBytes = 1024 * 1024;
-    static readonly object gate = new();
-
-    public static string LogFile { get; set; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dockyard", "logs", "dashboard-errors.log");
+    public static string LogFile { get; set; } = ErrorLog.For("dashboard").File;
 
     public static Action<string>? Show { get; set; }
 
@@ -18,18 +14,7 @@ static class Failures
         if (show) Show?.Invoke($"Something went wrong: {ex.Message}. The details are in {LogFile}.");
     }
 
-    public static void Write(Exception ex, string where)
-    {
-        try
-        {
-            lock (gate)
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(LogFile)!);
-                var file = new FileInfo(LogFile);
-                if (file.Exists && file.Length > MaxLogBytes) File.Move(LogFile, LogFile + ".1", overwrite: true);
-                File.AppendAllText(LogFile, $"{DateTimeOffset.Now:O} {where} (dashboard {Shared.AppVersion.Current}, {Environment.OSVersion})\n{ex}\n\n");
-            }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-    }
+    public static void Write(Exception ex, string where) => new ErrorLog(LogFile).Write(ex, where);
+
+    public static void Write(string line) => new ErrorLog(LogFile).Write(line);
 }
