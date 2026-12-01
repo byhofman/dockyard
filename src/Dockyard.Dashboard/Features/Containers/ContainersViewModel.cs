@@ -21,10 +21,10 @@ sealed class ContainersViewModel : ListSection, ISearchable
 
     readonly INavigator navigator;
     readonly ILogPanel logs;
-    readonly Features.Clusters.ClustersViewModel clusters;
+    readonly IClusterRows clusters;
 
     public ContainersViewModel(INotifier notices, INavigator navigator, EngineSession session, ToolCheck tools, ILogPanel logs,
-        Features.Clusters.ClustersViewModel clusters, ComposeProjects.Runner? compose = null) : base(notices, session)
+        IClusterRows clusters, ComposeProjects.Runner? compose = null) : base(notices, session)
     {
         this.navigator = navigator;
         this.logs = logs;
@@ -84,7 +84,7 @@ sealed class ContainersViewModel : ListSection, ISearchable
         session.PropertyChanged += OnSessionChanged;
     }
 
-    public Features.Clusters.ClustersViewModel Clusters => clusters;
+    public IClusterRows Clusters => clusters;
 
     // Up, stop, down and the compose files the list remembers, for the rows here and the project's detail alike.
     public ComposeProjects Compose { get; }
@@ -319,7 +319,7 @@ sealed class ContainersViewModel : ListSection, ISearchable
         {
             case ContainerItem item when Detail is ContainerDetailViewModel d && d.Item == item:
             case ProjectRow p when Detail is ComposeDetailViewModel cd && cd.Project.Name == p.Name:
-            case ClusterRow k when Detail is Features.Clusters.ClusterDetail kd && kd.Name == k.Name:
+            case ClusterRow k when Detail is IClusterDetail kd && kd.Name == k.Name:
                 return;
         }
         detail?.Dispose();
@@ -327,7 +327,7 @@ sealed class ContainersViewModel : ListSection, ISearchable
         {
             ContainerItem item => new ContainerDetailViewModel(this, Session, item, Notices.ShowError),
             ProjectRow p => new ComposeDetailViewModel(this, Session, p.Project, Notices.ShowError, Tools),
-            ClusterRow k when clusters.Select(k.Cluster.Name) => new Features.Clusters.ClusterDetail(clusters, k.Cluster, this, () => SelectedRow = null),
+            ClusterRow k => clusters.Detail(k.Cluster, () => SelectedRow = null),
             _ => null,
         };
     }
