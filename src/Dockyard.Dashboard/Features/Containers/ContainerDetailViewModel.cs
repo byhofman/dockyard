@@ -94,7 +94,7 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
         int? port = null;
         if (DomainPort.Trim().Length > 0)
         {
-            if (!int.TryParse(DomainPort.Trim(), out var parsed) || parsed is < 1 or > 65535)
+            if (!int.TryParse(DomainPort.Trim(), out var parsed) || !PortNumber.IsValid(parsed))
             {
                 showError($"'{DomainPort}' is not a port");
                 return;
