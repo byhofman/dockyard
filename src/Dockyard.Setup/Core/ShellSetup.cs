@@ -1,6 +1,3 @@
-using System.Collections.Concurrent;
-using System.Runtime.Versioning;
-using Microsoft.Win32;
 using static Dockyard.Core.ShellTerminal;
 
 namespace Dockyard.Core;
@@ -254,67 +251,5 @@ static class ShellSetup
         File.WriteAllText(file, updated);
         var what = part == Part.Kubectl ? $"kubectl set up in {file}: k, completion, {DoAndNow(kind)}" : $"dockctx set up in {file}";
         log(change == Change.Add ? what : $"Took Dockyard's {Name(part)} setup out of {file}");
-    }
-}
-
-// A WSL distro's home folder as Windows reaches it, and its user's login shell.
-sealed record WslHome(string Home, string LoginShell);
-
-// Where this user's shells are: the system, the home and Documents folders, which shells are installed, and the WSL distros
-// with a way into each. Tests give their own.
-sealed record ShellPlaces(Os System, string Home, string Documents, Func<string, bool> Installed, Func<IReadOnlyList<string>> WslDistros, Func<string, WslHome> Wsl)
-{
-    public static ShellPlaces User => new(ThisSystem, Paths.UserProfile, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-        IsInstalled, () => OperatingSystem.IsWindows() ? WslShells.Distros() : [], distro => OperatingSystem.IsWindows() ? WslShells.Home(distro) : throw new IOException("WSL is Windows'"));
-
-    static bool IsInstalled(string id)
-    {
-        if (!OperatingSystem.IsWindows()) return OnPath(id);
-        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        return id switch
-        {
-            "pwsh" => OnPath("pwsh") || File.Exists(Path.Combine(programFiles, "PowerShell", "7", "pwsh.exe")),
-            // System32's bash.exe is WSL's; Git Bash is the one beside git.
-            "bash" => File.Exists(Path.Combine(programFiles, "Git", "bin", "bash.exe"))
-                || (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-                    .Any(dir => File.Exists(Path.Combine(dir, "git.exe")) && File.Exists(Path.Combine(dir, "..", "bin", "bash.exe"))),
-            _ => false,
-        };
-    }
-}
-
-[SupportedOSPlatform("windows")]
-static class WslShells
-{
-    // The user's distros as WSL registers them, without Dockyard's own and Docker Desktop's.
-    public static IReadOnlyList<string> Distros()
-    {
-        using var lxss = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Lxss");
-        if (lxss is null) return [];
-        List<string> names = [];
-        foreach (var guid in lxss.GetSubKeyNames())
-        {
-            using var key = lxss.OpenSubKey(guid);
-            if (key?.GetValue("DistributionName") is string name && !string.Equals(name, Dockyard.Shared.WslPaths.DistroName, StringComparison.OrdinalIgnoreCase)
-                && !name.StartsWith("docker-desktop", StringComparison.OrdinalIgnoreCase))
-                names.Add(name);
-        }
-        return names.Order(StringComparer.OrdinalIgnoreCase).ToList();
-    }
-
-    static readonly ConcurrentDictionary<string, (WslHome Home, DateTime At)> Known = new(StringComparer.OrdinalIgnoreCase);
-
-    // Starts the distro once a minute at most: writing a block and checking it afterwards ask the same.
-    public static WslHome Home(string distro)
-    {
-        if (Known.TryGetValue(distro, out var known) && DateTime.UtcNow - known.At < TimeSpan.FromMinutes(1)) return known.Home;
-        var r = Task.Run(() => Shell.Run("wsl.exe", ["-d", distro, "-e", "sh", "-c", "printf '%s\\n' \"$HOME\"; getent passwd \"$(id -un)\" | cut -d: -f7"], TimeSpan.FromSeconds(60)))
-            .GetAwaiter().GetResult();
-        var lines = r.Output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        if (r.ExitCode != 0 || lines.Length == 0 || !lines[0].StartsWith('/'))
-            throw new IOException($"WSL could not start {distro}: {(r.Error + r.Output).Trim()}");
-        var home = new WslHome(@"\\wsl$\" + distro + lines[0].Replace('/', '\\'), lines.Length > 1 ? lines[1] : "bash");
-        Known[distro] = (home, DateTime.UtcNow);
-        return home;
     }
 }
