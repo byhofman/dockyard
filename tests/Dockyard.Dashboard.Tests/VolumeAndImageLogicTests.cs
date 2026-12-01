@@ -1,6 +1,7 @@
 using Dockyard.Dashboard.Features.Containers;
 using Dockyard.Dashboard.Features.Resources;
 using Dockyard.Engine.Transport;
+using Dockyard.Hosts;
 
 namespace Dockyard.Dashboard.Tests;
 
@@ -9,14 +10,14 @@ public sealed class VolumeAndImageLogicTests
     [Fact]
     public void On_Windows_a_volume_of_the_WSL_engine_opens_through_wsl_localhost()
     {
-        var at = VolumeLocation.For(HostOs.Windows, "linux", EndpointKind.NamedPipe, false, "contoso-db", "local", "/var/lib/docker/volumes/contoso-db/_data");
+        var at = VolumeLocation.For(HostOs.Windows, EngineId.Linux, EndpointKind.NamedPipe, false, "contoso-db", "local", "/var/lib/docker/volumes/contoso-db/_data");
         Assert.Equal(@"\\wsl.localhost\dockyard\var\lib\docker\volumes\contoso-db\_data", at.Path);
     }
 
     [Fact]
     public void On_Windows_a_volume_of_the_Windows_engine_is_its_own_folder()
     {
-        var at = VolumeLocation.For(HostOs.Windows, "win", EndpointKind.NamedPipe, true, "iis-logs", "local", @"C:\ProgramData\docker\volumes\iis-logs\_data");
+        var at = VolumeLocation.For(HostOs.Windows, EngineId.Windows, EndpointKind.NamedPipe, true, "iis-logs", "local", @"C:\ProgramData\docker\volumes\iis-logs\_data");
         Assert.Equal(@"C:\ProgramData\docker\volumes\iis-logs\_data", at.Path);
         Assert.Contains("administrators", at.Note);
     }
@@ -25,27 +26,27 @@ public sealed class VolumeAndImageLogicTests
     public void On_Linux_a_volume_of_the_local_engine_is_its_folder_and_rootless_ones_too()
     {
         Assert.Equal("/var/lib/docker/volumes/fabrikam/_data",
-            VolumeLocation.For(HostOs.Linux, "default", EndpointKind.Unix, false, "fabrikam", "local", "/var/lib/docker/volumes/fabrikam/_data").Path);
+            VolumeLocation.For(HostOs.Linux, EngineId.Linux, EndpointKind.Unix, false, "fabrikam", "local", "/var/lib/docker/volumes/fabrikam/_data").Path);
         Assert.Equal("/home/contoso/.local/share/docker/volumes/fabrikam/_data",
-            VolumeLocation.For(HostOs.Linux, "rootless", EndpointKind.Unix, false, "fabrikam", "local", "/home/contoso/.local/share/docker/volumes/fabrikam/_data").Path);
+            VolumeLocation.For(HostOs.Linux, null, EndpointKind.Unix, false, "fabrikam", "local", "/home/contoso/.local/share/docker/volumes/fabrikam/_data").Path);
     }
 
     [Fact]
     public void On_macOS_there_is_no_folder_and_it_says_so()
     {
-        var at = VolumeLocation.For(HostOs.MacOS, "dockyard", EndpointKind.Unix, false, "northwind", "local", "/var/lib/docker/volumes/northwind/_data");
+        var at = VolumeLocation.For(HostOs.MacOS, EngineId.Linux, EndpointKind.Unix, false, "northwind", "local", "/var/lib/docker/volumes/northwind/_data");
         Assert.Null(at.Path);
         Assert.Contains("VM", at.Note);
         Assert.Contains("Export a copy", at.Note);
     }
 
     [Theory]
-    [InlineData(HostOs.Linux, "default", EndpointKind.Tcp, "local")]
-    [InlineData(HostOs.Windows, "remote", EndpointKind.Tcp, "local")]
-    [InlineData(HostOs.Windows, "other-wsl", EndpointKind.NamedPipe, "local")]
-    [InlineData(HostOs.Linux, "default", EndpointKind.Unix, "nfs")]
-    public void Elsewhere_or_another_driver_has_no_folder(HostOs host, string context, EndpointKind endpoint, string driver) =>
-        Assert.Null(VolumeLocation.For(host, context, endpoint, false, "data", driver, "/var/lib/docker/volumes/data/_data").Path);
+    [InlineData(HostOs.Linux, EngineId.Linux, EndpointKind.Tcp, "local")]
+    [InlineData(HostOs.Windows, null, EndpointKind.Tcp, "local")]
+    [InlineData(HostOs.Windows, null, EndpointKind.NamedPipe, "local")]
+    [InlineData(HostOs.Linux, EngineId.Linux, EndpointKind.Unix, "nfs")]
+    public void Elsewhere_or_another_driver_has_no_folder(HostOs host, EngineId? engine, EndpointKind endpoint, string driver) =>
+        Assert.Null(VolumeLocation.For(host, engine, endpoint, false, "data", driver, "/var/lib/docker/volumes/data/_data").Path);
 
     // Whatever an engine reports, the file manager is only ever sent to <root>/volumes/<that volume>/_data.
     [Theory]
@@ -61,8 +62,8 @@ public sealed class VolumeAndImageLogicTests
     [InlineData(".hidden", "/var/lib/docker/volumes/.hidden/_data")]
     public void A_mountpoint_that_could_lead_anywhere_else_is_refused(string name, string mountpoint)
     {
-        Assert.Null(VolumeLocation.For(HostOs.Linux, "default", EndpointKind.Unix, false, name, "local", mountpoint).Path);
-        Assert.Null(VolumeLocation.For(HostOs.Windows, "linux", EndpointKind.NamedPipe, false, name, "local", mountpoint).Path);
+        Assert.Null(VolumeLocation.For(HostOs.Linux, EngineId.Linux, EndpointKind.Unix, false, name, "local", mountpoint).Path);
+        Assert.Null(VolumeLocation.For(HostOs.Windows, EngineId.Linux, EndpointKind.NamedPipe, false, name, "local", mountpoint).Path);
     }
 
     [Theory]
@@ -72,7 +73,7 @@ public sealed class VolumeAndImageLogicTests
     [InlineData(@"C:\ProgramData\docker\volumes\data\_data:stream")]
     [InlineData(@"C:\ProgramData/docker\volumes\data\_data")]
     public void A_Windows_mountpoint_that_could_lead_anywhere_else_is_refused(string mountpoint) =>
-        Assert.Null(VolumeLocation.For(HostOs.Windows, "win", EndpointKind.NamedPipe, true, "data", "local", mountpoint).Path);
+        Assert.Null(VolumeLocation.For(HostOs.Windows, EngineId.Windows, EndpointKind.NamedPipe, true, "data", "local", mountpoint).Path);
 
     [Fact]
     public void An_image_terminal_on_mac_and_Linux_attaches_and_leaves_a_watcher_behind()

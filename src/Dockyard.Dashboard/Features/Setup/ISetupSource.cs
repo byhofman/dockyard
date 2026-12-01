@@ -1,3 +1,4 @@
+using Dockyard.Hosts;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Features.Setup;
@@ -23,8 +24,8 @@ interface ISetupSource
     IReadOnlyList<string> KeepableOnUninstall => [];
     HandedOverResult? TakeHandedOver() => null;
     Task Import(IProgress<SetupProgress> progress);
-    Task StartEngine(string id);
-    Task UseEngine(string id);
+    Task StartEngine(EngineId engine);
+    Task UseEngine(EngineId engine);
     Task<string> ClusterCa(string cluster);
     Task PushClusterWants();
 

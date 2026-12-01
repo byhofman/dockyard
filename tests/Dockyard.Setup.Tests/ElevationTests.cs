@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.Versioning;
 using Dockyard.Core;
 using Dockyard.Hosts;
+using Component = Dockyard.Core.Component;
 
 namespace Dockyard.Setup.Tests;
 
@@ -60,7 +61,7 @@ public sealed class ElevationTests
         Assert.Equal("Administrator approval was declined", declined.Message);
         Assert.Contains("run this from an elevated shell", Elevation.Explain(new Win32Exception(5, "Access is denied")).Message);
 
-        var host = new FakeHost { Installed = true, Components = [new("Compose", "Docker Compose", Flag: "compose")], FailureOnSetComponent = declined };
+        var host = new FakeHost { Installed = true, Components = [new(Component.Compose, "Docker Compose", Flag: "compose")], FailureOnSetComponent = declined };
         using var settings = new TempSettings();
         var setup = Facade.For(host, settings);
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => setup.Add("compose", new ProgressLines()));

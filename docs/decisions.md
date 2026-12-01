@@ -19,6 +19,31 @@ frame and forward header of the agent's are in the contract too, and the Swift t
 copy lacked 2384, where dockyard-proxy sends what it cannot route. A container on the Mac could reach that port on the
 Mac's loopback, where nothing of Dockyard's listens today, but the list is meant to be the same everywhere.
 
+## 2026-12-01: Components and engines are enums inside Dockyard; their names stay at the edges
+
+Audit findings code-28 and code-39 (#292).
+- **Components** are `Component` members everywhere in `Dockyard.Setup`: the catalogs, `IEngineHost`, the rules, the
+  install request and the elevated step. The Linux host's own Docker packages got a member of their own,
+  `SystemDocker`, so Windows' `Engine` (Dockyard's Windows engine) and the system's Docker are no longer one id with two
+  meanings. A name is still what is stored or sent: settings.json's removed components, updates.json, the rows the apps
+  show (`ComponentRow.Id`), the arguments of the elevated step and of a handed-over step, and the tool ledger. Those
+  names did not change: `ComponentIds.Name` gives every member its enum name, and `SystemDocker` "Engine", what earlier
+  Linux installs stored. A name is read back only against the host's catalog (`ComponentIds.Find`/`Parse`), so another
+  system's component or a misspelt one is not found rather than misread; a stored name no catalog holds is left alone.
+- **Engines** are `EngineId.Linux` and `EngineId.Windows`, named "linux" and "win" on the command line, in setting keys
+  (`engine-file:linux`) and in the user's daemon.json files. The facade still takes the CLI's and the tray's names and
+  refuses an unknown one; the dashboard passes the enum.
+- **The Linux engine, one definition.** The dashboard had two: `IsLinuxActive` and the cluster and volume checks
+  compared the docker context with "linux", while `EngineSession.EngineId` also took `dockyard` and `default` off
+  Windows. Now it is the one Dockyard engine the current context reaches, by `EngineIds.ForContext`: the context in the
+  host's engine table (Windows `linux`/`win`, macOS `dockyard`, Linux `default`), or off Windows also `default`, which
+  setup points at Dockyard's engine (the system's dockerd; the linked socket on macOS). Every caller asks
+  `EngineSession.Engine`: the engine switch, Start engine, the clusters' WSL folder and the volumes' WSL folder. On
+  Windows nothing changes. Off Windows the switch is never shown, and `linux`, `win` and Linux's `dockyard` contexts,
+  which Dockyard never makes there, no longer count as its engine. Where images and containers live is
+  `ComponentRow.HoldsContainers`, from the engine table's components, instead of the dashboard naming "Engine" and
+  "LinuxEngine".
+
 ## 2026-12-01: Clusters and the CLI run docker, kind and helm through one runner in Dockyard.Kind
 
 Audit findings code-77 and code-87 (#310). `SharedStorage.Docker` was the docker runner of every add-on and the CLI,
