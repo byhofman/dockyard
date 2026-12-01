@@ -1,5 +1,4 @@
 using Dockyard.Dashboard.Common;
-using Dockyard.Dashboard.Shell;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Features.Setup;
@@ -8,17 +7,19 @@ namespace Dockyard.Dashboard.Features.Setup;
 sealed class ToolsViewModel : Observable
 {
     readonly ISetupSource source;
-    readonly ShellViewModel? shell;
+    readonly INotifier? notices;
+    readonly ToolCheck? tools;
     IReadOnlyList<ComponentGroup> groups = [];
     SetupRun? run;
     bool isLoading;
     // By component: the rows are made anew on every load, also while a run goes on.
     readonly Dictionary<string, string> busy = [];
 
-    public ToolsViewModel(ISetupSource source, ShellViewModel? shell = null)
+    public ToolsViewModel(ISetupSource source, INotifier? notices = null, ToolCheck? tools = null)
     {
         this.source = source;
-        this.shell = shell;
+        this.notices = notices;
+        this.tools = tools;
         var definition = source.SettingDefinitions.First(d => d.Key == SettingDefinitions.Source);
         SourceSetting = new SettingItem(definition, source.GetSetting(definition.Key), ChangeSource);
         var prereleases = source.SettingDefinitions.First(d => d.Key == SettingDefinitions.IncludePrereleases);
@@ -88,7 +89,7 @@ sealed class ToolsViewModel : Observable
         catch (Exception ex) when (ex is InvalidOperationException or IOException or HttpRequestException)
         {
             loadFailed = true;
-            shell?.ShowError(Failures.Explain(ex, "tools"));
+            notices?.ShowError(Failures.Explain(ex, "tools"));
         }
         finally { IsLoading = false; }
     }
@@ -151,7 +152,7 @@ sealed class ToolsViewModel : Observable
 
     Task AskRemove(ComponentItem item)
     {
-        shell?.Open(new Dialog($"Remove {item.Row.Title}?", RemoveText(item.Row), "Remove",
+        notices?.Open(new Dialog($"Remove {item.Row.Title}?", RemoveText(item.Row), "Remove",
             d => Act(item, $"Removing {item.Row.Title}", "Removing…", p => source.Remove(item.Row.Id, item.Row.HasData && d.Option, p)), danger: true,
             optionText: item.Row.HasData ? "Also remove its images and containers" : null));
         return Task.CompletedTask;
@@ -178,7 +179,7 @@ sealed class ToolsViewModel : Observable
                 return Act(Items.Where(i => i.IsSelf).ToList(), "Uninstalling Dockyard", "Uninstalling…", p => source.Uninstall(d.Option, keep, p));
             }, danger: true, fields: fields, optionText: DeleteDataText([]));
         foreach (var field in fields) field.Changed += () => dialog.OptionText = DeleteDataText(Kept(dialog));
-        shell?.Open(dialog);
+        notices?.Open(dialog);
         return Task.CompletedTask;
     }
 
@@ -199,7 +200,7 @@ sealed class ToolsViewModel : Observable
 
     Task AskImport()
     {
-        shell?.Open(new Dialog("Import from Docker Desktop?", ImportText, "Import", _ => Act([], "Importing from Docker Desktop", "", source.Import)));
+        notices?.Open(new Dialog("Import from Docker Desktop?", ImportText, "Import", _ => Act([], "Importing from Docker Desktop", "", source.Import)));
         return Task.CompletedTask;
     }
 
@@ -219,7 +220,7 @@ sealed class ToolsViewModel : Observable
             busy[i.Row.Id] = busyText;
             i.BusyText = busyText;
         }
-        using var working = shell?.Activity.Working(heading);
+        using var working = notices?.Activity.Working(heading);
         try
         {
             await act(now);
@@ -233,7 +234,7 @@ sealed class ToolsViewModel : Observable
             Raise(nameof(IsBusy));
             Refresh();
         }
-        if (shell is not null) _ = shell.Tools.Refresh();
+        if (tools is not null) _ = tools.Refresh();
         // Also after a failure: part of it may have happened, as one update of several.
         await Load();
     }

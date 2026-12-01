@@ -73,7 +73,7 @@ public sealed partial class PrototypeScreens
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PrototypeScreens).Assembly);
         await session.Dispatch(() =>
         {
-            var vm = new VolumesViewModel(new ShellViewModel(), Session("dockyard", "unix:///nonexistent.sock"));
+            var vm = new VolumesViewModel(new Notices(), Session("dockyard", "unix:///nonexistent.sock"));
             Set(vm, "volumes", new List<Volume> { new() { Name = "contoso-db", Driver = "local" }, new() { Name = "fabrikam", Driver = "local" } });
             Call(vm, "Recompute");
             vm.Selected = vm.Rows[0];
@@ -85,7 +85,7 @@ public sealed partial class PrototypeScreens
             Assert.False(vm.HasFiles);
             Assert.Equal(0, vm.SelectedTab);
 
-            var images = new ImagesViewModel(new ShellViewModel(), Session("dockyard", "unix:///nonexistent.sock"));
+            var images = TestSections.Images(new ShellViewModel(), Session("dockyard", "unix:///nonexistent.sock"));
             Set(images, "images", new List<ImageSummary> { new() { Id = "sha256:" + new string('a', 64), RepoTags = ["contoso/web:2.4"] }, new() { Id = "sha256:" + new string('b', 64), RepoTags = ["fabrikam/worker:1.0"] } });
             Call(images, "Recompute");
             images.Selected = images.Rows[0];
@@ -110,10 +110,8 @@ public sealed partial class PrototypeScreens
 
     static ImagesViewModel ScannableImages(ShellViewModel shell, List<IReadOnlyList<string>> calls, int exit = 0, string output = ScanJson, string error = "")
     {
-        var vm = new ImagesViewModel(shell, Session("linux", "unix:///nonexistent.sock"))
-        {
-            Scans = new ImageScans(Directory.CreateTempSubdirectory("dockyard-scans-test-").FullName),
-        };
+        var vm = TestSections.Images(shell, Session("linux", "unix:///nonexistent.sock"));
+        vm.Scans = new ImageScans(Directory.CreateTempSubdirectory("dockyard-scans-test-").FullName);
         Set(vm, "images", new List<ImageSummary>
         {
             new() { Id = "sha256:3f1c9a7be2d4" + new string('0', 52), RepoTags = ["contoso/web:2.4"], Size = 116_000_000, Created = When.ToUnixTimeSeconds() },
@@ -137,7 +135,7 @@ public sealed partial class PrototypeScreens
         {
             List<IReadOnlyList<string>> calls = [];
             var opened = new List<string>();
-            var vm = ScannableImages(new ShellViewModel { OpenUrl = opened.Add }, calls);
+            var vm = ScannableImages(new ShellViewModel { UrlOpener = opened.Add }, calls);
             vm.ScanCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
 
@@ -221,7 +219,7 @@ public sealed partial class PrototypeScreens
             }
             else if (name.StartsWith("image", StringComparison.Ordinal))
             {
-                var vm = new ImagesViewModel(shell, Session("dockyard", "unix:///nonexistent.sock"));
+                var vm = TestSections.Images(shell, Session("dockyard", "unix:///nonexistent.sock"));
                 Set(vm, "images", new List<ImageSummary>
                 {
                     new() { Id = "sha256:3f1c9a7be2d4" + new string('0', 52), RepoTags = ["contoso/web:2.4"], Size = 116_000_000, Created = When.ToUnixTimeSeconds() },
@@ -254,7 +252,7 @@ public sealed partial class PrototypeScreens
                     "volume-linux" => (HostOs.Linux, "default", "unix:///var/run/docker.sock"),
                     _ => (HostOs.MacOS, "dockyard", "unix:///nonexistent.sock"),
                 };
-                var vm = new VolumesViewModel(shell, Session(context, endpoint)) { Host = host };
+                var vm = new VolumesViewModel(shell.Notices, Session(context, endpoint)) { Host = host };
                 Set(vm, "volumes", new List<Volume>
                 {
                     new() { Name = "contoso-db", Driver = "local", Mountpoint = "/var/lib/docker/volumes/contoso-db/_data" },

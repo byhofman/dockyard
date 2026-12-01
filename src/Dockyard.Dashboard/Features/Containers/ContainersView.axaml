@@ -1,19 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:clu="using:Dockyard.Dashboard.Features.Clusters"
              xmlns:ctl="using:Dockyard.Dashboard.Controls"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:cont="using:Dockyard.Dashboard.Features.Containers"
              xmlns:store="using:Dockyard.Dashboard.Store"
-             xmlns:shell="using:Dockyard.Dashboard.Shell"
              x:Class="Dockyard.Dashboard.Features.Containers.ContainersView"
              x:DataType="cont:ContainersViewModel">
 
   <UserControl.DataTemplates>
     <DataTemplate DataType="cont:ContainerDetailViewModel">
       <cont:ContainerDetailView />
-    </DataTemplate>
-    <DataTemplate DataType="clu:ClusterDetail">
-      <clu:ClusterDetailView />
     </DataTemplate>
     <DataTemplate DataType="cont:ComposeDetailViewModel">
       <cont:ComposeDetailView />
@@ -31,7 +26,7 @@
           <StackPanel Orientation="Horizontal" Spacing="8">
             <CheckBox IsChecked="{Binding ShowSystem}" VerticalAlignment="Center" Margin="0,0,8,0" Content="Show Dockyard's containers"
                       ToolTip.Tip="Dockyard's own helper containers, such as kind's cloud provider and the NFS server" />
-            <Button Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.CreateCommand}"
+            <Button Command="{Binding Clusters.CreateCommand}"
                     ToolTip.Tip="Create a kind cluster">
               <StackPanel Classes="label">
                 <PathIcon Data="{StaticResource IconKubernetes}" />
@@ -46,18 +41,18 @@
             </Button>
           </StackPanel>
         </ctl:HeaderRow>
-        <ctl:ToolNotice Text="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.Hint, FallbackValue={x:Null}}"
-                        Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.HintCommand, FallbackValue={x:Null}}"
-                        IsVisible="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.MissingKind, FallbackValue=False}" />
-        <ctl:ToolNotice Text="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.LostText, FallbackValue={x:Null}}"
+        <ctl:ToolNotice Text="{Binding Clusters.Hint}"
+                        Command="{Binding Clusters.HintCommand}"
+                        IsVisible="{Binding Clusters.MissingKind}" />
+        <ctl:ToolNotice Text="{Binding Clusters.LostText}"
                         LinkText="Make it again…"
-                        Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.RemakeLostCommand, FallbackValue={x:Null}}"
+                        Command="{Binding Clusters.RemakeLostCommand}"
                         SecondLinkText="Forget"
-                        SecondCommand="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.ForgetLostCommand, FallbackValue={x:Null}}"
-                        IsVisible="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.HasLost, FallbackValue=False}" />
+                        SecondCommand="{Binding Clusters.ForgetLostCommand}"
+                        IsVisible="{Binding Clusters.HasLost}" />
         <SelectableTextBlock Classes="small" Foreground="{DynamicResource Warn}" TextWrapping="Wrap"
-                             Text="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.ServicesError, FallbackValue={x:Null}}"
-                             IsVisible="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.HasServicesError, FallbackValue=False}" />
+                             Text="{Binding Clusters.ServicesError}"
+                             IsVisible="{Binding Clusters.HasServicesError}" />
         <Border Classes="selectionbar" IsVisible="{Binding HasMany}">
           <Grid ColumnDefinitions="*,Auto,Auto">
             <TextBlock Classes="count" Text="{Binding SelectionText}" />
@@ -227,7 +222,7 @@
         <ctl:EmptyState IsVisible="{Binding IsEmpty}" Icon="IconContainers"
                         Text="No containers yet. Start a compose project from its file, or make a Kubernetes cluster. Containers started with docker run show up here too."
                         ActionText="Open compose file…" Command="{Binding OpenComposeFileCommand}"
-                        SecondActionText="New cluster" SecondCommand="{Binding $parent[Window].((shell:ShellViewModel)DataContext).Clusters.CreateCommand, FallbackValue={x:Null}}" />
+                        SecondActionText="New cluster" SecondCommand="{Binding Clusters.CreateCommand}" />
       </Panel>
     </DockPanel>
 

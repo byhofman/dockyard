@@ -1,5 +1,4 @@
 using Dockyard.Dashboard.Common;
-using Dockyard.Dashboard.Shell;
 using Dockyard.Kind;
 using Dockyard.Setup;
 
@@ -14,14 +13,14 @@ sealed class DomainsViewModel : Observable
     public const string Detail = "Clusters with external-dns publish their names under it; each domain gets a certificate authority valid for it alone, and a ClusterIssuer in clusters with cert-manager.";
 
     readonly ISetupSource source;
-    readonly ShellViewModel? shell;
+    readonly INotifier? notices;
     IReadOnlyList<DomainItem> items = [];
     string? error;
 
-    public DomainsViewModel(ISetupSource source, ShellViewModel? shell = null)
+    public DomainsViewModel(ISetupSource source, INotifier? notices = null)
     {
         this.source = source;
-        this.shell = shell;
+        this.notices = notices;
         DeclareCommand = new Command(() => { AskDeclare(); return Task.CompletedTask; });
     }
 
@@ -67,14 +66,14 @@ sealed class DomainsViewModel : Observable
                     d.IsDanger = true;
                     throw new InvalidOperationException(check.Warning);
                 }
-                if (check.Warning is { } warning) shell?.Activity.Note(warning, ActivityKind.Detail);
+                if (check.Warning is { } warning) notices?.Activity.Note(warning, ActivityKind.Detail);
             }
             d.Report("Waiting for your approval…");
             await source.DeclareDomain(domain, new DialogProgress(d));
             Load();
-            shell?.ShowInfo($"Dockyard answers for {domain}");
+            notices?.ShowInfo($"Dockyard answers for {domain}");
         }, fields: [field], canConfirm: _ => field.Value.Length > 0 && !field.HasProblem);
-        shell?.Open(dialog);
+        notices?.Open(dialog);
         return dialog;
     }
 
@@ -88,7 +87,7 @@ sealed class DomainsViewModel : Observable
                 await source.RemoveDomain(domain, new DialogProgress(d));
                 Load();
             }, danger: true);
-        shell?.Open(dialog);
+        notices?.Open(dialog);
     }
 
     sealed class DialogProgress(Dialog dialog) : IProgress<SetupProgress>

@@ -1,28 +1,35 @@
 using System.Collections.ObjectModel;
 using Dockyard.Dashboard.Common;
-using Dockyard.Dashboard.Features.Resources;
 using Dockyard.Dashboard.Parts.Files;
-using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Sections;
 using Dockyard.Dashboard.Store;
 using Dockyard.Hosts;
+using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Features.Clusters;
 
-sealed class ClustersViewModel : SelectableSection<KindCluster>
+sealed class ClustersViewModel : SelectableSection<KindCluster>, IClusterImages, IClusterRows
 {
-    public static readonly IReadOnlyList<string> WorkerChoices = ["None", "1", "2", "3"];
     readonly DashboardSettings settings;
     List<KindCluster> all = [];
     string? kind;
     readonly HostKubeconfig kubeconfig;
     readonly Func<Task> pushWants;
 
-    public ClustersViewModel(ShellViewModel shell, EngineSession session, HostKubeconfig? kubeconfig = null, DashboardSettings? settings = null, Func<Task>? pushWants = null) : base(shell, session)
+    readonly IClusterSetup setup;
+    readonly ILogPanel logs;
+
+    public ClustersViewModel(INotifier notices, INavigator navigator, EngineSession session, IClusterSetup setup, ILogPanel logs, HostKubeconfig? kubeconfig = null,
+        DashboardSettings? settings = null, Func<Task>? pushWants = null) : base(notices, session)
     {
+        this.setup = setup;
+        this.logs = logs;
         this.kubeconfig = kubeconfig ?? HostKubeconfig.FromEnvironment();
         this.settings = settings ?? DashboardSettings.Current;
         this.pushWants = pushWants ?? PushWants;
-        balancers = new LoadBalancerStatus(shell.Activity);
+        balancers = new LoadBalancerStatus(notices.Activity);
+        OpenSettingsCommand = new Command(() => { navigator.ShowSection(SectionId.Settings); return Task.CompletedTask; });
+        HintCommand = new Command(() => { navigator.ShowSection(SectionId.Tools); return Task.CompletedTask; });
         CreateCommand = new Command(() => { AskCreate(); return Task.CompletedTask; }, () => CanRunKind);
         DeleteCommand = new Command(() => { AskDelete(Picked); return Task.CompletedTask; }, () => CanRunKind && SelectionCount > 0);
         DeleteRowCommand = new Command<KindCluster>(c => { AskDelete([c]); return Task.CompletedTask; }, _ => CanRunKind);
@@ -34,7 +41,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         {
             if (HeadlampUrl is { } url)
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
-                catch (Exception ex) { Shell.ShowError($"Could not open {url}: {Failures.Explain(ex, "open")}"); }
+                catch (Exception ex) { Notices.ShowError($"Could not open {url}: {Failures.Explain(ex, "open")}"); }
             return Task.CompletedTask;
         }, () => CanReadRunning && HasHeadlamp);
         CopyHeadlampTokenCommand = new Command(CopyHeadlampToken, () => CanReadRunning);
@@ -49,7 +56,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         OpenUrlCommand = new Command<PublishedPort>(p =>
         {
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(p.Url) { UseShellExecute = true })?.Dispose(); }
-            catch (Exception ex) { Shell.ShowError($"Could not open {p.Url}: {Failures.Explain(ex, "open")}"); }
+            catch (Exception ex) { Notices.ShowError($"Could not open {p.Url}: {Failures.Explain(ex, "open")}"); }
             return Task.CompletedTask;
         });
 
@@ -57,7 +64,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         {
             if (SharedFolder is { } folder)
                 try { FileManager.Open(folder); }
-                catch (Exception ex) { Shell.ShowError($"Could not open {folder}: {Failures.Explain(ex, "open")}"); }
+                catch (Exception ex) { Notices.ShowError($"Could not open {folder}: {Failures.Explain(ex, "open")}"); }
             return Task.CompletedTask;
         });
 
@@ -87,6 +94,9 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         return true;
     }
 
+    public IClusterDetail? Detail(KindCluster cluster, Action close) =>
+        Select(cluster.Name) ? new ClusterDetail(this, cluster, Session, logs, close) : null;
+
     public Command OpenHeadlampCommand { get; }
 
     // Headlamp's address for the selected cluster, as its definition has it: https with cert-manager's certificate.
@@ -102,7 +112,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
     public Command<KindCluster> ToggleRowCommand { get; }
     public Command<PublishedPort> OpenUrlCommand { get; }
     public Command OpenSharedFolderCommand { get; }
-    public Command OpenSettingsCommand => Shell.SettingsCommand;
+    public Command OpenSettingsCommand { get; }
 
     // Set by the view, which has the clipboard.
     public Func<string, Task>? CopyText { get; set; }
@@ -150,7 +160,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
     // engine, where kind cannot run whether it is installed or not.
     public bool MissingKind => !HasKind && !NeedsLinuxEngine;
     public string? HintLink => MissingKind ? "Open Updates & components" : null;
-    public Command HintCommand => Shell.OpenToolsCommand;
+    public Command HintCommand { get; }
     public string KubectlHint => Selected is { } c ? $"kubectl --context {c.Context} get nodes" : "";
 
     public bool HasSharedStorage => Selected?.HasSharedStorage == true;
@@ -216,16 +226,16 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         Raise(nameof(ServicesError), nameof(HasServicesError), nameof(ForwardsText), nameof(HasForwards));
     }
 
-    internal Task PushWants() => Shell.SetupSource.PushClusterWants();
+    internal Task PushWants() => setup.PushClusterWants();
 
     void AskLoadBalancer(KindCluster cluster)
     {
         var current = DefinitionFor(cluster.Name) ?? ClusterDefinitions.Guess(cluster);
         var on = DialogField.Check("A load balancer for this cluster", current.LoadBalancer);
-        var ports = PortsField(current.Ports ?? ClusterDefinition.DefaultPorts, cluster.Name);
+        var ports = ClusterPorts.Field(current.Ports ?? ClusterDefinition.DefaultPorts, cluster.Name, () => all);
         ports.IsShown = on.IsChecked;
         on.Changed += () => ports.IsShown = on.IsChecked;
-        Shell.Open(new Dialog($"{cluster.Name}: load balancer",
+        Notices.Open(new Dialog($"{cluster.Name}: load balancer",
             $"LoadBalancer services get an address from kind's cloud provider, and an ingress controller's hosts are reachable by name as <host>.{cluster.Name}.dockyard.internal on 80 and 443. Fixed ports go to the service that has them on this computer's 127.0.0.1; its other ports keep the one Docker picks.",
             "Save", _ =>
             {
@@ -235,15 +245,6 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
             },
             fields: [on, ports], canConfirm: _ => !on.IsChecked || ports.Problem is null));
     }
-
-    DialogField PortsField(IReadOnlyList<int> ports, string? cluster) => new("Fixed ports on 127.0.0.1, if any", string.Join(", ", ports), "none, or such as 8080, 8443")
-    {
-        Validate = text => ClusterDefinitions.ParsePorts(text) is null ? "A list of ports, such as 8080, 8443, or nothing" : null,
-        Warn = text => ClusterDefinitions.ParsePorts(text) is not { } list ? null
-            : all.Where(c => c.Name != cluster).Select(c => (c.Name, Ports: DefinitionFor(c.Name)?.LoadBalancerPorts ?? []))
-                .SelectMany(o => o.Ports.Intersect(list).Select(p => $"Port {p} is also cluster {o.Name}'s: while both have a service on it, the first by name gets it and the other keeps the port Docker picks"))
-                .FirstOrDefault(),
-    };
 
     void RefreshCommands()
     {
@@ -276,7 +277,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
     bool Waits(KindCluster cluster)
     {
         if (IsIdle) return false;
-        if (IsBusy) Shell.ShowInfo($"Clusters are busy: {Busy}. Start or stop {cluster.Name} once that is done");
+        if (IsBusy) Notices.ShowInfo($"Clusters are busy: {Busy}. Start or stop {cluster.Name} once that is done");
         return true;
     }
 
@@ -289,60 +290,20 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
     public Task Stop(KindCluster cluster) => Waits(cluster) ? Task.CompletedTask : Run($"Stopping {cluster.Name}", async client =>
     {
         await Task.WhenAll(ProxiesOf(cluster).Concat(cluster.Nodes.Where(n => n.IsRunning).Select(n => n.Name)).Select(id => client.StopContainerAsync(id, timeoutSeconds: 30)));
-        Shell.ShowInfo($"{cluster.Name} is stopped; Start brings it back as it was");
+        Notices.ShowInfo($"{cluster.Name} is stopped; Start brings it back as it was");
     });
 
     public Task Start(KindCluster cluster) => Waits(cluster) ? Task.CompletedTask : Run($"Starting {cluster.Name}", async client =>
     {
         foreach (var node in cluster.StartOrder.Where(n => !n.IsRunning)) await client.StartContainerAsync(node.Name);
         await Task.WhenAll(ProxiesOf(cluster).Select(id => client.StartContainerAsync(id)));
-        Shell.ShowInfo($"{cluster.Name} is starting; Kubernetes takes a minute to be ready");
+        Notices.ShowInfo($"{cluster.Name} is starting; Kubernetes takes a minute to be ready");
     });
 
-    public static int Workers(string choice) => int.TryParse(choice, out var n) ? n : 0;
-
-    // What to put in comes first, kind's config that follows from it last: the form writes it until it is changed by
-    // hand. A duplicate starts from the other cluster's.
     void AskCreate(ClusterDefinition? from = null, string? fromName = null, bool lost = false)
     {
         var helm = LocateHelm();
-        var name = new DialogField("Name", lost ? fromName! : "", placeholder: "dev");
-        var workers = new DialogField("Worker nodes", choices: WorkerChoices);
-        var version = new DialogField("Kubernetes version", choices: KindImages.All.Select(i => i.Version).ToList())
-        {
-            Choice = KindImages.For(from?.KubernetesVersion)?.Version ?? KindImages.Default.Version,
-        };
-        var storage = AddonChoices.StorageField(from?.Storage ?? ClusterStorage.None, helm is not null);
-        var balancer = DialogField.Check("Reach its apps from this computer, by name: a load balancer gives LoadBalancer services an address, ingress hosts answer as <host>.<name>.dockyard.internal, and external-dns publishes them", from?.LoadBalancer ?? true);
-        var ports = PortsField(from?.Ports ?? ClusterDefinition.DefaultPorts, null);
-        ports.IsShown = balancer.IsChecked;
-        balancer.Changed += () => ports.IsShown = balancer.IsChecked;
-        var addons = new AddonChoices("<name>", a => from?.Addons.Contains(a.Release) ?? a == ClusterAddons.MetricsServer);
-        string? generated = from is null ? KindCli.Config(0) : null;
-        var definition = DialogField.Code("Definition: kind's cluster config, from the choices above until you change it", from?.Yaml ?? generated!, Shared.CodeLanguage.Yaml, ClusterDefinitions.Problem);
-        var message = (lost ? "From the definition kept when making it again failed. " : fromName is null ? "What is ticked is a good start. Each node is a container on the Linux engine. The first cluster pulls kind's node image, which takes a few minutes. " : $"From {fromName}'s definition. ")
-            + "Its context goes into your kubeconfig and becomes the current one."
-            + (helm is null ? " Add Helm in Dockyard's window for metrics-server, Traefik and NFS storage." : "");
-        List<DialogField> fields =
-        [
-            name, version, .. from is null ? [workers] : Array.Empty<DialogField>(), storage, balancer, ports,
-            .. helm is null ? Array.Empty<DialogField>() : addons.Fields, definition,
-        ];
-        IReadOnlyList<ClusterAddon> Chosen() => helm is null ? [] : addons.Chosen;
-        void Regenerate()
-        {
-            if (generated is null || definition.Text != generated) return;
-            generated = KindCli.Config(Workers(workers.Value), AddonChoices.StorageOf(storage.Value) == ClusterStorage.HostFolder);
-            definition.Text = generated;
-        }
-        workers.Changed += Regenerate;
-        storage.Changed += Regenerate;
-        Shell.Open(new Dialog(lost ? $"Make {fromName} again" : fromName is null ? "Create a kind cluster" : $"Duplicate {fromName}", message, "Create",
-            d => Create(d, name.Value, new ClusterDefinition(definition.Text, AddonChoices.StorageOf(storage.Value), Chosen().Select(a => a.Release).ToList(),
-                LoadBalancer: balancer.IsChecked, Ports: ClusterDefinitions.ParsePorts(ports.Text) ?? ClusterDefinition.DefaultPorts, KubernetesVersion: version.Value), helm, lost),
-            fields: fields,
-            canConfirm: _ => KindClusters.IsValidName(name.Value) && all.All(c => c.Name != name.Value) && definition.Problem is null && (!balancer.IsChecked || ports.Problem is null)
-                && ClusterAddons.Problem(Chosen()) is null));
+        Notices.Open(new ClusterCreateDialog(helm, () => all, from, fromName, lost).Build((d, name, definition) => Create(d, name, definition, helm, lost)));
     }
 
     // Where Helm is, looked up when a dialog opens; tests set it.
@@ -352,7 +313,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
     {
         var lifecycle = Lifecycle(dialog, actions);
         var file = await lifecycle.Create(name, definition, helm, onLine);
-        Shell.ShowInfo($"kubectl now uses {KindKubeconfig.Key(name)}, from {file}");
+        Notices.ShowInfo($"kubectl now uses {KindKubeconfig.Key(name)}, from {file}");
         if (lost && ClusterBackup.Pending(name) is not null) ShowPutBack(name, await lifecycle.PutBack(name, onLine));
     });
 
@@ -360,15 +321,15 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
 
     void ShowPutBack(string name, RestoreResult result)
     {
-        foreach (var line in result.Lines(name)) Shell.Activity.Note(line, result.NotApplied.Count > 0 ? ActivityKind.Error : ActivityKind.Info);
-        if (result.NotApplied.Count == 0) Shell.ShowInfo($"What ran in {name} is back");
-        else Shell.ShowError($"{result.NotApplied.Count} of what ran in {name} did not apply: the activity log lists them, and Upgrade… tries them again");
+        foreach (var line in result.Lines(name)) Notices.Activity.Note(line, result.NotApplied.Count > 0 ? ActivityKind.Error : ActivityKind.Info);
+        if (result.NotApplied.Count == 0) Notices.ShowInfo($"What ran in {name} is back");
+        else Notices.ShowError($"{result.NotApplied.Count} of what ran in {name} did not apply: the activity log lists them, and Upgrade… tries them again");
     }
 
     ClusterLifecycle Lifecycle(Dialog? dialog, KindActions actions) =>
         new(actions, DockerContext, pushWants, ClusterCa) { Stage = text => dialog?.Report(text) };
 
-    KindActions Actions(string exe) => new(exe, DockerContext, kubeconfig) { Declared = Shell.SetupSource.DomainIssuers };
+    KindActions Actions(string exe) => new(exe, DockerContext, kubeconfig) { Declared = setup.DomainIssuers };
 
     static ClusterDefinition DefinitionOf(KindCluster cluster) => ClusterDefinitions.Load(cluster.Name) ?? ClusterDefinitions.Guess(cluster);
 
@@ -384,14 +345,14 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         var message = (saved is null ? "Dockyard did not make this cluster, so this is put together from its nodes. " : "")
             + "kind cannot change a cluster that exists: Recreate deletes it, with everything in it, and makes it again from this definition"
             + (addons.Count > 0 ? $", with {string.Join(" and ", addons.Select(a => a.Title))}." : ".");
-        Shell.Open(new Dialog($"{cluster.Name}: definition", message, "Recreate", d => RunKind(d, async (actions, onLine) =>
+        Notices.Open(new Dialog($"{cluster.Name}: definition", message, "Recreate", d => RunKind(d, async (actions, onLine) =>
         {
             await Lifecycle(d, actions).Remake(cluster.Name, current with { Yaml = definition.Text }, LocateHelm(), onLine);
-            Shell.ShowInfo($"{cluster.Name} is made again from its definition");
+            Notices.ShowInfo($"{cluster.Name} is made again from its definition");
         }), danger: true, fields: [definition], canConfirm: _ => definition.Problem is null));
     }
 
-    internal Task<string> ClusterCa(string cluster) => Shell.SetupSource.ClusterCa(cluster);
+    internal Task<string> ClusterCa(string cluster) => setup.ClusterCa(cluster);
 
     IReadOnlyList<string> lost = [];
 
@@ -429,7 +390,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         try { targets = pending is not null ? [KindImages.Choose(pending.To)] : KindImages.UpgradeTargets(cluster.KubernetesVersion); }
         catch (InvalidOperationException e)
         {
-            Shell.ShowError(Failures.Explain(e, "cluster upgrade"));
+            Notices.ShowError(Failures.Explain(e, "cluster upgrade"));
             return;
         }
         var version = new DialogField("Kubernetes version", choices: targets.Select(i => i.Version).ToList()) { Choice = targets[0].Version };
@@ -442,10 +403,10 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
                 + "its objects outside the system namespaces, its Helm releases and the files on its node-local volumes. Then it deletes the cluster, makes it again on the version chosen from its definition"
                 + (addons.Count > 0 ? $", with {string.Join(" and ", addons.Select(a => a.Title))}" : "")
                 + ", and puts them back. What does not apply is listed. Files on shared and NFS storage are outside the nodes and stay.";
-        Shell.Open(new Dialog($"Upgrade {cluster.Name}", message, "Upgrade", d => RunKind(d, async (actions, onLine) =>
+        Notices.Open(new Dialog($"Upgrade {cluster.Name}", message, "Upgrade", d => RunKind(d, async (actions, onLine) =>
         {
             var result = await Lifecycle(d, actions).Upgrade(cluster.Name, current, cluster.KubernetesVersion, version.Value, LocateHelm(), onLine);
-            Shell.ShowInfo($"{cluster.Name} runs Kubernetes {version.Value}");
+            Notices.ShowInfo($"{cluster.Name} runs Kubernetes {version.Value}");
             ShowPutBack(cluster.Name, result);
         }), danger: true, fields: [version]));
     }
@@ -459,7 +420,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         kind = KindCli.Locate();
         if (kind is null)
         {
-            Shell.ShowError("kind is not installed. Add it in Settings › Updates & components.");
+            Notices.ShowError("kind is not installed. Add it in Settings › Updates & components.");
             return;
         }
         var clusters = RunningClusters;
@@ -471,12 +432,12 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
             $"Copies {what} into every node of the cluster, so pods use {(images.Count == 1 ? "it" : "them")} without a registry. Load again after a rebuild.",
             KindActions.PullPolicyNote(images),
         }.OfType<string>());
-        Shell.Open(new Dialog($"Load {what} into a cluster", message, "Load", d => RunKind(d, async (actions, onLine) =>
+        Notices.Open(new Dialog($"Load {what} into a cluster", message, "Load", d => RunKind(d, async (actions, onLine) =>
         {
             var cluster = d.Field("Cluster").Value;
             d.Report($"Loading {what} into {cluster}…");
             await actions.Load(cluster, images, onLine);
-            Shell.ShowInfo($"Loaded {what} into {cluster}");
+            Notices.ShowInfo($"Loaded {what} into {cluster}");
         }), fields: [target]));
     }
 
@@ -502,7 +463,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
             {
                 if (line.Trim().Length == 0) return;
                 if (!dialog.IsClosed) dialog.Report(line.Trim());
-                else Shell.Activity.Note(line);
+                else Notices.Activity.Note(line);
             }));
         }
         finally
@@ -518,63 +479,50 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
     {
         if (LocateHelm() is not { } helm)
         {
-            Shell.ShowError("The add-ons go in with Helm, which is not installed. Add it in Settings › Updates & components.");
+            Notices.ShowError("The add-ons go in with Helm, which is not installed. Add it in Settings › Updates & components.");
             return;
         }
         if (kind is not { } exe) return;
         var saved = DefinitionOf(cluster);
         ClusterDefinition current;
         try { current = await Lifecycle(null, Actions(exe)).Current(cluster.Name, saved, helm); }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.Text.Json.JsonException) { Shell.ShowError(Failures.Explain(ex, "clusters")); return; }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.Text.Json.JsonException) { Notices.ShowError(Failures.Explain(ex, "clusters")); return; }
         if (current != saved) RefreshCommands();
         OpenAddons(cluster, current, helm);
     }
 
-    // The add-ons and storage dialog over the cluster as it is now.
     internal void OpenAddons(KindCluster cluster, ClusterDefinition current, string helm)
     {
-        var addons = new AddonChoices(cluster.Name, a => current.Addons.Contains(a.Release));
-        var storage = AddonChoices.StorageField(current.Storage, hasHelm: true);
-        bool NeedsRecreate() => ClusterLifecycle.NeedsRemake(current, AddonChoices.StorageOf(storage.Value));
-        Dialog? dialog = null;
-        dialog = new Dialog($"{cluster.Name}: add-ons and storage",
-            "Add-ons and NFS change on the running cluster. A change to or from the shared host folder makes it Recreate: the cluster is deleted, with everything in it, and made again with these choices. Workers and the kind config change under Definition.", "Apply",
-            d => RunKind(d, async (actions, onLine) =>
-            {
-                var remade = await Lifecycle(d, actions).Change(cluster.Name, current, addons.Chosen, AddonChoices.StorageOf(storage.Value), helm, onLine);
-                Shell.ShowInfo(remade ? $"{cluster.Name} is made again with the add-ons and storage as chosen" : $"{cluster.Name} has the add-ons and storage as chosen");
-            }), fields: [.. addons.Fields, storage], canConfirm: _ => ClusterAddons.Problem(addons.Chosen) is null);
-        storage.Changed += () =>
+        var dialog = new ClusterAddonsDialog(cluster, current);
+        Notices.Open(dialog.Build(d => RunKind(d, async (actions, onLine) =>
         {
-            var recreate = NeedsRecreate();
-            dialog.ConfirmText = recreate ? "Recreate" : "Apply";
-            dialog.IsDanger = recreate;
-        };
-        Shell.Open(dialog);
+            var remade = await Lifecycle(d, actions).Change(cluster.Name, current, dialog.Chosen, dialog.Storage, helm, onLine);
+            Notices.ShowInfo(remade ? $"{cluster.Name} is made again with the add-ons and storage as chosen" : $"{cluster.Name} has the add-ons and storage as chosen");
+        })));
     }
 
     async Task CopyHeadlampToken()
     {
         if (Selected is not { } c) return;
-        if (CopyText is not { } copy) { Shell.ShowError("Could not reach the clipboard."); return; }
+        if (CopyText is not { } copy) { Notices.ShowError("Could not reach the clipboard."); return; }
         try
         {
             await copy(await Headlamp.Token(new ClusterShell(DockerContext, c.Name)));
-            Shell.ShowInfo($"An admin token for {c.Name} is on the clipboard, valid for a day; sign in to Headlamp with it");
+            Notices.ShowInfo($"An admin token for {c.Name} is on the clipboard, valid for a day; sign in to Headlamp with it");
         }
-        catch (Exception ex) { Shell.ShowError(Failures.Explain(ex, "clusters")); }
+        catch (Exception ex) { Notices.ShowError(Failures.Explain(ex, "clusters")); }
     }
 
     async Task CopyKubeconfig()
     {
         if (Selected is not { } c || kind is not { } exe) return;
-        if (CopyText is not { } copy) { Shell.ShowError("Could not reach the clipboard."); return; }
+        if (CopyText is not { } copy) { Notices.ShowError("Could not reach the clipboard."); return; }
         try
         {
             await copy(await Actions(exe).Kubeconfig(c.Name));
-            Shell.ShowInfo($"The kubeconfig of {c.Name} is on the clipboard");
+            Notices.ShowInfo($"The kubeconfig of {c.Name} is on the clipboard");
         }
-        catch (Exception ex) { Shell.ShowError(Failures.Explain(ex, "clusters")); }
+        catch (Exception ex) { Notices.ShowError(Failures.Explain(ex, "clusters")); }
     }
 
     Task UseContext()
@@ -583,7 +531,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         return Run($"Making {c.Context} the current context", async () =>
         {
             var file = await Actions(exe).UseContext(c.Name);
-            Shell.ShowInfo($"kubectl now uses {c.Context}, from {file}");
+            Notices.ShowInfo($"kubectl now uses {c.Context}, from {file}");
         });
     }
 

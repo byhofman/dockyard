@@ -1,5 +1,4 @@
 using Dockyard.Dashboard.Common;
-using Dockyard.Dashboard.Shell;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Features.Setup;
@@ -8,14 +7,14 @@ namespace Dockyard.Dashboard.Features.Setup;
 sealed class SetupViewModel : Observable
 {
     readonly ISetupSource source;
-    readonly ShellViewModel? shell;
+    readonly INotifier? notices;
     SetupRun? run;
     CancellationTokenSource? cancel;
 
-    public SetupViewModel(ISetupSource source, ShellViewModel? shell = null)
+    public SetupViewModel(ISetupSource source, INotifier? notices = null)
     {
         this.source = source;
-        this.shell = shell;
+        this.notices = notices;
         Groups = ComponentGroup.Of(source.Components().Select(r => new ComponentItem(r, r.Id == source.SelfId)));
         SettingItem Local(string key) =>
             new(source.SettingDefinitions.First(d => d.Key == key), source.GetSetting(key));
@@ -118,7 +117,7 @@ sealed class SetupViewModel : Observable
         cancel = new CancellationTokenSource();
         Run = now;
         Refresh();
-        using var working = shell?.Activity.Working("Setting up Dockyard");
+        using var working = notices?.Activity.Working("Setting up Dockyard");
         try
         {
             var code = await source.Setup(request, now, cancel.Token);

@@ -15,7 +15,7 @@ check runs with the rest of the suite on every OS rather than only where Swift i
 
 ## 2026-12-01: The dashboard is built in layers, and a test fails on a reference back up
 
-Audit findings code-40, -43, -53 (#299). The shared base classes and services lived in Features/Resources and Shell, the
+Audit findings code-36, -40, -43, -46, -53 (#299). The shared base classes and services lived in Features/Resources and Shell, the
 Store built its rows from Resources' and Clusters' types while they used the Store, and the shared Controls bound to
 Containers' log view model and Resources' settings. The dashboard's folders are now layers, lowest first; each uses only
 the ones below it, and the folder is the namespace:
@@ -27,11 +27,29 @@ the ones below it, and the folder is the namespace:
   rows are built with: Compose projects (`ComposeCatalog`) and kind clusters (`KindClusters`, `LoadBalancers`).
 - **Controls**: the shared controls. `FollowingLogList` follows any `IFollowedLog`, which `LogsViewModel` implements.
 - **Parts**: panes that several screens show: Files (the file browser), Logs (a log and its pane), Terminals.
+- **Sections**: the section base classes (`ListSection`, `SectionViewModel`, `SelectableSection`) and the ports a
+  section is given instead of the shell: `ILogPanel`, `IClusterSetup` (what Clusters needs of Dockyard's setup) and
+  `IClusterImages` (loading images into a cluster, which Clusters implements for Images). `INotifier` (toasts, the dialog,
+  the activity log) and `INavigator` (another section, a URL) are in Common.
 - **Features**, then **Shell**, then the app itself (`App`, `Program`).
 
-`LayeringTests` reads every type's signatures and method bodies and fails on a reference to a higher layer, and reads
-each view's `xmlns` namespaces, since compiled bindings run in helpers Avalonia generates. Both test projects share the IL
-reader (`tests/Shared/TypeUses.cs`).
+Audit finding code-36: every section was handed the whole `ShellViewModel` and reached other features and the setup
+through it. `ShellViewModel` now builds the sections and keeps navigation and search; the toasts and the dialog are
+`Notices` (the `INotifier`), starting and switching the engine is `EngineControl`. Each section's constructor names what
+it uses: Images gets `IClusterImages`, Disk the Images and Volumes sections it filters, Builds and Containers the
+`ToolCheck`, Clusters `IClusterSetup`. The Images view's Registries button and Clusters' links to Settings and Tools are
+their own commands over `INavigator`, no longer the window's commands found through `$parent[Window]`.
+
+Audit finding code-46: Clusters and Containers held each other's view models, and Containers' view bound to the
+clusters through the window. A feature now uses no other feature: Containers lists clusters through `IClusterRows`
+(its cluster commands and banners, start and stop, and `Detail`, which hands back the picked cluster's `IClusterDetail`),
+`ClusterDetail` opens its nodes' logs through `ILogPanel`, and the template that draws a `ClusterDetail` is the window's.
+The create (and duplicate, make-again) dialog is `ClusterCreateDialog` and the add-ons dialog `ClusterAddonsDialog`,
+each holding its fields and rules and tested without the clusters screen; `ClustersViewModel` opens them and runs kind.
+
+`LayeringTests` reads every type's signatures and method bodies and fails on a reference to a higher layer or from one
+feature to another, and reads each view's `xmlns` namespaces the same way, since compiled bindings run in helpers
+Avalonia generates. Both test projects share the IL reader (`tests/Shared/TypeUses.cs`).
 
 ## 2026-12-01: Changing add-ons and upgrading are ClusterLifecycle's, for the CLI and the dashboard alike
 
