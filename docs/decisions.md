@@ -2,6 +2,39 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: An update restarts the Linux engine when it brings a file the engine reads only at start
+
+#402, owner 2026-12-01: "shouldnt we just check if the host is going to be updated and if so restart engine directly?".
+The guest bundle (`image/Dockerfile`, `guest-export`) holds `dockyard-init`, `dockyard-update`, `dockyard-agent`,
+`/etc/wsl.conf` and `/etc/docker/daemon.json`. Only two are read at start alone: `dockyard-init` (when the engine starts)
+and `/etc/wsl.conf` (when the distro boots). `dockyard-update` is read each time setup runs it, with the engine stopped;
+the agent is brought back by dockyard-init's loop; the bundle's `daemon.json` is replaced by the rendered one in the same
+guest step, so it never takes effect.
+
+- **Compared with what the engine started with, not with the files on disk.** dockyard-init writes `sha256sum` of the
+  start-time files to `/run/dockyard-started` as it starts (after the guard for a second start). `ApplyGuest` hashes the
+  incoming bundle's files and reads that record, but only when dockerd runs. A running engine without a record was started
+  by an older dockyard-init, so every start-time file counts as changed. This also catches an engine that missed a restart
+  before (setup stopped halfway, or an older setup unpacked a new dockyard-init and only killed the agent); comparing with
+  the files on disk would not.
+- **The rule** (`EngineRestartRule.For`): engine not running, nothing to restart; a start-time file changed, the engine
+  restarts; only the rest of the bundle changed, the agent alone restarts (`kill -KILL`, as before), so dockerd and the
+  containers keep running. Progress says why: "The Linux engine restarts to load Dockyard's new start script; containers
+  come back per their restart policy" (or "… new WSL settings").
+- **The restart** (`WslEngine.Apply`): dockyard-host's stop, then the stop in the distro as well, since setup replaces
+  dockyard-host before the guest step and a fresh one does not know the engine yet; then `wsl --terminate dockyard`, so a
+  new `wsl.conf` applies too; then the normal start through dockyard-host. It runs in setup, in setup's resume after a
+  reboot, and when the Linux engine is added back to a distro that was kept.
+- **Not in SetupPlan.** The orchestrator asked for the rule in `SetupPlan`. `SetupPlan` is the facade's, and the guest step
+  runs in Core (`UserSetup`, from the host's install, resume and add-engine paths), which may not use the facade
+  (2026-12-01, "Setup's layers depend one way"). The rule is a named Core rule instead, and the hosts carry out its answer.
+- **Mac:** the VM boots one root image that holds everything, the agent too, so a new image is start-time as a whole.
+  Setup already stopped the VM, refreshed the image and started it when the bundled `dockyard-release` differed from the
+  installed one and the VM ran; it now goes through `EngineRestartRule.ForImage` and says why. There is no agent-only
+  restart on the Mac.
+- `PushClusterWants`' message no longer says an update leaves the old agent running: setup replaces it. An agent that
+  does not know clusters means this Dockyard's setup has not run on the engine, as after an update of an app alone.
+
 ## 2026-12-01: dockyard-host tells the WSL agent a client is done sending with a frame, not a half-close
 
 #399. `docker run` (with or without `-i`), `attach` and `exec` close their sending side once stdin is done, and
