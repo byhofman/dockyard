@@ -18,10 +18,11 @@ public static class KnownFailures
     // A known failure in words a person can act on; null for a failure that is not known, whose detail belongs in a log.
     public static string? Plain(Exception e) => !IsKnown(e) ? null : e switch
     {
-        // Dockyard says an answer that is not a success itself (Downloads.EnsureSuccess); the engine's are DockerException.
+        // With a status it is Dockyard's own (Downloads.EnsureSuccess; the engine's are DockerException); with an inner
+        // exception it is the transport's, which says nothing a person can use.
         HttpRequestException { StatusCode: not null } => e.Message,
         HttpRequestException { InnerException: { } inner } when IsKnown(inner) && inner is not HttpRequestException => Plain(inner),
-        HttpRequestException => "The server could not be reached. Check the network connection.",
+        HttpRequestException { InnerException: not null } => "The server could not be reached. Check the network connection.",
         SocketException { SocketErrorCode: SocketError.ConnectionRefused } => "Nothing answered: the connection was refused.",
         SocketException { SocketErrorCode: SocketError.TimedOut } => "It did not answer in time.",
         SocketException { SocketErrorCode: SocketError.HostNotFound or SocketError.NoData or SocketError.TryAgain } =>
