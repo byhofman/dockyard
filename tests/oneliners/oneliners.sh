@@ -146,10 +146,6 @@ scenario() {
 
 scenario "install.sh on Linux" install.sh dockyard-linux-x64 Linux x86_64
 scenario "install.sh on macOS" install.sh dockyard-macos-arm64 Darwin arm64
-scenario "install-mac.sh" install-mac.sh dockyard-macos-arm64 Darwin arm64
-
-echo "== install-mac.sh is install.sh"
-cmp -s "$root/install.sh" "$root/install-mac.sh" && pass "the same file" || fail "install-mac.sh differs from install.sh"
 
 echo "== only the cli entry's own tag, as install.ps1 and component-assets.sh read it"
 cp "$assets/components.json" "$assets/components.json.kept"
@@ -179,6 +175,6 @@ done
 echo "== asset names match what the CLI's release must have"
 for script_asset in dockyard-linux-x64 dockyard-macos-arm64 dockyard-windows-x64.exe; do
   grep -q "$script_asset" "$root/scripts/check-release-assets.sh" && pass "$script_asset is checked" || fail "$script_asset is not in check-release-assets.sh"
-  grep -q "$script_asset" "$root/install.sh" "$root/install-mac.sh" "$root/install.ps1" && pass "$script_asset is what a script downloads" || fail "no script downloads $script_asset"
+  grep -q "$script_asset" "$root/install.sh" "$root/install.ps1" && pass "$script_asset is what a script downloads" || fail "no script downloads $script_asset"
 done
 echo "All good."

@@ -2,6 +2,14 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: install.sh is the only shell one-liner; install-mac.sh is gone
+
+The owner, 2026-12-01: "dont want duplicate scripts". This supersedes the bullet below that kept `install-mac.sh` as a
+byte-for-byte copy of `install.sh` for the macOS address. `install.sh` already picks the command by `uname`, so the
+README and byhofman.dev (`src/content/apps.ts` in byhofman/website) give `install.sh` for macOS and Linux alike, and
+`tests/oneliners` runs it as both. Anyone who saved the old `install-mac.sh` address gets a 404 from
+raw.githubusercontent.com and takes the address from the README.
+
 ## 2026-12-01: Clusters and the CLI run docker, kind and helm through one runner in Dockyard.Kind
 
 Audit findings code-77 and code-87 (#310). `SharedStorage.Docker` was the docker runner of every add-on and the CLI,
@@ -39,7 +47,7 @@ Audit findings code-94, code-95 and code-02 (#320, #322).
   prerelease's when the entry held only one. It has no jq to rely on, so a small awk reader walks the JSON for the
   `cli` → `tag` path. `tests/oneliners` holds an index with only a prerelease, one with the prerelease first, and
   another entry carrying a `cli/` tag.
-- **`install.sh` is the shell one-liner for Linux and macOS**; it picks the command by `uname`. `install-mac.sh` stays
+- *Superseded 2026-12-01 (install-mac.sh is gone, see above):* **`install.sh` is the shell one-liner for Linux and macOS**; it picks the command by `uname`. `install-mac.sh` stays
   as a byte-for-byte copy because the README and the website give that address for macOS; `tests/oneliners` fails when
   the two differ.
 - **`image/build.sh` is the only image build.** `build.ps1` repeated its build arguments and target table and lacked
