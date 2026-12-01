@@ -2,6 +2,15 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: The VM's agent is wiring over parts that each do one job
+
+Audit finding code-63 (#307). `Agent` proxied docker, forwarded ports, ran the Mac's control channel, watched containers,
+reported memory, trimmed the disk, set the clock, powered off and was every caller's process runner. It now only listens
+on the vsock ports and starts its parts: `DockerProxy` (also used by the Windows endpoint), `Forwarder`,
+`ControlChannel` (given what the clock, saver and stop messages do), `PortWatcher`, `MemoryReport`, `DiskTrim`,
+`GuestSystem` (clock and power-off) and `Processes` (the process runner for NetworkRules, the API server and the saver).
+Behaviour is unchanged: the code moved as it was, catches and log lines included; `AgentPartsTests` test each part.
+
 ## 2026-12-01: Async dashboard tests run their whole body on the headless UI thread through HeadlessUi
 
 Found while running S14's compose tests for real. `HeadlessUnitTestSession` has no `Dispatch` for a `Func<Task>`; such a
