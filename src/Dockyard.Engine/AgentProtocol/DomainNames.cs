@@ -1,8 +1,8 @@
 using System.Text;
 
-namespace Dockyard.Agent;
+namespace Dockyard.Engine;
 
-static class DomainNames
+public static class DomainNames
 {
     public const string Zone = "dockyard.internal";
     public const string PortLabel = "dockyard.port";

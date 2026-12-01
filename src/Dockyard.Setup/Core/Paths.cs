@@ -1,3 +1,5 @@
+using Dockyard.Engine;
+
 namespace Dockyard.Core;
 
 static class Paths
@@ -37,10 +39,10 @@ static class Paths
 
     public const string WindowsPipeName = "docker_windows";
     public const string WindowsHost = "npipe:////./pipe/" + WindowsPipeName;
-    public const int LinuxPort = Shared.WslPaths.LinuxPort;
-    public const string LinuxPipeName = Shared.WslPaths.LinuxPipeName;
-    public const string LinuxAgentPipeName = Shared.WslPaths.LinuxAgentPipeName;
-    public const string LinuxHost = Shared.WslPaths.LinuxHost;
+    public const int LinuxPort = EngineEndpoints.WslEnginePort;
+    public const string LinuxPipeName = EngineEndpoints.WslEnginePipe;
+    public const string LinuxAgentPipeName = EngineEndpoints.WslAgentPipe;
+    public const string LinuxHost = EngineEndpoints.WslEngineHost;
     public static string EngineTokenFile => Shared.WslPaths.EngineTokenFile;
     public const string ServiceName = "docker";
     public const string Repo = "byhofman/dockyard";

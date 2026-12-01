@@ -15,16 +15,16 @@ AppDomain.CurrentDomain.ProcessExit += (_, _) => cts.Cancel();
 await NetworkRules.Apply(Agent.Exit, log, vm: options.Mode == AgentMode.Vm, linuxHost: options.Mode == AgentMode.Host,
     mirroredWsl: options.Mode == AgentMode.Wsl && Directory.Exists("/sys/class/net/loopback0"));
 
-var table = new DomainTable(() => new DockerClient(DockerEndpoint.Parse("unix:///var/run/docker.sock")), "/var/lib/docker/dockyard/domain-ports.json", log);
+var table = new DomainTable(() => new DockerClient(DockerEndpoint.Parse(EngineEndpoints.EngineSocketUri)), "/var/lib/docker/dockyard/domain-ports.json", log);
 var proxy = new DomainProxy(table, log);
-var services = new Services(() => new DockerClient(DockerEndpoint.Parse("unix:///var/run/docker.sock")), table, "/var/lib/docker/dockyard/services",
+var services = new Services(() => new DockerClient(DockerEndpoint.Parse(EngineEndpoints.EngineSocketUri)), table, "/var/lib/docker/dockyard/services",
     () => Services.Views(options.Mode, ResolvConf.Upstreams(ContainerResolvConf(), GuestAddresses.Dns)),
     Services.EntryPoints(options.Mode), log);
-var clusters = new ClusterServices(new DockerClusterEngine(() => new DockerClient(DockerEndpoint.Parse("unix:///var/run/docker.sock")), log), "/var/lib/docker/dockyard/cluster-wants.json", log);
+var clusters = new ClusterServices(new DockerClusterEngine(() => new DockerClient(DockerEndpoint.Parse(EngineEndpoints.EngineSocketUri)), log), "/var/lib/docker/dockyard/cluster-wants.json", log);
 table.ContainersChanged += clusters.ContainersChanged;
 // Only where the engine has a VM of its own to give memory back from; on a Linux host the caches are the machine's.
 var saver = options.Mode is AgentMode.Vm or AgentMode.Wsl
-    ? ResourceSaver.ForEngine(() => new DockerClient(DockerEndpoint.Parse("unix:///var/run/docker.sock")), log)
+    ? ResourceSaver.ForEngine(() => new DockerClient(DockerEndpoint.Parse(EngineEndpoints.EngineSocketUri)), log)
     : null;
 var api = new AgentApi(table, proxy, services, clusters, saver);
 
@@ -78,7 +78,7 @@ switch (options.Mode)
         dialer = new TcpHostDialer(IPAddress.Loopback, GuestAddresses.RefusedOnHost);
         // systemd-resolved takes a port: 53 on any loopback address could clash with a DNS server already on this machine.
         fallback.Add(() => Optional("domains on this machine", () => new DnsServer(IPAddress.Loopback, HostView(() => GuestAddresses.HostLoopback), ReadResolvConf, log, GuestAddresses.RelayDnsPort, DomainNames.InZone).Run(cts.Token)));
-        tasks.Add(AgentApiServer.Unix(api, "/run/dockyard/agent.sock", cts.Token));
+        tasks.Add(AgentApiServer.Unix(api, EngineEndpoints.AgentSocket, cts.Token));
         break;
 }
 if (saver is not null) tasks.Add(saver.Run(cts.Token));
@@ -127,14 +127,14 @@ async Task ServeWindows()
 {
     if (Directory.Exists("/sys/class/net/loopback0"))
     {
-        log($"the engine for Windows on 127.0.0.1:{Ports.Docker}");
-        await WindowsEngine.Serve(WindowsEngine.Listen(IPAddress.Loopback), IPAddress.IsLoopback, WindowsEngine.ReadToken, Agent.DockerSocket, api, cts.Token, saver);
+        log($"the engine for Windows on 127.0.0.1:{VsockPorts.Docker}");
+        await WindowsEngine.Serve(WindowsEngine.Listen(IPAddress.Loopback), IPAddress.IsLoopback, WindowsEngine.ReadToken, EngineEndpoints.EngineSocket, api, cts.Token, saver);
         return;
     }
     var address = InterfaceAddress.Of("eth0") ?? throw new InvalidOperationException("eth0 has no IPv4 address");
     var windows = WslHost.DefaultGateway(File.ReadAllText("/proc/net/route")) ?? throw new InvalidOperationException("no default gateway");
-    log($"the engine for Windows on {address}:{Ports.Docker}, for {windows} only");
-    await WindowsEngine.Serve(WindowsEngine.Listen(address), windows.Equals, WindowsEngine.ReadToken, Agent.DockerSocket, api, cts.Token, saver);
+    log($"the engine for Windows on {address}:{VsockPorts.Docker}, for {windows} only");
+    await WindowsEngine.Serve(WindowsEngine.Listen(address), windows.Equals, WindowsEngine.ReadToken, EngineEndpoints.EngineSocket, api, cts.Token, saver);
 }
 
 async Task ExitWithEngine()
