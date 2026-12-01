@@ -20,6 +20,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         this.kubeconfig = kubeconfig ?? HostKubeconfig.FromEnvironment();
         this.settings = settings ?? DashboardSettings.Current;
         this.pushWants = pushWants ?? PushWants;
+        balancers = new LoadBalancerStatus(shell.Activity);
         CreateCommand = new Command(() => { AskCreate(); return Task.CompletedTask; }, () => CanRunKind);
         DeleteCommand = new Command(() => { AskDelete(Picked); return Task.CompletedTask; }, () => CanRunKind && SelectionCount > 0);
         DeleteRowCommand = new Command<KindCluster>(c => { AskDelete([c]); return Task.CompletedTask; }, _ => CanRunKind);
@@ -124,16 +125,14 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         : !WantsLoadBalancer(c.Name) ? "Off for this cluster: Dockyard publishes none of its ports. While another cluster's load balancer runs, kind's cloud provider still gives its LoadBalancer services an address."
         : "A service of type LoadBalancer gets an address here, and its ports on this computer.";
 
-    public string ForwardsText => Selected is { } c && forwardNotes.TryGetValue(c.Name, out var note) ? note : "";
+    public string ForwardsText => Selected is { } c ? balancers.NotesFor(c.Name) : "";
     public bool HasForwards => ForwardsText.Length > 0;
 
-    Dictionary<string, string> forwardNotes = [];
+    readonly LoadBalancerStatus balancers;
 
     // What failed for every cluster, such as kind's cloud provider: said once, above the containers, with or without clusters.
-    public string ServicesError { get => servicesError; private set { if (Set(ref servicesError, value)) Raise(nameof(HasServicesError)); } }
-    public bool HasServicesError => servicesError.Length > 0;
-    string servicesError = "";
-    readonly Dictionary<string, string> loggedForwards = [];
+    public string ServicesError => balancers.ServicesError;
+    public bool HasServicesError => ServicesError.Length > 0;
 
     public Command LoadBalancerCommand { get; }
 
@@ -206,38 +205,13 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         Raise(nameof(HasLoadBalancers));
     }
 
-    // The engine's agent keeps the cloud provider, the forwarders and dockyard-nfs running; this shows what it made of
-    // each cluster's ports.
     async Task RefreshForwards()
     {
         if (NeedsLinuxEngine || !Session.IsConnected || Session.Client is not { } client || Dockyard.Engine.AgentClient.For(client.Endpoint) is not { } agent)
-        {
-            // Said of an engine that is gone or not the one shown, it would stay up after the cause did.
-            ServicesError = "";
-            return;
-        }
-        Dockyard.Engine.ClusterServicesStatus report;
-        try { report = await agent.ClusterStatusAsync(); }
-        catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or InvalidOperationException or TimeoutException or System.Text.Json.JsonException)
-        {
-            // What the agent said last may no longer hold, and it is not there to say otherwise.
-            ServicesError = "";
-            forwardNotes = [];
-            Raise(nameof(ForwardsText), nameof(HasForwards));
-            return;
-        }
-        var errors = LoadBalancers.ServiceErrors(report);
-        if (errors != ServicesError && errors.Length > 0) Shell.Activity.Note(errors, ActivityKind.Error);
-        ServicesError = errors;
-        foreach (var status in report.Clusters)
-        {
-            var note = LoadBalancers.Activity(status);
-            if (note != loggedForwards.GetValueOrDefault(status.Cluster, "") && (note.Length > 0 || loggedForwards.ContainsKey(status.Cluster)))
-                Shell.Activity.Note($"{status.Cluster} load balancer: {(note.Length > 0 ? note : "no ports")}", ActivityKind.Info);
-            loggedForwards[status.Cluster] = note;
-        }
-        forwardNotes = report.Clusters.ToDictionary(st => st.Cluster, st => LoadBalancers.Notes(st));
-        Raise(nameof(ForwardsText), nameof(HasForwards));
+            balancers.Forget();
+        else
+            await balancers.Refresh(agent);
+        Raise(nameof(ServicesError), nameof(HasServicesError), nameof(ForwardsText), nameof(HasForwards));
     }
 
     internal Task PushWants() => Shell.SetupSource.PushClusterWants();
@@ -374,24 +348,25 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
 
     Task Create(Dialog dialog, string name, ClusterDefinition definition, string? helm, bool lost = false) => RunKind(dialog, async (actions, onLine) =>
     {
-        var file = await Lifecycle(dialog, actions).Create(name, definition, helm, onLine);
+        var lifecycle = Lifecycle(dialog, actions);
+        var file = await lifecycle.Create(name, definition, helm, onLine);
         Shell.ShowInfo($"kubectl now uses {KindKubeconfig.Key(name)}, from {file}");
-        if (lost && ClusterBackup.Pending(name) is not null) await PutBack(dialog, name, onLine);
+        if (lost && ClusterBackup.Pending(name) is not null) ShowPutBack(name, await lifecycle.PutBack(name, onLine));
     });
 
     string DockerContext => Session.CliContext;
 
-    // What an upgrade saved goes back in; kept on disk while anything did not apply, so upgrading again tries once more.
-    async Task PutBack(Dialog dialog, string name, Action<string> onLine)
+    void ShowPutBack(string name, RestoreResult result)
     {
-        dialog.Report($"Putting back what ran in {name}");
-        var result = await new ClusterBackup(DockerContext, name, onLine).Restore();
         foreach (var line in result.Lines(name)) Shell.Activity.Note(line, result.NotApplied.Count > 0 ? ActivityKind.Error : ActivityKind.Info);
         if (result.NotApplied.Count == 0) Shell.ShowInfo($"What ran in {name} is back");
         else Shell.ShowError($"{result.NotApplied.Count} of what ran in {name} did not apply: the activity log lists them, and Upgrade… tries them again");
     }
 
-    ClusterLifecycle Lifecycle(Dialog dialog, KindActions actions) => new(actions, DockerContext, pushWants, ClusterCa) { Stage = text => dialog.Report(text) };
+    ClusterLifecycle Lifecycle(Dialog? dialog, KindActions actions) =>
+        new(actions, DockerContext, pushWants, ClusterCa) { Stage = text => dialog?.Report(text) };
+
+    KindActions Actions(string exe) => new(exe, DockerContext, kubeconfig) { Declared = Shell.SetupSource.DomainIssuers };
 
     static ClusterDefinition DefinitionOf(KindCluster cluster) => ClusterDefinitions.Load(cluster.Name) ?? ClusterDefinitions.Guess(cluster);
 
@@ -409,22 +384,12 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
             + (addons.Count > 0 ? $", with {string.Join(" and ", addons.Select(a => a.Title))}." : ".");
         Shell.Open(new Dialog($"{cluster.Name}: definition", message, "Recreate", d => RunKind(d, async (actions, onLine) =>
         {
-            var helm = LocateHelm();
-            await Remake(d, actions, onLine, cluster, current with { Yaml = definition.Text }, helm);
+            await Lifecycle(d, actions).Remake(cluster.Name, current with { Yaml = definition.Text }, LocateHelm(), onLine);
             Shell.ShowInfo($"{cluster.Name} is made again from its definition");
         }), danger: true, fields: [definition], canConfirm: _ => definition.Problem is null));
     }
 
     internal Task<string> ClusterCa(string cluster) => Shell.SetupSource.ClusterCa(cluster);
-
-    Task Remake(Dialog dialog, KindActions actions, Action<string> onLine, KindCluster cluster, ClusterDefinition remade, string? helm, Func<Task>? save = null) =>
-        Lifecycle(dialog, actions).Remake(cluster.Name, remade, helm, onLine, save);
-
-    // Definitions of clusters that were deleted to be made again, which then failed.
-    internal static string LostFolder => ClusterLifecycle.LostFolder;
-
-    internal static IReadOnlyList<string> LostNames(string folder, IEnumerable<string> existing) =>
-        ClusterDefinitions.Names(folder).Except(existing).ToList();
 
     IReadOnlyList<string> lost = [];
 
@@ -436,20 +401,20 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
 
     void ShowLost()
     {
-        lost = LostNames(LostFolder, all.Select(c => c.Name));
+        lost = ClusterLifecycle.Lost(all.Select(c => c.Name));
         Raise(nameof(Lost), nameof(HasLost), nameof(LostText));
         RemakeLostCommand.Refresh();
     }
 
     void AskRemakeLost()
     {
-        if (Lost is { } name && ClusterDefinitions.Load(name, LostFolder) is { } definition) AskCreate(definition, name, lost: true);
+        if (Lost is { } name && ClusterDefinitions.Load(name, ClusterLifecycle.LostFolder) is { } definition) AskCreate(definition, name, lost: true);
     }
 
     void ForgetLost()
     {
         if (Lost is not { } name) return;
-        ClusterDefinitions.Remove(name, LostFolder);
+        ClusterDefinitions.Remove(name, ClusterLifecycle.LostFolder);
         ShowLost();
     }
 
@@ -477,16 +442,9 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
                 + ", and puts them back. What does not apply is listed. Files on shared and NFS storage are outside the nodes and stay.";
         Shell.Open(new Dialog($"Upgrade {cluster.Name}", message, "Upgrade", d => RunKind(d, async (actions, onLine) =>
         {
-            var helm = LocateHelm();
-            if (pending is null || cluster.KubernetesVersion != pending.To)
-            {
-                Func<Task>? save = pending is null
-                    ? async () => { d.Report($"Saving what runs in {cluster.Name}"); await new ClusterBackup(DockerContext, cluster.Name, onLine).Save(cluster.KubernetesVersion!, version.Value); }
-                    : null;
-                await Remake(d, actions, onLine, cluster, current with { KubernetesVersion = version.Value }, helm, save);
-            }
+            var result = await Lifecycle(d, actions).Upgrade(cluster.Name, current, cluster.KubernetesVersion, version.Value, LocateHelm(), onLine);
             Shell.ShowInfo($"{cluster.Name} runs Kubernetes {version.Value}");
-            await PutBack(d, cluster.Name, onLine);
+            ShowPutBack(cluster.Name, result);
         }), danger: true, fields: [version]));
     }
 
@@ -538,7 +496,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         try
         {
             // The dialog shows the step at hand and the footer's activity keeps every line, also once the dialog is hidden.
-            await action(new KindActions(exe, DockerContext, kubeconfig) { Declared = Shell.SetupSource.DomainIssuers }, line => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            await action(Actions(exe), line => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
                 if (line.Trim().Length == 0) return;
                 if (!dialog.IsClosed) dialog.Report(line.Trim());
@@ -561,24 +519,12 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
             Shell.ShowError("The add-ons go in with Helm, which is not installed. Add it in Settings › Updates & components.");
             return;
         }
-        var saved = DefinitionOf(cluster);
         if (kind is not { } exe) return;
-        // As the cluster is now: a chart taken out with helm or kubectl, or NFS removed by hand, shows as gone.
-        List<ClusterAddon> actual;
-        bool actualNfs;
-        try { (actual, actualNfs) = await new KindActions(exe, DockerContext, kubeconfig).Actual(cluster.Name, helm); }
+        var saved = DefinitionOf(cluster);
+        ClusterDefinition current;
+        try { current = await Lifecycle(null, Actions(exe)).Current(cluster.Name, saved, helm); }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or System.Text.Json.JsonException) { Shell.ShowError(Failures.Explain(ex, "clusters")); return; }
-        var current = saved with
-        {
-            Addons = actual.Select(a => a.Release).ToList(),
-            Storage = saved.Storage == ClusterStorage.HostFolder ? ClusterStorage.HostFolder : actualNfs ? ClusterStorage.Nfs : ClusterStorage.None,
-        };
-        if (!current.Addons.SequenceEqual(saved.Addons) || current.Storage != saved.Storage)
-        {
-            ClusterDefinitions.Save(cluster.Name, current);
-            await pushWants();
-            RefreshCommands();
-        }
+        if (current != saved) RefreshCommands();
         OpenAddons(cluster, current, helm);
     }
 
@@ -587,26 +533,14 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
     {
         var addons = new AddonChoices(cluster.Name, a => current.Addons.Contains(a.Release));
         var storage = AddonChoices.StorageField(current.Storage, hasHelm: true);
-        // The host folder is mounted on each node when kind makes it: choosing it, or leaving it, makes the cluster anew.
-        bool NeedsRecreate() => (AddonChoices.StorageOf(storage.Value) == ClusterStorage.HostFolder) != (current.Storage == ClusterStorage.HostFolder);
+        bool NeedsRecreate() => ClusterLifecycle.NeedsRemake(current, AddonChoices.StorageOf(storage.Value));
         Dialog? dialog = null;
         dialog = new Dialog($"{cluster.Name}: add-ons and storage",
             "Add-ons and NFS change on the running cluster. A change to or from the shared host folder makes it Recreate: the cluster is deleted, with everything in it, and made again with these choices. Workers and the kind config change under Definition.", "Apply",
             d => RunKind(d, async (actions, onLine) =>
             {
-                var wanted = addons.Chosen;
-                var chosen = AddonChoices.StorageOf(storage.Value);
-                if (NeedsRecreate())
-                {
-                    await Remake(d, actions, onLine, cluster,
-                        current with { Yaml = KindCli.WithSharedStorage(current.Yaml, chosen == ClusterStorage.HostFolder), Storage = chosen, Addons = wanted.Select(a => a.Release).ToList() }, helm);
-                    Shell.ShowInfo($"{cluster.Name} is made again with the add-ons and storage as chosen");
-                    return;
-                }
-                await actions.EditAddons(cluster.Name, current.AddonList, wanted, NfsStorage.Change(current.Storage, chosen), helm, ClusterCa, onLine);
-                ClusterDefinitions.Save(cluster.Name, current with { Addons = wanted.Select(a => a.Release).ToList(), Storage = chosen });
-                await pushWants();
-                Shell.ShowInfo($"{cluster.Name} has the add-ons and storage as chosen");
+                var remade = await Lifecycle(d, actions).Change(cluster.Name, current, addons.Chosen, AddonChoices.StorageOf(storage.Value), helm, onLine);
+                Shell.ShowInfo(remade ? $"{cluster.Name} is made again with the add-ons and storage as chosen" : $"{cluster.Name} has the add-ons and storage as chosen");
             }), fields: [.. addons.Fields, storage], canConfirm: _ => ClusterAddons.Problem(addons.Chosen) is null);
         storage.Changed += () =>
         {
@@ -635,7 +569,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         if (CopyText is not { } copy) { Shell.ShowError("Could not reach the clipboard."); return; }
         try
         {
-            await copy(await new KindActions(exe, DockerContext, kubeconfig).Kubeconfig(c.Name));
+            await copy(await Actions(exe).Kubeconfig(c.Name));
             Shell.ShowInfo($"The kubeconfig of {c.Name} is on the clipboard");
         }
         catch (Exception ex) { Shell.ShowError(Failures.Explain(ex, "clusters")); }
@@ -646,7 +580,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         if (Selected is not { } c || kind is not { } exe) return Task.CompletedTask;
         return Run($"Making {c.Context} the current context", async () =>
         {
-            var file = await new KindActions(exe, DockerContext, kubeconfig).UseContext(c.Name);
+            var file = await Actions(exe).UseContext(c.Name);
             Shell.ShowInfo($"kubectl now uses {c.Context}, from {file}");
         });
     }

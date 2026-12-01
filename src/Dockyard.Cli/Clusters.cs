@@ -150,7 +150,6 @@ sealed class Clusters(Action<string> log)
         if (running.ExitCode != 0 && !DockerCommand.NoSuchObject(running.Error))
             throw new InvalidOperationException($"Could not read the Kubernetes version {name} runs: {running.Error.Trim()}");
         var current = running.ExitCode == 0 ? KindImages.VersionOf(running.Output.Trim()) : null;
-        var backup = new ClusterBackup(Context, name, log);
         var pending = ClusterBackup.Pending(name);
         string target;
         if (pending is null)
@@ -165,15 +164,16 @@ sealed class Clusters(Action<string> log)
                 throw new UsageException($"An upgrade of {name} to {target} did not finish: upgrade it to {target} first. What was saved is in {pending.Folder}");
             log($"An upgrade of {name} to {target} did not finish; it goes on from what was saved in {pending.Folder}");
         }
-        if (current != target) await Remake(name, saved with { KubernetesVersion = target }, pending is null ? () => backup.Save(current!, target) : null);
-        var result = await backup.Restore();
+        var result = await Lifecycle().Upgrade(name, saved, current, target, HelmFor(saved), log);
         foreach (var line in result.Lines(name)) log(line);
         log($"{name} runs Kubernetes {target}");
         return result.NotApplied.Count == 0;
     }
 
-    Task Remake(string name, ClusterDefinition wanted, Func<Task>? save = null) =>
-        Lifecycle().Remake(name, wanted, wanted.Addons.Count > 0 || wanted.Storage == ClusterStorage.Nfs ? CliLocator.Locate("helm") : null, log, save);
+    static string? HelmFor(ClusterDefinition wanted) => wanted.Addons.Count > 0 || wanted.Storage == ClusterStorage.Nfs ? CliLocator.Locate("helm") : null;
+
+    Task Remake(string name, ClusterDefinition wanted) =>
+        Lifecycle().Remake(name, wanted, HelmFor(wanted), log);
 
     // A running cluster's add-ons and NFS storage, as the dashboard's Add-ons does; the rest is its nodes' and needs recreate.
     public async Task Edit(string name, IReadOnlyList<ClusterAddon>? addons, ClusterStorage? storage)
@@ -181,13 +181,11 @@ sealed class Clusters(Action<string> log)
         await RequireCluster(name);
         var saved = ClusterDefinitions.Load(name) ?? throw new InvalidOperationException($"Dockyard has no definition of {name}: the dashboard puts one together from its nodes, under Definition");
         var helm = CliLocator.Locate("helm") ?? throw new InvalidOperationException("The add-ons go in with Helm, which is not installed: dockyard component add helm");
-        var wanted = addons ?? saved.AddonList;
-        var wantedStorage = storage ?? saved.Storage;
-        if (wantedStorage != saved.Storage && (wantedStorage == ClusterStorage.HostFolder || saved.Storage == ClusterStorage.HostFolder))
+        if (storage is { } chosen && ClusterLifecycle.NeedsRemake(saved, chosen))
             throw new InvalidOperationException("The shared host folder is mounted on each node when kind makes it: change it with dockyard cluster recreate and --file");
-        await Actions().EditAddons(name, saved.AddonList, wanted, NfsStorage.Change(saved.Storage, wantedStorage), helm, ClusterCa, log);
-        ClusterDefinitions.Save(name, saved with { Addons = wanted.Select(a => a.Release).ToList(), Storage = wantedStorage });
-        await PushWants();
+        var lifecycle = Lifecycle();
+        var current = await lifecycle.Current(name, saved, helm);
+        await lifecycle.Change(name, current, addons ?? current.AddonList, storage ?? current.Storage, helm, log);
         log($"{name} is changed");
     }
 
