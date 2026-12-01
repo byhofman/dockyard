@@ -119,7 +119,7 @@ sealed class WindowsHost : IEngineHost
                 await WindowsSetup.MachineComponent(releases, pinned, log, component, installed);
                 if (installed)
                 {
-                    await UserSetup.EnableLinuxEngine(releases, log);
+                    await wsl.Apply(await UserSetup.EnableLinuxEngine(releases, log));
                     if (tray.Started) await WindowsTrayServices.StartDomainRelay();
                     return false;
                 }
@@ -228,10 +228,11 @@ sealed class WindowsHost : IEngineHost
         log("User step");
         var withLinux = !request.Without.Contains(Component.LinuxEngine);
         var hadDistro = withLinux && await distro.Exists();
+        var restart = GuestRestart.None;
         try
         {
             if (withLinux) log(InstallPhases.Start(InstallPhases.LinuxEngine));
-            await UserSetup.Install(releases, log, request.Image, request.Without);
+            restart = await UserSetup.Install(releases, log, request.Image, request.Without);
         }
         catch (Exception ex) when (reboot)
         {
@@ -242,6 +243,7 @@ sealed class WindowsHost : IEngineHost
             return true;
         }
         await FindWingetPlugins(log);
+        await wsl.Apply(restart);
         if (hadDistro) await UpdateLinuxEngineIfNewer(log);
         if (request.TrustHttps)
         {
@@ -269,7 +271,7 @@ sealed class WindowsHost : IEngineHost
     public async Task Resume(Action<string> log)
     {
         log("Finishing the setup after the restart");
-        await UserSetup.Install(releases, log, without: [.. ComponentIds.FindAll(Catalog, Settings.Load().RemovedComponents)]);
+        await wsl.Apply(await UserSetup.Install(releases, log, without: [.. ComponentIds.FindAll(Catalog, Settings.Load().RemovedComponents)]));
     }
 
     public void StartApp()

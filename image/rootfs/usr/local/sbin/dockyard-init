@@ -23,8 +23,11 @@ if [ "$(cat /proc/sys/fs/inotify/max_user_instances 2>/dev/null || echo 0)" -lt 
   echo 8192 > /proc/sys/fs/inotify/max_user_instances 2>/dev/null || true
 fi
 
-mkdir -p /var/run /var/lib/docker
+mkdir -p /run /var/run /var/lib/docker
 rm -f /var/run/docker.sock /var/run/docker.pid
+
+# What this engine starts with, so that setup can tell when an update brings a file read only here, and restart it.
+sha256sum /usr/local/sbin/dockyard-init /etc/wsl.conf > /run/dockyard-started 2>/dev/null || true
 
 if [ "$tcp" = none ]; then
   exec dockerd -H unix:///var/run/docker.sock
