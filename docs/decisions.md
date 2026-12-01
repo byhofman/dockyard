@@ -33,6 +33,8 @@ Audit finding code-46: Clusters and Containers held each other's view models, an
 clusters through the window. A feature now uses no other feature: Containers lists clusters through `IClusterRows`
 (its cluster commands and banners, start and stop, and `Detail`, which hands back the picked cluster's `IClusterDetail`),
 `ClusterDetail` opens its nodes' logs through `ILogPanel`, and the template that draws a `ClusterDetail` is the window's.
+The create (and duplicate, make-again) dialog is `ClusterCreateDialog` and the add-ons dialog `ClusterAddonsDialog`,
+each holding its fields and rules and tested without the clusters screen; `ClustersViewModel` opens them and runs kind.
 
 `LayeringTests` reads every type's signatures and method bodies and fails on a reference to a higher layer or from one
 feature to another, and reads each view's `xmlns` namespaces the same way, since compiled bindings run in helpers
