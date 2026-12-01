@@ -54,4 +54,40 @@ public class HostPipeTests
         stop.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => serving);
     }
+
+    // Several apps ask dockyard-host at once, as the tray, the dashboard and a command can: every ask is answered, and
+    // the name never disappears between them.
+    [Fact]
+    public async Task Concurrent_asks_are_all_answered_and_the_pipe_is_always_there()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var name = $"dockyard-host-test-{Guid.NewGuid():N}";
+        using var stop = new CancellationTokenSource();
+        var serving = HostPipe.Serve(request => Task.FromResult("echo " + request), stop.Token, name);
+        for (var i = 0; i < 50 && !LocalPipe.Exists(name); i++) await Task.Delay(20);
+
+        var missing = 0;
+        using var done = new CancellationTokenSource();
+        var watching = Task.Run(async () =>
+        {
+            while (!done.IsCancellationRequested)
+            {
+                if (!LocalPipe.Exists(name)) Interlocked.Increment(ref missing);
+                await Task.Yield();
+            }
+        });
+        var answers = await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => Task.Run(async () =>
+        {
+            List<string?> got = [];
+            for (var i = 0; i < 25; i++) got.Add(await HostPipe.Ask("status", TimeSpan.FromSeconds(10), name));
+            return got;
+        })));
+        done.Cancel();
+        await watching;
+
+        Assert.All(answers.SelectMany(a => a), a => Assert.Equal("echo status", a));
+        Assert.Equal(0, missing);
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => serving);
+    }
 }
