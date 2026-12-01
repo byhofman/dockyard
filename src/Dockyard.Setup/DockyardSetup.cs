@@ -220,7 +220,7 @@ public sealed partial class DockyardSetup : IDisposable
         {
             installed = await host.Installed(c.Id);
             source = installed is null ? null : await host.Source(c.Id);
-            present = c.Id == Component.Dashboard ? host.HasDashboard : installed is not null;
+            present = PresentByFiles(c.Id) ?? installed is not null;
             var latest = await host.Latest(c.Id);
             return new ComponentCheck(c.Id, Row(c, present, installed, latest, source), present, null, false, latest);
         }
@@ -230,8 +230,10 @@ public sealed partial class DockyardSetup : IDisposable
         }
     }
 
-    // Without a check: what the settings say was removed on purpose, and the dashboard by its files.
-    internal bool IsPresent(Component id) => id == Component.Dashboard ? host.HasDashboard : !RemovedComponents.Contains(id);
+    // Without a check: by its files where ComponentRules says so, otherwise by what the settings say was removed on purpose.
+    internal bool IsPresent(Component id) => PresentByFiles(id) ?? !RemovedComponents.Contains(id);
+
+    bool? PresentByFiles(Component id) => ComponentRules.PresentByFiles(id) ? host.HasDashboard : null;
 
     internal string? Flag(Component id) => Catalog.FirstOrDefault(c => c.Id == id)?.Flag;
 
@@ -297,8 +299,7 @@ public sealed partial class DockyardSetup : IDisposable
             ExitRequested?.Invoke();
             return;
         }
-        // The dashboard has its own way of staying gone: whether its files are there.
-        if (component.Id == Component.Dashboard) return;
+        if (ComponentRules.PresentByFiles(component.Id)) return;
         if (installed) settings.RemovedComponents.Remove(component.Name);
         else if (!settings.RemovedComponents.Contains(component.Name)) settings.RemovedComponents.Add(component.Name);
         settings.Save();
@@ -464,7 +465,7 @@ public sealed partial class DockyardSetup : IDisposable
         var removedBefore = RemovedComponents.ToList();
         var removed = ComponentRules.Removed(Catalog, removedBefore, with, without);
         if (!host.IsInstalled)
-            foreach (var c in Catalog.Where(c => c.Id != Component.Dashboard && c.Flag is not null && !with.Contains(c.Flag) && (!c.Default || request.Headless && c.Id == Component.Tray)))
+            foreach (var c in Catalog.Where(c => !ComponentRules.PresentByFiles(c.Id) && c.Flag is not null && !with.Contains(c.Flag) && (!c.Default || request.Headless && c.Id == Component.Tray)))
                 if (!removed.Contains(c.Id)) removed.Add(c.Id);
         settings.RemovedComponents = [.. removed.Select(ComponentIds.Name).Concat(settings.RemovedComponents.Where(n => ComponentIds.Find(Catalog, n) is null)).Order(StringComparer.Ordinal)];
         settings.Source = request.Source ?? settings.Source;
