@@ -2,6 +2,17 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: The tray, the dashboard and dockyard-host talk in typed messages; sections are opened by id
+
+Audit findings code-32 and code-59 (#305). dockyard-host's requests are `HostRequest` (Shared/HostPipe.cs) on both sides,
+with `HostPipe.Error`/`Failure` for the `error ` answer; dockyard-host itself answers a line it does not know. What the
+tray, the CLI and a second dashboard ask the running dashboard is a `DashboardCommand` (`Show(SectionId?)`, `Quit`), and
+a section is a `SectionId`: each sidebar section carries its id, and `ShowSection` matches on it, so renaming a title
+changes nothing the tray or a command asks for. The wire lines are unchanged (`show tools`, `quit`, `domains on`, ...)
+and pinned by tests. `--section` now refuses a name that is no section, listing the ones there are; before it opened the
+dashboard wherever it was. A line from an older or newer sender naming an unknown section still just shows the window.
+The CLI now takes Shared's types from Dockyard.Setup, as the tray does, instead of compiling its own copies.
+
 ## 2026-12-01: One label rule decides which of Dockyard's own containers are shown
 
 Audit findings code-44, -62 and -69 (#301). `ContainerLabels` in Dockyard.Engine holds `dockyard.helper`,

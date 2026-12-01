@@ -1,3 +1,4 @@
+using Dockyard.Shared;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Dockyard.Dashboard.Features.Setup;
@@ -16,7 +17,7 @@ public sealed class SettingsShortcutTests
         await session.Dispatch(() =>
         {
             var shell = Shell();
-            shell.ShowSection("Images");
+            shell.ShowSection(SectionId.Images);
 
             shell.SettingsCommand.Execute(null);
             Assert.True(shell.IsSettingsOpen);
@@ -34,7 +35,7 @@ public sealed class SettingsShortcutTests
         await session.Dispatch(() =>
         {
             var shell = Shell();
-            shell.ShowSection("Images");
+            shell.ShowSection(SectionId.Images);
 
             shell.OpenRegistriesCommand.Execute(null);
 
@@ -54,7 +55,7 @@ public sealed class SettingsShortcutTests
             var shell = Shell();
             var window = new MainWindow { DataContext = shell, Width = 1240, Height = 760 };
             window.Show();
-            shell.ShowSection("Images");
+            shell.ShowSection(SectionId.Images);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
             var entry = window.FindControl<Avalonia.Controls.ListBox>("SettingsEntry")!;

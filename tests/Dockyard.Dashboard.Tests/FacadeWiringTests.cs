@@ -1,3 +1,4 @@
+using Dockyard.Shared;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Dockyard.Dashboard.Features.Clusters;
@@ -80,7 +81,7 @@ public sealed class FacadeWiringTests
             Assert.True(shell.Clusters.MissingKind);
             Assert.Equal("kind is not installed, so clusters cannot be made or shown. Add it in Settings › Updates & components.", shell.Clusters.Hint);
             Assert.Equal("Open Updates & components", shell.Clusters.HintLink);
-            shell.ShowSection("Images");
+            shell.ShowSection(SectionId.Images);
             shell.Clusters.HintCommand.Execute(null);
             Assert.Same(shell.Settings, shell.CurrentSection);
             Assert.Same(shell.ToolsPage, shell.SettingsPage.SelectedTab!.Content);
@@ -234,7 +235,7 @@ public sealed class ToastAndEngineDownTests
                 shell.CurrentSection = section;
                 Assert.True(shell.ShowsEngineDown, section.Title);
             }
-            shell.ShowSection("Settings");
+            shell.ShowSection(SectionId.Settings);
             Assert.False(shell.ShowsEngineDown);
         }, TestContext.Current.CancellationToken);
     }

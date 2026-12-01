@@ -62,13 +62,14 @@ public partial class App : Application
 
         LocalPipe.Serve(LocalPipe.DashboardName, line => Dispatcher.UIThread.Post(() =>
         {
-            if (line == "quit")
+            var command = DashboardCommand.Parse(line);
+            if (command is DashboardCommand.Quit)
             {
                 quitting = true;
                 desktop.Shutdown();
                 return;
             }
-            if (line.StartsWith("show ", StringComparison.Ordinal)) vm.ShowSection(line[5..]);
+            if (command is DashboardCommand.Show { Section: { } section }) vm.ShowSection(section);
             window.Show();
             if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
             window.Activate();
