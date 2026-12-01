@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Dockyard.Core;
 
 static class Paths
@@ -51,8 +49,7 @@ static class Paths
     public static string Self => Environment.ProcessPath!;
     public static bool IsInstalledCopy => new[] { AppExe, DockyardCliExe, DashboardExe }.Contains(Path.GetFullPath(Self), StringComparer.OrdinalIgnoreCase);
 
-    public static string AppVersion =>
-        (typeof(Paths).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0").Split('+')[0];
+    public static string AppVersion => Shared.AppVersion.Of(typeof(Paths).Assembly);
 
     public static readonly string CredentialStoreMarker = Path.Combine(SettingsDir, "credential-store");
 
