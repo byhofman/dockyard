@@ -21,6 +21,25 @@ runs once Helm is done; only its address or issuer is missing, and the line says
 `InvalidOperationException`) still ends the run. The order is now the edit's: the issuers before Headlamp's Ingress, so
 its certificate is asked for once the issuer is there.
 
+## 2026-12-01: A program that cannot be started is said in words
+
+Follow-up of #286. A process that could not start kept .NET's text in every app, e.g. "An error occurred trying to
+start process 'docker' with working directory '/w/src'. No such file or directory". `KnownFailures.Plain` now says
+"docker could not be started: it is not installed or not on PATH.", or "... <path> does not exist." for a full path;
+`ErrorLog.Explain` still writes .NET's text to the app's log. The file's name is only in .NET's message, so it is read
+from there, and only for error 2 (ERROR_FILE_NOT_FOUND, ENOENT); any other `Win32Exception` keeps its own words. Tests
+start a missing program for real on each OS, so a change in .NET's wording fails them.
+
+## 2026-12-01: Every source file holds one top-level type, named after it
+
+Audit findings code-08, -17, -27 (#287, Setup part). A file declares one top-level type and is called `Name.cs`; a part of
+a `partial` type may be `Name.Part.cs` (`DockyardSetup.Settings.cs`, `View.axaml.cs`). Nested types stay inside their
+type's file. There is no exception for small types: a record, an enum, a delegate, an interface and a `file`-local type
+each get a file of their own, or become nested in the one type that uses them. Test projects follow the same rule, so a
+fake shared by several test classes is a file of its own. Files that declare no type (top-level statements) are left
+alone. `OneTypePerFileTests` parses each file with Roslyn and fails on a second type or a file name that matches none;
+it lists the folders it covers, so the rest of `src` and `tests` join it as they are split.
+
 ## 2026-12-01: The tray's controller keeps what it starts in the background, and says when it has settled
 
 Follow-up of #296 (#377 gave the tray its log). A refresh starts the container list without awaiting it, and its
