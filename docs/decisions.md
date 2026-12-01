@@ -21,6 +21,14 @@ runs once Helm is done; only its address or issuer is missing, and the line says
 `InvalidOperationException`) still ends the run. The order is now the edit's: the issuers before Headlamp's Ingress, so
 its certificate is asked for once the issuer is there.
 
+## 2026-12-01: The tray's controller keeps what it starts in the background, and says when it has settled
+
+Follow-up of #296 (#377 gave the tray its log). A refresh starts the container list without awaiting it, and its
+failure is written to `tray-errors.log`; a test that ended meanwhile deleted the log while that write held it, about 1
+run in 50 on Windows. `TrayController` now keeps every task it starts on its own (refreshes, the container list, menu
+actions) and `Settled()` completes once they and what they started have finished. The tests await it before the log
+goes. The tray app does not wait for it at quit: a call stuck on an engine would hold the quit, and the log stays.
+
 ## 2026-12-01: LocalPipe always has an instance waiting, as HostPipe does
 
 Follow-up of #296 and #355. `LocalPipe.Serve` (the dashboard's `show`/`quit` pipe) made one instance, read its line,
