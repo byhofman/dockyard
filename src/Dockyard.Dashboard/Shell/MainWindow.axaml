@@ -425,7 +425,10 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="shell:DialogField">
                 <StackPanel Spacing="4" IsVisible="{Binding IsShown}">
-                  <TextBlock Classes="muted small" Text="{Binding Label}" IsVisible="{Binding HasLabel}" />
+                  <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasLabel}">
+                    <TextBlock Classes="muted small" Text="{Binding Label}" VerticalAlignment="Bottom" />
+                    <Button Grid.Column="1" Classes="link" Content="{Binding ActionText}" Command="{Binding ActionCommand}" IsVisible="{Binding HasAction}" />
+                  </Grid>
                   <TextBox Classes="dialogfield" Text="{Binding Text}" PlaceholderText="{Binding Placeholder}" IsVisible="{Binding IsText}"
                            AutomationProperties.Name="{Binding Label}" />
                   <TextBox Classes="dialogfield" Text="{Binding Text}" PlaceholderText="{Binding Placeholder}" IsVisible="{Binding IsSecret}"
@@ -436,6 +439,7 @@
                     <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
                   </CheckBox>
                   <ctl:CodeEditor Height="260" Language="{Binding Language}" Text="{Binding Text}" IsVisible="{Binding IsCode}" AutomationProperties.Name="{Binding Label}" />
+                  <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
                   <TextBlock Classes="small" Foreground="{DynamicResource Bad}" TextWrapping="Wrap" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" />
                   <TextBlock Classes="small" Foreground="{DynamicResource Warn}" TextWrapping="Wrap" Text="{Binding Warning}" IsVisible="{Binding HasWarning}" />
                 </StackPanel>
