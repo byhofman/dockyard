@@ -1,4 +1,3 @@
-using System.Reflection;
 using Dockyard.Setup;
 using Spectre.Console.Cli;
 
@@ -6,8 +5,7 @@ namespace Dockyard.Cli;
 
 static class Commands
 {
-    public static string Version =>
-        (Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0").Split('+')[0];
+    public static string Version => Shared.AppVersion.Current;
 
     public static int Main(string[] args)
     {
