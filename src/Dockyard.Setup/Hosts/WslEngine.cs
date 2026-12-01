@@ -8,20 +8,21 @@ namespace Dockyard.Hosts;
 // The Linux engine in the WSL distro. Setup puts it in place; dockyard-host keeps it running and carries Windows'
 // traffic to it, so the engine stays up and reachable whether the tray or the dashboard runs or not.
 [SupportedOSPlatform("windows")]
-sealed class WslEngine(WslDistro distro, PinnedDownloads pinned, string? hostPipe = null)
+sealed class WslEngine(WslDistro distro, PinnedDownloads pinned, string? hostPipe = null, Func<string?, Task<bool>>? ensureHost = null)
 {
     static readonly TimeSpan Quick = TimeSpan.FromSeconds(5);
+    readonly Func<string?, Task<bool>> ensureHost = ensureHost ?? EnsureHost;
 
     public bool IsRunning() => HostPipe.Ask(HostRequest.Status, Quick, hostPipe).GetAwaiter().GetResult() == HostPipe.Running;
 
     // Only dockyard-host's pipes reach the engine; an engine that already runs gets them without being started again.
-    public async Task<bool> RelayToEngine() => await EnsureHost(hostPipe) && await HostPipe.Ask(HostRequest.Attach, TimeSpan.FromSeconds(30), hostPipe) == HostPipe.Running;
+    public async Task<bool> RelayToEngine() => await ensureHost(hostPipe) && await HostPipe.Ask(HostRequest.Attach, TimeSpan.FromSeconds(30), hostPipe) == HostPipe.Running;
 
     public async Task Start()
     {
         if (await RelayToEngine()) return;
         await UserSetup.ApplyGuest(distro, _ => { });
-        if (!await EnsureHost(hostPipe)) throw new InvalidOperationException($"{Paths.HostExe} is not installed or does not start; run dockyard setup again");
+        if (!await ensureHost(hostPipe)) throw new InvalidOperationException($"{Paths.HostExe} is not installed or does not start; run dockyard setup again");
         if (HostPipe.Failure(await HostPipe.Ask(HostRequest.Start, TimeSpan.FromSeconds(120), hostPipe)) is { } failure) throw new InvalidOperationException(failure);
     }
 
@@ -37,8 +38,7 @@ sealed class WslEngine(WslDistro distro, PinnedDownloads pinned, string? hostPip
     public async Task Apply(GuestRestart restart)
     {
         if (restart != GuestRestart.Engine) return;
-        await Stop();
-        if ((await distro.StopEngine()).ExitCode != 0) throw new InvalidOperationException("The Linux engine did not stop to restart");
+        await StopEverywhere("The Linux engine did not stop to restart");
         await distro.Terminate();
         await Start();
     }
@@ -77,15 +77,33 @@ sealed class WslEngine(WslDistro distro, PinnedDownloads pinned, string? hostPip
                 await pinned.Download(plugin, Path.Combine(plugins, file));
                 log($"{file} {plugin.Tag}");
             }
-
-            var wasRunning = IsRunning();
-            if (wasRunning) await Stop();
-            log(await distro.Update(tgz, plugins));
-            if (wasRunning) await Start();
+            await Replace(log, tgz, plugins);
         }
         finally
         {
             try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
         }
+    }
+
+    internal async Task Replace(Action<string> log, string dockerTgz, string pluginsDir)
+    {
+        var wasRunning = await StopIfRunning("The Linux engine did not stop to update Docker");
+        log(await distro.Update(dockerTgz, pluginsDir));
+        if (wasRunning) await Start();
+    }
+
+    // Asked of the distro and stopped in it, not only through dockyard-host: setup replaces dockyard-host before its user
+    // step, and the engine keeps running without it.
+    async Task<bool> StopIfRunning(string failure)
+    {
+        if (!await distro.EngineRuns()) return false;
+        await StopEverywhere(failure);
+        return true;
+    }
+
+    async Task StopEverywhere(string failure)
+    {
+        await Stop();
+        if ((await distro.StopEngine()).ExitCode != 0) throw new InvalidOperationException(failure);
     }
 }

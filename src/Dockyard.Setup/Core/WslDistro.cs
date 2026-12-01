@@ -15,11 +15,10 @@ sealed class WslDistro(ICommandRunner runner, string name = WslDistro.DefaultNam
     public string Name { get; } = name;
     public static string InstallDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dockyard", "wsl");
 
-    public static async Task<string[]> List(ICommandRunner runner)
-    {
-        var r = await runner.Run("wsl.exe", "-l", "-q");
-        return r.ExitCode != 0 ? [] : r.Output.Split('\n').Select(l => l.Trim().Trim('\0')).Where(l => l.Length > 0).ToArray();
-    }
+    public static async Task<string[]> List(ICommandRunner runner) => Names(await runner.Run("wsl.exe", "-l", "-q"));
+
+    static string[] Names(ShellResult r) =>
+        r.ExitCode != 0 ? [] : r.Output.Split('\n').Select(l => l.Trim().Trim('\0')).Where(l => l.Length > 0).ToArray();
 
     public async Task<bool> Exists() => (await List(runner)).Contains(Name, StringComparer.OrdinalIgnoreCase);
 
@@ -35,6 +34,12 @@ sealed class WslDistro(ICommandRunner runner, string name = WslDistro.DefaultNam
     public string[] KeepAliveArgs(string? tcp = null) => tcp is null
         ? ["-d", Name, "-u", "root", "--", InitPath]
         : ["-d", Name, "-u", "root", "--", "env", $"DOCKYARD_TCP={tcp}", InitPath];
+
+    // Asked of the distro itself, without booting it: dockyard-host is not always there to ask, as in setup, which replaces
+    // it while the engine keeps running.
+    public async Task<bool> EngineRuns() =>
+        Names(await runner.Run("wsl.exe", "-l", "--running", "-q")).Contains(Name, StringComparer.OrdinalIgnoreCase)
+        && (await runner.Run("wsl.exe", "-d", Name, "-u", "root", "--", "pidof", "dockerd")).ExitCode == 0;
 
     public Task<ShellResult> StopEngine() => runner.Run("wsl.exe", "-d", Name, "-u", "root", "-e", "sh", "-c", Shared.WslPaths.StopEngineScript);
 
