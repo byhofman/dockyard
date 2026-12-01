@@ -24,7 +24,7 @@ sealed class ResourceSaver(Func<DateTime> now, Func<CancellationToken, Task<bool
         new(() => DateTime.UtcNow, async ct =>
         {
             using var docker = connect();
-            return (await docker.ListContainersAsync(all: false, ct)).Any(c => c.Labels?.ContainsKey(Services.ServiceLabel) != true);
+            return (await docker.ListContainersAsync(all: false, ct)).Any(c => !ContainerLabels.IsService(c.Labels));
         }, FreeMemory, log);
 
     public TimeSpan? Idle
