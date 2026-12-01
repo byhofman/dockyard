@@ -11,7 +11,11 @@ static class HostPipe
     public const string Running = "running";
     public const string Stopped = "stopped";
 
-    public static bool IsListening => LocalPipe.Exists(Name);
+    public static bool Listens(string? name = null) => LocalPipe.Exists(name ?? Name);
+
+    // What went wrong, from an answer to a request that answers ok: null when it went well.
+    public static string? Failure(string? answer) =>
+        answer == Ok ? null : answer is null ? "dockyard-host did not answer" : answer.StartsWith("error ", StringComparison.Ordinal) ? answer["error ".Length..] : answer;
 
     // Null when no dockyard-host answered.
     public static async Task<string?> Ask(string request, TimeSpan timeout, string? name = null)

@@ -8,35 +8,39 @@ namespace Dockyard.Hosts;
 // The Linux engine in the WSL distro. Setup puts it in place; dockyard-host keeps it running and carries Windows'
 // traffic to it, so the engine stays up and reachable whether the tray or the dashboard runs or not.
 [SupportedOSPlatform("windows")]
-sealed class WslEngine(WslDistro distro)
+sealed class WslEngine(WslDistro distro, string? hostPipe = null)
 {
     static readonly TimeSpan Quick = TimeSpan.FromSeconds(5);
 
-    public bool IsRunning() => HostPipe.Ask("status", Quick).GetAwaiter().GetResult() == HostPipe.Running;
+    public bool IsRunning() => HostPipe.Ask("status", Quick, hostPipe).GetAwaiter().GetResult() == HostPipe.Running;
 
     // Only dockyard-host's pipes reach the engine; an engine that already runs gets them without being started again.
-    public async Task<bool> RelayToEngine() => await EnsureHost() && await HostPipe.Ask("attach", TimeSpan.FromSeconds(30)) == HostPipe.Running;
+    public async Task<bool> RelayToEngine() => await EnsureHost(hostPipe) && await HostPipe.Ask("attach", TimeSpan.FromSeconds(30), hostPipe) == HostPipe.Running;
 
     public async Task Start()
     {
         if (await RelayToEngine()) return;
         await UserSetup.ApplyGuest(distro, _ => { });
-        if (!await EnsureHost()) throw new InvalidOperationException($"{Paths.HostExe} is not installed or does not start; run dockyard setup again");
-        var answer = await HostPipe.Ask("start", TimeSpan.FromSeconds(120));
-        if (answer != HostPipe.Ok) throw new InvalidOperationException(answer is null ? "dockyard-host did not answer" : answer.StartsWith("error ", StringComparison.Ordinal) ? answer[6..] : answer);
+        if (!await EnsureHost(hostPipe)) throw new InvalidOperationException($"{Paths.HostExe} is not installed or does not start; run dockyard setup again");
+        if (HostPipe.Failure(await HostPipe.Ask("start", TimeSpan.FromSeconds(120), hostPipe)) is { } failure) throw new InvalidOperationException(failure);
     }
 
-    public async Task Stop() => await HostPipe.Ask("stop", TimeSpan.FromSeconds(60));
+    // Without dockyard-host nothing keeps the engine running, so there is nothing to stop.
+    public async Task Stop()
+    {
+        if (!HostPipe.Listens(hostPipe)) return;
+        if (HostPipe.Failure(await HostPipe.Ask("stop", TimeSpan.FromSeconds(60), hostPipe)) is { } failure) throw new InvalidOperationException($"The Linux engine did not stop: {failure}");
+    }
 
     public void ReleaseResources() { }
 
-    public static async Task<bool> EnsureHost()
+    public static async Task<bool> EnsureHost(string? pipe = null)
     {
-        if (HostPipe.IsListening) return true;
+        if (HostPipe.Listens(pipe)) return true;
         if (!File.Exists(Paths.HostExe)) return false;
         Process.Start(new ProcessStartInfo(Paths.HostExe) { UseShellExecute = false, CreateNoWindow = true })?.Dispose();
-        for (var i = 0; i < 50 && !HostPipe.IsListening; i++) await Task.Delay(100);
-        return HostPipe.IsListening;
+        for (var i = 0; i < 50 && !HostPipe.Listens(pipe); i++) await Task.Delay(100);
+        return HostPipe.Listens(pipe);
     }
 
     public async Task ApplyEngineConfiguration(Action<string> log)
