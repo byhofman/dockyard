@@ -9,7 +9,7 @@ static class TrayContainers
     public const int Limit = 20;
 
     public static List<TrayContainer> From(IEnumerable<ContainerSummary> containers) => containers
-        .Where(c => c.Labels?.ContainsKey("dockyard.helper") != true)
+        .Where(c => !ContainerLabels.IsHidden(c.Labels))
         .Select(c => new TrayContainer(
             c.Id,
             c.Name,

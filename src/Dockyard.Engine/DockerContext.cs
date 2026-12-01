@@ -8,7 +8,7 @@ namespace Dockyard.Engine;
 public static class DockerContext
 {
     public static string DefaultHost =>
-        OperatingSystem.IsWindows() ? "npipe:////./pipe/docker_engine" : "unix:///var/run/docker.sock";
+        OperatingSystem.IsWindows() ? "npipe:////./pipe/docker_engine" : EngineEndpoints.EngineSocketUri;
 
     public static string ConfigFile(Func<string, string?>? env = null) => Path.Combine(ConfigDir(env ?? Environment.GetEnvironmentVariable), "config.json");
 
