@@ -9,13 +9,13 @@ sealed class ClusterKubectl(string dockerContext, string cluster)
     public static string[] Args(string dockerContext, string cluster, IReadOnlyList<string> kubectl) =>
     [
         "--context", dockerContext.Length > 0 ? dockerContext : "default", "exec", cluster + "-control-plane",
-        "kubectl", "--kubeconfig", SharedStorage.AdminConfig, .. kubectl,
+        "kubectl", "--kubeconfig", ClusterShell.AdminConfig, .. kubectl,
     ];
 
     // Several kinds at once, such as "pv,pvc", in every namespace.
     public async Task<string> Get(string kinds)
     {
-        var (exit, output, error) = await SharedStorage.Docker(Args(dockerContext, cluster, ["get", kinds, "--all-namespaces", "--output", "json"]));
+        var (exit, output, error) = await DockerCommand.Run(Args(dockerContext, cluster, ["get", kinds, "--all-namespaces", "--output", "json"]));
         if (exit != 0) throw new InvalidOperationException($"Could not read {kinds} from {cluster}: {error.Trim()}");
         return output;
     }

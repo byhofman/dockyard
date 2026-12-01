@@ -1,11 +1,15 @@
-using System.Diagnostics;
-
 namespace Dockyard.Kind;
 
 // A cluster's API and its nodes' files through docker exec: kubectl with the admin config on the control plane, tar in a
 // node. Nothing on this computer needs kubectl, nor a route to the cluster.
 sealed class ClusterShell(string context, string cluster)
 {
+    public const string AdminConfig = "/etc/kubernetes/admin.conf";
+
+    // The manifest goes to the script as an argument, never inside it.
+    public static string[] ApplyArgs(string context, string node, string manifest) =>
+        ["--context", context, "exec", node, "sh", "-c", $"printf '%s' \"$1\" | kubectl --kubeconfig {AdminConfig} apply -f -", "sh", manifest];
+
     public string ControlPlane => cluster + "-control-plane";
 
     // A script on a node, with its arguments passed as arguments, never inside it.
@@ -13,7 +17,7 @@ sealed class ClusterShell(string context, string cluster)
         Run(["--context", context, "exec", "-i", node, "sh", "-c", script, "sh", .. args ?? []], input is null ? null : new MemoryStream(System.Text.Encoding.UTF8.GetBytes(input)));
 
     public Task<(int ExitCode, string Output, string Error)> Kubectl(params string[] args) =>
-        Run(["--context", context, "exec", ControlPlane, "kubectl", "--kubeconfig", SharedStorage.AdminConfig, .. args]);
+        Run(["--context", context, "exec", ControlPlane, "kubectl", "--kubeconfig", AdminConfig, .. args]);
 
     // The nodes as kind names them, which are also their Kubernetes node names; the load balancer of a multi-node control
     // plane is no node.
@@ -51,30 +55,6 @@ sealed class ClusterShell(string context, string cluster)
         if (exit != 0) throw new InvalidOperationException($"Could not copy {folder} into {node}: {error.Trim()}");
     }
 
-    static async Task<(int ExitCode, string Output, string Error)> Run(IReadOnlyList<string> args, Stream? input = null, Stream? output = null)
-    {
-        var psi = new ProcessStartInfo(DockerCli.Path())
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = input is not null,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = output is null ? System.Text.Encoding.UTF8 : null,
-            StandardErrorEncoding = System.Text.Encoding.UTF8,
-        };
-        foreach (var a in args) psi.ArgumentList.Add(a);
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start docker");
-        var error = process.StandardError.ReadToEndAsync();
-        var text = output is null ? process.StandardOutput.ReadToEndAsync() : Task.FromResult("");
-        var copied = output is null ? Task.CompletedTask : process.StandardOutput.BaseStream.CopyToAsync(output);
-        if (input is not null)
-        {
-            await input.CopyToAsync(process.StandardInput.BaseStream);
-            process.StandardInput.Close();
-        }
-        await copied;
-        await process.WaitForExitAsync();
-        return (process.ExitCode, await text, await error);
-    }
+    static Task<(int ExitCode, string Output, string Error)> Run(IReadOnlyList<string> args, Stream? input = null, Stream? output = null) =>
+        DockerCommand.Run(args, input, output);
 }

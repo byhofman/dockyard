@@ -44,12 +44,12 @@ sealed class ImageScanCommand(CliEnvironment env) : AsyncCommand<ImageScanSettin
     public override async Task<int> ExecuteAsync(CommandContext context, ImageScanSettings s, CancellationToken cancellation)
     {
         await Clusters.RequireLinuxEngine("Scans run");
-        var (hasDatabase, _, _) = await SharedStorage.Docker(["--context", Clusters.Context, "volume", "inspect", VulnerabilityScanner.DatabaseVolume]);
+        var (hasDatabase, _, _) = await DockerCommand.Run(["--context", Clusters.Context, "volume", "inspect", VulnerabilityScanner.DatabaseVolume]);
         env.Error.WriteLine(hasDatabase == 0 ? "Updating Grype's vulnerability database…" : VulnerabilityScanner.FirstScanNote);
-        var (exit, _, error) = await SharedStorage.Docker(VulnerabilityScanner.UpdateArgs(Clusters.Context));
+        var (exit, _, error) = await DockerCommand.Run(VulnerabilityScanner.UpdateArgs(Clusters.Context));
         if (exit != 0) throw new InvalidOperationException($"Grype's vulnerability database could not be updated: {VulnerabilityScanner.Failure(error)}");
         env.Error.WriteLine($"Scanning {s.Image}…");
-        (exit, var output, error) = await SharedStorage.Docker(VulnerabilityScanner.ScanArgs(Clusters.Context, s.Image));
+        (exit, var output, error) = await DockerCommand.Run(VulnerabilityScanner.ScanArgs(Clusters.Context, s.Image));
         if (exit != 0) throw new InvalidOperationException($"{s.Image} could not be scanned: {VulnerabilityScanner.Failure(error)}");
         var report = VulnerabilityScanner.Parse(s.Image, output);
         var writer = env.Console.Profile.Out.Writer;
