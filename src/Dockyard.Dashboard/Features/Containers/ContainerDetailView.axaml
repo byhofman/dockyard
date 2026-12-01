@@ -4,6 +4,7 @@
              xmlns:cont="using:Dockyard.Dashboard.Features.Containers"
              xmlns:controls="using:Dockyard.Dashboard.Controls"
              xmlns:files="using:Dockyard.Dashboard.Features.Files"
+             xmlns:store="using:Dockyard.Dashboard.Store"
              x:Class="Dockyard.Dashboard.Features.Containers.ContainerDetailView"
              x:DataType="cont:ContainerDetailViewModel">
 
@@ -102,7 +103,7 @@
               <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding Item.CpuScaleText}" Margin="6,0,0,0" VerticalAlignment="Center"
                          ToolTip.Tip="The top of the chart. 100 % is one core in full use" />
             </Grid>
-            <controls:Sparkline Height="70" Values="{Binding Item.CpuHistory}" Maximum="{Binding Item.CpuScale}"
+            <controls:Sparkline Height="70" Values="{Binding Item.CpuHistory}" Maximum="{Binding Item.CpuScale}" Slots="{x:Static store:ContainerItem.HistoryLength}"
                                 Stroke="{DynamicResource Brand}" Gridlines="{DynamicResource Line}" />
           </StackPanel>
           <StackPanel Spacing="6" IsVisible="{Binding Item.IsRunning}">
@@ -112,11 +113,11 @@
               <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding Item.MemoryScaleText}" Margin="6,0,0,0" VerticalAlignment="Center"
                          ToolTip.Tip="The top of the chart: the container's memory limit, or a little above its highest use when it has none" />
             </Grid>
-            <controls:Sparkline Height="70" Values="{Binding Item.MemoryHistory}" Maximum="{Binding Item.MemoryScale}"
+            <controls:Sparkline Height="70" Values="{Binding Item.MemoryHistory}" Maximum="{Binding Item.MemoryScale}" Slots="{x:Static store:ContainerItem.HistoryLength}"
                                 Stroke="{DynamicResource Series2}" Gridlines="{DynamicResource Line}" />
           </StackPanel>
           <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding Item.IsRunning}"
-                     Text="Last 60 seconds. Stats are only collected while this window is open." />
+                     Text="{x:Static store:ContainerItem.HistoryText}" />
         </StackPanel>
       </TabItem>
     </TabControl>
