@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 
 namespace Dockyard.Kind;
@@ -12,7 +11,6 @@ static partial class SharedStorage
     public const string NodePath = "/var/dockyard-shared";
     public const string ClassName = "shared";
     const string WslDistro = "dockyard";
-    internal const string AdminConfig = "/etc/kubernetes/admin.conf";
 
     public static string NodeMounts => $"  extraMounts:\n  - hostPath: {HostPath}\n    containerPath: {NodePath}\n";
 
@@ -30,7 +28,7 @@ static partial class SharedStorage
 
     public static string[] ImagesArgs(string context, string node) =>
     [
-        "--context", context, "exec", node, "kubectl", "--kubeconfig", AdminConfig, "-n", "local-path-storage",
+        "--context", context, "exec", node, "kubectl", "--kubeconfig", ClusterShell.AdminConfig, "-n", "local-path-storage",
         "get", "deployment", "local-path-provisioner", "-o", "jsonpath={.spec.template.spec.containers[0].image} {.spec.template.spec.containers[0].command}",
     ];
 
@@ -46,46 +44,23 @@ static partial class SharedStorage
     // node-local class steps back, and takes over again when the chosen one goes.
     public static async Task KindDefault(string context, string cluster, bool isDefault)
     {
-        var (exit, _, error) = await Docker(["--context", context, "exec", cluster + "-control-plane", "kubectl", "--kubeconfig", AdminConfig, "annotate", "storageclass", "standard",
+        var (exit, _, error) = await DockerCommand.Run(["--context", context, "exec", cluster + "-control-plane", "kubectl", "--kubeconfig", ClusterShell.AdminConfig, "annotate", "storageclass", "standard",
             $"storageclass.kubernetes.io/is-default-class={(isDefault ? "true" : "false")}", "--overwrite"]);
         if (exit != 0)
             throw new InvalidOperationException($"Could not make kind's storage class {(isDefault ? "the default" : "step back as the default")} in {cluster}: {error.Trim()}");
     }
 
-    // The manifest goes to the script as an argument, never inside it.
-    public static string[] ApplyArgs(string context, string node, string manifest) =>
-        ["--context", context, "exec", node, "sh", "-c", $"printf '%s' \"$1\" | kubectl --kubeconfig {AdminConfig} apply -f -", "sh", manifest];
-
     public static async Task Install(string context, string cluster, Action<string>? onLine = null)
     {
         var node = cluster + "-control-plane";
         onLine?.Invoke("Adding the shared storage class");
-        var (exit, output, error) = await Docker(ImagesArgs(context, node));
+        var (exit, output, error) = await DockerCommand.Run(ImagesArgs(context, node));
         if (exit != 0 || Images(output) is not { } images)
             throw new InvalidOperationException($"Could not find kind's storage provisioner in {cluster}: {error.Trim()}");
-        (exit, output, error) = await Docker(ApplyArgs(context, node, Manifest(images.Provisioner, images.Helper)));
+        (exit, output, error) = await DockerCommand.Run(ClusterShell.ApplyArgs(context, node, Manifest(images.Provisioner, images.Helper)));
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) onLine?.Invoke(line);
         if (exit != 0) throw new InvalidOperationException($"Could not add the shared storage class to {cluster}: {error.Trim()}");
         await KindDefault(context, cluster, isDefault: false);
-    }
-
-    internal static async Task<(int ExitCode, string Output, string Error)> Docker(IReadOnlyList<string> args)
-    {
-        var psi = new ProcessStartInfo(DockerCli.Path())
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = System.Text.Encoding.UTF8,
-            StandardErrorEncoding = System.Text.Encoding.UTF8,
-        };
-        foreach (var a in args) psi.ArgumentList.Add(a);
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start docker");
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        return (process.ExitCode, await output, await error);
     }
 
     // Retain: a claim deleted in one cluster leaves the files the others may still use. The provisioner wants a folder

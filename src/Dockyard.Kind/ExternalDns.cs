@@ -88,12 +88,12 @@ static class ExternalDns
 
     // What a deleted cluster published goes with it; dockyard-etcd may not run, which leaves nothing to clean.
     public static Task Forget(string context, string cluster) =>
-        SharedStorage.Docker(["--context", context, "exec", "dockyard-etcd", "etcdctl", "--endpoints", EtcdUrl, "del", "--prefix", $"/dockyard/{cluster}/"]);
+        DockerCommand.Run(["--context", context, "exec", "dockyard-etcd", "etcdctl", "--endpoints", EtcdUrl, "del", "--prefix", $"/dockyard/{cluster}/"]);
 
     public static async Task Install(string context, string cluster, Action<string>? onLine, IReadOnlyList<string>? declared = null)
     {
         onLine?.Invoke($"Adding external-dns: Ingress hosts under {string.Join(", ", new[] { Zone }.Concat(declared ?? []))} resolve everywhere");
-        var (exit, output, error) = await SharedStorage.Docker(SharedStorage.ApplyArgs(context, cluster + "-control-plane", Manifest(cluster, declared)));
+        var (exit, output, error) = await DockerCommand.Run(ClusterShell.ApplyArgs(context, cluster + "-control-plane", Manifest(cluster, declared)));
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) onLine?.Invoke(line);
         if (exit != 0) throw new InvalidOperationException($"Could not add external-dns to {cluster}: {error.Trim()}");
     }
