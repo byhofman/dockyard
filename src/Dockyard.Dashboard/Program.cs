@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Dockyard.Dashboard.Common;
 using Dockyard.Shared;
 
 namespace Dockyard.Dashboard;
@@ -60,11 +61,11 @@ static class Program
     // at least logged.
     static void WatchFailures()
     {
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception ex) Shell.Failures.Write(ex, "crash"); };
-        TaskScheduler.UnobservedTaskException += (_, e) => { Shell.Failures.Write(e.Exception, "background task"); e.SetObserved(); };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception ex) Failures.Write(ex, "crash"); };
+        TaskScheduler.UnobservedTaskException += (_, e) => { Failures.Write(e.Exception, "background task"); e.SetObserved(); };
         Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
         {
-            Shell.Failures.Report(e.Exception, "ui thread");
+            Failures.Report(e.Exception, "ui thread");
             e.Handled = true;
         };
     }

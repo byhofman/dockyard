@@ -1,5 +1,5 @@
 using System.Security.Cryptography.X509Certificates;
-using Dockyard.Dashboard.Features.Clusters;
+using Dockyard.Dashboard.Store;
 using YamlDotNet.RepresentationModel;
 
 namespace Dockyard.Dashboard.Tests;

@@ -1,3 +1,5 @@
+using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Parts.Files;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
@@ -9,7 +11,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
     List<Volume> volumes = [];
     Dictionary<string, long>? sizes;
     List<VolumeRow> all = [];
-    Features.Files.FileBrowserViewModel? files;
+    FileBrowserViewModel? files;
     int selectedTab;
 
     public VolumesViewModel(ShellViewModel shell, EngineSession session) : base(shell, session)
@@ -30,7 +32,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
     public Command RemoveUnusedCommand { get; }
     public Command OpenFilesCommand { get; }
     public Command OpenLocationCommand { get; }
-    public Features.Files.FileBrowserViewModel? Files { get => files; private set { if (Set(ref files, value)) Raise(nameof(HasFiles)); } }
+    public FileBrowserViewModel? Files { get => files; private set { if (Set(ref files, value)) Raise(nameof(HasFiles)); } }
     public bool HasFiles => files is not null;
 
     public const int FilesTab = 1;
@@ -117,8 +119,8 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
                 return;
             }
             CloseFiles();
-            var source = new Features.Files.ContainerFileSource(client, holder, Mount, writable, release);
-            Files = new Features.Files.FileBrowserViewModel(source, Shell.ShowError, () => OpenFiles(writable: true));
+            var source = new ContainerFileSource(client, holder, Mount, writable, release);
+            Files = new FileBrowserViewModel(source, Shell.ShowError, () => OpenFiles(writable: true));
         }
         catch (Exception e) when (e is DockerException or EngineUnavailableException) { Shell.ShowError($"{volume.DisplayName}: {Failures.Explain(e, "volume")}"); }
     }
@@ -143,15 +145,15 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
     {
         if (Location?.Path is not { } root || Selected is not { } volume) return;
         var path = FolderFor(root, SelectedTab == FilesTab ? Files?.Directory : null);
-        if (!Features.Files.FileManager.CanOpen(path)) path = root;
-        if (!Features.Files.FileManager.CanOpen(path))
+        if (!FileManager.CanOpen(path)) path = root;
+        if (!FileManager.CanOpen(path))
         {
             Shell.ShowError(Host == HostOs.Linux
                 ? $"{path} belongs to root, so it cannot be opened as you. Export a copy instead."
                 : $"{path} cannot be opened as you: it is the engine's own folder. Export a copy instead.");
             return;
         }
-        try { Features.Files.FileManager.Open(path); }
+        try { FileManager.Open(path); }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { Shell.ShowError($"{volume.DisplayName}: {Failures.Explain(e, "volume")}"); }
     }
 
@@ -183,7 +185,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
                 Shell.ShowInfo($"Exported {result.Files} files ({Format.Bytes(result.Bytes)}) to {target}{skipped}");
             }
             finally { await release(); }
-            Features.Files.FileManager.Open(target);
+            FileManager.Open(target);
         });
     }
 

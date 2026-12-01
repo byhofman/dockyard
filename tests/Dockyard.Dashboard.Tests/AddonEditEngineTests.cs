@@ -1,3 +1,5 @@
+using Dockyard.Dashboard.Store;
+
 namespace Dockyard.Dashboard.Tests;
 
 // A real cluster on a throwaway engine named by the environment, made and changed through ClusterLifecycle as the CLI and

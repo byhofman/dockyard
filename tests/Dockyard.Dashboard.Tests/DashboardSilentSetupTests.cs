@@ -1,5 +1,5 @@
-using Dockyard.Shared;
 using Dockyard.Setup;
+using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Setup;
 

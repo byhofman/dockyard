@@ -4,7 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Dockyard.Dashboard.Features.Containers;
+using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Controls;
 
@@ -14,7 +14,7 @@ namespace Dockyard.Dashboard.Controls;
 // goes to a moment it is asked for.
 sealed class FollowingLogList : ListBox
 {
-    public static readonly StyledProperty<LogsViewModel?> LogsProperty = AvaloniaProperty.Register<FollowingLogList, LogsViewModel?>(nameof(Logs));
+    public static readonly StyledProperty<IFollowedLog?> LogsProperty = AvaloniaProperty.Register<FollowingLogList, IFollowedLog?>(nameof(Logs));
     public static readonly StyledProperty<bool> FollowsItemsProperty = AvaloniaProperty.Register<FollowingLogList, bool>(nameof(FollowsItems));
 
     ScrollViewer? viewer;
@@ -26,7 +26,7 @@ sealed class FollowingLogList : ListBox
 
     protected override Type StyleKeyOverride => typeof(ListBox);
 
-    public LogsViewModel? Logs { get => GetValue(LogsProperty); set => SetValue(LogsProperty, value); }
+    public IFollowedLog? Logs { get => GetValue(LogsProperty); set => SetValue(LogsProperty, value); }
     public bool FollowsItems { get => GetValue(FollowsItemsProperty); set => SetValue(FollowsItemsProperty, value); }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -47,22 +47,22 @@ sealed class FollowingLogList : ListBox
             return;
         }
         if (change.Property != LogsProperty) return;
-        if (change.OldValue is LogsViewModel oldLogs) Unsubscribe(oldLogs);
-        if (change.NewValue is LogsViewModel logs)
+        if (change.OldValue is IFollowedLog oldLogs) Unsubscribe(oldLogs);
+        if (change.NewValue is IFollowedLog logs)
         {
             ItemsSource = logs.Rows;
             Subscribe(logs);
         }
     }
 
-    void Subscribe(LogsViewModel logs)
+    void Subscribe(IFollowedLog logs)
     {
         Unsubscribe(logs);
         logs.ScrollToEndRequested += PostScrollToEnd;
         logs.ScrollToTimeRequested += ScrollToTime;
     }
 
-    void Unsubscribe(LogsViewModel logs)
+    void Unsubscribe(IFollowedLog logs)
     {
         logs.ScrollToEndRequested -= PostScrollToEnd;
         logs.ScrollToTimeRequested -= ScrollToTime;

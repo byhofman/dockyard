@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Tests;
 
@@ -123,7 +124,7 @@ public sealed partial class BrandingTests
         var bg = Avalonia.Media.Color.Parse(Tokens(app, theme)["Bg"]);
         for (var i = 0; i < 16; i++)
         {
-            var fg = Controls.AnsiTextBlock.Legible(Controls.AnsiTextBlock.ToColor(Features.Containers.AnsiColor.Palette(i), theme == "Dark"), bg);
+            var fg = Controls.AnsiTextBlock.Legible(Controls.AnsiTextBlock.ToColor(AnsiColor.Palette(i), theme == "Dark"), bg);
             Assert.True(Controls.AnsiTextBlock.Contrast(fg, bg) >= 4.5, $"ANSI colour {i} on {theme} Bg is {Controls.AnsiTextBlock.Contrast(fg, bg):F2}:1");
         }
     }
