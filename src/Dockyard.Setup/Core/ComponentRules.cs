@@ -46,14 +46,17 @@ static class ComponentRules
         return problems;
     }
 
+    // The dashboard is there when its files are, never by RemovedComponents, so it is never recorded there; every other
+    // component is there unless RemovedComponents names it.
+    public static bool PresentByFiles(Component id) => id == Component.Dashboard;
+
     public static List<Component> Removed(IEnumerable<ComponentInfo> catalog, IEnumerable<Component> before, IEnumerable<string> with, IEnumerable<string> without)
     {
         var list = catalog.ToList();
         var removed = new HashSet<Component>(before);
         foreach (var flag in without) if (ByFlag(list, flag) is { } c) removed.Add(c.Id);
         foreach (var flag in with) if (ByFlag(list, flag) is { } c) removed.Remove(c.Id);
-        // The dashboard has its own way of staying gone: whether its files are there.
-        removed.Remove(Component.Dashboard);
+        removed.RemoveWhere(PresentByFiles);
         return removed.OrderBy(ComponentIds.Name, StringComparer.Ordinal).ToList();
     }
 }
