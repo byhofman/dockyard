@@ -9,29 +9,6 @@ using Dockyard.Kind;
 
 namespace Dockyard.Setup;
 
-// Dockyard's blocks in the shells' profiles: the shells there are, the blocks written into or taken out of some of them, by
-// id, and which of their profiles did not get one.
-internal sealed record ShellProfiles
-{
-    public required Func<IReadOnlyList<ShellSetup.Target>> Available { get; init; }
-    public required Action<ShellSetup.Part, IReadOnlyList<string>, Action<string>> Add { get; init; }
-    public required Action<ShellSetup.Part, IReadOnlyList<string>, Action<string>> Remove { get; init; }
-    public required Func<ShellSetup.Part, IReadOnlyList<string>, IReadOnlyList<string>> Missing { get; init; }
-
-    public static ShellProfiles User { get; } = new()
-    {
-        Available = () => ShellSetup.Available(ShellPlaces.User),
-        Add = (part, ids, log) => ShellSetup.Add(part, ids, log, ShellPlaces.User),
-        Remove = (part, ids, log) => ShellSetup.Remove(part, ids, log, ShellPlaces.User),
-        Missing = (part, ids) => ShellSetup.Missing(part, ids, ShellPlaces.User).ToList(),
-    };
-}
-
-public sealed record UpdateStatus(ComponentRow Row, string? Error);
-
-// Version, Platform and the counts are null when the engine does not run, or did not say.
-public sealed record EngineStatus(bool Running, string? Version, string? Platform, int? Containers, int? RunningContainers);
-
 // Everything a front end can do with Dockyard's install, its components, its settings and its engines. A front end parses its
 // input, calls this and shows the progress; what to install, in which order and what a setting does is decided here.
 // An argument that names nothing here throws ArgumentException; a request this machine refuses, InvalidOperationException.

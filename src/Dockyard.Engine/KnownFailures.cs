@@ -1,12 +1,13 @@
 using System.ComponentModel;
 using System.Net.Sockets;
+using System.Text.RegularExpressions;
 
 namespace Dockyard.Engine;
 
 // The failures Dockyard expects and can say in words: the engine's and the agent's answers, the transport, the file
 // system, a process that could not start, and the InvalidOperationException and ArgumentException Dockyard's own code
 // throws with a sentence. Anything else is a bug, and its message alone says nothing useful.
-public static class KnownFailures
+public static partial class KnownFailures
 {
     public const string Unexpected = "Something went wrong inside Dockyard";
 
@@ -29,6 +30,18 @@ public static class KnownFailures
             "The name could not be found. Check the network connection.",
         SocketException { SocketErrorCode: SocketError.AccessDenied } => "Access to the connection was denied.",
         TimeoutException or OperationCanceledException => "It did not answer in time.",
+        Win32Exception { NativeErrorCode: FileNotFound } and not SocketException when StartedFile().Match(e.Message) is { Success: true } start =>
+            NotStarted(start.Groups["file"].Value),
         _ => e.Message,
     };
+
+    // ERROR_FILE_NOT_FOUND on Windows, ENOENT on Linux and macOS.
+    const int FileNotFound = 2;
+
+    // Process.Start names the file only in its message.
+    [GeneratedRegex("^An error occurred trying to start process '(?<file>[^']+)'")]
+    private static partial Regex StartedFile();
+
+    static string NotStarted(string file) => $"{Path.GetFileNameWithoutExtension(file)} could not be started: "
+        + (Path.IsPathRooted(file) ? $"{file} does not exist." : "it is not installed or not on PATH.");
 }
