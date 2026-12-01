@@ -160,6 +160,24 @@ public sealed class TypedIdsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_setup_run_stores_removed_components_by_name_and_keeps_names_this_system_does_not_know()
+    {
+        var host = new FakeHost
+        {
+            Installed = true,
+            Components = [new(Component.DockyardCli, "Dockyard CLI"), new(Component.Compose, "Docker Compose", Flag: "compose"), new(Component.Kind, "kind", Flag: "kind")],
+        };
+        settings.Settings.RemovedComponents = ["Kind", "LinuxEngine"];
+        settings.Settings.Save();
+
+        await Facade.For(host, settings).Setup(new SetupRequest(["kind"], ["compose"], null, false, false, Silent: true, Resume: false) { Start = false }, progress, CancellationToken.None);
+
+        Assert.Equal(["Compose", "LinuxEngine"], Settings.Load(settings.File).RemovedComponents);
+        Assert.DoesNotContain(Component.Kind, host.Requests.Single().Without);
+        Assert.Contains(Component.Compose, host.Requests.Single().Without);
+    }
+
+    [Fact]
     public void Only_an_engine_s_row_holds_containers()
     {
         var host = new FakeHost
