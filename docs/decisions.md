@@ -18,6 +18,15 @@ on a running cluster. Each is now said by name:
   for the dashboard and the CLI alike.
 - **The agent's service containers:** `ServiceWant` (`Run`, `Remove`, `Leave`); dockyard-nfs's rule is `NfsWant`.
 
+## 2026-12-01: The CLI's failures are plain words too; the exception goes to cli-errors.log
+
+Follow-up of #286. A command that failed printed the exception's own message, so a bug reached the terminal as "Object
+reference not set to an instance of an object." and left no trace. The CLI's catch-all now goes through the same
+`ErrorLog.Explain` as the dashboard, the tray and setup: `cli-errors.log` next to theirs gets the whole exception under
+the command's words (`dockyard cluster create`, never its arguments, which can hold a path or a value that does not
+belong in a log), and the terminal gets `KnownFailures.Plain`. Exit codes stay: 2 for wrong arguments, which keep their
+own words and write no log, 1 for everything else. `PlainErrorRuleTests` now covers the CLI.
+
 ## 2026-12-01: Errors are plain words; the exception goes to the app's log
 
 Audit findings code-06, -38, -57 (#286). The dashboard, the tray and setup showed an exception's own text, so a bug
@@ -36,8 +45,7 @@ The details are in <log>." The tray's menu line is shortened as before; its tool
 - **The guest agent no longer sets `UseSystemResourceKeys`** (owner, 2026-12-01: folded into #286), which the
   2026-11-30 entry below kept: its log lines are what dockyard-agent.log shows. No project sets it, and a test fails if
   one does.
-- **The CLI's catch-all is not changed:** it prints the message, as the issue covers the dashboard, the tray and setup;
-  setup's own failures reach it already in words through the progress.
+- **The CLI's catch-all was not changed here;** the entry above gives it the same rule.
 
 ## 2026-12-01: A loop that retries writes the first failure of a stretch and the recovery to its log
 
