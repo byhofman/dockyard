@@ -1,6 +1,6 @@
 using System.Runtime.Versioning;
-using System.Text.Json.Nodes;
 using Dockyard.Core;
+using Dockyard.Engine;
 
 namespace Dockyard.Hosts;
 
@@ -69,12 +69,13 @@ sealed class WindowsHost : IEngineHost
     public Task Start(EngineId engine) => engine == EngineId.Linux ? wsl.Start() : WindowsServiceEngine.Start();
     public Task Stop(EngineId engine) => engine == EngineId.Linux ? wsl.Stop() : WindowsServiceEngine.Stop();
 
-    public EngineId ActiveEngine()
+    public EngineId ActiveEngine() => ActiveEngineIn(DockerContext.ConfigDir(Environment.GetEnvironmentVariable));
+
+    internal static EngineId ActiveEngineIn(string configDir)
     {
         try
         {
-            var config = JsonNode.Parse(File.ReadAllText(Path.Combine(Paths.UserProfile, ".docker", "config.json")));
-            return EngineIds.ForContext(config?["currentContext"]?.GetValue<string>() ?? "") ?? EngineId.Linux;
+            return EngineIds.ForContext(DockerContext.CurrentContextName(configDir) ?? "") ?? EngineId.Linux;
         }
         // No config, or one docker itself could not read either: docker then uses its default, which setup makes linux.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException) { return EngineId.Linux; }
