@@ -5,6 +5,7 @@ using Dockyard.Dashboard.Features.Containers;
 using Dockyard.Dashboard.Features.Resources;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
+using Dockyard.Hosts;
 using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Shell;
@@ -45,9 +46,9 @@ sealed class ShellViewModel : Observable
         previousSection = currentSection;
         _ = Tools.Refresh();
 
-        HasEngineSwitch = OperatingSystem.IsWindows() && DockerContext.Exists("linux") && DockerContext.Exists("win");
-        SwitchLinuxCommand = new Command(() => { AskSwitch("linux"); return Task.CompletedTask; });
-        SwitchWindowsCommand = new Command(() => { AskSwitch("win"); return Task.CompletedTask; });
+        HasEngineSwitch = OperatingSystem.IsWindows() && Enum.GetValues<EngineId>().All(e => EngineIds.Context(e) is { } context && DockerContext.Exists(context));
+        SwitchLinuxCommand = new Command(() => { AskSwitch(EngineId.Linux); return Task.CompletedTask; });
+        SwitchWindowsCommand = new Command(() => { AskSwitch(EngineId.Windows); return Task.CompletedTask; });
         SettingsCommand = new Command(() =>
         {
             if (IsSettingsOpen) CurrentSection = previousSection;
@@ -57,14 +58,13 @@ sealed class ShellViewModel : Observable
         OpenToolsCommand = new Command(() => { ShowSection("Tools"); return Task.CompletedTask; });
         OpenRegistriesCommand = new Command(() => { ShowSection("Registries"); return Task.CompletedTask; });
         ReportIssueCommand = new Command(() => { OpenUrl(Dockyard.Setup.IssueReport.Url("Dashboard", Version.TrimStart('v'))); return Task.CompletedTask; });
-        StartEngineCommand = new Command(() => Session.EngineId is { } engine ? StartEngine(engine) : Task.CompletedTask);
+        StartEngineCommand = new Command(() => Session.Engine is { } engine ? StartEngine(engine) : Task.CompletedTask);
         ShowActivityCommand = new Command(() => { ShowActivity(); return Task.CompletedTask; });
         if (!SetupSource.IsInstalled) OpenSetup();
 
         Session.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(EngineSession.ContextName)) Raise(nameof(IsLinuxActive), nameof(IsWindowsActive));
-            if (e.PropertyName == nameof(EngineSession.EngineId)) Raise(nameof(CanStartEngine));
+            if (e.PropertyName == nameof(EngineSession.Engine)) Raise(nameof(IsLinuxActive), nameof(IsWindowsActive), nameof(CanStartEngine));
             if (e.PropertyName == nameof(EngineSession.State)) Raise(nameof(ShowsEngineDown));
         };
     }
@@ -203,9 +203,9 @@ sealed class ShellViewModel : Observable
     }
 
     public bool HasEngineSwitch { get; }
-    public bool IsLinuxActive => Session.ContextName == "linux";
-    public bool IsWindowsActive => Session.ContextName == "win";
-    public bool CanStartEngine => Session.EngineId is not null;
+    public bool IsLinuxActive => Session.Engine == EngineId.Linux;
+    public bool IsWindowsActive => Session.Engine == EngineId.Windows;
+    public bool CanStartEngine => Session.Engine is not null;
 
     public Command SwitchLinuxCommand { get; }
     public Command SwitchWindowsCommand { get; }
@@ -273,9 +273,9 @@ sealed class ShellViewModel : Observable
         Dialog = next;
     }
 
-    public void AskSwitch(string engine)
+    public void AskSwitch(EngineId engine)
     {
-        if (Session.ContextName == engine) return;
+        if (Session.Engine == engine) return;
         var name = EngineSwitch.Name(engine);
         Open(new Dialog($"Switch to {name} containers?", EngineSwitch.Message(engine, StopsOtherEngine()), "Switch",
             d => Switch(engine, d, TimeSpan.FromMinutes(5))));
@@ -289,14 +289,14 @@ sealed class ShellViewModel : Observable
     }
 
     // Done when the dashboard is connected to the engine the context now names.
-    internal async Task Switch(string engine, Dialog dialog, TimeSpan timeout)
+    internal async Task Switch(EngineId engine, Dialog dialog, TimeSpan timeout)
     {
         var name = EngineSwitch.Name(engine);
         dialog.Report($"Starting the {name} engine and switching the docker context…");
         var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void Watch(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (Session.ContextName != engine) return;
+            if (Session.Engine != engine) return;
             if (Session.IsConnected) connected.TrySetResult();
             else dialog.Report($"Connecting to the {name} engine…");
         }
@@ -312,7 +312,7 @@ sealed class ShellViewModel : Observable
         finally { Session.PropertyChanged -= Watch; }
     }
 
-    internal async Task StartEngine(string engine)
+    internal async Task StartEngine(EngineId engine)
     {
         using var working = Activity.Working($"Starting the {EngineSwitch.Name(engine)} engine");
         try

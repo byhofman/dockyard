@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Dockyard.Hosts;
 
 namespace Dockyard.Core;
 
@@ -39,15 +40,15 @@ static class DaemonJsonSchema
         new("group", Type.String, "Who may use the Windows engine's pipe. Dockyard adds you and docker-users.", "\"docker-users\""),
     ];
 
-    public static IReadOnlyList<Key> For(string engine) =>
-        Keys.Where(k => engine == EngineSettings.Windows ? k.Windows && k.Name != "dns" : k.Name is not ("hosts" or "group")).ToList();
+    public static IReadOnlyList<Key> For(EngineId engine) =>
+        Keys.Where(k => engine == EngineId.Windows ? k.Windows && k.Name != "dns" : k.Name is not ("hosts" or "group")).ToList();
 
     public enum Severity { Error, Note }
 
     public sealed record Issue(int Line, string Message, Severity Severity);
 
     // Line numbers count from 1; an issue without a place in the text is on line 0.
-    public static IReadOnlyList<Issue> Check(string engine, string json)
+    public static IReadOnlyList<Issue> Check(EngineId engine, string json)
     {
         List<Issue> issues = [];
         if (json.Trim().Length == 0) return issues;
@@ -116,7 +117,7 @@ static class DaemonJsonSchema
     // What the Add menu offers, each merged into what is there: lists get the item added, objects the keys.
     public sealed record Snippet(string Title, string Json);
 
-    public static IReadOnlyList<Snippet> Snippets(string engine) => engine == EngineSettings.Windows
+    public static IReadOnlyList<Snippet> Snippets(EngineId engine) => engine == EngineId.Windows
         ?
         [
             new("Registry mirror", """{ "registry-mirrors": ["https://mirror.gcr.io"] }"""),

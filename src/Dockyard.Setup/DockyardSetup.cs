@@ -37,7 +37,7 @@ public sealed partial class DockyardSetup : IDisposable
     readonly Settings settings;
     readonly ShellProfiles shell;
     // The releases the last check found, which an update installs.
-    readonly ConcurrentDictionary<string, Release?> newest = new();
+    readonly ConcurrentDictionary<Component, Release?> newest = new();
 
     internal DockyardSetup(IEngineHost host, Settings settings, ShellProfiles? shell = null)
     {
@@ -53,9 +53,9 @@ public sealed partial class DockyardSetup : IDisposable
     // The engine's release version is not what its installed version is (Docker's), so it goes by its latest.
     internal static Func<string, Task<SemVer?>> InstalledComponent(IEngineHost host) => component => component switch
     {
-        Updates.CliComponent => host.Installed(nameof(Component.DockyardCli)),
-        Updates.DashboardComponent => host.Installed(ComponentRules.DashboardId),
-        Updates.TrayComponent => host.Installed(ComponentRules.TrayId),
+        Updates.CliComponent => host.Installed(Component.DockyardCli),
+        Updates.DashboardComponent => host.Installed(Component.Dashboard),
+        Updates.TrayComponent => host.Installed(Component.Tray),
         _ => Task.FromResult<SemVer?>(null),
     };
 
@@ -94,13 +94,13 @@ public sealed partial class DockyardSetup : IDisposable
     // Engines
 
     public IReadOnlyList<EngineInfo> Engines => host.Engines;
-    public Task<bool> IsRunning(string id) => host.IsRunning(Engine(id).Id);
+    public Task<bool> IsRunning(string id) => host.IsRunning(Engine(id).Engine);
 
     // Outside the tray, which holds the Linux engine's relay on Windows, an engine runs when its endpoint answers.
     public async Task<bool> IsAnswering(string id)
     {
         var engine = Engine(id);
-        if (await host.IsRunning(engine.Id)) return true;
+        if (await host.IsRunning(engine.Engine)) return true;
         var endpoint = DockerEndpoint.Parse(engine.Endpoint);
         // A pipe nobody serves makes the connect wait out its whole timeout.
         if (endpoint.Kind == EndpointKind.NamedPipe && !Dockyard.Shared.LocalPipe.Exists(endpoint.Address)) return false;
@@ -113,7 +113,7 @@ public sealed partial class DockyardSetup : IDisposable
         }
         catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or TimeoutException or Dockyard.Engine.EngineUnavailableException) { return false; }
     }
-    public string ActiveEngine() => host.ActiveEngine();
+    public string ActiveEngine() => EngineIds.Name(host.ActiveEngine());
 
     // Its version and containers as the engine itself reports them, when it answers.
     public async Task<EngineStatus> Status(string id)
@@ -139,24 +139,30 @@ public sealed partial class DockyardSetup : IDisposable
 
     // What a step this app handed over and closed for ended with, once.
     public HandedOverResult? TakeHandedOver() => HandedOver.Take(settings.Folder);
-    public Task StartEngine(string id) => host.Start(Engine(id).Id);
-    public Task StopEngine(string id) => host.Stop(Engine(id).Id);
+    public Task StartEngine(string id) => StartEngine(Engine(id).Engine);
+    public Task StartEngine(EngineId engine) => host.Start(Engine(engine).Engine);
+    public Task StopEngine(string id) => host.Stop(Engine(id).Engine);
 
     // Starts it and makes it docker's context, and stops the others when the setting says so.
-    public async Task UseEngine(string id)
+    public Task UseEngine(string id) => UseEngine(Engine(id).Engine);
+
+    public async Task UseEngine(EngineId id)
     {
         var engine = Engine(id);
-        await host.Start(engine.Id);
-        await host.UseContext(engine.Id);
+        await host.Start(engine.Engine);
+        await host.UseContext(engine.Engine);
         if (settings.StopOtherOnSwitch)
-            foreach (var other in host.Engines.Where(e => e.Id != engine.Id)) await host.Stop(other.Id);
+            foreach (var other in host.Engines.Where(e => e.Engine != engine.Engine)) await host.Stop(other.Engine);
     }
 
     // The docker context kind and the clusters use.
-    public string LinuxContext => Engine(EngineSettings.Linux).Context;
+    public string LinuxContext => Engine(EngineId.Linux).Context;
 
     EngineInfo Engine(string id) => host.Engines.FirstOrDefault(e => e.Id == id)
         ?? throw new ArgumentException($"No engine {id} here. Engines: {string.Join(", ", host.Engines.Select(e => e.Id))}");
+
+    EngineInfo Engine(EngineId id) => host.Engines.FirstOrDefault(e => e.Engine == id)
+        ?? throw new ArgumentException($"No {EngineIds.Name(id)} engine here. Engines: {string.Join(", ", host.Engines.Select(e => e.Id))}");
 
     // Components
 
@@ -176,23 +182,29 @@ public sealed partial class DockyardSetup : IDisposable
     public async Task<IReadOnlyList<UpdateStatus>> CheckUpdates(IReadOnlyList<string>? names, CancellationToken ct) =>
         (await Check(names?.Select(n => Find(n).Id).ToHashSet(), skipStoppedEngines: false, ct)).Select(c => new UpdateStatus(c.Row, c.Error)).ToList();
 
+    // Removed on purpose, as settings.json names them.
+    IReadOnlySet<Component> RemovedComponents => ComponentIds.FindAll(Catalog, settings.RemovedComponents);
+
+    // The components that are an engine: removing one, or uninstalling, can take its images and containers along.
+    IReadOnlySet<Component> EngineComponents => host.Engines.Select(e => e.Component).OfType<Component>().ToHashSet();
+
     public Task UpdateAvailable(IReadOnlyList<UpdateStatus> checks, IProgress<SetupProgress> progress)
     {
         var ids = checks.Where(c => c.Row.CanUpdate).Select(c => c.Row.Id).ToList();
         return ids.Count == 0 ? Task.CompletedTask : Update(ids, progress);
     }
 
-    internal sealed record ComponentCheck(ComponentRow Row, bool IsPresent, string? Error, bool CouldNotCheck, Release? Latest = null);
+    internal sealed record ComponentCheck(Component Component, ComponentRow Row, bool IsPresent, string? Error, bool CouldNotCheck, Release? Latest = null);
 
     // ids null checks everything, which the update checks count as a check. skipStoppedEngines: a component whose check
     // would start a stopped engine, such as the WSL distro, is left out.
-    internal async Task<IReadOnlyList<ComponentCheck>> Check(IReadOnlyCollection<string>? ids, bool skipStoppedEngines, CancellationToken ct)
+    internal async Task<IReadOnlyList<ComponentCheck>> Check(IReadOnlyCollection<Component>? ids, bool skipStoppedEngines, CancellationToken ct)
     {
         List<ComponentInfo> targets = [];
         foreach (var c in Catalog.Where(c => ids is null || ids.Contains(c.Id)))
             if (!skipStoppedEngines || c.CheckNeedsEngine is not { } needs || await host.IsRunning(needs)) targets.Add(c);
         var checks = await Task.WhenAll(targets.Select(c => Task.Run(() => CheckOne(c), ct)));
-        foreach (var check in checks.Where(c => c.Error is null)) newest[check.Row.Id] = check.Latest;
+        foreach (var check in checks.Where(c => c.Error is null)) newest[check.Component] = check.Latest;
         ct.ThrowIfCancellationRequested();
         if (ids is null) Duties.Checked(all: checks.All(c => c.Error is null));
         UpdateState.Checked(settings.Folder, checks.Where(c => c.Error is null).Select(c => (c.Row.Id, c.Row.CanUpdate)));
@@ -208,25 +220,25 @@ public sealed partial class DockyardSetup : IDisposable
         {
             installed = await host.Installed(c.Id);
             source = installed is null ? null : await host.Source(c.Id);
-            present = c.Id == ComponentRules.DashboardId ? host.HasDashboard : installed is not null;
+            present = c.Id == Component.Dashboard ? host.HasDashboard : installed is not null;
             var latest = await host.Latest(c.Id);
-            return new ComponentCheck(Row(c, present, installed, latest, source), present, null, false, latest);
+            return new ComponentCheck(c.Id, Row(c, present, installed, latest, source), present, null, false, latest);
         }
         catch (Exception e)
         {
-            return new ComponentCheck(Row(c, present, installed, null, source), present, e.Message, e is HttpRequestException http && Updates.IsRateLimited(http));
+            return new ComponentCheck(c.Id, Row(c, present, installed, null, source), present, e.Message, e is HttpRequestException http && Updates.IsRateLimited(http));
         }
     }
 
     // Without a check: what the settings say was removed on purpose, and the dashboard by its files.
-    internal bool IsPresent(string id) => id == ComponentRules.DashboardId ? host.HasDashboard : !settings.RemovedComponents.Contains(id);
+    internal bool IsPresent(Component id) => id == Component.Dashboard ? host.HasDashboard : !RemovedComponents.Contains(id);
 
-    internal string? Flag(string id) => Catalog.FirstOrDefault(c => c.Id == id)?.Flag;
+    internal string? Flag(Component id) => Catalog.FirstOrDefault(c => c.Id == id)?.Flag;
 
     ComponentRow Row(ComponentInfo c, bool present, SemVer? installed, Release? latest, string? source) => new(
-        c.Id,
+        c.Name,
         c.Title,
-        c.Id is nameof(Component.DockyardCli) or ComponentRules.TrayId or ComponentRules.DashboardId ? "Dockyard" : Tools.Standalone.Any(t => t.Id == c.Id) ? "Kubernetes" : "Docker",
+        c.Id is Component.DockyardCli or Component.Tray or Component.Dashboard ? "Dockyard" : Tools.Standalone.Any(t => t.Id == c.Id) ? "Kubernetes" : "Docker",
         installed?.ToString(),
         latest?.Version.ToString(),
         source ?? (Tools.Find(c.Id) is not null && settings.Source == ToolSource.PackageManager ? global::Dockyard.Setup.SettingDefinitions.PackageManager : global::Dockyard.Setup.SettingDefinitions.DockyardSource),
@@ -235,21 +247,23 @@ public sealed partial class DockyardSetup : IDisposable
         c.Flag,
         CanAdd: host.IsInstalled && c.IsOptional && !present,
         // Dockyard itself goes by Uninstall, which takes everything else along.
-        CanRemove: host.IsInstalled && c.IsOptional && present && c.Id != SelfId && WhyNotRemovable(c.Id) is null,
+        CanRemove: host.IsInstalled && c.IsOptional && present && c.Id != host.SelfComponent && WhyNotRemovable(c.Id) is null,
         CanUpdate: installed is not null && latest is not null && latest.Version > installed)
-    { HasData = c.IsEngine, Default = host.IsInstalled ? present : c.Default, Name = Name(c) };
+    { HasData = c.IsEngine, HoldsContainers = EngineComponents.Contains(c.Id), Default = host.IsInstalled ? present : c.Default, Name = Name(c) };
 
-    string? WhyNotRemovable(string id) =>
+    string? WhyNotRemovable(Component id) =>
         ComponentRules.WhyNotRemovable(Catalog, id, Catalog.Where(c => IsPresent(c.Id)).Select(c => c.Id).ToHashSet());
 
-    // A component by its id or its flag, as the command line names it.
+    // A component by its name or its flag, as the command line and the rows name it.
     ComponentInfo Find(string name) =>
-        Catalog.FirstOrDefault(c => string.Equals(c.Id, name, StringComparison.OrdinalIgnoreCase))
+        Catalog.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase))
         ?? ComponentRules.ByFlag(Catalog, name)
         ?? Catalog.FirstOrDefault(c => string.Equals(c.RequiredFlag, name, StringComparison.OrdinalIgnoreCase))
         ?? throw new ArgumentException($"There is no {name} here. Components: {string.Join(", ", Catalog.Select(Name))}");
 
-    static string Name(ComponentInfo c) => c.Flag ?? c.RequiredFlag ?? c.Id;
+    ComponentInfo Find(Component id) => Catalog.First(c => c.Id == id);
+
+    static string Name(ComponentInfo c) => c.Flag ?? c.RequiredFlag ?? c.Name;
 
     public Task Add(string id, IProgress<SetupProgress> progress)
     {
@@ -272,7 +286,7 @@ public sealed partial class DockyardSetup : IDisposable
         progress.Report(new SetupProgress($"{(installed ? "Adding" : "Removing")} {component.Title}", Step: 1, Steps: 1));
         if (HandsOver(component.Id))
         {
-            HandOver(log, ["component", installed ? "add" : "remove", component.Flag ?? component.Id, .. removeData ? ["--remove-data"] : Array.Empty<string>()], [component.Id],
+            HandOver(log, ["component", installed ? "add" : "remove", component.Flag ?? component.Name, .. removeData ? ["--remove-data"] : Array.Empty<string>()], [component.Id],
                 $"{(installed ? "Added" : "Removed")} {component.Title}");
             return;
         }
@@ -284,20 +298,20 @@ public sealed partial class DockyardSetup : IDisposable
             return;
         }
         // The dashboard has its own way of staying gone: whether its files are there.
-        if (component.Id == ComponentRules.DashboardId) return;
-        if (installed) settings.RemovedComponents.Remove(component.Id);
-        else if (!settings.RemovedComponents.Contains(component.Id)) settings.RemovedComponents.Add(component.Id);
+        if (component.Id == Component.Dashboard) return;
+        if (installed) settings.RemovedComponents.Remove(component.Name);
+        else if (!settings.RemovedComponents.Contains(component.Name)) settings.RemovedComponents.Add(component.Name);
         settings.Save();
-        if (component.Id is nameof(Component.Kubectl) or nameof(Component.DockyardCli)) ApplyShell(log);
+        if (component.Id is Component.Kubectl or Component.DockyardCli) ApplyShell(log);
     }
 
     // ids null updates everything the index has a newer release of.
     public async Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress)
     {
         var log = Log(progress);
-        List<(string Component, Release? Release)> items = [];
+        List<(Component Component, Release? Release)> items = [];
         if (ids is null)
-            items.AddRange((await Check(null, skipStoppedEngines: false, CancellationToken.None)).Where(c => c.Row.CanUpdate).Select(c => (c.Row.Id, c.Latest)));
+            items.AddRange((await Check(null, skipStoppedEngines: false, CancellationToken.None)).Where(c => c.Row.CanUpdate).Select(c => (c.Component, c.Latest)));
         else
             foreach (var component in ids.Select(Find))
                 items.Add((component.Id, newest.TryGetValue(component.Id, out var known) && known is not null ? known : await host.Latest(component.Id)));
@@ -307,38 +321,38 @@ public sealed partial class DockyardSetup : IDisposable
             return;
         }
         // Dockyard itself last: the command that does the rest is what it replaces.
-        items = [.. items.OrderBy(i => i.Component == SelfId)];
+        items = [.. items.OrderBy(i => i.Component == host.SelfComponent)];
         progress.Report(new SetupProgress($"Updating {string.Join(", ", items.Select(i => Find(i.Component).Title))}", Step: 1, Steps: 1));
         var mine = items.Where(i => HandsOver(i.Component, update: true)).ToList();
         var here = items.Except(mine).ToList();
         if (here.Count > 0)
         {
             var exits = await host.Update(log, here);
-            UpdateState.Updated(settings.Folder, here.Select(i => i.Component));
+            UpdateState.Updated(settings.Folder, here.Select(i => ComponentIds.Name(i.Component)));
             if (exits) ExitRequested?.Invoke();
         }
-        if (mine.Count > 0) HandOver(log, ["update", .. mine.Select(i => i.Component)], mine.Select(i => i.Component).ToList(),
+        if (mine.Count > 0) HandOver(log, ["update", .. mine.Select(i => ComponentIds.Name(i.Component))], mine.Select(i => i.Component).ToList(),
             $"Updated {string.Join(" and ", mine.Select(i => Find(i.Component).Title))}");
     }
 
     // Which of Dockyard's own apps this process is, null for a command-line run. An app does not change itself or replace
     // Dockyard: that step would stop or overwrite it halfway, so a command-line run of an installed app does it. Updating
     // the CLI goes there too, so that the CLI replaces itself.
-    internal string? Caller { get; init; } = ThisApp.Caller(ThisApp.Current);
+    internal Component? Caller { get; init; } = ThisApp.Caller(ThisApp.Current);
     internal Action<string, IReadOnlyList<string>, Reopen?> HandOff { get; init; } = StartCommand;
     internal Func<string, bool> AppExists { get; init; } = File.Exists;
 
-    bool ReplacesDockyard(string id, bool update) => id == SelfId || update && id == nameof(Component.DockyardCli);
-    bool HandsOver(string id, bool update = false) => Caller is not null && (id == Caller || ReplacesDockyard(id, update));
+    bool ReplacesDockyard(Component id, bool update) => id == host.SelfComponent || update && id == Component.DockyardCli;
+    bool HandsOver(Component id, bool update = false) => Caller is not null && (id == Caller || ReplacesDockyard(id, update));
 
     // A dashboard that closes for the step is opened again when it is done, and shows the result; one the step removes is not.
-    void HandOver(Action<string> log, IReadOnlyList<string> args, IReadOnlyList<string> ids, string done)
+    void HandOver(Action<string> log, IReadOnlyList<string> args, IReadOnlyList<Component> ids, string done)
     {
-        var running = Caller == ComponentRules.DashboardId ? RunningApp.Dashboard : RunningApp.Tray;
-        var removesRunning = args is ["component", "remove", ..] && ids.Contains(Caller);
+        var running = Caller == Component.Dashboard ? RunningApp.Dashboard : RunningApp.Tray;
+        var removesRunning = args is ["component", "remove", ..] && ids.Contains(Caller!.Value);
         var (app, exe) = ThisApp.HandOffTarget(running, removesRunning, AppExists, Paths.DockyardCliExe, host.DashboardExe);
         var command = SetupArguments.ForApp(app, args);
-        var exits = ids.Any(id => id == Caller || ReplacesDockyard(id, update: true) && host.SelfUpdateStops(Caller!));
+        var exits = ids.Any(id => id == Caller || ReplacesDockyard(id, update: true) && host.SelfUpdateStops(Caller!.Value));
         var reopen = exits && running == RunningApp.Dashboard && !removesRunning && host.DashboardExe is { } dashboard ? new Reopen(dashboard, done) : null;
         HandOff(exe, command, reopen);
         var line = $"{(app == RunningApp.Cli ? "dockyard" : Paths.DashboardProcess)} {string.Join(' ', command)}";
@@ -437,8 +451,8 @@ public sealed partial class DockyardSetup : IDisposable
         var without = request.Without.Select(FlagFor).ToList();
         List<string> problems = [.. with.Intersect(without).Select(both => $"{both} is both wanted and not wanted")];
         bool? dashboardAsked = with.Contains(DashboardFlag) ? true : without.Contains(DashboardFlag) || request.Headless && !host.IsInstalled ? false : null;
-        var dashboard = DashboardChoice.Resolve(dashboardAsked, host.IsInstalled, host.HasDashboard, Catalog.FirstOrDefault(c => c.Id == ComponentRules.DashboardId)?.Default ?? true);
-        problems.AddRange(ComponentRules.Problems(Catalog, with, without, [.. settings.RemovedComponents, .. dashboard ? [] : new[] { ComponentRules.DashboardId }]));
+        var dashboard = DashboardChoice.Resolve(dashboardAsked, host.IsInstalled, host.HasDashboard, Catalog.FirstOrDefault(c => c.Id == Component.Dashboard)?.Default ?? true);
+        problems.AddRange(ComponentRules.Problems(Catalog, with, without, [.. RemovedComponents, .. dashboard ? [] : new[] { Component.Dashboard }]));
         var shellDefinition = request.Shells is null ? null : Definition(global::Dockyard.Setup.SettingDefinitions.Shells);
         if (shellDefinition is not null && ValueProblem(shellDefinition, string.Join(',', request.Shells!)) is { } wrongShells) problems.Add(wrongShells);
         if (problems.Count > 0)
@@ -447,12 +461,12 @@ public sealed partial class DockyardSetup : IDisposable
             return WrongArguments;
         }
 
-        var removedBefore = settings.RemovedComponents.ToList();
+        var removedBefore = RemovedComponents.ToList();
         var removed = ComponentRules.Removed(Catalog, removedBefore, with, without);
         if (!host.IsInstalled)
-            foreach (var c in Catalog.Where(c => c.Id != ComponentRules.DashboardId && c.Flag is not null && !with.Contains(c.Flag) && (!c.Default || request.Headless && c.Id == ComponentRules.TrayId)))
+            foreach (var c in Catalog.Where(c => c.Id != Component.Dashboard && c.Flag is not null && !with.Contains(c.Flag) && (!c.Default || request.Headless && c.Id == Component.Tray)))
                 if (!removed.Contains(c.Id)) removed.Add(c.Id);
-        settings.RemovedComponents = removed;
+        settings.RemovedComponents = [.. removed.Select(ComponentIds.Name)];
         settings.Source = request.Source ?? settings.Source;
         if (request.KubectlShell) settings.KubectlShell = true;
         if (shellDefinition is not null) ChooseShells(Picked(shellDefinition, string.Join(',', request.Shells!)), log);
@@ -469,7 +483,7 @@ public sealed partial class DockyardSetup : IDisposable
             foreach (var c in Changed(without))
                 if (await host.Installed(c.Id) is not null) removes.Add(c);
         }
-        var installRequest = new InstallRequest(dashboard, request.Image, request.Silent, request.TrustHttps) { Without = removed, Tray = !removed.Contains(ComponentRules.TrayId) };
+        var installRequest = new InstallRequest(dashboard, request.Image, request.Silent, request.TrustHttps) { Without = removed, Tray = !removed.Contains(Component.Tray) };
         var phases = host.InstallPlan(installRequest);
         List<string> plan =
         [
@@ -531,24 +545,24 @@ public sealed partial class DockyardSetup : IDisposable
         flags.Where(f => f is not (DashboardFlag or TrayFlag)).Select(f => ComponentRules.ByFlag(Catalog, f)).OfType<ComponentInfo>();
 
     string FlagFor(string name) =>
-        Catalog.FirstOrDefault(c => c.Flag is not null && string.Equals(c.Id, name, StringComparison.OrdinalIgnoreCase))?.Flag ?? name;
+        Catalog.FirstOrDefault(c => c.Flag is not null && string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase))?.Flag ?? name;
 
     // Components the host can leave working without Dockyard, such as its own copies of the tools and the engines.
-    public IReadOnlyList<string> KeepableOnUninstall => host.KeepableOnUninstall;
+    public IReadOnlyList<string> KeepableOnUninstall => [.. host.KeepableOnUninstall.Select(ComponentIds.Name)];
 
     // keep: components, by id or flag, that stay installed and working; the rest of Dockyard goes.
     public async Task Uninstall(bool removeData, IProgress<SetupProgress> progress, bool silent = false, IReadOnlyCollection<string>? keep = null)
     {
         var log = Log(progress);
-        ComponentInfo Named(string name) => Catalog.FirstOrDefault(c => string.Equals(c.Id, name, StringComparison.OrdinalIgnoreCase)) ?? ComponentRules.ByFlag(Catalog, name)
+        ComponentInfo Named(string name) => Catalog.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)) ?? ComponentRules.ByFlag(Catalog, name)
             ?? Catalog.FirstOrDefault(c => string.Equals(c.RequiredFlag, name, StringComparison.OrdinalIgnoreCase)) ?? Find(name);
         var kept = (keep ?? []).Select(name => Named(name).Id).Distinct().ToList();
         if (kept.FirstOrDefault(id => !host.KeepableOnUninstall.Contains(id)) is { } other)
-            throw new ArgumentException($"{Find(other).Title} cannot stay without Dockyard here. It can keep: {string.Join(", ", host.KeepableOnUninstall.Select(id => Find(id) is var c ? c.Flag ?? c.RequiredFlag ?? id : id))}");
+            throw new ArgumentException($"{Find(other).Title} cannot stay without Dockyard here. It can keep: {string.Join(", ", host.KeepableOnUninstall.Select(id => Find(id) is var c ? c.Flag ?? c.RequiredFlag ?? c.Name : ComponentIds.Name(id)))}");
         var shells = Everywhere(shell.Available());
-        foreach (var part in Enum.GetValues<ShellSetup.Part>().Where(p => !(p == ShellSetup.Part.Kubectl && kept.Contains(nameof(Component.Kubectl)))))
+        foreach (var part in Enum.GetValues<ShellSetup.Part>().Where(p => !(p == ShellSetup.Part.Kubectl && kept.Contains(Component.Kubectl))))
             shell.Apply(part, false, shells, log);
-        var engines = Catalog.Where(c => c.Id is nameof(Component.Engine) or nameof(Component.LinuxEngine) && IsPresent(c.Id)).ToList();
+        var engines = Catalog.Where(c => EngineComponents.Contains(c.Id) && IsPresent(c.Id)).ToList();
         await host.Uninstall(log, removeData, silent, kept);
         if (kept.Count > 0) log($"Kept {string.Join(", ", kept.Select(id => Find(id).Title))}");
         log(Removed(removeData, [.. engines.Where(e => kept.Contains(e.Id)).Select(e => e.Title)], engines.Any(e => !kept.Contains(e.Id))));
@@ -567,7 +581,7 @@ public sealed partial class DockyardSetup : IDisposable
     public async Task Import(IProgress<SetupProgress> progress, string? from = null)
     {
         var log = Log(progress);
-        await host.Start(host.Engines[0].Id);
+        await host.Start(host.Engines[0].Engine);
         await DockerDesktop.Import(from, host.ImportTarget, host.OwnSocket, log);
     }
 
@@ -594,8 +608,8 @@ public sealed partial class DockyardSetup : IDisposable
         if (Environment.UserName == "root") return;
         var available = shell.Available();
         var chosen = ChosenShells(available).Where(id => wsl || !ShellSetup.IsWsl(id)).ToList();
-        ApplyShell(ShellSetup.Part.Kubectl, settings.KubectlShell && !settings.RemovedComponents.Contains(nameof(Component.Kubectl)), available, chosen, () => settings.KubectlShell = false, log);
-        ApplyShell(ShellSetup.Part.Dockctx, settings.Dockctx && !settings.RemovedComponents.Contains(nameof(Component.DockyardCli)), available, chosen, () => settings.Dockctx = false, log);
+        ApplyShell(ShellSetup.Part.Kubectl, settings.KubectlShell && !RemovedComponents.Contains(Component.Kubectl), available, chosen, () => settings.KubectlShell = false, log);
+        ApplyShell(ShellSetup.Part.Dockctx, settings.Dockctx && !RemovedComponents.Contains(Component.DockyardCli), available, chosen, () => settings.Dockctx = false, log);
     }
 
     // On: into the chosen shells and out of the others on this computer. Off: out of those and the chosen WSL distros. A WSL
@@ -638,6 +652,6 @@ public sealed partial class DockyardSetup : IDisposable
     public static string? LocalAssets { get => Updates.LocalAssets; set => Updates.LocalAssets = value; }
     internal bool RunsFromInstallLocation => host.RunsFromInstallLocation;
     // Dockyard itself: the row whose update replaces the running program, and whose version is what is installed.
-    public string SelfId => host.SelfComponent;
+    public string SelfId => ComponentIds.Name(host.SelfComponent);
     internal void StartApp() => host.StartApp();
 }

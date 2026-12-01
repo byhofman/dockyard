@@ -144,6 +144,8 @@ static partial class Elevation
     {
         string? Opt(string name) => args.SkipWhile(a => a != name).Skip(1).FirstOrDefault();
         string Arg(string name) => Opt(name) ?? throw new ArgumentException($"Missing {name}");
+        IReadOnlyCollection<Component> Components(string? names) =>
+            names is null ? [] : names.Split(',').Select(n => ComponentIds.Parse(Hosts.WindowsHost.Catalog, n)).ToList();
 
         FileStream log;
         try { log = OpenCallerLog(Arg("--log")); }
@@ -163,19 +165,19 @@ static partial class Elevation
             var keepPid = int.Parse(Arg("--keep-pid"));
             if (args.Contains("--machine-uninstall"))
             {
-                MachineSetup.Uninstall(Log, keepPid, Opt("--keep")?.Split(',') ?? []).GetAwaiter().GetResult();
+                MachineSetup.Uninstall(Log, keepPid, Components(Opt("--keep"))).GetAwaiter().GetResult();
                 return 0;
             }
             if (args.Contains("--machine-update"))
             {
                 foreach (var name in Arg("--machine-update").Split(','))
-                    MachineSetup.Update(Log, Enum.Parse<Component>(name), Opt("--tag"), keepPid, source).GetAwaiter().GetResult();
+                    MachineSetup.Update(Log, ComponentIds.Parse(Hosts.WindowsHost.Catalog, name), Opt("--tag"), keepPid, source).GetAwaiter().GetResult();
                 return 0;
             }
             if (Opt("--machine-component") is { } component)
             {
                 var change = args.SkipWhile(a => a != "--machine-component").Skip(2).First();
-                MachineSetup.SetComponent(Log, Enum.Parse<Component>(component), change == "add", Arg("--user-sid"), Arg("--user-name"), source, keepPid).GetAwaiter().GetResult();
+                MachineSetup.SetComponent(Log, ComponentIds.Parse(Hosts.WindowsHost.Catalog, component), change == "add", Arg("--user-sid"), Arg("--user-name"), source, keepPid).GetAwaiter().GetResult();
                 return 0;
             }
             if (Opt("--machine-dashboard") == "update")
@@ -214,7 +216,7 @@ static partial class Elevation
                 MachineSetup.SetDashboard(Log, dashboard == "add", keepPid).GetAwaiter().GetResult();
                 return 0;
             }
-            var reboot = MachineSetup.Install(Log, Arg("--user-sid"), Arg("--user-name"), keepPid, args.Contains("--engine-only"), Opt("--without")?.Split(',') ?? [], source, Opt("--cli-file")).GetAwaiter().GetResult();
+            var reboot = MachineSetup.Install(Log, Arg("--user-sid"), Arg("--user-name"), keepPid, args.Contains("--engine-only"), Components(Opt("--without")), source, Opt("--cli-file")).GetAwaiter().GetResult();
             return reboot ? RebootExitCode : 0;
         }
         catch (Exception ex)

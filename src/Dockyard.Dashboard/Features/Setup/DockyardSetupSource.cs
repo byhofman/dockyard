@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using Dockyard.Hosts;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Features.Setup;
@@ -23,8 +24,8 @@ sealed class DockyardSetupSource(DockyardSetup setup) : ISetupSource
     public Task Uninstall(bool removeData, IReadOnlyCollection<string> keep, IProgress<SetupProgress> progress) => Task.Run(() => setup.Uninstall(removeData, Ui(progress), keep: keep));
     public IReadOnlyList<string> KeepableOnUninstall => setup.KeepableOnUninstall;
     public Task Import(IProgress<SetupProgress> progress) => Task.Run(() => setup.Import(Ui(progress)));
-    public Task StartEngine(string id) => Task.Run(() => setup.StartEngine(id));
-    public Task UseEngine(string id) => Task.Run(() => setup.UseEngine(id));
+    public Task StartEngine(EngineId engine) => Task.Run(() => setup.StartEngine(engine));
+    public Task UseEngine(EngineId engine) => Task.Run(() => setup.UseEngine(engine));
     public Task<string> ClusterCa(string cluster) => Task.Run(() => setup.ClusterCa(cluster));
     public Task PushClusterWants() => Task.Run(() => setup.PushClusterWants());
     public IReadOnlyList<string> ListDomains() => setup.ListDomains();

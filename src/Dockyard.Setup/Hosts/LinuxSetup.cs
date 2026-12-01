@@ -21,7 +21,7 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
     {
         log(InstallPhases.Start(InstallPhases.Dockyard));
         if (LinuxComponents.HasDashboard && !request.Dashboard) await components.StopDashboard();
-        await components.InstallApps(log, cli: !request.Without.Contains(nameof(Component.DockyardCli)), request.Dashboard, request.Tray);
+        await components.InstallApps(log, cli: !request.Without.Contains(Component.DockyardCli), request.Dashboard, request.Tray);
         log(InstallPhases.Start(InstallPhases.DockerEngine));
         await InstallWithAgent(log);
         if (Environment.UserName == "root")
@@ -76,7 +76,7 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
         }
     }
 
-    public async Task Uninstall(Action<string> log, bool removeData, bool silent, IEngineHost host, IReadOnlyCollection<string> keep)
+    public async Task Uninstall(Action<string> log, bool removeData, bool silent, IEngineHost host, IReadOnlyCollection<Component> keep)
     {
         if (File.Exists(AutostartFile)) File.Delete(AutostartFile);
         await components.StopTray();
@@ -129,7 +129,7 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
         }
     }
 
-    async Task UninstallWithConfig(Action<string> log, IReadOnlyCollection<string> keep)
+    async Task UninstallWithConfig(Action<string> log, IReadOnlyCollection<Component> keep)
     {
         var config = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}.json");
         try
