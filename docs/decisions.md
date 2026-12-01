@@ -2,6 +2,23 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: daemon.json opens in your editor as a copy, and Apply still applies it
+
+#330. **Open in editor** in an engine's daemon.json dialog writes the dialog's text to a copy in a folder only this user can
+read (`Dockyard/editing/<engine>/daemon.json` under the app data folder) and opens it with the app the system uses for
+.json files; where none is set, Windows asks which app and macOS takes the default text editor. Every save there replaces
+the dialog's text, which is checked as typing is, and **Apply** applies it through the same setting as an edit in the
+dialog. Closing the dialog removes the copy.
+
+The real file is never opened. The Linux engine's file in WSL or the Mac's VM is rendered from the user's part in
+Dockyard's settings before every start, so an edit inside the distro would be lost; that part's own file is not opened
+either, because a save there would skip the check, the engine restart and the way back to the previous file when the
+engine does not start with it. The Windows engine's file and a Linux host's `/etc/docker/daemon.json` belong to the
+administrator or root, so the editor could not save them; Apply asks for approval as it does for an edit in the dialog.
+A save does not apply by itself: applying restarts the engine, which stops containers, and an editor saves often. The
+copy follows the editor one way: an edit in the dialog after opening reaches the editor on the next **Open in editor**,
+and a save in the editor replaces it.
+
 ## 2026-11-30: The tray's Update Dockyard item opens the updates rather than running them
 
 Audit finding usability-26. The 2026-11-24 entry's **Update Dockyard to <version>** item opened the old one window and
