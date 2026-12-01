@@ -105,9 +105,9 @@ public sealed class ClusterLogicTests
     {
         var sep = Path.PathSeparator;
         var known = CliLocator.KnownDirs("/home/me").ToList();
-        Assert.Equal(string.Join(sep, known.Append("/usr/bin")), CliLocator.WithKnownDirs("/usr/bin", "/home/me"));
-        Assert.Equal(string.Join(sep, known.Skip(1).Append(known[0]).Append("/usr/bin")),
-            CliLocator.WithKnownDirs($"{known[0]}{sep}/usr/bin", "/home/me"));
+        Assert.Equal(string.Join(sep, known.Append("/opt/other/bin")), CliLocator.WithKnownDirs("/opt/other/bin", "/home/me"));
+        Assert.Equal(string.Join(sep, known.Skip(1).Append(known[0]).Append("/opt/other/bin")),
+            CliLocator.WithKnownDirs($"{known[0]}{sep}/opt/other/bin", "/home/me"));
         Assert.Equal(string.Join(sep, known), CliLocator.WithKnownDirs(null, "/home/me"));
     }
 
