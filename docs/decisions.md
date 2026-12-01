@@ -2,6 +2,17 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: A Linux host's package manager is the first os-release id that names one
+
+#293 (audit finding code-21). `OsRelease.Family` is the one mapping: `ID`, then each `ID_LIKE` in order, and the first
+that names a family wins: `ubuntu`/`debian` apt, `fedora`/`rhel`/`centos` dnf, `arch` pacman, `suse`/`sles`/`opensuse*`
+zypper. setup-linux.sh does the same as a case statement, because it runs as root before Dockyard's own code can be asked;
+a test runs both over os-release files copied from fifteen distributions' own images and fails when they disagree. Before,
+the C# copies tried apt and dnf over every id before pacman and zypper, so an `ID=arch ID_LIKE=debian` system was apt to
+setup and pacman to the script. `HasPackages`/`PackageManager` stay apt and dnf only: Dockyard's own packages and the
+kubectl and helm repositories exist for those two, so pacman and zypper hosts get Docker from their distribution and
+Dockyard from the tarball, as before. Amazon Linux 2 and CentOS 7 (yum only, both past end of life) still read as dnf.
+
 ## 2026-12-01: Components and engines are enums inside Dockyard; their names stay at the edges
 
 Audit findings code-28 and code-39 (#292).

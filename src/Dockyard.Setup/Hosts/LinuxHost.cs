@@ -108,13 +108,7 @@ sealed class LinuxHost : IEngineHost
     public async Task<string?> Source(Component component)
     {
         if (Tool(component) is { } tool) return await tools.Source(tool);
-        var os = File.Exists("/etc/os-release") ? OsRelease.Parse(await File.ReadAllTextAsync("/etc/os-release")) : null;
-        var family = os?.PackageManager ?? (os is null ? null : new[] { os.Id }.Concat(os.IdLike).Select(id => id switch
-        {
-            "arch" => "pacman",
-            "opensuse" or "suse" or "sles" => "zypper",
-            _ => id.StartsWith("opensuse", StringComparison.Ordinal) ? "zypper" : null,
-        }).FirstOrDefault(f => f is not null));
+        var family = OsRelease.ThisMachine()?.Family;
         return component is Component.SystemDocker or Component.Compose or Component.Buildx ? family
             : LinuxComponents.IsPackagedApp(component) ? family : "Dockyard";
     }
