@@ -50,17 +50,17 @@ public sealed class LinuxDashboardStopTests
         Assert.SkipUnless(File.Exists("/usr/bin/pgrep") || File.Exists("/bin/pgrep"), "No pgrep");
         var folder = Path.Combine(Directory.CreateTempSubdirectory("dockyard-pgrep").FullName, "lib (1)");
         Directory.CreateDirectory(folder);
-        var sleep = File.Exists("/bin/sleep") ? "/bin/sleep" : "/usr/bin/sleep";
         List<System.Diagnostics.Process> started = [];
         try
         {
+            // Copies of sh, which take --section as an argument where sleep would refuse to start.
             foreach (var name in new[] { LinuxLayout.DashboardName, LinuxLayout.DashboardName + "2" })
             {
-                File.Copy(sleep, Path.Combine(folder, name));
+                File.Copy("/bin/sh", Path.Combine(folder, name));
                 File.SetUnixFileMode(Path.Combine(folder, name), (UnixFileMode)0b111_101_101);
             }
-            started.Add(System.Diagnostics.Process.Start(Path.Combine(folder, LinuxLayout.DashboardName), ["30", "--section", "containers"]));
-            started.Add(System.Diagnostics.Process.Start(Path.Combine(folder, LinuxLayout.DashboardName + "2"), "30"));
+            started.Add(System.Diagnostics.Process.Start(Path.Combine(folder, LinuxLayout.DashboardName), ["-c", "sleep 30; :", "--section", "containers"]));
+            started.Add(System.Diagnostics.Process.Start(Path.Combine(folder, LinuxLayout.DashboardName + "2"), ["-c", "sleep 30; :"]));
             var pattern = ProcessPatterns.Executable("/usr/lib/dockyard-dashboard/dockyard-dashboard", Path.Combine(folder, LinuxLayout.DashboardName));
             var pgrep = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("pgrep", ["-f", pattern]) { RedirectStandardOutput = true })!;
             var found = (await pgrep.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken)).Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -70,7 +70,7 @@ public sealed class LinuxDashboardStopTests
         }
         finally
         {
-            foreach (var process in started) process.Kill();
+            foreach (var process in started) process.Kill(entireProcessTree: true);
             Directory.Delete(Path.GetDirectoryName(folder)!, recursive: true);
         }
     }
