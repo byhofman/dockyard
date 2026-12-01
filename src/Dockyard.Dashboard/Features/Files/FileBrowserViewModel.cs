@@ -170,8 +170,8 @@ sealed class FileBrowserViewModel : Observable, IDisposable
             Raise(nameof(Filter));
             ShowRows();
         }
-        catch (OperationCanceledException) { }
-        catch (Exception e) when (e is DockerException or IOException or InvalidDataException or EngineUnavailableException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception e) when (e is DockerException or IOException or InvalidDataException or EngineUnavailableException or OperationCanceledException)
         {
             Status = null;
             showError($"{path}: {e.Message}");
@@ -196,8 +196,8 @@ sealed class FileBrowserViewModel : Observable, IDisposable
             else if (Array.IndexOf(content.Data, (byte)0) >= 0) ShowFile(content.Entry, "A binary file. Download it instead.");
             else ShowFile(content.Entry, null, Encoding.UTF8.GetString(content.Data));
         }
-        catch (OperationCanceledException) { }
-        catch (Exception e) when (e is DockerException or IOException or InvalidDataException or EngineUnavailableException)
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (Exception e) when (e is DockerException or IOException or InvalidDataException or EngineUnavailableException or OperationCanceledException)
         {
             if (version != opening) return;
             CloseFile();

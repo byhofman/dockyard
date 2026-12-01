@@ -18,12 +18,12 @@ static class DiskSummary
         var unusedCache = cache.Where(b => !b.InUse).ToList();
         List<DiskCategory> categories =
         [
-            new("Images", images.Sum(i => i.Size), unusedImages.Sum(i => i.Size), images.Count, unusedImages.Select(ImageName).ToList()),
-            new("Containers", dfContainers.Sum(c => c.SizeRw), stopped.Sum(c => c.SizeRw), dfContainers.Count,
+            new(DiskKind.Images, images.Sum(i => i.Size), unusedImages.Sum(i => i.Size), images.Count, unusedImages.Select(ImageName).ToList()),
+            new(DiskKind.Containers, dfContainers.Sum(c => c.SizeRw), stopped.Sum(c => c.SizeRw), dfContainers.Count,
                 stopped.Select(c => c.Names.FirstOrDefault()?.TrimStart('/') ?? c.Id[..Math.Min(12, c.Id.Length)]).ToList()),
-            new("Volumes", volumes.Sum(v => Math.Max(0, v.UsageData?.Size ?? 0)), unusedVolumes.Sum(v => Math.Max(0, v.UsageData?.Size ?? 0)), volumes.Count,
+            new(DiskKind.Volumes, volumes.Sum(v => Math.Max(0, v.UsageData?.Size ?? 0)), unusedVolumes.Sum(v => Math.Max(0, v.UsageData?.Size ?? 0)), volumes.Count,
                 unusedVolumes.Select(v => new VolumeRow(v.Name, v.Driver, v.Mountpoint, null, [], new Dictionary<string, string>()).DisplayName).ToList()),
-            new("Build cache", cache.Sum(b => b.Size), unusedCache.Sum(b => b.Size), cache.Count, unusedCache.Select(b => b.ID).ToList()),
+            new(DiskKind.BuildCache, cache.Sum(b => b.Size), unusedCache.Sum(b => b.Size), cache.Count, unusedCache.Select(b => b.ID).ToList()),
         ];
         var largest = Math.Max(1, categories.Max(c => c.Total));
         return categories.Select(c => c with { Largest = largest }).ToList();
