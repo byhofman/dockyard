@@ -20,6 +20,24 @@ Audit findings code-41, -52, -54 and -70 (#317, #318, #319).
   image already gone is fine; one that stays is named in the import's log with its engine. Checked against two fake
   engines only: this machine has no Docker Desktop.
 
+## 2026-12-01: Containers and Images sort by a column; Containers are kind, Compose, the rest by default
+
+Owner request (#339). Each list has a header row of column names; a click sorts by that column, the next click reverses
+it, and the arrow beside the name says which way (up is ascending). The choice is kept per list in dashboard.json
+(`Sorts`); a saved column that no longer exists falls back to the list's own order.
+
+- **Containers:** Type (the default: kind clusters, then Compose projects, then containers of their own, each by name),
+  Name, Image and State (running first). A column orders the top level (a cluster or project by its name, its first
+  image, whether any of it runs) and the rows inside each group alike; Dockyard's own row stays last whatever the order.
+  The names, images and the running state shown are what the columns sort by; usage is left out, as it changes every few
+  seconds and rows would keep moving.
+- **Images:** Name (the default, A to Z), Usage, Created and Size. Usage, Created and Size start from the most, newest and
+  largest, as people mostly want them; untagged images stay after the tagged ones when sorted by name, either way.
+- Rows a column does not tell apart keep the list's own order after it (`RowOrder`), so equal rows never swap between
+  reloads. Sorting rebuilds the rows through the same code as a reload, so picks stay picked by key and a search still
+  reveals its row (unfolding its project) under any order. Before this, Compose projects, clusters and single containers
+  were one alphabetical list.
+
 ## 2026-12-01: Containers picks and works with the lists' own code, and compose runs one way
 
 Audit findings code-49 and code-50 (#303). `Selection<TRow>` is the Explorer-style pick of 2026-11-23 once: picking,
