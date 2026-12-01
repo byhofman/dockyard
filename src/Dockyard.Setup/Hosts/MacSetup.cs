@@ -103,7 +103,7 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
             await runner.Run(MacLayout.Docker, "context", "rm", "-f", MacLayout.Context);
         }
         await Https.Disable(host, Settings.Load(), log, silent);
-        await DeclaredDomains.RemoveCas(host, (domain, file) => new MacTrust(runner).UntrustCa(log, file, silent, domain));
+        await DomainDeclaration.RemoveCas(host, (domain, file) => new MacTrust(runner).UntrustCa(log, file, silent, domain));
         await CredentialStore.Forget(MacLayout.CredentialStoreMarker, MacLayout.CredentialHelper, log);
         await EngineConfig.ApplyClientProxy("unix://" + MacLayout.DockerSocket, null);
         UnlinkUserSocket();

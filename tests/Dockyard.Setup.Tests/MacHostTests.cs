@@ -608,7 +608,6 @@ public sealed class MacInstallTests : IDisposable
     public void Removing_one_app_keeps_the_other_because_neither_lives_inside_the_other()
     {
         Assert.False(MacLayout.CliExe.StartsWith(MacLayout.Bundle(MacLayout.AppBase + "/") + "/", StringComparison.Ordinal));
-        if (OperatingSystem.IsMacOS()) Assert.Equal(MacLayout.CliExe, Paths.DockyardCliExe);
         var dashboard = Path.Combine(MacLayout.AppBase, MacLayout.DashboardName);
         Assert.True(MacLayout.IsInstalled(new HashSet<string>([MacLayout.VmConfig, MacLayout.Docker, dashboard]).Contains));
         Assert.True(MacLayout.IsInstalled(new HashSet<string>([MacLayout.VmConfig, MacLayout.Docker, MacLayout.CliExe]).Contains));

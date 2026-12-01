@@ -1,7 +1,6 @@
 using System.Runtime.Versioning;
-using Dockyard.Core;
 
-namespace Dockyard.Hosts;
+namespace Dockyard.Core;
 
 // The dedicated Alpine distro that runs the Linux engine on Windows.
 [SupportedOSPlatform("windows")]

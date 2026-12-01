@@ -40,6 +40,7 @@ sealed class FakeHost : IEngineHost
     public bool HasDashboard => Dashboard;
     public bool? UninstalledSilently { get; private set; }
     public string? DashboardExe { get; set; }
+    public string CliExe { get; set; } = Paths.DockyardCliExe;
     // The certificate authority goes in a folder of the test's own, never the user's.
     public string CaDirectory { get; } = Path.Combine(Path.GetTempPath(), "dockyard-tests-ca-" + Guid.NewGuid().ToString("N"));
     public Exception? TrustFailure { get; set; }

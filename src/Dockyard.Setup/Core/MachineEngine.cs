@@ -2,7 +2,6 @@ using System.IO.Compression;
 using System.Security.Principal;
 using System.ServiceProcess;
 using System.Text.RegularExpressions;
-using Dockyard.Hosts;
 
 namespace Dockyard.Core;
 

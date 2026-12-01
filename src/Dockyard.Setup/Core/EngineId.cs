@@ -1,4 +1,4 @@
-namespace Dockyard.Hosts;
+namespace Dockyard.Core;
 
 public enum EngineId { Linux, Windows }
 
@@ -17,15 +17,9 @@ public static class EngineIds
     // Which of Dockyard's engines a docker context reaches on this computer, or null for another engine. Off Windows the
     // default context is Dockyard's engine too: the system's dockerd on Linux, the linked socket on macOS.
     public static EngineId? ForContext(string context) =>
-        ThisMachine.FirstOrDefault(e => e.Context == context)?.Engine
+        EngineTables.ThisMachine.FirstOrDefault(e => e.Context == context)?.Engine
         ?? (context == "default" && !OperatingSystem.IsWindows() ? EngineId.Linux : null);
 
     // The context that reaches the engine on this computer.
-    public static string? Context(EngineId engine) => ThisMachine.FirstOrDefault(e => e.Engine == engine)?.Context;
-
-    static IReadOnlyList<EngineInfo> ThisMachine =>
-        OperatingSystem.IsWindows() ? WindowsHost.EngineTable
-        : OperatingSystem.IsMacOS() ? MacHost.EngineTable
-        : OperatingSystem.IsLinux() ? LinuxHost.EngineTable
-        : [];
+    public static string? Context(EngineId engine) => EngineTables.ThisMachine.FirstOrDefault(e => e.Engine == engine)?.Context;
 }
