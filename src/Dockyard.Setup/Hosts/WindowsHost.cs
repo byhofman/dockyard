@@ -16,14 +16,16 @@ sealed class WindowsHost : IEngineHost
     readonly WindowsTrayServices tray = new();
     readonly Winget winget;
     readonly ToolComponents tools;
+    readonly ComponentReleases releases;
 
-    public WindowsHost(ICommandRunner runner)
+    public WindowsHost(ICommandRunner runner, string? localAssets = null)
     {
         this.runner = runner;
+        releases = ComponentReleases.For(Updates.Installed, localAssets);
         distro = new WslDistro(runner);
         wsl = new WslEngine(distro);
         winget = new Winget(runner);
-        tools = new ToolComponents(winget, new WindowsDockyardSource(), () => Settings.Load().Source, MachineTools.Ledger);
+        tools = new ToolComponents(winget, new WindowsDockyardSource(releases), () => Settings.Load().Source, MachineTools.Ledger);
     }
 
     public const string LinuxContext = "linux";
@@ -86,7 +88,7 @@ sealed class WindowsHost : IEngineHost
     public Task<SemVer?> Installed(Component component) =>
         Tools.Find(component) is { } tool ? tools.Installed(tool) : Updates.Installed(component);
     public Task<Release?> Latest(Component component) =>
-        Tools.Find(component) is { } tool ? tools.Latest(tool) : Updates.Latest(component);
+        Tools.Find(component) is { } tool ? tools.Latest(tool) : Updates.Latest(releases, component);
     public Task<string?> Source(Component component) => Tools.Find(component) is { } tool ? tools.Source(tool) : Task.FromResult<string?>("Dockyard");
 
     public async Task<bool> Update(Action<string> log, IReadOnlyList<(Component Component, Release? Release)> components)
@@ -94,7 +96,7 @@ sealed class WindowsHost : IEngineHost
         var machine = components.Select(c => c.Component).Where(c => c == Component.Engine || Tools.Find(c) is not null).ToList();
         if (machine.Count > 0)
         {
-            await WindowsSetup.MachineUpdate(log, machine);
+            await WindowsSetup.MachineUpdate(releases, log, machine);
             await FindWingetPlugins(log);
         }
 
@@ -102,13 +104,13 @@ sealed class WindowsHost : IEngineHost
             await wsl.Update(log, linux);
 
         if (components.FirstOrDefault(c => c.Component == Component.DockyardCli) is { Release: { } cli })
-            await WindowsSetup.UpdateCli(log, cli);
+            await WindowsSetup.UpdateCli(releases, log, cli);
 
         if (components.FirstOrDefault(c => c.Component == Component.Dashboard) is { Release: { } dashboard })
-            await WindowsSetup.UpdateDashboard(log, dashboard);
+            await WindowsSetup.UpdateDashboard(releases, log, dashboard);
 
         if (components.FirstOrDefault(c => c.Component == Component.Tray) is { Release: { } tray })
-            await WindowsSetup.UpdateTray(log, tray);
+            await WindowsSetup.UpdateTray(releases, log, tray);
         return false;
     }
 
@@ -122,10 +124,10 @@ sealed class WindowsHost : IEngineHost
                 return await SetTray(log, installed);
             case Component.LinuxEngine:
                 // First: a declined approval then leaves everything as it was.
-                await WindowsSetup.MachineComponent(log, component, installed);
+                await WindowsSetup.MachineComponent(releases, log, component, installed);
                 if (installed)
                 {
-                    await UserSetup.EnableLinuxEngine(log);
+                    await UserSetup.EnableLinuxEngine(releases, log);
                     if (tray.Started) await WindowsTrayServices.StartDomainRelay();
                     return false;
                 }
@@ -140,11 +142,11 @@ sealed class WindowsHost : IEngineHost
         if (Tools.Find(component) is { } tool)
         {
             if (installed) await RemoveUserCopy(log, tool);
-            await WindowsSetup.MachineComponent(log, component, installed);
+            await WindowsSetup.MachineComponent(releases, log, component, installed);
             if (installed) await FindWingetPlugins(log);
             return false;
         }
-        await WindowsSetup.MachineComponent(log, component, installed);
+        await WindowsSetup.MachineComponent(releases, log, component, installed);
         if (component == Component.Engine && installed) await UserSetup.AddContext(WindowsContext, Paths.WindowsHost);
         return false;
     }
@@ -197,7 +199,7 @@ sealed class WindowsHost : IEngineHost
             var (sid, name) = Elevation.CurrentUser;
             await MachineEngine.ApplyDaemonJson(log, json, sid, name);
         }
-        else await Elevation.Run(log, "--machine-daemon-json", MachineTrust.EncodeCertificate(json));
+        else await Elevation.Run(log, null, "--machine-daemon-json", MachineTrust.EncodeCertificate(json));
     }
 
     public bool RunsFromInstallLocation => Paths.IsInstalledCopy;
@@ -210,14 +212,14 @@ sealed class WindowsHost : IEngineHost
 
     public async Task<bool> SetDashboard(Action<string> log, bool installed)
     {
-        await WindowsSetup.SetDashboard(log, installed);
+        await WindowsSetup.SetDashboard(releases, log, installed);
         return false;
     }
 
     async Task<bool> SetTray(Action<string> log, bool installed)
     {
         // First: a declined approval then leaves everything as it was.
-        await WindowsSetup.MachineComponent(log, Component.Tray, installed);
+        await WindowsSetup.MachineComponent(releases, log, Component.Tray, installed);
         UserSetup.SetTrayLogon(installed);
         if (installed) StartApp();
         return false;
@@ -229,21 +231,21 @@ sealed class WindowsHost : IEngineHost
     {
         foreach (var tool in Tools.All.Where(t => !request.Without.Contains(t.Id))) await RemoveUserCopy(log, tool);
         log("Administrator step");
-        var reboot = await WindowsSetup.MachineInstall(log, request.Dashboard, request.Without);
+        var reboot = await WindowsSetup.MachineInstall(releases, log, request.Dashboard, request.Without);
         log("User step");
         var withLinux = !request.Without.Contains(Component.LinuxEngine);
         var hadDistro = withLinux && await distro.Exists();
         try
         {
             if (withLinux) log(InstallPhases.Start(InstallPhases.LinuxEngine));
-            await UserSetup.Install(log, request.Image, request.Without);
+            await UserSetup.Install(releases, log, request.Image, request.Without);
         }
         catch (Exception ex) when (reboot)
         {
             // WSL does not work until the restart its install asked for, and the rest of setup needs WSL.
             log($"The Linux engine has to wait for the restart ({ex.Message})");
             var app = UserSetup.ResumeApp(ThisApp.Current, MachineSetup.InstallsCli(request.Without), request.Dashboard);
-            UserSetup.ResumeAfterReboot(app, request.Dashboard, log);
+            UserSetup.ResumeAfterReboot(app, request.Dashboard, releases.LocalAssets, log);
             return true;
         }
         await FindWingetPlugins(log);
@@ -274,7 +276,7 @@ sealed class WindowsHost : IEngineHost
     public async Task Resume(Action<string> log)
     {
         log("Finishing the setup after the restart");
-        await UserSetup.Install(log, without: [.. ComponentIds.FindAll(Catalog, Settings.Load().RemovedComponents)]);
+        await UserSetup.Install(releases, log, without: [.. ComponentIds.FindAll(Catalog, Settings.Load().RemovedComponents)]);
     }
 
     public void StartApp()

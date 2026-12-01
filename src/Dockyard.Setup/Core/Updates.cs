@@ -51,15 +51,15 @@ static partial class Updates
         _ => null,
     };
 
-    public static async Task<Release?> Latest(Component c) => c switch
+    public static async Task<Release?> Latest(ComponentReleases releases, Component c) => c switch
     {
-        Component.DockyardCli => await LatestComponentAsset(CliComponent, CliAssetPattern),
+        Component.DockyardCli => await releases.LatestComponentAsset(CliComponent, CliAssetPattern),
         Component.Engine or Component.DockerCli => WindowsDocker,
-        Component.Dashboard => await LatestComponentAsset(DashboardComponent, DashboardZipPattern),
+        Component.Dashboard => await releases.LatestComponentAsset(DashboardComponent, DashboardZipPattern),
         Component.Compose => WindowsCompose,
         Component.Buildx => WindowsBuildx,
         Component.LinuxEngine => LinuxDocker,
-        Component.Tray => await LatestComponentAsset(TrayComponent, TrayZipPattern),
+        Component.Tray => await releases.LatestComponentAsset(TrayComponent, TrayZipPattern),
         Component.Kind or Component.Kubectl or Component.Helm => Tools.Pinned(Tools.Find(c)!),
         _ => null,
     };
@@ -75,7 +75,7 @@ static partial class Updates
 
     static bool IsRateLimit(HttpStatusCode? status) => status is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests;
 
-    static void EnsureSuccess(HttpResponseMessage response, string url)
+    internal static void EnsureSuccess(HttpResponseMessage response, string url)
     {
         if (response.IsSuccessStatusCode) return;
         var host = new Uri(url).Host;
@@ -86,42 +86,16 @@ static partial class Updates
         throw new HttpRequestException(message, null, response.StatusCode);
     }
 
-    static async Task<string> GetText(string url)
-    {
-        using var response = await Http.GetAsync(url);
-        EnsureSuccess(response, url);
-        return await response.Content.ReadAsStringAsync();
-    }
-
-    static async Task<string?> GetTextIfFound(string url)
-    {
-        try
-        {
-            return await GetText(url);
-        }
-        catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound)
-        {
-            return null;
-        }
-    }
-
     // Releases are read from github.com and not api.github.com: the API allows 60 anonymous calls an hour per address,
     // which everyone behind one office network or VPN shares.
-    static string AssetUrl(string repo, string tag, string asset) => $"https://github.com/{repo}/releases/download/{tag}/{asset}";
-
-    // The installed version of a component (cli, dashboard, tray, engine), or null when it is not there or not known. The
-    // facade points it at its host.
-    internal static Func<string, Task<SemVer?>> InstalledComponent { get; set; } = _ => Task.FromResult<SemVer?>(null);
+    internal static string AssetUrl(string repo, string tag, string asset) => $"https://github.com/{repo}/releases/download/{tag}/{asset}";
 
     // The running app's own component is what its setup puts in place, so it goes by its own version; any other by what is
     // installed. A development build (0.0.0) has no release of its own.
     internal static SemVer? VersionOf(string component, SemVer? installed, RunningApp app, string ownVersion) =>
         ThisApp.OwnComponent(app) == component && ParseOwnVersion(ownVersion) is { } own && own != Development ? own : installed;
 
-    static async Task<SemVer?> VersionOf(string component) =>
-        VersionOf(component, await InstalledComponent(component), ThisApp.Current, Paths.AppVersion);
-
-    static readonly SemVer Development = new(0, 0, 0);
+    internal static readonly SemVer Development = new(0, 0, 0);
 
     [SupportedOSPlatform("windows")]
     static async Task<SemVer?> OwnToolVersion(CliTool tool) =>
@@ -132,8 +106,6 @@ static partial class Updates
         var path = Path.Combine(Paths.PluginDir, exe);
         return File.Exists(path) ? await ExeVersions.Of(path, async () => (await Shell.Run(path, args)).Output) : null;
     }
-
-    public static Task<string> DownloadImage(string targetDir) => DownloadComponentAsset(EngineComponent, ImageAsset, targetDir);
 
     // Components are released on their own, tagged <component>/<version>; components.json on the release tagged index
     // names each one's latest. See docs/decisions.md, "Components release on their own".
@@ -185,106 +157,22 @@ static partial class Updates
         return new ComponentEntry(tag, version, requires);
     }
 
-    // Whether updates may offer prereleases; the facade points it at its settings.
-    internal static Func<bool> IncludePrereleases { get; set; } = () => Settings.Load().IncludePrereleases;
-
-    static async Task<Dictionary<string, ComponentEntry>> Index() =>
-        await GetTextIfFound(AssetUrl(Paths.Repo, "index", "components.json")) is { } json ? ParseIndex(json, IncludePrereleases()) : [];
-
     // An update waits until every component it names is at least that version: that component's own update comes first.
     // One that is not there, or a development build (0.0.0), stands in the way of nothing.
     internal static bool RequirementsMet(ComponentEntry entry, Func<string, SemVer?> versionOf) =>
         entry.Requires.All(r => versionOf(r.Key) is not { } version || version == Development || version >= r.Value);
 
-    static async Task<bool> RequirementsMet(ComponentEntry entry)
-    {
-        Dictionary<string, SemVer?> versions = [];
-        foreach (var name in entry.Requires.Keys) versions[name] = await VersionOf(name);
-        return RequirementsMet(entry, versions.GetValueOrDefault);
-    }
-
-    // A component's latest release, or null when the index does not name it.
-    internal static async Task<ComponentEntry?> LatestComponent(string component) =>
-        (await Index()).GetValueOrDefault(component);
-
-    public static async Task<Release?> LatestComponentAsset(string component, string assetPattern)
-    {
-        if (await LatestComponent(component) is not { } entry) return null;
-        if (!await RequirementsMet(entry)) return null;
-        if (await GetTextIfFound(AssetUrl(Paths.Repo, entry.Tag, "SHA256SUMS")) is not { } sums) return null;
-        return Checksums.Names(sums).FirstOrDefault(n => Regex.IsMatch(n, assetPattern)) is { } asset
-            ? new Release(entry.Version, entry.Tag, AssetUrl(Paths.Repo, entry.Tag, asset))
-            : null;
-    }
-
-    // The release of the component that owns the asset: the one named; otherwise that component's version here, so what is
-    // added matches what is installed; otherwise its latest. Without a release named, a file given with --assets wins.
-    public static async Task<string> DownloadComponentAsset(string component, string assetPattern, string targetDir, string? tag = null)
-    {
-        if (tag is null && LocalAsset(assetPattern) is { } local)
-        {
-            Directory.CreateDirectory(targetDir);
-            var copy = Path.Combine(targetDir, Path.GetFileName(local));
-            File.Copy(local, copy, overwrite: true);
-            return copy;
-        }
-        var release = ReleaseTag(component, await VersionOf(component), tag) ?? (await LatestRequirementsMet(component)).Tag;
-        return await DownloadReleaseAsset(release, assetPattern, targetDir);
-    }
-
-    // The version DownloadComponentAsset would fetch for a component, with neither a tag nor --assets.
-    public static async Task<SemVer> VersionToDownload(string component) =>
-        await VersionOf(component) is { } pinned && pinned != Development ? pinned : (await LatestRequirementsMet(component)).Version;
-
-    // The index holds one release per component, so the newest one that fits is the latest, or none.
-    static async Task<ComponentEntry> LatestRequirementsMet(string component)
-    {
-        var entry = await LatestComponent(component)
-            ?? throw new InvalidOperationException($"Could not read which {component} release is the latest (components.json on the release tagged index); check the connection to github.com, or pass the files with --assets");
-        if (await RequirementsMet(entry)) return entry;
-        var needed = string.Join(", ", entry.Requires.Select(r => $"{r.Key} {r.Value}"));
-        throw new InvalidOperationException($"The latest {component} release needs {needed}; update that first, then try again");
-    }
-
     internal static string? ReleaseTag(string component, SemVer? version, string? tag) =>
         tag ?? (version is null || version == Development ? null : ComponentTag(component, version.ToString()));
 
-    // --assets: Dockyard's own files from a folder the user named, for offline installs and for testing a build before its
-    // release. Never the installer's own folder by itself: that is usually Downloads, where any web page can leave a file.
-    public static string? LocalAssets { get; set; }
-
-    public static string? LocalAsset(string pattern) => LocalAssets is null ? null
-        : Directory.EnumerateFiles(LocalAssets).Where(f => Regex.IsMatch(Path.GetFileName(f), pattern))
-            .OrderByDescending(f => ParseOwnVersion(Path.GetFileName(f))).FirstOrDefault();
-
-    static async Task<string> DownloadReleaseAsset(string release, string assetPattern, string targetDir)
-    {
-        var sums = await GetText(AssetUrl(Paths.Repo, release, "SHA256SUMS"));
-        var asset = Checksums.Names(sums).FirstOrDefault(n => Regex.IsMatch(n, assetPattern))
-            ?? throw new InvalidOperationException($"Release {release} has no {assetPattern}");
-        Directory.CreateDirectory(targetDir);
-        var target = Path.Combine(targetDir, asset);
-        await DownloadFile(AssetUrl(Paths.Repo, release, asset), target);
-        try
-        {
-            Checksums.Verify(sums, target);
-        }
-        catch
-        {
-            File.Delete(target);
-            throw;
-        }
-        return target;
-    }
-
     // A dropped connection on a large file should not fail a whole install; what is not found stays an error at once.
-    public static async Task DownloadFile(string url, string target)
+    public static async Task DownloadFile(string url, string target, HttpClient? client = null)
     {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+                using var response = await (client ?? Http).GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
                 EnsureSuccess(response, url);
                 await using var content = await response.Content.ReadAsStreamAsync();
                 await WriteReplacing(content, target);

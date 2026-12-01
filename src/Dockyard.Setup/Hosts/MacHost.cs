@@ -5,10 +5,10 @@ namespace Dockyard.Hosts;
 
 // The Mac's side of IEngineHost. The VM, the components, the install and the trust store each have a class of their own.
 [SupportedOSPlatform("macos")]
-sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? helperAnswers = null) : IEngineHost
+sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? helperAnswers = null, string? localAssets = null) : IEngineHost
 {
     readonly MacVm vm = new(runner, ping, helperAnswers);
-    readonly MacComponents parts = new(runner);
+    readonly MacComponents parts = new(runner, localAssets);
     readonly MacTrust trust = new(runner);
     ToolComponents Tools => new(new Homebrew(runner), new MacDockyardSource(runner, parts), () => Settings.Load().Source, new ToolLedger(Path.Combine(Paths.SettingsDir, "package-tools.json")));
     MacSetup Setup => new(runner, parts, vm, Tools);
@@ -45,7 +45,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
     public Task UseContext(EngineId engine) => runner.Check(MacLayout.Docker, "context", "use", MacLayout.Context);
 
     public Task<SemVer?> Installed(Component component) => Core.Tools.Find(component) is { } tool ? Tools.Installed(tool) : parts.Installed(component);
-    public Task<Release?> Latest(Component component) => Core.Tools.Find(component) is { } tool ? Tools.Latest(tool) : MacComponents.Latest(component);
+    public Task<Release?> Latest(Component component) => Core.Tools.Find(component) is { } tool ? Tools.Latest(tool) : parts.Latest(component);
     public Task<string?> Source(Component component) => Core.Tools.Find(component) is { } tool ? Tools.Source(tool) : Task.FromResult<string?>("Dockyard");
 
     public string CaDirectory => Path.Combine(MacLayout.DataDir, "ca");

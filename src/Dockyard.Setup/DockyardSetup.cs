@@ -44,25 +44,15 @@ public sealed partial class DockyardSetup : IDisposable
         this.host = host;
         this.settings = settings;
         this.shell = shell ?? ShellProfiles.User;
-        Updates.InstalledComponent = InstalledComponent(host);
-        Updates.IncludePrereleases = () => settings.OnDisk().IncludePrereleases;
         Duties = new BackgroundDuties(this, host, settings);
         ClusterAgent = () => AgentClient.For(DockerEndpoint.Parse(host.Engines[0].Endpoint));
     }
 
-    // The engine's release version is not what its installed version is (Docker's), so it goes by its latest.
-    internal static Func<string, Task<SemVer?>> InstalledComponent(IEngineHost host) => component => component switch
-    {
-        Updates.CliComponent => host.Installed(Component.DockyardCli),
-        Updates.DashboardComponent => host.Installed(Component.Dashboard),
-        Updates.TrayComponent => host.Installed(Component.Tray),
-        _ => Task.FromResult<SemVer?>(null),
-    };
-
-    public static DockyardSetup ForThisMachine() => new(HostFactory.Create(), Settings.Load());
+    // localAssets: the folder --assets names, which Dockyard's own files come from instead of a download, unchecked.
+    public static DockyardSetup ForThisMachine(string? localAssets = null) => new(HostFactory.Create(localAssets), Settings.Load());
 
     // For an app's command-line run, which does every step itself: nothing of it stays running for a step to replace.
-    public static DockyardSetup ForCommandLine() => new(HostFactory.Create(), Settings.Load()) { Caller = null };
+    public static DockyardSetup ForCommandLine(string? localAssets = null) => new(HostFactory.Create(localAssets), Settings.Load()) { Caller = null };
 
     // Dockyard itself is being replaced, and the process that asked should exit.
     public event Action? ExitRequested;
@@ -649,8 +639,6 @@ public sealed partial class DockyardSetup : IDisposable
 
     static Action<string> Log(IProgress<SetupProgress> progress) => line => progress.Report(new SetupProgress(line));
 
-    // Dockyard's own release files from this folder instead of downloading them, unchecked.
-    public static string? LocalAssets { get => Updates.LocalAssets; set => Updates.LocalAssets = value; }
     internal bool RunsFromInstallLocation => host.RunsFromInstallLocation;
     // Dockyard itself: the row whose update replaces the running program, and whose version is what is installed.
     public string SelfId => ComponentIds.Name(host.SelfComponent);

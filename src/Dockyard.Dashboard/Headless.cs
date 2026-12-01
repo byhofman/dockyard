@@ -27,7 +27,7 @@ sealed class HeadlessSetup(DockyardSetup setup) : IHeadlessSetup
 sealed record Launch(
     Func<string[], bool> IsWorker,
     Func<string[], int> Worker,
-    Func<IHeadlessSetup> Setup,
+    Func<string?, IHeadlessSetup> Setup,
     TextWriter Out,
     TextWriter Error,
     bool HasDesktop,
@@ -40,7 +40,7 @@ sealed record Launch(
     public static Launch ForThisMachine(Func<SectionId?, int>? window = null) => new(
         DockyardSetup.IsElevatedWorker,
         DockyardSetup.RunElevatedWorker,
-        () => new HeadlessSetup(DockyardSetup.ForCommandLine()),
+        assets => new HeadlessSetup(DockyardSetup.ForCommandLine(assets)),
         new LateWriter(() => Console.Out),
         new LateWriter(() => Console.Error),
         DockyardSetup.HasDesktop,
@@ -83,11 +83,10 @@ static class Headless
         {
             return Wrong(problems, launch);
         }
-        if (command.Setup.Assets is { } assets) DockyardSetup.LocalAssets = assets;
         var progress = new Lines(launch.Out, launch.Error);
         try
         {
-            using var setup = launch.Setup();
+            using var setup = launch.Setup(command.Setup.Assets);
             switch (command.Action)
             {
                 case AppAction.Setup:
