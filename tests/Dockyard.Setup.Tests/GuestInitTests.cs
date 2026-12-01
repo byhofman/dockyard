@@ -25,6 +25,42 @@ public sealed class GuestInitTests : IDisposable
         Assert.DoesNotContain("dockyard-agent --mode=wsl; do sleep 1; done) >/dev/null", script);
     }
 
+    // Setup compares what this records with a new bundle's start-time files, so the two lists are one.
+    [Fact]
+    public void The_engine_records_exactly_the_start_time_files_as_it_starts()
+    {
+        var line = Script().Split('\n').Single(l => l.StartsWith("sha256sum ", StringComparison.Ordinal));
+        var redirect = line.IndexOf(" > ", StringComparison.Ordinal);
+        Assert.Equal(Core.EngineRestartRule.StartTimeFiles.Select(f => f.Path), line["sha256sum ".Length..redirect].Split(' '));
+        Assert.StartsWith(Shared.WslPaths.StartedRecord + " ", line[(redirect + 3)..]);
+        var script = Script();
+        Assert.True(script.IndexOf(line, StringComparison.Ordinal) > script.IndexOf("while pidof dockerd", StringComparison.Ordinal), "a second start must not overwrite the running engine's record");
+        Assert.True(script.IndexOf(line, StringComparison.Ordinal) < script.IndexOf("exec dockerd", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task What_the_engine_records_is_read_back_as_unchanged_for_the_same_files()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var init = Path.Combine(dir, "init");
+        var conf = Path.Combine(dir, "wsl.conf");
+        File.WriteAllText(init, "#!/bin/sh\n");
+        File.WriteAllText(conf, "[boot]\n");
+        var record = Path.Combine(dir, "started");
+        using var sh = Process.Start(new ProcessStartInfo("/bin/sh", ["-c", $"sha256sum '{init}' '{conf}' > '{record}'"]))!;
+        await sh.WaitForExitAsync(TestContext.Current.CancellationToken);
+        var recorded = File.ReadAllText(record).Replace(init, "/usr/local/sbin/dockyard-init").Replace(conf, "/etc/wsl.conf");
+        var hashes = new Dictionary<string, string>
+        {
+            ["/usr/local/sbin/dockyard-init"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(init))),
+            ["/etc/wsl.conf"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(conf))),
+        };
+
+        Assert.Empty(Core.EngineRestartRule.ChangedSinceStart(hashes, recorded));
+        hashes["/etc/wsl.conf"] = "0";
+        Assert.Equal(["/etc/wsl.conf"], Core.EngineRestartRule.ChangedSinceStart(hashes, recorded));
+    }
+
     [Fact]
     public async Task An_agent_that_crashes_leaves_why_and_its_exit_code_in_its_log_and_runs_again()
     {
