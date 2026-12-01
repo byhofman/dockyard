@@ -111,7 +111,22 @@ static class MacLayout
 
     // Before the tray had a bundle of its own it was the dashboard's executable, named Dockyard; such a bundle is replaced
     // whole, which also stops that tray.
-    public static bool EmbedsTray(Func<string, bool> exists, string appBase) => exists(Path.Combine(appBase, "Dockyard"));
+    public const string EmbeddedTrayName = "Dockyard";
+    public static bool EmbedsTray(Func<string, bool> exists, string appBase) => exists(Path.Combine(appBase, EmbeddedTrayName));
+
+    // pgrep -f and pkill -f match an extended regular expression anywhere in the whole command line.
+    public static string ProcessPattern(string executable) => "^" + EreEscape(executable) + "( |$)";
+
+    // A bundle's dashboard, and the tray of a bundle from before the tray had its own, but never its dockyard-host. With the
+    // whole command line to match, a space ends the name, so the old tray's bare "Dockyard" is asked for only where it is.
+    public static string BundleAppsPattern(string bundle, Func<string, bool> exists)
+    {
+        var macos = bundle + "/Contents/MacOS/";
+        string[] names = EmbedsTray(exists, macos) ? [DashboardName, EmbeddedTrayName] : [DashboardName];
+        return "^" + EreEscape(macos) + "(" + string.Join('|', names.Select(EreEscape)) + ")( |$)";
+    }
+
+    static string EreEscape(string text) => Regex.Replace(text, @"[\\.\[\]()*+?{}|^$]", @"\$0");
 
     // Without the dashboard there is no Dockyard.app, and the engine's parts are the CLI's: dockyard-host and the VM files
     // in ~/.dockyard. With the dashboard's bundle its own come first.
@@ -395,10 +410,10 @@ static class MacLayout
         return bundle is not null && bundle.EndsWith(".app", StringComparison.Ordinal) ? bundle : null;
     }
 
-    public static string SwapScript(int pid, string newBundle, string bundle) => $"""
+    public static string SwapScript(int pid, string newBundle, string bundle, Func<string, bool> exists) => $"""
         #!/bin/sh
         while kill -0 {pid} 2>/dev/null; do sleep 0.2; done
-        pkill -f {Shell.ShQuote(bundle + "/Contents/MacOS/Dockyard")}
+        pkill -f {Shell.ShQuote(BundleAppsPattern(bundle, exists))}
         rm -rf {Shell.ShQuote(bundle + ".old")}
         mv {Shell.ShQuote(bundle)} {Shell.ShQuote(bundle + ".old")} && mv {Shell.ShQuote(newBundle)} {Shell.ShQuote(bundle)} && rm -rf {Shell.ShQuote(bundle + ".old")}
         open {Shell.ShQuote(bundle)}

@@ -21,7 +21,7 @@ static class DockerPlugins
 
     public static async Task AddExtraDir(Action<string> log, string dir)
     {
-        var file = CredentialStore.ConfigFile;
+        var file = Dockyard.Engine.DockerContext.ConfigFile();
         var existing = File.Exists(file) ? await File.ReadAllTextAsync(file) : null;
         if (WithExtraDir(existing, dir) is not { } updated)
         {

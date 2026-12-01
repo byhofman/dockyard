@@ -8,7 +8,7 @@ namespace Dockyard.Hosts;
 [SupportedOSPlatform("linux")]
 sealed class LinuxPackages(LinuxRoot root) : IPackageManager
 {
-    static string? Family => File.Exists("/etc/os-release") ? OsRelease.Parse(File.ReadAllText("/etc/os-release")).PackageManager : null;
+    static string? Family => OsRelease.ThisMachine()?.PackageManager;
 
     public string Name => Family ?? "apt or dnf";
 

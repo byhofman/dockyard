@@ -52,14 +52,14 @@ sealed class MacComponents(ICommandRunner runner)
     // and a Dockyard somewhere else is none of this setup's business.
     public Task PlaceBundle(Action<string> log, string? fromBundle, string? tag = null) =>
         Place(log, MacLayout.BundleLocation, Updates.DashboardComponent, MacLayout.BundleZip, MacLayout.BundleName, fromBundle, tag,
-            target => Path.Combine(target, "Contents", "MacOS", "Dockyard"));
+            target => MacLayout.BundleAppsPattern(target, File.Exists));
 
     // Dockyard Tray.app from the tray's release; the login item points at it.
     public Task PlaceTray(Action<string> log, string? tag = null) =>
         Place(log, MacLayout.TrayBundle, Updates.TrayComponent, MacLayout.TrayZip, MacLayout.TrayBundleName, fromBundle: null, tag,
-            target => Path.Combine(target, "Contents", "MacOS", MacLayout.TrayExeName));
+            target => MacLayout.ProcessPattern(target + "/Contents/MacOS/" + MacLayout.TrayExeName));
 
-    async Task Place(Action<string> log, string target, string component, string zipPattern, string bundleName, string? fromBundle, string? tag, Func<string, string> running)
+    async Task Place(Action<string> log, string target, string component, string zipPattern, string bundleName, string? fromBundle, string? tag, Func<string, string> runningPattern)
     {
         if (fromBundle == target) return;
         string? downloaded = null;
@@ -79,7 +79,7 @@ sealed class MacComponents(ICommandRunner runner)
             if (Directory.Exists(incoming)) Directory.Delete(incoming, recursive: true);
             await runner.Check("/usr/bin/ditto", source, incoming);
             await runner.Run("/usr/bin/xattr", "-dr", "com.apple.quarantine", incoming);
-            await runner.Run("/usr/bin/pkill", "-f", running(target));
+            await runner.Run("/usr/bin/pkill", "-f", runningPattern(target));
             if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
             Directory.Move(incoming, target);
             log($"Installed {target}");
@@ -101,7 +101,7 @@ sealed class MacComponents(ICommandRunner runner)
     public async Task RemoveDashboard(Action<string> log)
     {
         if (MacLayout.Bundle(MacLayout.AppBase + Path.DirectorySeparatorChar) is not { } bundle || !Directory.Exists(bundle)) return;
-        await runner.StopMatching(Path.Combine(bundle, "Contents", "MacOS", "Dockyard"));
+        await runner.StopMatching(MacLayout.BundleAppsPattern(bundle, File.Exists));
         Directory.Delete(bundle, recursive: true);
         log($"Removed the dashboard ({bundle})");
     }
@@ -109,7 +109,7 @@ sealed class MacComponents(ICommandRunner runner)
     public async Task RemoveTray(Action<string> log)
     {
         var bundle = MacLayout.TrayBundle;
-        await runner.StopMatching(Path.Combine(bundle, "Contents", "MacOS", MacLayout.TrayExeName));
+        await runner.StopMatching(MacLayout.ProcessPattern(bundle + "/Contents/MacOS/" + MacLayout.TrayExeName));
         if (!Directory.Exists(bundle)) return;
         Directory.Delete(bundle, recursive: true);
         log($"Removed the tray ({bundle})");
@@ -125,7 +125,7 @@ sealed class MacComponents(ICommandRunner runner)
         var zip = await Updates.DownloadComponentAsset(Updates.DashboardComponent, MacLayout.BundleZip, dir, tag);
         await runner.Check("/usr/bin/ditto", "-x", "-k", zip, dir);
         var script = Path.Combine(dir, "swap.sh");
-        await File.WriteAllTextAsync(script, MacLayout.SwapScript(Environment.ProcessId, Path.Combine(dir, "Dockyard.app"), bundle));
+        await File.WriteAllTextAsync(script, MacLayout.SwapScript(Environment.ProcessId, Path.Combine(dir, "Dockyard.app"), bundle, File.Exists));
         Process.Start(new ProcessStartInfo("/bin/sh", [script]) { UseShellExecute = false })?.Dispose();
         log($"Replacing {bundle} and restarting");
     }
