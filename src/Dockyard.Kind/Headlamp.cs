@@ -12,7 +12,12 @@ static class Headlamp
     public const string Account = "dockyard-dashboard";
 
     public static readonly ClusterAddon Addon =
-        new("Headlamp", "headlamp", "headlamp", "https://kubernetes-sigs.github.io/headlamp/", "0.46.0", Namespace, []);
+        new("Headlamp", "headlamp", "headlamp", "https://kubernetes-sigs.github.io/headlamp/", "0.46.0", Namespace, [])
+        {
+            Purpose = cluster => $"A web UI for the cluster at {Host(cluster)}, with Traefik",
+            // Its Ingress has the class traefik: without Traefik nothing serves its address.
+            Requires = ["traefik"],
+        };
 
     public static string Host(string cluster) => $"dashboard.{cluster}.{DomainNames.Zone}";
 

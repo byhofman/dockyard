@@ -15,6 +15,7 @@ sealed class ClusterLifecycle(KindActions actions, string dockerContext, Func<Ta
     // Returns the kubeconfig file the cluster's context went into.
     public async Task<string> Create(string name, ClusterDefinition definition, string? helm, Action<string>? onLine)
     {
+        ClusterAddons.Require(definition.AddonList);
         ClusterDefinitions.Save(name, definition);
         await pushWants();
         string file;
@@ -38,6 +39,7 @@ sealed class ClusterLifecycle(KindActions actions, string dockerContext, Func<Ta
     public async Task Remake(string name, ClusterDefinition wanted, string? helm, Action<string>? onLine, Func<Task>? save = null)
     {
         var remade = wanted with { Addons = helm is null ? [] : wanted.Addons };
+        ClusterAddons.Require(remade.AddonList);
         // A node image that cannot be had, offline or with the registry down, must fail before anything is deleted.
         var image = KindImages.For(remade.KubernetesVersion);
         if (image is not null) await EnsureImage(image.Reference);

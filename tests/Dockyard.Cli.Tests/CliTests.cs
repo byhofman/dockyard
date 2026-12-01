@@ -156,6 +156,14 @@ public sealed class CliTests
     }
 
     [Fact]
+    public void Headlamp_without_Traefik_is_refused_for_create_and_edit_before_anything_runs()
+    {
+        Assert.Equal("Headlamp needs Traefik, so add traefik too", Assert.Throws<UsageException>(() => Clusters.Addons("headlamp")).Message);
+        Assert.Throws<UsageException>(() => ClusterCreateCommand.Request(new CreateSettings { Name = "dev", Addons = "metrics-server,headlamp" }));
+        Assert.Equal(["traefik", "headlamp"], Clusters.Addons("headlamp,traefik").Select(a => a.Release));
+    }
+
+    [Fact]
     public void Cluster_create_has_the_load_balancer_unless_it_is_turned_off_and_keeps_each_option_in_the_definition()
     {
         var request = ClusterCreateCommand.Request(new CreateSettings { Name = "dev", Workers = 2, Addons = "traefik", Storage = "nfs", Ports = "80,443" });

@@ -2,6 +2,25 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: An add-on says what it needs, and what follows its install is one list with one failure rule
+
+Audit findings code-47 and code-73 (#302). The rule that Headlamp needs Traefik (its Ingress has the class `traefik`)
+lived only in the dashboard's two dialogs, so `dockyard cluster create --addons headlamp` made a Headlamp nobody could
+reach. Each `ClusterAddon` now carries its choice text (`Purpose`, `Aside`, `Choice(cluster)`) and `Requires`;
+`ClusterAddons.Problem`/`Require` is the rule. The CLI refuses such a list as a usage error before it runs anything
+(create and edit alike, `edit` now reads its options before it looks at the engine); `KindActions.Create`,
+`KindActions.EditAddons`, `ClusterLifecycle.Create` and `ClusterLifecycle.Remake` refuse it before anything is saved,
+pushed or deleted, so recreating or upgrading an older definition with Headlamp alone stops with the sentence instead
+of losing the cluster. Chosen over adding Traefik silently: the list a person typed is what the definition says.
+
+What follows the charts (VictoriaMetrics' alias, cert-manager's `dockyard` issuer, the declared domains' issuers,
+Headlamp's address) is `KindActions.FollowUps`, run by `RunFollowUps` for Create and EditAddons alike. The two disagreed:
+in Create a failing issuer or Headlamp address was said and the rest went on; in an edit it threw after the charts were
+already in, so the definition was not saved and the edit was reported failed. Chosen: Create's rule for both. The chart
+runs once Helm is done; only its address or issuer is missing, and the line says which. A bug (anything but
+`InvalidOperationException`) still ends the run. The order is now the edit's: the issuers before Headlamp's Ingress, so
+its certificate is asked for once the issuer is there.
+
 ## 2026-12-01: A program that cannot be started is said in words
 
 Follow-up of #286. A process that could not start kept .NET's text in every app, e.g. "An error occurred trying to

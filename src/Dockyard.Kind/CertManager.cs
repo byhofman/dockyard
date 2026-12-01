@@ -12,7 +12,11 @@ static partial class CertManager
     const string SecretName = "dockyard-cluster-ca";
 
     public static readonly ClusterAddon Addon =
-        new("cert-manager", "cert-manager", "cert-manager", "https://charts.jetstack.io", "v1.21.3", "cert-manager", ["crds.enabled=true"]);
+        new("cert-manager", "cert-manager", "cert-manager", "https://charts.jetstack.io", "v1.21.3", "cert-manager", ["crds.enabled=true"])
+        {
+            Purpose = _ => "HTTPS for its apps, trusted on this computer when trusted HTTPS is on",
+            Aside = $", with the ClusterIssuer {IssuerName}",
+        };
 
     [GeneratedRegex(@"-----BEGIN (?<kind>[A-Z ]+)-----[\s\S]+?-----END \k<kind>-----")]
     private static partial Regex PemBlock();

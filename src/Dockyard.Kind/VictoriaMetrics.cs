@@ -9,7 +9,10 @@ static class VictoriaMetrics
 
     public static readonly ClusterAddon Addon =
         new("VictoriaMetrics", "victoria-metrics", "victoria-metrics-single", "https://victoriametrics.github.io/helm-charts/", "0.52.0", Namespace,
-            ["server.scrape.enabled=true", "fullnameOverride=victoria-metrics"]);
+            ["server.scrape.enabled=true", "fullnameOverride=victoria-metrics"])
+        {
+            Purpose = _ => "Metrics history for Headlamp's charts, light on memory",
+        };
 
     // Plugin settings, when it does not find it by itself: monitoring/prometheus-server:80.
     public const string Manifest = """
