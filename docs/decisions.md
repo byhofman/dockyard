@@ -2,6 +2,18 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: MacLayout holds only paths; the Mac's other jobs have a class each
+
+Audit finding code-20 (#289). `MacLayout` held paths, release pins, launchd plists, administrator scripts, bundle
+discovery, plugin moves and release-file parsing. Now: `MacLayout` paths, names and labels only (a test fails on any
+field that is not a constant, a property that is not a path, or a method other than `PluginDirIn`); `MacReleases` the
+arm64 pins, the release asset names and the VM release file's Docker version, next to `MacDockyardSource`; `MacBundles`
+where the app bundles are and what runs from them; `MacLaunchd` the plists and launchctl commands; `MacScripts` the
+administrator scripts (resolvers, PATH wrappers, the CLI link, the uninstall steps) and the bundle swap; `MacPlugins`
+setting another app's linked plugin aside and putting it back. The plugin moves are not in `MacComponents` as the
+audit suggested: that class is macOS-only, and the moves are tested on every system. `ContextToRestore` went to
+`MacSetup`, which uses it.
+
 ## 2026-12-01: The VM's agent is wiring over parts that each do one job
 
 Audit finding code-63 (#307). `Agent` proxied docker, forwarded ports, ran the Mac's control channel, watched containers,

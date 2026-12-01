@@ -37,7 +37,7 @@ public sealed class PinnedTests : IDisposable
         DockerReleases.WindowsDocker.DownloadUrl!, DockerReleases.WindowsCompose.DownloadUrl!, DockerReleases.WindowsBuildx.DownloadUrl!,
         DockerReleases.LinuxDocker.DownloadUrl!, DockerReleases.LinuxCompose.DownloadUrl!, DockerReleases.LinuxBuildx.DownloadUrl!,
         Pinned.Docker("linux", "aarch64", "tgz").DownloadUrl!, Pinned.Compose("docker-compose-linux-aarch64").DownloadUrl!, Pinned.Buildx("linux-arm64").DownloadUrl!,
-        MacLayout.Cli.DownloadUrl!, MacLayout.Compose.DownloadUrl!, MacLayout.Buildx.DownloadUrl!, MacLayout.CredentialHelperRelease.DownloadUrl!, MacLayout.GvproxyRelease.DownloadUrl!,
+        MacReleases.Cli.DownloadUrl!, MacReleases.Compose.DownloadUrl!, MacReleases.Buildx.DownloadUrl!, MacReleases.CredentialHelper.DownloadUrl!, MacReleases.Gvproxy.DownloadUrl!,
         Pinned.CredentialHelper("wincred", "windows-amd64.exe").DownloadUrl!, Pinned.CredentialHelper("secretservice", "linux-amd64").DownloadUrl!,
         Pinned.Kind("kind-windows-amd64").DownloadUrl!, Pinned.Kind("kind-darwin-arm64").DownloadUrl!, Pinned.Kind("kind-linux-amd64").DownloadUrl!,
         Pinned.Kubectl("windows/amd64/kubectl.exe").DownloadUrl!, Pinned.Kubectl("darwin/arm64/kubectl").DownloadUrl!, Pinned.Kubectl("linux/amd64/kubectl").DownloadUrl!,
