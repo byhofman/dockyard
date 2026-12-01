@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
-using Dockyard.Dashboard.Features.Containers;
-using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Parts.Logs;
 using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Shell;

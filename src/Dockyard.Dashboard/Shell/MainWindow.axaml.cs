@@ -6,6 +6,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Shell;
 

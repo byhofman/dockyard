@@ -1,3 +1,4 @@
+using Dockyard.Dashboard.Common;
 using Dockyard.Setup;
 using Dockyard.Shared;
 
@@ -59,7 +60,7 @@ sealed record Launch(
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            Console.Error.WriteLine($"The dashboard could not be opened: {Shell.Failures.Explain(e, "open the dashboard")}");
+            Console.Error.WriteLine($"The dashboard could not be opened: {Failures.Explain(e, "open the dashboard")}");
         }
     }
 
@@ -119,7 +120,7 @@ static class Headless
         // Whatever else went wrong, as a network, a process or a file can: in words, the details in the dashboard's log.
         catch (Exception e)
         {
-            error = Shell.Failures.Explain(e, "headless");
+            error = Failures.Explain(e, "headless");
             launch.Error.WriteLine(error);
             return DockyardSetup.Failed;
         }

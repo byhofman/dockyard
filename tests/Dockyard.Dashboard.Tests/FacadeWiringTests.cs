@@ -1,11 +1,14 @@
-using Dockyard.Shared;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Features.Clusters;
+using Dockyard.Dashboard.Parts.Logs;
 using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 using Dockyard.Hosts;
 using Dockyard.Setup;
+using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
@@ -181,7 +184,7 @@ public sealed class ToastAndEngineDownTests
             var shell = new ShellViewModel(new RecordingSetup());
             shell.Activity.Note("the activity");
             foreach (var name in new[] { "web-1", "worker-1" })
-                shell.Logs.Tabs.Add(new LogTab(name, name, new Dockyard.Dashboard.Features.Containers.LogsViewModel(), null));
+                shell.Logs.Tabs.Add(new LogTab(name, name, new LogsViewModel(), null));
             shell.Logs.Selected = shell.Logs.Tabs[^1];
             if (sideBySide)
             {
@@ -189,7 +192,7 @@ public sealed class ToastAndEngineDownTests
                 shell.Logs.SideBySide = true;
             }
             shell.Activity.IsOpen = true;
-            var window = new MainWindow(WindowChrome.For(Dockyard.Dashboard.Features.Resources.HostOs.Windows)) { DataContext = shell, Width = 1200, Height = 800 };
+            var window = new MainWindow(WindowChrome.For(HostOs.Windows)) { DataContext = shell, Width = 1200, Height = 800 };
             window.Show();
             Render();
             Assert.False(ActivityShown(window));

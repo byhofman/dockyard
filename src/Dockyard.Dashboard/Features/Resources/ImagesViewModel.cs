@@ -1,5 +1,6 @@
-using Dockyard.Dashboard.Features.Containers;
-using Dockyard.Dashboard.Features.Files;
+using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Parts.Files;
+using Dockyard.Dashboard.Parts.Terminals;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;

@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
+using Dockyard.Dashboard.Common;
 using Dockyard.Engine;
-using Dockyard.Dashboard.Features.Resources;
 
 namespace Dockyard.Dashboard.Store;
 
@@ -10,7 +10,7 @@ sealed class ContainerStore
     readonly HashSet<string> collapsed = [];
     // Docker never reuses a container id, and a read that raced the removal still returns it, as dead.
     readonly HashSet<string> removed = [];
-    List<Features.Resources.RecentCompose> recents = [];
+    List<RecentCompose> recents = [];
     string filter = "";
     bool showSystem = true;
     ContainerOrder order;
@@ -92,7 +92,7 @@ sealed class ContainerStore
         Rebuild();
     }
 
-    public void SetRecents(IEnumerable<Features.Resources.RecentCompose> value)
+    public void SetRecents(IEnumerable<RecentCompose> value)
     {
         recents = value.ToList();
         Rebuild();
@@ -122,14 +122,14 @@ sealed class ContainerStore
     }
 
     internal static List<object> BuildRows(IEnumerable<ContainerItem> all, string filter,
-        IEnumerable<Features.Resources.RecentCompose>? recents = null, IReadOnlySet<string>? collapsed = null, bool showSystem = true,
+        IEnumerable<RecentCompose>? recents = null, IReadOnlySet<string>? collapsed = null, bool showSystem = true,
         ContainerOrder order = default)
     {
         var list = all.ToList();
-        var projects = Features.Resources.ComposeCatalog.Build(list, recents ?? []);
+        var projects = ComposeCatalog.Build(list, recents ?? []);
         var entries = new List<Entry>();
 
-        foreach (var cluster in Features.Clusters.KindClusters.From(list))
+        foreach (var cluster in KindClusters.From(list))
         {
             var clusterMatches = filter.Length == 0 || cluster.Name.Contains(filter, StringComparison.OrdinalIgnoreCase);
             var members = list.Where(c => ClusterOf(c) == cluster.Name).ToList();
@@ -197,15 +197,15 @@ sealed class ContainerStore
             _ => (_, _) => 0,
         };
         return RowOrder.Sort(children, primary, order.Descending, (a, b) =>
-            Features.Clusters.LoadBalancers.IsProxy(a).CompareTo(Features.Clusters.LoadBalancers.IsProxy(b)) is var c and not 0 ? c : RowOrder.Text(a.Name, b.Name));
+            LoadBalancers.IsProxy(a).CompareTo(LoadBalancers.IsProxy(b)) is var c and not 0 ? c : RowOrder.Text(a.Name, b.Name));
     }
 
 
 
     // A node of a kind cluster, or a load balancer proxy for one of its services.
     static string? ClusterOf(ContainerItem i) =>
-        i.Labels.GetValueOrDefault(Features.Clusters.KindClusters.ClusterLabel) ?? i.Labels.GetValueOrDefault(Features.Clusters.LoadBalancers.ClusterLabel)
-        ?? i.Labels.GetValueOrDefault(Features.Clusters.LoadBalancers.ForwarderClusterLabel);
+        i.Labels.GetValueOrDefault(KindClusters.ClusterLabel) ?? i.Labels.GetValueOrDefault(LoadBalancers.ClusterLabel)
+        ?? i.Labels.GetValueOrDefault(LoadBalancers.ForwarderClusterLabel);
 
     internal static bool Matches(ContainerItem i, string filter) =>
         filter.Length == 0

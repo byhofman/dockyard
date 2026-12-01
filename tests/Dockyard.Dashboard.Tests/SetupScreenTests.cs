@@ -1,9 +1,9 @@
-using Dockyard.Shared;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Dockyard.Dashboard.Features.Setup;
 using Dockyard.Dashboard.Shell;
+using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 

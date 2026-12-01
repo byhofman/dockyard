@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Parts.Files;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 using Dockyard.Hosts;
@@ -54,7 +56,7 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>
         OpenSharedFolderCommand = new Command(() =>
         {
             if (SharedFolder is { } folder)
-                try { Features.Files.FileManager.Open(folder); }
+                try { FileManager.Open(folder); }
                 catch (Exception ex) { Shell.ShowError($"Could not open {folder}: {Failures.Explain(ex, "open")}"); }
             return Task.CompletedTask;
         });

@@ -2,6 +2,26 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: The dashboard is built in layers, and a test fails on a reference back up
+
+Audit findings code-40, -43, -53 (#299). The shared base classes and services lived in Features/Resources and Shell, the
+Store built its rows from Resources' and Clusters' types while they used the Store, and the shared Controls bound to
+Containers' log view model and Resources' settings. The dashboard's folders are now layers, lowest first; each uses only
+the ones below it, and the folder is the namespace:
+
+- **Common**: what every layer shares and that knows no engine: `Observable`, `Command`, `Dialog`, `Failures`, `Format`,
+  `ActivityLog`, `ToolCheck`, `ISearchable`, `DashboardSettings`, `CliRunner`, the list sort and selection, the usage
+  filter, the ANSI text and log rows.
+- **Store**: the engine as the dashboard reads it: `EngineSession`, `ContainerStore` and its rows, and the grouping the
+  rows are built with: Compose projects (`ComposeCatalog`) and kind clusters (`KindClusters`, `LoadBalancers`).
+- **Controls**: the shared controls. `FollowingLogList` follows any `IFollowedLog`, which `LogsViewModel` implements.
+- **Parts**: panes that several screens show: Files (the file browser), Logs (a log and its pane), Terminals.
+- **Features**, then **Shell**, then the app itself (`App`, `Program`).
+
+`LayeringTests` reads every type's signatures and method bodies and fails on a reference to a higher layer, and reads
+each view's `xmlns` namespaces, since compiled bindings run in helpers Avalonia generates. Both test projects share the IL
+reader (`tests/Shared/TypeUses.cs`).
+
 ## 2026-12-01: Changing add-ons and upgrading are ClusterLifecycle's, for the CLI and the dashboard alike
 
 Audit finding code-45 (#302). `ClustersViewModel` ran the add-on edit (read what the cluster has, keep it in the
