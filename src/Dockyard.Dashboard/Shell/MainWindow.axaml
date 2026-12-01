@@ -233,7 +233,7 @@
           <ProgressBar Grid.Column="1" IsIndeterminate="True" IsVisible="{Binding Activity.IsWorking}" Width="60" MinWidth="60" Margin="0,0,10,0" VerticalAlignment="Center" />
           <Button x:Name="ActivityButton" Grid.Column="2" Classes="bare" HorizontalAlignment="Left"
                   Command="{Binding Activity.ToggleCommand}" ToolTip.Tip="Show or hide what the dashboard did" AutomationProperties.Name="Activity">
-            <TextBlock Classes="muted small" Classes.activityerror="{Binding Activity.CurrentIsError}" Text="{Binding Activity.Current}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="muted small" Classes.activityerror="{Binding Activity.CurrentIsError}" Text="{Binding Activity.Current}" TextTrimming="CharacterEllipsis" MaxLines="1" />
           </Button>
 
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
@@ -247,31 +247,7 @@
       <dctl:ToolNotice DockPanel.Dock="Top" Classes="bar" Text="{Binding Tools.Hint}" Command="{Binding OpenToolsCommand}" IsVisible="{Binding Tools.HasHint}" />
 
       <DockPanel x:Name="Body">
-        <Panel DockPanel.Dock="Left" IsVisible="{Binding !ShowsSetup}">
-          <Border Width="170" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
-            <Border.Styles>
-              <!-- Otherwise an item is named after the record's ToString, so screen readers and UI Automation never find "Clusters". -->
-              <Style Selector="ListBox.sidebar ListBoxItem" x:DataType="shell:Section">
-                <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
-              </Style>
-            </Border.Styles>
-            <Border.DataTemplates>
-              <DataTemplate DataType="shell:Section">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                  <PathIcon Data="{Binding Icon}" Width="16" Height="16" />
-                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-                </StackPanel>
-              </DataTemplate>
-            </Border.DataTemplates>
-            <DockPanel>
-              <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
-                <ListBox x:Name="SettingsEntry" Classes="sidebar" Margin="0,8" ItemsSource="{Binding SettingsEntries}" SelectedItem="{Binding SettingsEntry}" />
-              </Border>
-              <ListBox x:Name="SectionList" Classes="sidebar" Margin="0,10" ItemsSource="{Binding Sections}" SelectedItem="{Binding SidebarSection}" />
-            </DockPanel>
-          </Border>
-        </Panel>
-
+        <!-- Docked before the sidebar, so the log panel spans the whole window. -->
         <Border x:Name="LogDock" DockPanel.Dock="Bottom" Height="{Binding Logs.Height}" IsVisible="{Binding Activity.IsOpen}" Background="{DynamicResource Bg}"
                 BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
           <DockPanel>
@@ -351,6 +327,31 @@
             </Panel>
           </DockPanel>
         </Border>
+
+        <Panel DockPanel.Dock="Left" IsVisible="{Binding !ShowsSetup}">
+          <Border Width="170" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+            <Border.Styles>
+              <!-- Otherwise an item is named after the record's ToString, so screen readers and UI Automation never find "Clusters". -->
+              <Style Selector="ListBox.sidebar ListBoxItem" x:DataType="shell:Section">
+                <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+              </Style>
+            </Border.Styles>
+            <Border.DataTemplates>
+              <DataTemplate DataType="shell:Section">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <PathIcon Data="{Binding Icon}" Width="16" Height="16" />
+                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </Border.DataTemplates>
+            <DockPanel>
+              <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                <ListBox x:Name="SettingsEntry" Classes="sidebar" Margin="0,8" ItemsSource="{Binding SettingsEntries}" SelectedItem="{Binding SettingsEntry}" />
+              </Border>
+              <ListBox x:Name="SectionList" Classes="sidebar" Margin="0,10" ItemsSource="{Binding Sections}" SelectedItem="{Binding SidebarSection}" />
+            </DockPanel>
+          </Border>
+        </Panel>
 
         <Panel>
           <ContentControl Content="{Binding Setup}" IsVisible="{Binding ShowsSetup}" />

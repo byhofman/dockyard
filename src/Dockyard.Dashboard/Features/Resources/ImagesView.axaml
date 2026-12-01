@@ -86,58 +86,7 @@
 
     <Border x:Name="Panel" Grid.Column="2" Background="{DynamicResource Surface}"
             BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
-      <Panel>
-      <Panel IsVisible="{Binding HasScan}">
-      <DockPanel DataContext="{Binding Scan}" x:DataType="res:ImageScanViewModel">
-        <StackPanel DockPanel.Dock="Top" Margin="16,14,16,8" Spacing="8">
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel>
-              <TextBlock Classes="title" Text="Vulnerabilities" />
-              <TextBlock Classes="muted small" Text="{Binding Image, FallbackValue=''}" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-            <Button Grid.Column="1" Classes="iconbtn" Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).CloseScanCommand}"
-                    ToolTip.Tip="Close the scan" AutomationProperties.Name="Close the scan" VerticalAlignment="Top">
-              <PathIcon Data="{StaticResource IconClose}" />
-            </Button>
-          </Grid>
-          <StackPanel Spacing="4" IsVisible="{Binding IsScanning, FallbackValue=False}">
-            <ProgressBar IsIndeterminate="True" />
-            <TextBlock Classes="muted small" Text="{Binding Status, FallbackValue=''}" TextWrapping="Wrap" />
-          </StackPanel>
-          <ctl:ProblemNotice Text="{Binding Error, FallbackValue=''}" IsVisible="{Binding HasError, FallbackValue=False}" />
-          <TextBlock Text="{Binding Summary, FallbackValue=''}" TextWrapping="Wrap" IsVisible="{Binding HasReport, FallbackValue=False}" />
-          <Border Classes="filter" IsVisible="{Binding !IsClean, FallbackValue=False}">
-            <ItemsControl ItemsSource="{Binding Filters, FallbackValue={x:Null}}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel ItemSpacing="2" LineSpacing="2" /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="res:SeverityFilter">
-                  <Button Classes="segment" Classes.selected="{Binding IsSelected}" Content="{Binding Text}" Command="{Binding Pick}" CommandParameter="{Binding}" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </Border>
-        </StackPanel>
-        <ListBox Classes="rows" ItemsSource="{Binding Rows, FallbackValue={x:Null}}" Padding="0,4" IsVisible="{Binding HasReport, FallbackValue=False}">
-          <ListBox.ItemTemplate>
-            <DataTemplate DataType="res:VulnerabilityRow">
-              <StackPanel Spacing="2">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Border Classes="pill" Classes.bad="{Binding IsSevere}" Classes.warn="{Binding IsMedium}"><TextBlock Text="{Binding SeverityText}" /></Border>
-                  <Button Classes="link" Content="{Binding Item.Id}" IsVisible="{Binding HasLink}" ToolTip.Tip="{Binding Item.Url}"
-                          Command="{Binding $parent[ListBox].((res:ImageScanViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
-                  <TextBlock Classes="mono" Text="{Binding Item.Id}" IsVisible="{Binding !HasLink}" VerticalAlignment="Center" />
-                </StackPanel>
-                <TextBlock Text="{Binding Item.Package}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Classes="muted mono" Text="{Binding Versions}" TextWrapping="Wrap" />
-              </StackPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-      </DockPanel>
-      </Panel>
-      <DockPanel IsVisible="{Binding !HasScan}">
+      <DockPanel>
         <StackPanel DockPanel.Dock="Top" Margin="16,14,16,8" Spacing="10" DataContext="{Binding Selected}" x:DataType="res:ImageRow">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="title" Text="{Binding Reference}" TextWrapping="Wrap" VerticalAlignment="Center" />
@@ -190,9 +139,62 @@
               <TextBlock Classes="muted" Text="Opening the image…" Margin="12,10" IsVisible="{Binding !HasFiles}" />
             </Panel>
           </TabItem>
+          <TabItem Header="Scan">
+            <DockPanel DataContext="{Binding Scan}" x:DataType="res:ImageScanViewModel">
+              <StackPanel DockPanel.Dock="Top" Margin="12,10,12,6" Spacing="8">
+                <StackPanel Spacing="8" IsVisible="{Binding IsUnscanned, FallbackValue=False}">
+                  <TextBlock Classes="muted" TextWrapping="Wrap"
+                             Text="Not scanned yet. A scan looks for known vulnerabilities in the image's packages, with Grype in a container on the Linux engine, and is kept for this image." />
+                  <Button Classes="primary" HorizontalAlignment="Left" Content="Scan"
+                          Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).ScanCommand}" />
+                </StackPanel>
+                <StackPanel Spacing="4" IsVisible="{Binding IsScanning, FallbackValue=False}">
+                  <ProgressBar IsIndeterminate="True" />
+                  <TextBlock Classes="muted small" Text="{Binding Status, FallbackValue=''}" TextWrapping="Wrap" />
+                </StackPanel>
+                <ctl:ProblemNotice Text="{Binding Error, FallbackValue=''}" IsVisible="{Binding HasError, FallbackValue=False}" />
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasReport, FallbackValue=False}">
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Summary, FallbackValue=''}" TextWrapping="Wrap" />
+                    <TextBlock Classes="muted small" Text="{Binding ScannedText, FallbackValue=''}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="Scan again" VerticalAlignment="Center" Margin="8,0,0,0"
+                          ToolTip.Tip="Updates Grype's vulnerability database and scans this image again"
+                          Command="{Binding $parent[UserControl].((res:ImagesViewModel)DataContext).ScanCommand}" />
+                </Grid>
+                <Border Classes="filter" IsVisible="{Binding HasReport, FallbackValue=False}">
+                  <ItemsControl ItemsSource="{Binding Filters, FallbackValue={x:Null}}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><WrapPanel ItemSpacing="2" LineSpacing="2" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="res:SeverityFilter">
+                        <Button Classes="segment" Classes.selected="{Binding IsSelected}" Content="{Binding Text}" Command="{Binding Pick}" CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Border>
+              </StackPanel>
+              <ListBox Classes="rows" ItemsSource="{Binding Rows, FallbackValue={x:Null}}" Padding="0,4" IsVisible="{Binding HasReport, FallbackValue=False}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="res:VulnerabilityRow">
+                    <StackPanel Spacing="2">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Border Classes="pill" Classes.bad="{Binding IsSevere}" Classes.warn="{Binding IsMedium}"><TextBlock Text="{Binding SeverityText}" /></Border>
+                        <Button Classes="link" Content="{Binding Item.Id}" IsVisible="{Binding HasLink}" ToolTip.Tip="{Binding Item.Url}"
+                                Command="{Binding $parent[ListBox].((res:ImageScanViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
+                        <TextBlock Classes="mono" Text="{Binding Item.Id}" IsVisible="{Binding !HasLink}" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <TextBlock Text="{Binding Item.Package}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted mono" Text="{Binding Versions}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </TabItem>
         </TabControl>
       </DockPanel>
-      </Panel>
     </Border>
   </Grid>
 </UserControl>
