@@ -28,6 +28,7 @@ public sealed class ResourceSaverTests : IDisposable
     [Fact]
     public async Task What_the_settings_say_is_what_dockyard_host_reads()
     {
+        Assert.SkipWhen(OperatingSystem.IsLinux(), "A Linux host's engine has no VM to give memory back from, so it has no such settings");
         var setup = Facade.For(new FakeHost { Installed = true }, settings);
 
         await setup.SetSetting(SettingDefinitions.FreeMemoryWhenIdle, "15", progress);
