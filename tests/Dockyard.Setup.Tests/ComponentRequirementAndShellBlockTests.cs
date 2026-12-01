@@ -25,7 +25,7 @@ public class ShellBlockTests
             var places = Places(home);
             string[] shells = ["bash", "zsh"];
             Assert.Equal(2, ShellSetup.Missing(ShellSetup.Part.Kubectl, shells, places).Count());
-            ShellSetup.Apply(ShellSetup.Part.Kubectl, true, shells, _ => { }, places);
+            ShellSetup.Add(ShellSetup.Part.Kubectl, shells, _ => { }, places);
             Assert.Empty(ShellSetup.Missing(ShellSetup.Part.Kubectl, shells, places));
             var zshrc = Path.Combine(home, ".zshrc");
             File.WriteAllText(zshrc, $"{ShellSetup.Begin(ShellSetup.Part.Kubectl)}\nalias k=kubectl\n");
@@ -44,7 +44,7 @@ public class ShellBlockTests
             var broken = $"before\n{ShellSetup.Begin(ShellSetup.Part.Kubectl)}\nalias k=kubectl\n";
             File.WriteAllText(bashrc, broken);
             var lines = new List<string>();
-            ShellSetup.Apply(ShellSetup.Part.Kubectl, true, ["bash"], lines.Add, Places(home));
+            ShellSetup.Add(ShellSetup.Part.Kubectl, ["bash"], lines.Add, Places(home));
             Assert.Equal(broken, File.ReadAllText(bashrc));
             Assert.Contains(lines, l => l.Contains("without its end"));
         }

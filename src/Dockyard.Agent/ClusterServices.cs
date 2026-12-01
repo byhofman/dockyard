@@ -102,11 +102,9 @@ sealed class ClusterServices(IClusterEngine engine, string wantsFile, Action<str
         ClusterWant WantOf(string cluster) => wanted?.FirstOrDefault(w => w.Cluster == cluster) ?? new ClusterWant(cluster, true, [], false);
         var running = clusters.Where(c => c.Value).Select(c => WantOf(c.Key)).ToList();
 
-        if (await Step(KindCloudProvider.Name, () => Keep(KindCloudProvider.Spec, running.Any(w => w.LoadBalancer), containers, ct)) is { } providerError) errors.Add(providerError);
+        if (await Step(KindCloudProvider.Name, () => Keep(KindCloudProvider.Spec, running.Any(w => w.LoadBalancer) ? ServiceWant.Run : ServiceWant.Remove, containers, ct)) is { } providerError) errors.Add(providerError);
 
-        var nfs = running.Any(w => w.Nfs);
-        // Only once the host said what it wants: dockyard-nfs holds no files itself, but a cluster may still be on its way.
-        if (await Step(KindNfsServer.ContainerName, () => Keep(KindNfsServer.Spec, nfs ? true : wanted is not null && !wanted.Any(w => w.Nfs) ? false : null, containers, ct)) is { } nfsError)
+        if (await Step(KindNfsServer.ContainerName, () => Keep(KindNfsServer.Spec, NfsWant(running, wanted), containers, ct)) is { } nfsError)
             errors.Add(nfsError);
 
         var claimed = new Dictionary<int, string>();
@@ -156,7 +154,7 @@ sealed class ClusterServices(IClusterEngine engine, string wantsFile, Action<str
         {
             try
             {
-                await Keep(KindForwarder.Spec(cluster, forwards), forwards.Count > 0, containers, ct);
+                await Keep(KindForwarder.Spec(cluster, forwards), forwards.Count > 0 ? ServiceWant.Run : ServiceWant.Remove, containers, ct);
                 return forwards;
             }
             catch (DockerException e) when (KindForwarder.BusyPort(e.Message) is { } port && forwards.Any(f => f.Port == port))
@@ -169,12 +167,20 @@ sealed class ClusterServices(IClusterEngine engine, string wantsFile, Action<str
         }
     }
 
-    // wanted null leaves it as it is.
-    async Task Keep(ServiceContainerSpec spec, bool? wanted, IReadOnlyList<ContainerSummary> containers, CancellationToken ct)
+    // dockyard-nfs runs while a running cluster stores on it, and goes only once the host said what it wants and no cluster
+    // does: it holds no files itself, but a cluster may still be on its way.
+    internal static ServiceWant NfsWant(IReadOnlyList<ClusterWant> running, IReadOnlyList<ClusterWant>? wanted)
+    {
+        if (running.Any(w => w.Nfs)) return ServiceWant.Run;
+        if (wanted is null || wanted.Any(w => w.Nfs)) return ServiceWant.Leave;
+        return ServiceWant.Remove;
+    }
+
+    async Task Keep(ServiceContainerSpec spec, ServiceWant want, IReadOnlyList<ContainerSummary> containers, CancellationToken ct)
     {
         var current = containers.FirstOrDefault(c => c.Names.Contains("/" + spec.Name));
-        if (wanted is null) return;
-        if (wanted == false)
+        if (want == ServiceWant.Leave) return;
+        if (want == ServiceWant.Remove)
         {
             if (current is null) return;
             await engine.Remove(current.Id, ct);
