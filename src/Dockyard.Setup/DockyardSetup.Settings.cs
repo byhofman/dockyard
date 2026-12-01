@@ -30,7 +30,7 @@ public sealed partial class DockyardSetup
             FreeMemoryWhenIdle => Minutes(settings.FreeMemoryAfterMinutes),
             StopEngineWhenIdle => Minutes(settings.StopEngineAfterMinutes),
             _ => Task.Run(() => host.ReadEngineSettings(EngineOf(key))).GetAwaiter().GetResult()
-                ?? throw new InvalidOperationException($"The {EngineOf(key)} engine's settings are not Dockyard's to show"),
+                ?? throw new InvalidOperationException($"The {EngineIds.Name(EngineOf(key))} engine's settings are not Dockyard's to show"),
         };
     }
 
@@ -129,7 +129,8 @@ public sealed partial class DockyardSetup
 
     static int Minutes(string value) => value == Off ? 0 : int.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
 
-    static string EngineOf(string key) => key[EngineFilePrefix.Length..];
+    static EngineId EngineOf(string key) =>
+        EngineIds.Parse(key.StartsWith(EngineFilePrefix, StringComparison.Ordinal) ? key[EngineFilePrefix.Length..] : null) ?? throw new ArgumentException($"{key} is not an engine's settings");
 
     static string? ValueProblem(SettingDefinition definition, string value) => definition.Kind switch
     {
@@ -156,13 +157,13 @@ public sealed partial class DockyardSetup
         return null;
     }
 
-    bool HasLinuxEngine => host.Engines.Any(e => e.Id == EngineSettings.Linux && (e.ComponentId is not { } id || !settings.RemovedComponents.Contains(id)));
+    bool HasLinuxEngine => host.Engines.Any(e => e.Engine == EngineId.Linux && (e.Component is not { } id || !RemovedComponents.Contains(id)));
 
     // Every tool that is there comes from the new source at once, so there is never one of each on the PATH.
     async Task MoveTools(Action<string> log)
     {
         log(settings.Source == ToolSource.PackageManager ? "Moving the tools to the package manager" : "Moving the tools to Dockyard");
-        List<(string Component, Release? Release)> present = [];
+        List<(Component Component, Release? Release)> present = [];
         // On Linux docker, Compose and Buildx are the distribution's packages whatever this says.
         foreach (var tool in OperatingSystem.IsLinux() ? Tools.Standalone : Tools.All)
             if (await host.Installed(tool.Id) is not null) present.Add((tool.Id, null));

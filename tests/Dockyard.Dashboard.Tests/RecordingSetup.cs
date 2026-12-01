@@ -1,4 +1,5 @@
 using Dockyard.Dashboard.Features.Setup;
+using Dockyard.Hosts;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Tests;
@@ -72,8 +73,8 @@ sealed class RecordingSetup(bool installed = true) : ISetupSource
         Run(keep.Count == 0 ? "uninstall" : $"uninstall keep={string.Join(',', keep)}", progress);
     public Task Import(IProgress<SetupProgress> progress) => Run("import", progress);
 
-    public Task StartEngine(string id) { Calls.Add("start " + id); return Task.CompletedTask; }
-    public Task UseEngine(string id) { Calls.Add("use " + id); return Task.CompletedTask; }
+    public Task StartEngine(EngineId engine) { Calls.Add("start " + EngineIds.Name(engine)); return Task.CompletedTask; }
+    public Task UseEngine(EngineId engine) { Calls.Add("use " + EngineIds.Name(engine)); return Task.CompletedTask; }
     public Task<string> ClusterCa(string cluster) { Calls.Add("ca " + cluster); return Task.FromResult(CaPem); }
     public Task PushClusterWants() { Calls.Add("wants"); return Task.CompletedTask; }
 

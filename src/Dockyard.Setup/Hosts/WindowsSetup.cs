@@ -14,7 +14,7 @@ static class WindowsSetup
     // The elevated step may run from the installed copy, so the file to install is named by the process that asks.
     static string? RunningCli => ThisApp.Current == RunningApp.Cli ? Paths.Self : null;
 
-    public static async Task<bool> MachineInstall(Action<string> log, bool dashboard, IReadOnlyCollection<string> without)
+    public static async Task<bool> MachineInstall(Action<string> log, bool dashboard, IReadOnlyCollection<Component> without)
     {
         if (!Elevation.IsElevated)
         {
@@ -28,28 +28,28 @@ static class WindowsSetup
     }
 
     // The same machine step whichever app asks: only the CLI brings a file of its own, itself, and only when it is chosen.
-    internal static IReadOnlyList<string> MachineInstallArgs(bool dashboard, IReadOnlyCollection<string> without, string source, string? runningCli) =>
+    internal static IReadOnlyList<string> MachineInstallArgs(bool dashboard, IReadOnlyCollection<Component> without, string source, string? runningCli) =>
     [
         .. dashboard ? Array.Empty<string>() : ["--engine-only"],
-        .. without.Count > 0 ? new[] { "--without", string.Join(',', without) } : [],
+        .. without.Count > 0 ? new[] { "--without", string.Join(',', without.Select(ComponentIds.Name)) } : [],
         "--source", source,
         .. MachineSetup.InstallsCli(without) && runningCli is { } cli ? new[] { "--cli-file", cli } : [],
     ];
 
-    public static async Task MachineUninstall(Action<string> log, IReadOnlyCollection<string> keep)
+    public static async Task MachineUninstall(Action<string> log, IReadOnlyCollection<Component> keep)
     {
         if (Elevation.IsElevated) await MachineSetup.Uninstall(log, Environment.ProcessId, keep);
-        else await Elevation.Run(log, "--machine-uninstall", keep.Count == 0 ? [] : ["--keep", string.Join(',', keep)]);
+        else await Elevation.Run(log, "--machine-uninstall", keep.Count == 0 ? [] : ["--keep", string.Join(',', keep.Select(ComponentIds.Name))]);
     }
 
-    public static async Task MachineComponent(Action<string> log, string component, bool installed)
+    public static async Task MachineComponent(Action<string> log, Component component, bool installed)
     {
         if (Elevation.IsElevated)
         {
             var (sid, name) = Elevation.CurrentUser;
-            await MachineSetup.SetComponent(log, Enum.Parse<Component>(component), installed, sid, name, Source, Environment.ProcessId);
+            await MachineSetup.SetComponent(log, component, installed, sid, name, Source, Environment.ProcessId);
         }
-        else await Elevation.Run(log, "--machine-component", [component, installed ? "add" : "remove", .. SourceArgs]);
+        else await Elevation.Run(log, "--machine-component", [ComponentIds.Name(component), installed ? "add" : "remove", .. SourceArgs]);
     }
 
     // The elevated step downloads the release itself, into a folder only administrators can write: one downloaded here could
@@ -61,11 +61,11 @@ static class WindowsSetup
     static async Task MachineUpdate(Action<string> log, Component component, Release release)
     {
         if (Elevation.IsElevated) await MachineSetup.Update(log, component, release.Tag, Environment.ProcessId, Source);
-        else await Elevation.Run(log, "--machine-update", component.ToString(), "--tag", release.Tag);
+        else await Elevation.Run(log, "--machine-update", ComponentIds.Name(component), "--tag", release.Tag);
     }
 
     public static Task MachineUpdate(Action<string> log, IReadOnlyCollection<Component> components) =>
-        Elevation.Run(log, "--machine-update", [string.Join(',', components), .. SourceArgs]);
+        Elevation.Run(log, "--machine-update", [string.Join(',', components.Select(ComponentIds.Name)), .. SourceArgs]);
 
     public static async Task SetDashboard(Action<string> log, bool installed)
     {

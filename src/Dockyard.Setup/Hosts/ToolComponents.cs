@@ -60,12 +60,12 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
     // installed before Dockyard stays theirs.
     async Task RemovePackage(Action<string> log, CliTool tool)
     {
-        if (packages is null || ledger?.Has(tool.Id) != true) return;
+        if (packages is null || ledger?.Has(ComponentIds.Name(tool.Id)) != true) return;
         try
         {
             if (packages.Carries(tool) && await packages.IsAvailable() && await packages.Installed(tool) is not null)
                 await packages.Remove(log, tool);
-            ledger.Remove(tool.Id);
+            ledger.Remove(ComponentIds.Name(tool.Id));
         }
         catch (InvalidOperationException e) { log($"{tool.Title} from {packages.Name} stays ({e.Message}); Dockyard's copy is in place next to it"); }
     }
@@ -81,7 +81,7 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
             if (!onlyIfChanged || before is null || await packages.Available(tool) is not { } available || available > before)
             {
                 await packages.Install(log, tool);
-                if (before is null) ledger?.Add(tool.Id);
+                if (before is null) ledger?.Add(ComponentIds.Name(tool.Id));
             }
             return true;
         }
@@ -104,7 +104,7 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
     public async Task Remove(Action<string> log, CliTool tool)
     {
         if (await IsManaged(tool)) await packages!.Remove(log, tool);
-        ledger?.Remove(tool.Id);
+        ledger?.Remove(ComponentIds.Name(tool.Id));
         if (await dockyard.Installed(tool) is not null) await dockyard.Remove(log, tool);
     }
 }
