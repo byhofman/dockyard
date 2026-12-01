@@ -70,7 +70,7 @@ public sealed class ExternalEditTests
             shell.SettingsPage.ExternalEditor = (e, saved) => { engine = e; return new ExternalEdit(folder, "daemon.json", saved, opened.Add); };
 
             shell.SettingsPage.Items.First(i => i.Definition.Key == item.Key).EditCommand.Execute(null);
-            var dialog = shell.Dialog!;
+            var dialog = shell.Notices.Dialog!;
             var field = dialog.Fields[0];
             Assert.Equal("Open in editor", field.ActionText);
 

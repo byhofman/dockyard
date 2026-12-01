@@ -3,10 +3,9 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using Dockyard.Dashboard.Common;
-using Dockyard.Dashboard.Features.Resources;
 using Dockyard.Dashboard.Parts.Logs;
 using Dockyard.Dashboard.Parts.Terminals;
-using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Sections;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 using Dockyard.Shared;
@@ -20,10 +19,19 @@ sealed class ContainersViewModel : ListSection, ISearchable
     readonly Selection<object> selection;
     IDisposable? detail;
 
-    public ContainersViewModel(ShellViewModel shell, EngineSession session, ComposeProjects.Runner? compose = null) : base(shell, session)
+    readonly INavigator navigator;
+    readonly ILogPanel logs;
+    readonly IClusterRows clusters;
+
+    public ContainersViewModel(INotifier notices, INavigator navigator, EngineSession session, ToolCheck tools, ILogPanel logs,
+        IClusterRows clusters, ComposeProjects.Runner? compose = null) : base(notices, session)
     {
+        this.navigator = navigator;
+        this.logs = logs;
+        this.clusters = clusters;
+        Tools = tools;
         sampler = new StatsSampler(session);
-        Compose = new ComposeProjects(session, shell.Activity, settings, shell.Open, compose);
+        Compose = new ComposeProjects(session, notices.Activity, settings, notices.Open, compose);
         selection = new Selection<object>(() => Store.Rows, RowKey, r => r is not SystemRow and not ContainerItem { IsSystem: true });
         selection.Changed += _ => OnPicked();
 
@@ -45,7 +53,7 @@ sealed class ContainersViewModel : ListSection, ISearchable
         ProjectDownCommand = new Command<ProjectRow>(p => { Compose.AskDown(p.Project); return Task.CompletedTask; });
         ToggleClusterCommand = new Command<ClusterRow>(k => { Store.ToggleProject(k.Key); return Task.CompletedTask; });
         ToggleSystemCommand = new Command<SystemRow>(_ => { Store.ToggleProject(SystemRow.Key); return Task.CompletedTask; });
-        ClusterStartStopCommand = new Command<ClusterRow>(k => shell.Clusters?.StartOrStop(k.Cluster) ?? Task.CompletedTask);
+        ClusterStartStopCommand = new Command<ClusterRow>(k => clusters.StartOrStop(k.Cluster));
         OpenClusterCommand = new Command<ClusterRow>(k => { SelectedRow = k; return Task.CompletedTask; });
 
         StartPickedCommand = new Command(() => StartOrStopPicked(stop: false), () => PickedContainers.Any(c => !c.IsRunning) || PickedClusters.Any(c => !c.IsRunning));
@@ -57,8 +65,8 @@ sealed class ContainersViewModel : ListSection, ISearchable
         OpenComposeFileCommand = new Command(async () =>
         {
             if (PickComposeFile is { } pick && await pick() is { } path) await OpenComposeFile(path);
-        }, () => shell.Tools.HasCompose);
-        shell.Tools.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ToolCheck.HasCompose)) OpenComposeFileCommand.Refresh(); };
+        }, () => tools.HasCompose);
+        tools.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ToolCheck.HasCompose)) OpenComposeFileCommand.Refresh(); };
 
         Sort = new ListSort<ContainerColumn>("containers", ContainerColumn.Type, settings);
         Sort.Changed += () => Store.Order = new ContainerOrder(Sort.Column, Sort.Descending);
@@ -75,6 +83,8 @@ sealed class ContainersViewModel : ListSection, ISearchable
         session.Connected += sampler.Update;
         session.PropertyChanged += OnSessionChanged;
     }
+
+    public IClusterRows Clusters => clusters;
 
     // Up, stop, down and the compose files the list remembers, for the rows here and the project's detail alike.
     public ComposeProjects Compose { get; }
@@ -145,8 +155,8 @@ sealed class ContainersViewModel : ListSection, ISearchable
     {
         var service = item.Labels.GetValueOrDefault(ContainerLabels.Service);
         string? setting = service switch { "dns" or "etcd" => "domains", "proxy" => "proxy", _ => null };
-        if (setting is not null) Shell.ShowSection(SectionId.Settings);
-        Shell.ShowInfo(SystemHint(item));
+        if (setting is not null) navigator.ShowSection(SectionId.Settings);
+        Notices.ShowInfo(SystemHint(item));
     }
 
     internal static string SystemHint(ContainerItem item) => item.Labels.GetValueOrDefault(ContainerLabels.Service) switch
@@ -188,9 +198,8 @@ sealed class ContainersViewModel : ListSection, ISearchable
     // A cluster's nodes start control plane first, and its load balancer proxies go with it, so clusters go through Clusters.
     async Task StartOrStopPicked(bool stop)
     {
-        if (Shell.Clusters is { } clusters)
-            foreach (var cluster in PickedClusters.Where(c => stop ? c.Nodes.Any(n => n.IsRunning) : !c.IsRunning))
-                await (stop ? clusters.Stop(cluster) : clusters.Start(cluster));
+        foreach (var cluster in PickedClusters.Where(c => stop ? c.Nodes.Any(n => n.IsRunning) : !c.IsRunning))
+            await (stop ? clusters.Stop(cluster) : clusters.Start(cluster));
         var containers = PickedContainers.Where(c => c.IsRunning == stop).ToList();
         if (containers.Count > 0) await (stop ? Stop(containers) : Start(containers));
     }
@@ -199,16 +208,16 @@ sealed class ContainersViewModel : ListSection, ISearchable
     Task Stop(IReadOnlyList<ContainerItem> items) => Each("Stopping", items, i => i.Name, (c, i) => c.StopContainerAsync(i.Id));
     Task Restart(IReadOnlyList<ContainerItem> items) => Each("Restarting", items, i => i.Name, (c, i) => c.RestartContainerAsync(i.Id));
 
-    public ToolCheck Tools => Shell.Tools;
+    public ToolCheck Tools { get; }
 
     public void OpenLogs(string key, string title, IReadOnlyList<LogSource> sources)
     {
-        if (Session.Client is { } client) Shell.Logs.Open(key, title, client, sources);
+        if (Session.Client is { } client) logs.Open(key, title, client, sources);
     }
 
     public void OpenLogsSideBySide(IReadOnlyList<(string Title, LogSource Source)> containers)
     {
-        if (Session.Client is { } client) Shell.Logs.OpenSideBySide(client, containers);
+        if (Session.Client is { } client) logs.OpenSideBySide(client, containers);
     }
 
     // A container started with a TTY has a raw log stream rather than a multiplexed one, and each says which it is.
@@ -310,15 +319,15 @@ sealed class ContainersViewModel : ListSection, ISearchable
         {
             case ContainerItem item when Detail is ContainerDetailViewModel d && d.Item == item:
             case ProjectRow p when Detail is ComposeDetailViewModel cd && cd.Project.Name == p.Name:
-            case ClusterRow k when Detail is Features.Clusters.ClusterDetail kd && kd.Name == k.Name:
+            case ClusterRow k when Detail is IClusterDetail kd && kd.Name == k.Name:
                 return;
         }
         detail?.Dispose();
         Detail = row switch
         {
-            ContainerItem item => new ContainerDetailViewModel(this, Session, item, Shell.ShowError),
-            ProjectRow p => new ComposeDetailViewModel(this, Session, p.Project, Shell.ShowError, Shell.Tools),
-            ClusterRow k when Shell.Clusters is { } clusters && clusters.Select(k.Cluster.Name) => new Features.Clusters.ClusterDetail(clusters, k.Cluster, this, () => SelectedRow = null),
+            ContainerItem item => new ContainerDetailViewModel(this, Session, item, Notices.ShowError),
+            ProjectRow p => new ComposeDetailViewModel(this, Session, p.Project, Notices.ShowError, Tools),
+            ClusterRow k => clusters.Detail(k.Cluster, () => SelectedRow = null),
             _ => null,
         };
     }
@@ -364,7 +373,7 @@ sealed class ContainersViewModel : ListSection, ISearchable
         var message = items.Count == 1
             ? (items[0].IsRunning ? "It is running and is stopped first. " : "") + "Its own changes to files go with it; volumes stay."
             : (running > 0 ? $"{(running == 1 ? "1 of them is" : $"{running} of them are")} running and stopped first. " : "") + "Their own changes to files go with them; volumes stay.";
-        Shell.Open(new Dialog(title, message, "Remove", d => d.ForEach(items, "Removing", i => i.Name,
+        Notices.Open(new Dialog(title, message, "Remove", d => d.ForEach(items, "Removing", i => i.Name,
             i => (Session.Client ?? throw new InvalidOperationException("The engine is not connected.")).RemoveContainerAsync(i.Id, force: i.IsRunning)), danger: true));
     }
 
@@ -375,19 +384,19 @@ sealed class ContainersViewModel : ListSection, ISearchable
     {
         if (!item.IsRunning)
         {
-            Shell.ShowError($"{item.Name} is not running.");
+            Notices.ShowError($"{item.Name} is not running.");
             return Task.CompletedTask;
         }
         if (Parts.Terminals.ExecCommand.FindTerminal() is not { } terminal)
         {
-            Shell.ShowError("No terminal found. Set the TERMINAL environment variable to your terminal emulator.");
+            Notices.ShowError("No terminal found. Set the TERMINAL environment variable to your terminal emulator.");
             return Task.CompletedTask;
         }
         var command = ExecTerminal(item, terminal);
         try { command.Start(); }
         catch (Exception ex)
         {
-            Shell.ShowError($"Could not open a terminal: {Failures.Explain(ex, "terminal")}");
+            Notices.ShowError($"Could not open a terminal: {Failures.Explain(ex, "terminal")}");
         }
         return Task.CompletedTask;
     }
@@ -395,7 +404,7 @@ sealed class ContainersViewModel : ListSection, ISearchable
     Task OpenPort(PublishedPort port)
     {
         try { Process.Start(new ProcessStartInfo(port.Url) { UseShellExecute = true })?.Dispose(); }
-        catch (Exception ex) { Shell.ShowError($"Could not open {port.Url}: {Failures.Explain(ex, "open")}"); }
+        catch (Exception ex) { Notices.ShowError($"Could not open {port.Url}: {Failures.Explain(ex, "open")}"); }
         return Task.CompletedTask;
     }
 }

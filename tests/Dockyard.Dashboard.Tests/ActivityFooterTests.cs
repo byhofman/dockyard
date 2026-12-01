@@ -78,12 +78,12 @@ public sealed class ActivityFooterTests
             window.Show();
             try
             {
-                vm.Activity.Note("contoso-web could not be found", ActivityKind.Error);
+                vm.Notices.Activity.Note("contoso-web could not be found", ActivityKind.Error);
                 Dispatcher.UIThread.RunJobs();
                 var footer = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "contoso-web could not be found");
                 Assert.Contains("activityerror", footer.Classes);
 
-                var clear = window.GetLogicalDescendants().OfType<Button>().Single(b => b.Command == vm.Activity.ClearCommand);
+                var clear = window.GetLogicalDescendants().OfType<Button>().Single(b => b.Command == vm.Notices.Activity.ClearCommand);
                 clear.Command!.Execute(null);
                 Dispatcher.UIThread.RunJobs();
 

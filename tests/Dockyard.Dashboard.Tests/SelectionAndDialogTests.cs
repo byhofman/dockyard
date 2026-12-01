@@ -41,7 +41,7 @@ public sealed class SelectionAndDialogTests
 
     static ImagesViewModel Images(ShellViewModel shell, params string[] tags)
     {
-        var vm = new ImagesViewModel(shell, Session());
+        var vm = TestSections.Images(shell, Session());
         Set(vm, "images", tags.Select((t, i) => new ImageSummary { Id = "sha256:" + new string((char)('a' + i), 64), RepoTags = [t] }).ToList());
         Call(vm, "Recompute");
         return vm;
@@ -131,16 +131,16 @@ public sealed class SelectionAndDialogTests
         var vm = Images(shell, "contoso/web:2.4", "fabrikam/worker:1.0");
 
         vm.RemoveRowCommand.Execute(vm.Rows[1]);
-        Assert.Equal("Remove fabrikam/worker:1.0?", shell.Dialog?.Title);
-        Assert.True(shell.Dialog!.IsDanger);
-        Assert.True(shell.Dialog.HasOption);
+        Assert.Equal("Remove fabrikam/worker:1.0?", shell.Notices.Dialog?.Title);
+        Assert.True(shell.Notices.Dialog!.IsDanger);
+        Assert.True(shell.Notices.Dialog.HasOption);
         Assert.Equal(0, vm.SelectionCount);
-        shell.Dialog.CancelCommand.Execute(null);
-        Assert.Null(shell.Dialog);
+        shell.Notices.Dialog.CancelCommand.Execute(null);
+        Assert.Null(shell.Notices.Dialog);
 
         vm.AllSelected = true;
         vm.RemoveCommand.Execute(null);
-        Assert.Equal("Remove 2 images?", shell.Dialog?.Title);
+        Assert.Equal("Remove 2 images?", shell.Notices.Dialog?.Title);
     });
 
     [Fact]
@@ -175,7 +175,7 @@ public sealed class SelectionAndDialogTests
         window.Show();
         try
         {
-            vm.Open(new Dialog("Create a network", "", "Create", _ => Task.CompletedTask, fields: [new DialogField("Name")]));
+            vm.Notices.Open(new Dialog("Create a network", "", "Create", _ => Task.CompletedTask, fields: [new DialogField("Name")]));
             Dispatcher.UIThread.RunJobs();
             var layer = window.FindControl<Panel>("DialogLayer")!;
             Assert.True(layer.IsVisible);
@@ -183,7 +183,7 @@ public sealed class SelectionAndDialogTests
 
             window.KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Escape, null);
             Dispatcher.UIThread.RunJobs();
-            Assert.False(vm.HasDialog);
+            Assert.False(vm.Notices.HasDialog);
         }
         finally { window.Close(); }
     });
@@ -208,7 +208,7 @@ public sealed class SelectionAndDialogTests
         var redis = Item("3", "redis");
         var project = new ProjectRow(ComposeCatalog.Build([api, db, redis], []).Single(), true);
 
-        var vm = new ContainersViewModel(new ShellViewModel(), new EngineSession());
+        var vm = TestSections.Containers(new ShellViewModel(), new EngineSession());
         vm.SelectedItems.Add(project);
         vm.SelectedItems.Add(api);
         vm.SelectedItems.Add(redis);
@@ -222,8 +222,8 @@ public sealed class SelectionAndDialogTests
     [Fact]
     public void Worker_nodes_are_asked_for_through_a_kind_config()
     {
-        Assert.Equal(0, ClustersViewModel.Workers("None"));
-        Assert.Equal(2, ClustersViewModel.Workers("2"));
+        Assert.Equal(0, ClusterCreateDialog.Workers("None"));
+        Assert.Equal(2, ClusterCreateDialog.Workers("2"));
         Assert.Equal("kind: Cluster\napiVersion: kind.x-k8s.io/v1alpha4\nnodes:\n- role: control-plane\n- role: worker\n- role: worker\n", KindCli.Config(2));
         Assert.Equal(["create", "cluster", "--name", "dev", "--kubeconfig", "own", "--config", "c.yaml"], KindCli.Create("dev", "own", "c.yaml"));
     }

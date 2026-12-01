@@ -134,7 +134,7 @@ public sealed class ToolsTests
             };
             var (window, shell, tools) = Open(setup);
             tools.UninstallCommand.Execute(null);
-            var dialog = shell.Dialog!;
+            var dialog = shell.Notices.Dialog!;
             Assert.Equal("Also delete my images and containers", dialog.OptionText);
 
             dialog.Option = true;
@@ -165,7 +165,7 @@ public sealed class ToolsTests
             var setup = new RecordingSetup { KeepableOnUninstall = ["LinuxEngine", "DockerCli", "Kind"] };
             var (window, shell, tools) = Open(setup);
             tools.UninstallCommand.Execute(null);
-            var dialog = shell.Dialog!;
+            var dialog = shell.Notices.Dialog!;
             Assert.Equal(["Keep Docker Engine (Linux VM)"], dialog.Fields.Select(f => f.Label));
 
             dialog.Field("Keep Docker Engine (Linux VM)").IsChecked = true;

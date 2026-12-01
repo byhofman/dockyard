@@ -22,7 +22,7 @@ public sealed class DialogFocusTests
             window.Show();
             try
             {
-                vm.Open(new Dialog("Pull an image", "", "Pull", _ => Task.CompletedTask, fields: [new DialogField("Image"), new DialogField("Tag")]));
+                vm.Notices.Open(new Dialog("Pull an image", "", "Pull", _ => Task.CompletedTask, fields: [new DialogField("Image"), new DialogField("Tag")]));
                 Dispatcher.UIThread.RunJobs();
                 var layer = window.FindControl<Panel>("DialogLayer")!;
                 var escaped = new List<string>();

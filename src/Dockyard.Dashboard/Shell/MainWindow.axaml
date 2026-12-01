@@ -20,6 +20,9 @@
     <DataTemplate DataType="cont:ContainersViewModel">
       <cont:ContainersView />
     </DataTemplate>
+    <DataTemplate DataType="clu:ClusterDetail">
+      <clu:ClusterDetailView />
+    </DataTemplate>
     <DataTemplate DataType="res:ImagesViewModel">
       <res:ImagesView />
     </DataTemplate>
@@ -212,9 +215,9 @@
           <Border x:Name="EngineSwitchBar" Grid.Column="3" IsVisible="{Binding ShowsEngineSwitch}" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}"
                   BorderThickness="1" CornerRadius="{StaticResource RadiusM}" Padding="3" VerticalAlignment="Center" Margin="0,0,8,0">
             <StackPanel Orientation="Horizontal" Spacing="2">
-              <Button Classes="segment" Classes.selected="{Binding IsLinuxActive}" Content="Linux" Command="{Binding SwitchLinuxCommand}"
+              <Button Classes="segment" Classes.selected="{Binding Engine.IsLinuxActive}" Content="Linux" Command="{Binding Engine.SwitchLinuxCommand}"
                       ToolTip.Tip="Switch to Linux containers" />
-              <Button Classes="segment" Classes.selected="{Binding IsWindowsActive}" Content="Windows" Command="{Binding SwitchWindowsCommand}"
+              <Button Classes="segment" Classes.selected="{Binding Engine.IsWindowsActive}" Content="Windows" Command="{Binding Engine.SwitchWindowsCommand}"
                       ToolTip.Tip="Switch to Windows containers" />
             </StackPanel>
           </Border>
@@ -228,13 +231,13 @@
 
       <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="14,4">
         <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-          <Button Classes="iconbtn" Command="{Binding Activity.ToggleCommand}" Margin="-6,0,6,0" ToolTip.Tip="The activity log" AutomationProperties.Name="Activity log">
+          <Button Classes="iconbtn" Command="{Binding Notices.Activity.ToggleCommand}" Margin="-6,0,6,0" ToolTip.Tip="The activity log" AutomationProperties.Name="Activity log">
             <PathIcon Data="{StaticResource IconLogs}" Width="14" Height="14" />
           </Button>
-          <ProgressBar Grid.Column="1" IsIndeterminate="True" IsVisible="{Binding Activity.IsWorking}" Width="60" MinWidth="60" Margin="0,0,10,0" VerticalAlignment="Center" />
+          <ProgressBar Grid.Column="1" IsIndeterminate="True" IsVisible="{Binding Notices.Activity.IsWorking}" Width="60" MinWidth="60" Margin="0,0,10,0" VerticalAlignment="Center" />
           <Button x:Name="ActivityButton" Grid.Column="2" Classes="bare" HorizontalAlignment="Left"
-                  Command="{Binding Activity.ToggleCommand}" ToolTip.Tip="Show or hide what the dashboard did" AutomationProperties.Name="Activity">
-            <TextBlock Classes="muted small" Classes.activityerror="{Binding Activity.CurrentIsError}" Text="{Binding Activity.Current}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                  Command="{Binding Notices.Activity.ToggleCommand}" ToolTip.Tip="Show or hide what the dashboard did" AutomationProperties.Name="Activity">
+            <TextBlock Classes="muted small" Classes.activityerror="{Binding Notices.Activity.CurrentIsError}" Text="{Binding Notices.Activity.Current}" TextTrimming="CharacterEllipsis" MaxLines="1" />
           </Button>
 
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
@@ -249,7 +252,7 @@
 
       <DockPanel x:Name="Body">
         <!-- Docked before the sidebar, so the log panel spans the whole window. -->
-        <Border x:Name="LogDock" DockPanel.Dock="Bottom" Height="{Binding Logs.Height}" IsVisible="{Binding Activity.IsOpen}" Background="{DynamicResource Bg}"
+        <Border x:Name="LogDock" DockPanel.Dock="Bottom" Height="{Binding Logs.Height}" IsVisible="{Binding Notices.Activity.IsOpen}" Background="{DynamicResource Bg}"
                 BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
           <DockPanel>
             <Thumb DockPanel.Dock="Top" Classes="resizer" DragDelta="ResizeLogs" KeyDown="ResizeLogsByKey"
@@ -296,9 +299,9 @@
               <ToggleButton Grid.Column="3" Classes="small" Content="Timestamps" IsChecked="{Binding Logs.ShowTimestamps}" IsVisible="{Binding Logs.HasLogTabs}"
                             ToolTip.Tip="The time each line was logged at, in every log here" AutomationProperties.Name="Timestamps" Margin="0,0,6,0" />
               <Button Grid.Column="4" Classes="link" Content="Copy" Click="CopyActivity" ToolTip.Tip="Copy what this tab shows" IsVisible="{Binding Logs.ShowsOne}" />
-              <Button Grid.Column="5" Classes="link" Content="Clear" Command="{Binding Activity.ClearCommand}" IsVisible="{Binding Logs.SelectedIsActivity}"
-                      IsEnabled="{Binding Activity.HasLines}" Margin="10,0,6,0" />
-              <Button Grid.Column="6" Classes="iconbtn" Command="{Binding Activity.ToggleCommand}" ToolTip.Tip="Close" AutomationProperties.Name="Close the log panel" Margin="6,0,0,0">
+              <Button Grid.Column="5" Classes="link" Content="Clear" Command="{Binding Notices.Activity.ClearCommand}" IsVisible="{Binding Logs.SelectedIsActivity}"
+                      IsEnabled="{Binding Notices.Activity.HasLines}" Margin="10,0,6,0" />
+              <Button Grid.Column="6" Classes="iconbtn" Command="{Binding Notices.Activity.ToggleCommand}" ToolTip.Tip="Close" AutomationProperties.Name="Close the log panel" Margin="6,0,0,0">
                 <PathIcon Data="{StaticResource IconClose}" Width="12" Height="12" />
               </Button>
             </Grid>
@@ -359,13 +362,13 @@
           <ContentControl Content="{Binding CurrentSection.Content}" IsVisible="{Binding !ShowsSetup}" />
           <Border Background="{DynamicResource Bg}" IsVisible="{Binding ShowsEngineDown}">
             <dctl:EmptyState Icon="IconContainers" Title="The Docker engine is not running" Text="{Binding Session.Error}"
-                             ActionText="Start engine" Command="{Binding StartEngineCommand}" CanAct="{Binding CanStartEngine}" />
+                             ActionText="Start engine" Command="{Binding Engine.StartEngineCommand}" CanAct="{Binding Engine.CanStartEngine}" />
           </Border>
         </Panel>
       </DockPanel>
     </DockPanel>
 
-    <ItemsControl ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16" MaxWidth="420">
+    <ItemsControl ItemsSource="{Binding Notices.Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16" MaxWidth="420">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
           <StackPanel Spacing="8" />
@@ -390,9 +393,9 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
-    <Panel x:Name="DialogLayer" IsVisible="{Binding HasDialog}">
+    <Panel x:Name="DialogLayer" IsVisible="{Binding Notices.HasDialog}">
       <Border Background="{DynamicResource Scrim}" Opacity="0.55" />
-      <Border Classes="dialog" DataContext="{Binding Dialog}" x:DataType="common:Dialog"
+      <Border Classes="dialog" DataContext="{Binding Notices.Dialog}" x:DataType="common:Dialog"
               HorizontalAlignment="Center" VerticalAlignment="Center" Width="{Binding Width}" Margin="16"
               Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="20,18">
         <!-- The title and the buttons stay in view; what lies between scrolls when the window is shorter than the dialog. -->
