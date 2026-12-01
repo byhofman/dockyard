@@ -16,6 +16,24 @@ settable `HttpClient`, the component index, downloads and version parsing. It is
   Nothing in Dockyard.Setup has a static `HttpClient`; a test checks the whole assembly, and that neither class's
   constructor has a default. `PinnedTests` no longer run alone.
 
+## 2026-12-01: Charts, disk categories, folder listings and imports keep to their own data
+
+Audit findings code-41, -52, -54 and -70 (#317, #318, #319).
+
+- **Sparklines** take how many samples a full chart holds from `ContainerItem.HistoryLength` (their `Slots`), and with
+  more samples than slots they fill the width instead of drawing left of it. The "Last 60 seconds" line reads the same
+  constant, as docker sends one sample a second.
+- **Disk categories** carry a `DiskKind`; the label is shown, never matched. Prune and Clean everything go by kind, Clean
+  everything over every kind in the enum's order (stopped containers first), and an unknown kind throws instead of
+  reclaiming 0 B in silence.
+- **A whole-tree read** (a stopped container, a volume, an image) belongs to its source (`ArchiveTree`), not to the
+  click that started it: a click on another folder while it runs stops the first listing waiting, and the new one gets
+  the same read. Before, the cancelled click also cancelled the read, and the new listing swallowed that as its own
+  cancellation and showed nothing. A listing now ignores only its own cancellation; a timeout shows as an error.
+- **Import from Docker Desktop** removes the source's empty image from the source and the target's from the target. An
+  image already gone is fine; one that stays is named in the import's log with its engine. Checked against two fake
+  engines only: this machine has no Docker Desktop.
+
 ## 2026-12-01: Containers and Images sort by a column; Containers are kind, Compose, the rest by default
 
 Owner request (#339). Each list has a header row of column names; a click sorts by that column, the next click reverses
