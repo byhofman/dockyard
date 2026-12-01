@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Tests;
 

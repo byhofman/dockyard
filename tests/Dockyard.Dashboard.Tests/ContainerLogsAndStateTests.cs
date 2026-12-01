@@ -4,9 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Controls;
-using Dockyard.Dashboard.Features.Containers;
-using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Parts.Logs;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 

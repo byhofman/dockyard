@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="using:Dockyard.Dashboard.Shell"
+        xmlns:common="using:Dockyard.Dashboard.Common"
         xmlns:cont="using:Dockyard.Dashboard.Features.Containers"
         xmlns:res="using:Dockyard.Dashboard.Features.Resources"
         xmlns:clu="using:Dockyard.Dashboard.Features.Clusters"
@@ -32,7 +33,7 @@
                      Text="Nothing yet. What the dashboard does, such as starting containers or making clusters, shows up here." />
           <ListBox Classes="log activitylist" ItemsSource="{Binding Activity.Lines, FallbackValue={x:Null}}" Background="{DynamicResource Bg}" Padding="0,2,0,8">
             <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="shell:ActivityEntry">
+              <DataTemplate x:DataType="common:ActivityEntry">
                 <Grid ColumnDefinitions="70,14,*" Margin="6,0,6,0" Classes.activitystep="{Binding IsStep}">
                   <TextBlock Classes="muted mono small" Text="{Binding TimeText}" VerticalAlignment="Top" Margin="0,1,0,0" />
                   <Ellipse Grid.Column="1" Classes="activitydot" Classes.step="{Binding IsStep}" Classes.info="{Binding IsInfo}" Classes.error="{Binding IsError}"
@@ -59,7 +60,7 @@
             <dctl:FollowingLogList Classes="log" Logs="{Binding Logs}" Background="{DynamicResource Bg}"
                                   ScrollViewer.HorizontalScrollBarVisibility="Auto">
               <dctl:FollowingLogList.ItemTemplate>
-                <DataTemplate DataType="cont:LogRow">
+                <DataTemplate DataType="common:LogRow">
                   <dctl:AnsiTextBlock Classes="mono" Classes.stderr="{Binding IsError}" Line="{Binding Line}" />
                 </DataTemplate>
               </dctl:FollowingLogList.ItemTemplate>
@@ -391,7 +392,7 @@
 
     <Panel x:Name="DialogLayer" IsVisible="{Binding HasDialog}">
       <Border Background="{DynamicResource Scrim}" Opacity="0.55" />
-      <Border Classes="dialog" DataContext="{Binding Dialog}" x:DataType="shell:Dialog"
+      <Border Classes="dialog" DataContext="{Binding Dialog}" x:DataType="common:Dialog"
               HorizontalAlignment="Center" VerticalAlignment="Center" Width="{Binding Width}" Margin="16"
               Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="20,18">
         <!-- The title and the buttons stay in view; what lies between scrolls when the window is shorter than the dialog. -->
@@ -423,7 +424,7 @@
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="shell:DialogField">
+              <DataTemplate DataType="common:DialogField">
                 <StackPanel Spacing="4" IsVisible="{Binding IsShown}">
                   <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasLabel}">
                     <TextBlock Classes="muted small" Text="{Binding Label}" VerticalAlignment="Bottom" />

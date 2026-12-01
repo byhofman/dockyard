@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Features.Resources;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;

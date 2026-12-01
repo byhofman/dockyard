@@ -22,7 +22,7 @@ public sealed partial class PlainErrorRuleTests
         "Dockyard.Dashboard/Headless.cs: error = e.Message;",
         "Dockyard.Dashboard/Headless.cs: launch.Error.WriteLine(e.Message);",
         "Dockyard.Dashboard/Store/EngineSession.cs: Error = ex is FormatException ? ex.Message : Failures.Text(ex);",
-        "Dockyard.Dashboard/Features/Resources/ComposeFile.cs: return ((int)e.Start.Line, e.Message.Split(\". \")[0].TrimEnd('.'));",
+        "Dockyard.Dashboard/Features/Containers/ComposeFile.cs: return ((int)e.Start.Line, e.Message.Split(\". \")[0].TrimEnd('.'));",
     ];
 
     [GeneratedRegex(@"\b(e|ex)\.Message\b")]

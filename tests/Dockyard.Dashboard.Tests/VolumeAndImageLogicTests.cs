@@ -1,5 +1,6 @@
-using Dockyard.Dashboard.Features.Containers;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Parts.Terminals;
 using Dockyard.Engine.Transport;
 using Dockyard.Hosts;
 

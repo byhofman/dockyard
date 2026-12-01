@@ -1,4 +1,4 @@
-using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Common;
 using Dockyard.Engine;
 using Dockyard.Hosts;
 

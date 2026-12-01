@@ -1,4 +1,5 @@
 using Avalonia.Media;
+using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Shell;
 

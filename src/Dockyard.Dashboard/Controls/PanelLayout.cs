@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Controls;
 

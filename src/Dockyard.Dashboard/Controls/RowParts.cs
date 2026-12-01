@@ -1,10 +1,11 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
-using System.Globalization;
+using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Controls;
 
@@ -285,7 +286,7 @@ sealed class UsageFilterBar : Border
     readonly Button all = Segment("All", null);
     readonly Button used = Segment("Used", "Used by a container, running or not");
     readonly Button unused = Segment("Unused", "No container uses it");
-    Features.Resources.UsageFilter? filter;
+    UsageFilter? filter;
 
     static Button Segment(string kind, string? tip)
     {
@@ -306,7 +307,7 @@ sealed class UsageFilterBar : Border
     {
         base.OnDataContextChanged(e);
         if (filter is not null) filter.PropertyChanged -= Update;
-        filter = DataContext as Features.Resources.UsageFilter;
+        filter = DataContext as UsageFilter;
         if (filter is null) return;
         filter.PropertyChanged += Update;
         foreach (var b in new[] { all, used, unused }) b.Command = filter.ShowCommand;
