@@ -22,15 +22,15 @@ static class MachineEngine
         return false;
     }
 
-    public static async Task Update(Action<string> log, bool onlyIfNewer)
+    public static async Task Update(PinnedDownloads pinned, Action<string> log, bool onlyIfNewer)
     {
-        var latest = Updates.WindowsDocker;
-        var current = await Updates.Installed(Component.Engine);
+        var latest = DockerReleases.WindowsDocker;
+        var current = await WindowsVersions.Installed(Component.Engine);
         if (onlyIfNewer && current >= latest.Version) { log($"Docker {current} is up to date"); return; }
 
         log($"Installing Docker {latest.Version}" + (current is null ? "" : $" (was {current})"));
         // Downloaded first, so a failed download leaves the engine running as it was.
-        var zip = await DownloadDockerZip(latest);
+        var zip = await DownloadDockerZip(pinned, latest);
         var wasRunning = ServiceExists() && ServiceStatus() == ServiceControllerStatus.Running;
         await StopService();
 
@@ -58,13 +58,13 @@ static class MachineEngine
     }
 
     // The CLI on its own, for when the Windows engine that normally brings it is not wanted.
-    public static async Task UpdateCli(Action<string> log, bool onlyIfNewer)
+    public static async Task UpdateCli(PinnedDownloads pinned, Action<string> log, bool onlyIfNewer)
     {
-        var latest = Updates.WindowsDocker;
-        var current = await Updates.Installed(Component.DockerCli);
+        var latest = DockerReleases.WindowsDocker;
+        var current = await WindowsVersions.Installed(Component.DockerCli);
         if (onlyIfNewer && current >= latest.Version) return;
         log($"Installing the Docker CLI {latest.Version}");
-        ExtractDockerZip(await DownloadDockerZip(latest), archive =>
+        ExtractDockerZip(await DownloadDockerZip(pinned, latest), archive =>
         {
             var entry = archive.Entries.First(e => e.Name.Equals("docker.exe", StringComparison.OrdinalIgnoreCase));
             InUseFiles.MoveAside(Paths.DockerExe);
@@ -81,11 +81,11 @@ static class MachineEngine
 
     // Into Program Files, which only administrators can write: in this user's temp folder a process without elevation
     // could swap the checked zip before this elevated one extracts it.
-    static async Task<string> DownloadDockerZip(Release release)
+    static async Task<string> DownloadDockerZip(PinnedDownloads pinned, Release release)
     {
         Directory.CreateDirectory(Paths.DockerDir);
         var zip = Path.Combine(Paths.DockerDir, $"docker-{release.Version}.zip");
-        await Pinned.Download(release, zip);
+        await pinned.Download(release, zip);
         return zip;
     }
 

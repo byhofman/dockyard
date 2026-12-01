@@ -201,7 +201,7 @@ static partial class UserSetup
     static string? FindLocalImage(ComponentReleases releases, string? explicitPath)
     {
         if (explicitPath is not null) return File.Exists(explicitPath) ? explicitPath : throw new FileNotFoundException("Image not found", explicitPath);
-        return releases.LocalAsset(Updates.ImageAsset);
+        return releases.LocalAsset(ComponentIndex.ImageAsset);
     }
 
     static async Task SetupDistro(ComponentReleases releases, Action<string> log, string? image)

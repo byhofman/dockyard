@@ -2,6 +2,20 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: Updates is split by job, and pinned downloads use the client of the host that owns them
+
+Audit finding code-11 (#289) and the rest of #290. `Updates` held titles, Windows' version probes, release pins, a shared
+settable `HttpClient`, the component index, downloads and version parsing. It is gone:
+- `ComponentTitles.Of` (the names people read), `WindowsVersions` (what is installed on Windows, and its latest),
+  `DockerReleases` (the x86_64 Docker pins for Windows and Linux), `ComponentIndex` (components.json, the component and
+  asset names, requirements, tags), `Downloads` (an HTTP fetch with retry and atomic replace, given the caller's client)
+  and `SemVer.Find`/`SemVer.FindPlain` (version parsing).
+- `PinnedDownloads` is an instance holding an `HttpClient`, as `ComponentReleases` is; `Pinned` keeps only the table of
+  pinned versions and hashes. Each host makes one client (`Downloads.NewClient()`) for both: `WindowsHost` and the
+  elevated worker pass them down to the machine steps, `LinuxComponents` and `MacComponents` hold them for their host.
+  Nothing in Dockyard.Setup has a static `HttpClient`; a test checks the whole assembly, and that neither class's
+  constructor has a default. `PinnedTests` no longer run alone.
+
 ## 2026-12-01: Charts, disk categories, folder listings and imports keep to their own data
 
 Audit findings code-41, -52, -54 and -70 (#317, #318, #319).

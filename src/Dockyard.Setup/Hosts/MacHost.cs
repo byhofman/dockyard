@@ -8,7 +8,7 @@ namespace Dockyard.Hosts;
 sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? helperAnswers = null, string? localAssets = null) : IEngineHost
 {
     readonly MacVm vm = new(runner, ping, helperAnswers);
-    readonly MacComponents parts = new(runner, localAssets);
+    readonly MacComponents parts = new(runner, Downloads.NewClient(), localAssets);
     readonly MacTrust trust = new(runner);
     ToolComponents Tools => new(new Homebrew(runner), new MacDockyardSource(runner, parts), () => Settings.Load().Source, new ToolLedger(Path.Combine(Paths.SettingsDir, "package-tools.json")));
     MacSetup Setup => new(runner, parts, vm, Tools);
@@ -19,7 +19,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
 
     public static IReadOnlyList<ComponentInfo> Catalog { get; } =
     [
-        new(Component.DockyardCli, Updates.Title(Component.DockyardCli), Flag: "cli", Note: "The dockyard command. It or the dashboard has to stay: either one updates and uninstalls Dockyard."),
+        new(Component.DockyardCli, ComponentTitles.Of(Component.DockyardCli), Flag: "cli", Note: "The dockyard command. It or the dashboard has to stay: either one updates and uninstalls Dockyard."),
         new(Component.LinuxEngine, "Docker Engine (Linux VM)", RequiredBecause: "it runs your containers, and it is the only engine here. Uninstall removes it.", RequiredFlag: "linux-engine"),
         new(Component.DockerCli, "Docker CLI", RequiredBecause: "the engine, Compose and Buildx are used through it.", RequiredFlag: "docker-cli"),
         new(Component.Compose, "Docker Compose", Flag: "compose", Note: "Needs the Docker CLI. The dashboard's Compose actions use it."),
