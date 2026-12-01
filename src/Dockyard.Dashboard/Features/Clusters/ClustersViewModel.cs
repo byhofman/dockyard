@@ -8,7 +8,7 @@ using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Features.Clusters;
 
-sealed class ClustersViewModel : SelectableSection<KindCluster>, IClusterImages
+sealed class ClustersViewModel : SelectableSection<KindCluster>, IClusterImages, IClusterRows
 {
     public static readonly IReadOnlyList<string> WorkerChoices = ["None", "1", "2", "3"];
     readonly DashboardSettings settings;
@@ -18,11 +18,13 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>, IClusterImages
     readonly Func<Task> pushWants;
 
     readonly IClusterSetup setup;
+    readonly ILogPanel logs;
 
-    public ClustersViewModel(INotifier notices, INavigator navigator, EngineSession session, IClusterSetup setup, HostKubeconfig? kubeconfig = null,
+    public ClustersViewModel(INotifier notices, INavigator navigator, EngineSession session, IClusterSetup setup, ILogPanel logs, HostKubeconfig? kubeconfig = null,
         DashboardSettings? settings = null, Func<Task>? pushWants = null) : base(notices, session)
     {
         this.setup = setup;
+        this.logs = logs;
         this.kubeconfig = kubeconfig ?? HostKubeconfig.FromEnvironment();
         this.settings = settings ?? DashboardSettings.Current;
         this.pushWants = pushWants ?? PushWants;
@@ -92,6 +94,9 @@ sealed class ClustersViewModel : SelectableSection<KindCluster>, IClusterImages
         Selected = row;
         return true;
     }
+
+    public IClusterDetail? Detail(KindCluster cluster, Action close) =>
+        Select(cluster.Name) ? new ClusterDetail(this, cluster, Session, logs, close) : null;
 
     public Command OpenHeadlampCommand { get; }
 

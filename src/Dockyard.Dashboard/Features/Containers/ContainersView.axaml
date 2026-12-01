@@ -1,5 +1,4 @@
 <UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:clu="using:Dockyard.Dashboard.Features.Clusters"
              xmlns:ctl="using:Dockyard.Dashboard.Controls"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:cont="using:Dockyard.Dashboard.Features.Containers"
@@ -10,9 +9,6 @@
   <UserControl.DataTemplates>
     <DataTemplate DataType="cont:ContainerDetailViewModel">
       <cont:ContainerDetailView />
-    </DataTemplate>
-    <DataTemplate DataType="clu:ClusterDetail">
-      <clu:ClusterDetailView />
     </DataTemplate>
     <DataTemplate DataType="cont:ComposeDetailViewModel">
       <cont:ComposeDetailView />

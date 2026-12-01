@@ -3,13 +3,14 @@ using Dockyard.Tests.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
-// The dashboard's layers, lowest first (docs/decisions.md): each uses only the ones below it.
+// The dashboard's layers, lowest first (docs/decisions.md): each uses only the ones below it, and a feature uses no other
+// feature.
 public sealed partial class LayeringTests
 {
     const string Root = "Dockyard.Dashboard";
-    static readonly string[] Layers = ["Common", "Store", "Controls", "Parts", "Sections", "Features"];
+    static readonly string[] Layers = ["Common", "Store", "Controls", "Parts", "Sections", "Features", "Shell"];
 
-    // The namespaces checked so far, and everything above them that they must not reach.
+    // The app itself (App, Program) is above every layer; -1 is a namespace outside the dashboard.
     static int Layer(string ns)
     {
         if (ns != Root && !ns.StartsWith(Root + ".", StringComparison.Ordinal)) return -1;
@@ -18,19 +19,25 @@ public sealed partial class LayeringTests
         return at >= 0 ? at : Layers.Length;
     }
 
-    static int Layer(Type type)
+    static string? Feature(string ns) =>
+        ns.StartsWith(Root + ".Features.", StringComparison.Ordinal) ? ns[(Root.Length + ".Features.".Length)..].Split('.')[0] : null;
+
+    static bool Forbidden(string from, string to) =>
+        Layer(from) >= 0 && Layer(to) >= 0
+        && (Layer(to) > Layer(from) || Feature(from) is { } own && Feature(to) is { } other && own != other);
+
+    static string NamespaceOf(Type type)
     {
         while (type.DeclaringType is { } outer) type = outer;
-        return Layer(type.Namespace ?? "");
+        return type.Namespace ?? "";
     }
 
     [Fact]
-    public void No_type_uses_a_type_of_a_layer_above_its_own()
+    public void No_type_uses_a_layer_above_its_own_or_another_feature()
     {
         var assembly = typeof(Dockyard.Dashboard.Shell.ShellViewModel).Assembly;
         var backReferences = assembly.GetTypes()
-            .Where(t => Layer(t) is >= 0 and var layer && layer < Layers.Length)
-            .SelectMany(t => TypeUses.Of(t).Where(used => used.Assembly == assembly && Layer(used) > Layer(t)).Select(used => $"{Name(t)} -> {Name(used)}"))
+            .SelectMany(t => TypeUses.Of(t).Where(used => used.Assembly == assembly && Forbidden(NamespaceOf(t), NamespaceOf(used))).Select(used => $"{Name(t)} -> {Name(used)}"))
             .Distinct()
             .Order()
             .ToArray();
@@ -40,7 +47,7 @@ public sealed partial class LayeringTests
 
     // Compiled bindings and templates run in helpers Avalonia generates, so a view's own namespaces are read from its file.
     [Fact]
-    public void No_view_names_a_namespace_of_a_layer_above_its_own()
+    public void No_view_names_a_layer_above_its_own_or_another_feature()
     {
         var src = Source();
         var backReferences = Directory.EnumerateFiles(src, "*.axaml", SearchOption.AllDirectories)
@@ -48,9 +55,9 @@ public sealed partial class LayeringTests
             .SelectMany(file =>
             {
                 var text = File.ReadAllText(file);
-                var own = Layer(XamlClass().Match(text) is { Success: true } m ? m.Groups["ns"].Value : NamespaceOf(src, file));
+                var own = XamlClass().Match(text) is { Success: true } m ? m.Groups["ns"].Value : NamespaceOf(src, file);
                 return XamlNamespace().Matches(text).Select(n => n.Groups["ns"].Value)
-                    .Where(ns => own < Layers.Length && Layer(ns) > own)
+                    .Where(ns => Forbidden(own, ns))
                     .Select(ns => $"{Path.GetRelativePath(src, file)} -> {ns}");
             })
             .Order()
@@ -58,6 +65,19 @@ public sealed partial class LayeringTests
 
         Assert.True(backReferences.Length == 0, string.Join(Environment.NewLine, backReferences));
     }
+
+    [Theory]
+    [InlineData("Dockyard.Dashboard.Common", "Dockyard.Dashboard.Store", true)]
+    [InlineData("Dockyard.Dashboard.Features.Containers", "Dockyard.Dashboard.Shell", true)]
+    [InlineData("Dockyard.Dashboard.Features.Containers", "Dockyard.Dashboard.Features.Clusters", true)]
+    [InlineData("Dockyard.Dashboard.Shell", "Dockyard.Dashboard", true)]
+    [InlineData("Dockyard.Dashboard.Features.Containers", "Dockyard.Dashboard.Features.Containers", false)]
+    [InlineData("Dockyard.Dashboard.Features.Containers", "Dockyard.Dashboard.Sections", false)]
+    [InlineData("Dockyard.Dashboard.Shell", "Dockyard.Dashboard.Features.Clusters", false)]
+    [InlineData("Dockyard.Dashboard", "Dockyard.Dashboard.Shell", false)]
+    [InlineData("Dockyard.Dashboard.Common", "Dockyard.Engine", false)]
+    public void The_rule_reads_each_namespace_s_layer_and_feature(string from, string to, bool forbidden) =>
+        Assert.Equal(forbidden, Forbidden(from, to));
 
     [Fact]
     public void A_file_declares_the_namespace_of_its_folder()
