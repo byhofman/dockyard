@@ -44,9 +44,13 @@ static partial class SharedStorage
 
     // The storage chosen for the cluster is its default, so a claim without a class and every chart lands there; kind's own
     // node-local class steps back, and takes over again when the chosen one goes.
-    public static Task KindDefault(string context, string cluster, bool isDefault) =>
-        Docker(["--context", context, "exec", cluster + "-control-plane", "kubectl", "--kubeconfig", AdminConfig, "annotate", "storageclass", "standard",
+    public static async Task KindDefault(string context, string cluster, bool isDefault)
+    {
+        var (exit, _, error) = await Docker(["--context", context, "exec", cluster + "-control-plane", "kubectl", "--kubeconfig", AdminConfig, "annotate", "storageclass", "standard",
             $"storageclass.kubernetes.io/is-default-class={(isDefault ? "true" : "false")}", "--overwrite"]);
+        if (exit != 0)
+            throw new InvalidOperationException($"Could not make kind's storage class {(isDefault ? "the default" : "step back as the default")} in {cluster}: {error.Trim()}");
+    }
 
     // The manifest goes to the script as an argument, never inside it.
     public static string[] ApplyArgs(string context, string node, string manifest) =>

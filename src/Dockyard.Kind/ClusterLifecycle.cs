@@ -85,10 +85,13 @@ sealed class ClusterLifecycle(KindActions actions, string context, Func<Task> pu
         List<string> proxies = [];
         foreach (var label in new[] { KindLabels.LoadBalancerCluster, KindLabels.ForwarderCluster })
         {
-            var (_, output, _) = await SharedStorage.Docker(["--context", context, "ps", "-aq", "--filter", $"label={label}={name}"]);
+            var (exit, output, error) = await SharedStorage.Docker(["--context", context, "ps", "-aq", "--filter", $"label={label}={name}"]);
+            if (exit != 0) throw new InvalidOperationException($"Could not find the load balancer and forwarder of {name}: {error.Trim()}");
             proxies.AddRange(output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         }
-        if (proxies.Count > 0) await SharedStorage.Docker(["--context", context, "rm", "-f", .. proxies]);
+        if (proxies.Count == 0) return;
+        var removed = await SharedStorage.Docker(["--context", context, "rm", "-f", .. proxies]);
+        if (removed.ExitCode != 0) throw new InvalidOperationException($"Could not remove the load balancer and forwarder of {name}: {removed.Error.Trim()}");
     }
 
     async Task EnsureImage(string reference)
