@@ -46,7 +46,7 @@ public sealed class FailureTests
     });
 
     [Fact]
-    public async Task A_dialog_s_failure_is_in_words_and_its_detail_in_the_log()
+    public Task A_dialog_s_failure_is_in_words_and_its_detail_in_the_log() => HeadlessUi.Run(async () =>
     {
         var folder = Directory.CreateTempSubdirectory("dockyard-failures-").FullName;
         var log = Failures.LogFile;
@@ -69,5 +69,5 @@ public sealed class FailureTests
             Failures.LogFile = log;
             Directory.Delete(folder, recursive: true);
         }
-    }
+    });
 }
