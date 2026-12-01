@@ -12,24 +12,24 @@ sealed class WslEngine(WslDistro distro, string? hostPipe = null)
 {
     static readonly TimeSpan Quick = TimeSpan.FromSeconds(5);
 
-    public bool IsRunning() => HostPipe.Ask("status", Quick, hostPipe).GetAwaiter().GetResult() == HostPipe.Running;
+    public bool IsRunning() => HostPipe.Ask(HostRequest.Status, Quick, hostPipe).GetAwaiter().GetResult() == HostPipe.Running;
 
     // Only dockyard-host's pipes reach the engine; an engine that already runs gets them without being started again.
-    public async Task<bool> RelayToEngine() => await EnsureHost(hostPipe) && await HostPipe.Ask("attach", TimeSpan.FromSeconds(30), hostPipe) == HostPipe.Running;
+    public async Task<bool> RelayToEngine() => await EnsureHost(hostPipe) && await HostPipe.Ask(HostRequest.Attach, TimeSpan.FromSeconds(30), hostPipe) == HostPipe.Running;
 
     public async Task Start()
     {
         if (await RelayToEngine()) return;
         await UserSetup.ApplyGuest(distro, _ => { });
         if (!await EnsureHost(hostPipe)) throw new InvalidOperationException($"{Paths.HostExe} is not installed or does not start; run dockyard setup again");
-        if (HostPipe.Failure(await HostPipe.Ask("start", TimeSpan.FromSeconds(120), hostPipe)) is { } failure) throw new InvalidOperationException(failure);
+        if (HostPipe.Failure(await HostPipe.Ask(HostRequest.Start, TimeSpan.FromSeconds(120), hostPipe)) is { } failure) throw new InvalidOperationException(failure);
     }
 
     // Without dockyard-host nothing keeps the engine running, so there is nothing to stop.
     public async Task Stop()
     {
         if (!HostPipe.Listens(hostPipe)) return;
-        if (HostPipe.Failure(await HostPipe.Ask("stop", TimeSpan.FromSeconds(60), hostPipe)) is { } failure) throw new InvalidOperationException($"The Linux engine did not stop: {failure}");
+        if (HostPipe.Failure(await HostPipe.Ask(HostRequest.Stop, TimeSpan.FromSeconds(60), hostPipe)) is { } failure) throw new InvalidOperationException($"The Linux engine did not stop: {failure}");
     }
 
     public void ReleaseResources() { }
