@@ -19,8 +19,7 @@ namespace Dockyard.Dashboard.Tests;
 // listing is never failed by the one it replaced.
 public sealed class StoreConstantsAndListingTests
 {
-    static Task Ui(Func<Task> test) =>
-        HeadlessUnitTestSession.GetOrStartForAssembly(typeof(StoreConstantsAndListingTests).Assembly).Dispatch(test, TestContext.Current.CancellationToken);
+    static Task Ui(Func<Task> test) => HeadlessUi.Run(test);
 
     [Fact]
     public void A_sparkline_right_aligns_a_filling_history_and_never_draws_left_of_itself()
