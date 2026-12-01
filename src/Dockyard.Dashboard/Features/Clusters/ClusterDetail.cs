@@ -1,9 +1,10 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Dockyard.Dashboard.Common;
-using Dockyard.Dashboard.Features.Containers;
 using Dockyard.Dashboard.Parts.Files;
 using Dockyard.Dashboard.Parts.Logs;
+using Dockyard.Dashboard.Sections;
+using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 using Dockyard.Hosts;
 using Dockyard.Kind;
@@ -12,31 +13,31 @@ namespace Dockyard.Dashboard.Features.Clusters;
 
 // A cluster's details as Containers shows them when its row is picked, pointed at it, with its nodes' logs combined. Its
 // close button clears the clusters' pick, which closes this too.
-sealed class ClusterDetail : Observable, IDisposable
+sealed class ClusterDetail : Observable, IClusterDetail
 {
     public const int StorageTab = 2;
     public const int LogsTab = 4;
 
     readonly Action close;
-    readonly ContainersViewModel owner;
+    readonly EngineSession session;
     readonly KindCluster cluster;
     int selectedTab;
     string storageNote = "";
     bool readingStorage;
 
-    public ClusterDetail(ClustersViewModel clusters, KindCluster cluster, ContainersViewModel owner, Action close)
+    public ClusterDetail(ClustersViewModel clusters, KindCluster cluster, EngineSession session, ILogPanel logs, Action close)
     {
         Clusters = clusters;
         this.cluster = cluster;
-        this.owner = owner;
+        this.session = session;
         this.close = close;
-        ReadVolumes = () => ClusterVolumes.Read(owner.Session.CliContext, cluster.Name);
+        ReadVolumes = () => ClusterVolumes.Read(session.CliContext, cluster.Name);
         clusters.PropertyChanged += Closed;
         OpenLogsCommand = new Command(async () =>
         {
-            if (owner.Session.Client is not { } client) return;
+            if (session.Client is not { } client) return;
             var sources = await Sources(client);
-            owner.OpenLogsSideBySide(sources.Select(s => (s.Id, s with { Prefix = null })).ToList());
+            logs.OpenSideBySide(client, sources.Select(s => (s.Id, s with { Prefix = null })).ToList());
         });
         RefreshStorageCommand = new Command(ReadStorage, () => !readingStorage);
         OpenVolumeFolderCommand = new Command<ClusterVolumeRow>(row =>
@@ -90,7 +91,7 @@ sealed class ClusterDetail : Observable, IDisposable
         try
         {
             var volumes = await ReadVolumes();
-            var wsl = OperatingSystem.IsWindows() && owner.Session.Engine == EngineId.Linux;
+            var wsl = OperatingSystem.IsWindows() && session.Engine == EngineId.Linux;
             Volumes.Clear();
             foreach (var v in volumes) Volumes.Add(new ClusterVolumeRow(v, ClusterVolumes.HostFolder(v, wsl, OperatingSystem.IsLinux())));
             StorageNote = volumes.Count == 0 ? "No volumes yet: a persistent volume claim gets one from the storage class it names, or from the default class." : "";
@@ -110,7 +111,7 @@ sealed class ClusterDetail : Observable, IDisposable
 
     async Task StartLogs()
     {
-        if (owner.Session.Client is not { } client) return;
+        if (session.Client is not { } client) return;
         var sources = await Sources(client);
         if (SelectedTab == LogsTab) Logs.Start(client, sources);
     }

@@ -219,7 +219,7 @@ public sealed class CliContextTests
         if (NoDocker()) { Assert.Skip("No docker CLI"); return; }
         var shell = Shell(Missing);
         var cluster = new KindCluster("s11", [new KindNode("s11-control-plane", "control-plane", "running")], "v1.33.1", 6443);
-        var detail = new ClusterDetail(shell.Clusters, cluster, Section<ContainersViewModel>(shell), () => { });
+        var detail = new ClusterDetail(shell.Clusters, cluster, shell.Session, shell.Logs, () => { });
         var e = await Assert.ThrowsAsync<InvalidOperationException>(() => detail.ReadVolumes());
         Assert.Contains(Missing, e.Message);
 
