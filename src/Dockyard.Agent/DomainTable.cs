@@ -202,8 +202,9 @@ sealed class DomainTable(Func<DockerClient> connect, string choicesFile, Action<
                         ContainersChanged?.Invoke();
                     }
             }
-            catch (Exception e) when (!ct.IsCancellationRequested)
+            catch (Exception e)
             {
+                ct.ThrowIfCancellationRequested();
                 failures.Failed(e);
                 await Task.Delay(1000, ct);
             }
