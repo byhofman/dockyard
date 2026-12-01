@@ -141,13 +141,13 @@ sealed class ContainersViewModel : Observable, ISearchable
     // What switches the container's feature off: a setting, in Settings, or the cluster it serves.
     void StopSystem(ContainerItem item)
     {
-        var service = item.Labels.GetValueOrDefault(SystemRow.ServiceLabel);
+        var service = item.Labels.GetValueOrDefault(ContainerLabels.Service);
         string? setting = service switch { "dns" or "etcd" => "domains", "proxy" => "proxy", _ => null };
         if (setting is not null) shell.ShowSection("Settings");
         shell.ShowInfo(SystemHint(item));
     }
 
-    internal static string SystemHint(ContainerItem item) => item.Labels.GetValueOrDefault(SystemRow.ServiceLabel) switch
+    internal static string SystemHint(ContainerItem item) => item.Labels.GetValueOrDefault(ContainerLabels.Service) switch
     {
         "dns" => $"{item.Name} is the DNS server of every container: it answers names under dockyard.internal and passes the rest to your network's DNS. It always runs with the engine. To stop the names, turn off Container domains in Settings.",
         "proxy" => $"{item.Name} serves http and https://<name>.dockyard.internal and the ingress of kind clusters. Turn off Container domains in Settings to remove it, or only Trusted HTTPS to keep plain http.",
