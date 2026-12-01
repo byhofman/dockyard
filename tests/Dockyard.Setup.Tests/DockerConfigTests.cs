@@ -33,7 +33,17 @@ public sealed class DockerConfigTests : IDisposable
         Assert.Equal(expected, WindowsHost.ActiveEngineIn(dir));
     }
 
-    // docker reads $DOCKER_CONFIG/config.json when the variable is set; a second copy of that rule would read another file.
+    [Fact]
+    public void Mac_cli_plugins_are_in_DOCKER_CONFIG_when_it_is_set()
+    {
+        Assert.Equal(Path.Combine(dir, "cli-plugins"), MacLayout.PluginDirIn(name => name == "DOCKER_CONFIG" ? dir : null));
+        Assert.Equal(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".docker", "cli-plugins"),
+            MacLayout.PluginDirIn(_ => null));
+    }
+
+    // docker reads $DOCKER_CONFIG/config.json and $DOCKER_CONFIG/cli-plugins when the variable is set; a second copy of that
+    // rule would use another folder.
     [Fact]
     public void Only_DockerContext_works_out_where_docker_keeps_its_config()
     {
@@ -43,7 +53,7 @@ public sealed class DockerConfigTests : IDisposable
         var owners = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
             .Where(f => File.ReadAllText(f) is var text && (text.Contains("\"DOCKER_CONFIG\"", StringComparison.Ordinal)
-                || Regex.IsMatch(text, @"""\.docker""\s*,\s*""config\.json""")))
+                || Regex.IsMatch(text, @"""\.docker""\s*,\s*""(config\.json|cli-plugins)""")))
             .Select(f => Path.GetRelativePath(src, f).Replace('\\', '/'));
         Assert.Equal(["Dockyard.Engine/DockerContext.cs"], owners);
     }
