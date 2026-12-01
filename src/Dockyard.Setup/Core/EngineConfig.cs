@@ -110,7 +110,7 @@ static class EngineConfig
 
     public static async Task ApplyClientProxy(string endpoint, ProxySettings? proxy)
     {
-        var file = CredentialStore.ConfigFile;
+        var file = Dockyard.Engine.DockerContext.ConfigFile();
         var existing = File.Exists(file) ? await File.ReadAllTextAsync(file) : null;
         string? updated;
         // A file docker itself cannot read is not this setup's to fail on or to overwrite.

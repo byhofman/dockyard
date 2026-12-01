@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Engine;
 using Dockyard.Kind;
 
 namespace Dockyard.Dashboard.Features.Setup;
@@ -24,10 +25,6 @@ sealed class Registries : IRegistries
 {
     public const string DockerHub = "https://index.docker.io/v1/";
 
-    public static string ConfigFile =>
-        Path.Combine(Environment.GetEnvironmentVariable("DOCKER_CONFIG") is { Length: > 0 } dir ? dir
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".docker"), "config.json");
-
     public static bool IsDockerHub(string server) => Host(server) is "index.docker.io" or "docker.io" or "registry-1.docker.io";
 
     static string Host(string server)
@@ -38,7 +35,7 @@ sealed class Registries : IRegistries
 
     public async Task<IReadOnlyList<RegistryLogin>> List()
     {
-        var file = ConfigFile;
+        var file = DockerContext.ConfigFile();
         if (!File.Exists(file)) return [];
         var json = await File.ReadAllTextAsync(file);
         return await Task.Run(() => Parse(json, StoreList));
