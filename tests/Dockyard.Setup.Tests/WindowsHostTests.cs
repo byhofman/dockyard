@@ -151,15 +151,15 @@ public sealed class WindowsHostTests
     [Fact]
     public void A_CLI_only_install_asks_for_no_dashboard_and_installs_the_running_CLI_itself()
     {
-        var args = WindowsSetup.MachineInstallArgs(dashboard: false, without: [nameof(Component.Dashboard)], "dockyard", runningCli: @"C:\Downloads\dockyard.exe");
+        var args = WindowsSetup.MachineInstallArgs(dashboard: false, without: [Component.Dashboard], "dockyard", runningCli: @"C:\Downloads\dockyard.exe");
         Assert.Equal(["--engine-only", "--without", "Dashboard", "--source", "dockyard", "--cli-file", @"C:\Downloads\dockyard.exe"], args);
-        Assert.True(MachineSetup.InstallsCli([nameof(Component.Dashboard)]));
+        Assert.True(MachineSetup.InstallsCli([Component.Dashboard]));
     }
 
     [Fact]
     public void A_dashboard_only_install_leaves_the_CLI_out_whichever_app_runs_it()
     {
-        string[] without = [nameof(Component.DockyardCli)];
+        Component[] without = [Component.DockyardCli];
         var fromCli = WindowsSetup.MachineInstallArgs(dashboard: true, without, "winget", runningCli: @"C:\Downloads\dockyard.exe");
         var fromDashboard = WindowsSetup.MachineInstallArgs(dashboard: true, without, "winget", runningCli: null);
         Assert.Equal(["--without", "DockyardCli", "--source", "winget"], fromCli);
@@ -233,9 +233,9 @@ public sealed class WindowsHostTests
 
         Assert.Equal(files[..8], MachineSetup.DockerFilesToRemove(docker, files, []));
         Assert.Equal([At("dockerd.exe"), At("helm.exe"), At("cli-plugins", "docker-buildx.exe")],
-            MachineSetup.DockerFilesToRemove(docker, files, ["DockerCli", "Kind", "Kubectl", "Compose"]));
+            MachineSetup.DockerFilesToRemove(docker, files, [Component.DockerCli, Component.Kind, Component.Kubectl, Component.Compose]));
         Assert.Equal([At("docker.exe"), At("docker-credential-wincred.exe"), At("kind.exe"), At("kubectl.exe"), At("helm.exe"), At("cli-plugins", "docker-compose.exe"), At("cli-plugins", "docker-buildx.exe")],
-            MachineSetup.DockerFilesToRemove(docker, files, ["Engine"]));
+            MachineSetup.DockerFilesToRemove(docker, files, [Component.Engine]));
     }
 
     [Fact]
