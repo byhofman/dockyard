@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Dockyard.Engine;
 
 namespace Dockyard.Agent.Tests;
 

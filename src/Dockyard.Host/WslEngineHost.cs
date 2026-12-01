@@ -63,7 +63,7 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
         var running = await Run("wsl.exe", "-l", "--running", "-q");
         if (!running.Split('\n').Select(l => l.Trim().Trim('\0')).Contains(WslPaths.DistroName, StringComparer.OrdinalIgnoreCase)) return false;
         var ip = await Run("wsl.exe", "-d", WslPaths.DistroName, "-u", "root", "-e", "sh", "-c", "[ -d /sys/class/net/loopback0 ] && echo mirrored || ip -4 -o addr show eth0");
-        if (WslEngineGate.AddressFromIp(ip) is not { } address || !WslEngineRelay.Answers(address, WslPaths.LinuxPort, 500)) return false;
+        if (WslEngineGate.AddressFromIp(ip) is not { } address || !WslEngineRelay.Answers(address, EngineEndpoints.WslEnginePort, 500)) return false;
         if (relay is { } kept)
         {
             kept.Gate = address;
@@ -138,7 +138,7 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
 
     // Through this user's own agent pipe, which only answers while the engine is attached.
     async Task<HostNames?> Names(CancellationToken ct) =>
-        relay is null ? null : await new AgentClient(DockerEndpoint.Parse("npipe:////./pipe/" + WslPaths.LinuxAgentPipeName)).HostNamesAsync(ct);
+        relay is null ? null : await new AgentClient(DockerEndpoint.Parse(EngineEndpoints.WslAgentHost)).HostNamesAsync(ct);
 
     string StopDomains(bool forget = false)
     {
@@ -180,7 +180,7 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
     // been idle for as long as the settings say.
     public async Task WatchIdle(CancellationToken ct)
     {
-        var agent = AgentClient.For(DockerEndpoint.Parse(WslPaths.LinuxHost))!;
+        var agent = AgentClient.For(DockerEndpoint.Parse(EngineEndpoints.WslEngineHost))!;
         while (!ct.IsCancellationRequested)
         {
             await Task.Delay(IdleCheck, ct);
@@ -211,7 +211,7 @@ sealed class WslEngineHost(Action<string> log) : IDisposable
             {
                 try
                 {
-                    using var docker = new DockerClient(DockerEndpoint.Parse(WslPaths.LinuxHost));
+                    using var docker = new DockerClient(DockerEndpoint.Parse(EngineEndpoints.WslEngineHost));
                     var since = DateTimeOffset.UtcNow.AddSeconds(-1);
                     async Task Refresh() => forwarder.Apply(PublishedPorts.From(await docker.ListContainersAsync(all: false, token))
                         .Where(p => p.Protocol == "tcp").Select(p => p.Port));

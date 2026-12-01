@@ -1,3 +1,5 @@
+using Dockyard.Engine;
+
 namespace Dockyard.Kind;
 
 // What the dashboard does with kind, with the host's kubeconfig following along.
@@ -55,7 +57,7 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
             if (publishNames)
             {
                 try { await ExternalDns.Install(dockerContext.Length > 0 ? dockerContext : "default", name, onLine, declared.Select(d => d.Domain).ToList()); }
-                catch (InvalidOperationException e) { onLine?.Invoke($"{e.Message}. The cluster works; its Ingress hosts under {name}.{ExternalDns.Zone} still resolve."); }
+                catch (InvalidOperationException e) { onLine?.Invoke($"{e.Message}. The cluster works; its Ingress hosts under {name}.{DomainNames.Zone} still resolve."); }
             }
             var list = addons ?? [];
             for (var i = 0; i < list.Count; i++)
