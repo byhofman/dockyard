@@ -1,3 +1,4 @@
+using Dockyard.Engine;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -74,7 +75,7 @@ static class ClusterDefinitions
         var ports = new List<int>();
         foreach (var part in parts)
         {
-            if (!int.TryParse(part, out var port) || port is < 1 or > 65535 || ports.Contains(port)) return null;
+            if (!int.TryParse(part, out var port) || !PortNumber.IsValid(port) || ports.Contains(port)) return null;
             ports.Add(port);
         }
         return ports;

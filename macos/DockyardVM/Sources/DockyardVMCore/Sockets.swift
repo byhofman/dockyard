@@ -282,7 +282,7 @@ public enum HostDial {
             guard Glue.read(fd, &byte, 1) == 1 else { return nil }
             if byte == 0x0A {
                 let parts = String(decoding: line, as: UTF8.self).split(separator: " ")
-                guard parts.count == 2, parts[0] == "tcp", let port = Int(parts[1]), (1...65535).contains(port) else { return nil }
+                guard parts.count == 2, parts[0] == "tcp", let port = Int(parts[1]), AgentContract.portRange.contains(port) else { return nil }
                 return port
             }
             line.append(byte)
