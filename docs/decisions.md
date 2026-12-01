@@ -11,6 +11,19 @@ container id) and drops later reads of them, single or in a full list; the memor
 A container docker itself reports dead (a removal that failed) still shows as dead. The tray reads the whole list on each
 refresh and keeps no rows between reads, so it has no such state.
 
+## 2026-12-01: A setting is one entry with what reading and changing it does; Reload copies the serializer's list
+
+Audit findings code-04 and code-13 (#284). `SettingDefinitions.Entries` lists each setting once as a `Setting`: its
+`SettingDefinition` (the words front ends show, unchanged), a `Get` and a `Set`, and for an engine's daemon.json the
+`EngineId` it belongs to. `GetSetting`, `SetSetting`, `CheckSetting` and `Overridden` look the key up there and call
+the entry, so there is no switch and no default arm: a key that is no entry on this machine (`engine-file:mac`, a typo)
+throws `ArgumentException` and never reaches an engine's file. A setting that is only a value in settings.json is one
+`Toggle(...)` or `Minutes(...)` line; one with side effects calls the facade's `Set…` method for it. Adding a setting is
+now its key, its entry and its `Settings` property. `SettingDefinition` stays a plain record, so the dashboard and the
+CLI compare and show it as before. `Settings.Reload` copies every property through `SettingsJson`'s own property list,
+the list `Save` compares, so a new property can no longer be left out of it; a test changes every property in another
+copy and fails when a reload and save would write any back. settings.json's format is pinned by a test.
+
 ## 2026-12-01: The tray, the dashboard and dockyard-host talk in typed messages; sections are opened by id
 
 Audit findings code-32 and code-59 (#305). dockyard-host's requests are `HostRequest` (Shared/HostPipe.cs) on both sides,
