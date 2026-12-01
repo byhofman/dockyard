@@ -19,6 +19,14 @@ A save does not apply by itself: applying restarts the engine, which stops conta
 copy follows the editor one way: an edit in the dialog after opening reaches the editor on the next **Open in editor**,
 and a save in the editor replaces it.
 
+## 2026-12-01: An invalid daemon.json stops setup on Windows too, and is left as it is
+
+Audit finding code-14 (#315). Setup used to replace a Windows-engine `daemon.json` it could not read with one holding
+only `hosts` and `group`, losing everything else in it. It now stops where it configures the Windows engine, before it
+changes anything there, with "`C:\ProgramData\docker\config\daemon.json` is not valid JSON; it was left as it is", the rule a Linux host's file
+already had: both read the file through `EngineConfig.Parse`. dockerd does not start on such a file either, so setup
+carrying on would only have moved the failure. The fix is the dashboard's daemon.json editor or the file itself.
+
 ## 2026-11-30: The tray's Update Dockyard item opens the updates rather than running them
 
 Audit finding usability-26. The 2026-11-24 entry's **Update Dockyard to <version>** item opened the old one window and

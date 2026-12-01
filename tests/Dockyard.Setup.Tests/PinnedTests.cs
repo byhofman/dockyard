@@ -63,6 +63,15 @@ public sealed class PinnedTests : IDisposable
     }
 
     [Fact]
+    public async Task The_dockyard_source_on_windows_installs_what_updates_compare_against()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        IDockyardSource source = new WindowsDockyardSource();
+        foreach (var tool in Tools.All)
+            Assert.Equal(await Updates.Latest(Enum.Parse<Component>(tool.Id)), source.Pinned(tool));
+    }
+
+    [Fact]
     public void A_release_is_the_pinned_version_and_never_a_newer_tag()
     {
         Assert.Equal("https://github.com/docker/compose/releases/download/v5.6.1/docker-compose-linux-x86_64", Updates.LinuxCompose.DownloadUrl);
