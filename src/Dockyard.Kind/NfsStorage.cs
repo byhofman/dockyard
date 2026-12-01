@@ -41,4 +41,14 @@ static class NfsStorage
         if (exit != 0) throw new InvalidOperationException($"Could not add the nfs storage class to {cluster}: {error.Trim()}");
         await SharedStorage.KindDefault(context, cluster, isDefault: false);
     }
+
+    // Claims on the class stay, and the dockyard-nfs server keeps the files.
+    public static async Task Remove(string context, string cluster, string kubeconfig, string helm, Action<string>? onLine)
+    {
+        await ClusterAddons.Uninstall(helm, Driver, kubeconfig, cluster, onLine);
+        var (exit, _, error) = await SharedStorage.Docker(["--context", context, "exec", cluster + "-control-plane", "kubectl", "--kubeconfig", SharedStorage.AdminConfig,
+            "delete", "storageclass", ClassName, "--ignore-not-found"]);
+        if (exit != 0) throw new InvalidOperationException($"Could not remove the nfs storage class from {cluster}: {error.Trim()}");
+        await SharedStorage.KindDefault(context, cluster, isDefault: true);
+    }
 }
