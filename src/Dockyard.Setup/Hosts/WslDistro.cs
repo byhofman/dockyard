@@ -37,8 +37,7 @@ sealed class WslDistro(ICommandRunner runner, string name = WslDistro.DefaultNam
         ? ["-d", Name, "-u", "root", "--", InitPath]
         : ["-d", Name, "-u", "root", "--", "env", $"DOCKYARD_TCP={tcp}", InitPath];
 
-    public Task<ShellResult> StopEngine() => runner.Run("wsl.exe", "-d", Name, "-u", "root", "-e", "sh", "-c",
-        "pid=$(pidof dockerd) || exit 0; kill -TERM $pid; i=0; while pidof dockerd >/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done; ! pidof dockerd >/dev/null");
+    public Task<ShellResult> StopEngine() => runner.Run("wsl.exe", "-d", Name, "-u", "root", "-e", "sh", "-c", Shared.WslPaths.StopEngineScript);
 
     public async Task<SemVer?> DockerVersion()
     {

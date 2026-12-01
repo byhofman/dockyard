@@ -87,7 +87,23 @@ public sealed class WindowsHostTests
     {
         var runner = new FakeRunner();
         await new WslDistro(runner).StopEngine();
-        Assert.StartsWith("wsl.exe -d dockyard -u root -e sh -c pid=$(pidof dockerd) || exit 0; kill -TERM $pid;", runner.Commands[0]);
+        Assert.Equal("wsl.exe -d dockyard -u root -e sh -c " + Shared.WslPaths.StopEngineScript, runner.Commands[0]);
+        Assert.StartsWith("pid=$(pidof dockerd) || exit 0; kill -TERM $pid;", Shared.WslPaths.StopEngineScript);
+    }
+
+    // Uninstall and dockyard-host's Stop and idle stop give the containers the same time to stop.
+    [Fact]
+    public void Only_WslPaths_says_how_dockerd_in_the_distro_is_stopped()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "Dockyard.slnx"))) root = Path.GetDirectoryName(root)!;
+        var src = Path.Combine(root, "src");
+        var copies = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+            .Where(f => File.ReadAllText(f).Contains("pidof dockerd", StringComparison.Ordinal))
+            .Select(f => Path.GetRelativePath(src, f).Replace('\\', '/'));
+        Assert.Equal(["Shared/WslPaths.cs"], copies);
+        Assert.Contains("WslPaths.StopEngineScript", File.ReadAllText(Path.Combine(src, "Dockyard.Host", "WslEngineHost.cs")));
     }
 
     [Fact]

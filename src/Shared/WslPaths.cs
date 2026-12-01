@@ -12,4 +12,7 @@ static class WslPaths
     public const string LinuxAgentPipeName = "dockyard_linux_agent";
     public const string LinuxHost = "npipe:////./pipe/" + LinuxPipeName;
     public static readonly string EngineTokenFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dockyard", "engine.token");
+    // Stopping the Linux engine: dockerd gets SIGTERM and 30 seconds to stop its containers; fails if it is still running.
+    public const string StopEngineScript =
+        "pid=$(pidof dockerd) || exit 0; kill -TERM $pid; i=0; while pidof dockerd >/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done; ! pidof dockerd >/dev/null";
 }
