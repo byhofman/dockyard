@@ -264,33 +264,3 @@ public sealed class BackgroundDutiesTests : IDisposable
         await trayRuns;
     }
 }
-
-public sealed class ProcessLockTests
-{
-    [Fact]
-    public void A_lock_is_held_by_one_taker_until_it_is_let_go_and_the_tray_is_found_by_it()
-    {
-        var file = Path.Combine(Path.GetTempPath(), "dockyard-tests-" + Guid.NewGuid().ToString("N") + ".lock");
-        Assert.False(ProcessLock.IsHeld(file));
-
-        using (var first = ProcessLock.TryTake(file))
-        {
-            Assert.NotNull(first);
-            Assert.True(ProcessLock.IsHeld(file));
-            Assert.Null(ProcessLock.TryTake(file));
-        }
-
-        Assert.False(ProcessLock.IsHeld(file));
-        using (var again = ProcessLock.TryTake(file)) Assert.NotNull(again);
-        File.Delete(file);
-    }
-}
-
-public sealed class DashboardCloseTests
-{
-    [Theory]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    public void Closing_the_dashboard_hides_it_only_while_a_tray_runs(bool trayRunning, bool hides) =>
-        Assert.Equal(hides, TrayInstance.ClosingHidesDashboard(trayRunning));
-}

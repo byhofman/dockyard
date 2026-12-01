@@ -2,6 +2,16 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-01: Every source file holds one top-level type, named after it
+
+Audit findings code-08, -17, -27 (#287, Setup part). A file declares one top-level type and is called `Name.cs`; a part of
+a `partial` type may be `Name.Part.cs` (`DockyardSetup.Settings.cs`, `View.axaml.cs`). Nested types stay inside their
+type's file. There is no exception for small types: a record, an enum, a delegate, an interface and a `file`-local type
+each get a file of their own, or become nested in the one type that uses them. Test projects follow the same rule, so a
+fake shared by several test classes is a file of its own. Files that declare no type (top-level statements) are left
+alone. `OneTypePerFileTests` parses each file with Roslyn and fails on a second type or a file name that matches none;
+it lists the folders it covers, so the rest of `src` and `tests` join it as they are split.
+
 ## 2026-12-01: The tray's controller keeps what it starts in the background, and says when it has settled
 
 Follow-up of #296 (#377 gave the tray its log). A refresh starts the container list without awaiting it, and its

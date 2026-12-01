@@ -13,5 +13,3 @@ public sealed record ComponentRow(string Id, string Title, string Group, string?
     // What the command line calls it: its flag, or a name of its own when it has none.
     public string Name { get; init; } = "";
 }
-
-public sealed record KubeContexts(IReadOnlyList<string> Names, string? Current);

@@ -2,9 +2,6 @@ using System.Reflection;
 
 namespace Dockyard.Core;
 
-// The CLI and the dashboard are equal apps over this library; the tray and anything else (a test host) run it too.
-enum RunningApp { Cli, Dashboard, Tray, Other }
-
 static class ThisApp
 {
     public static readonly RunningApp Current = Of(Assembly.GetEntryAssembly()?.GetName().Name);

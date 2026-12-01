@@ -146,19 +146,3 @@ sealed class FakeHost : IEngineHost
 
     public void ReleaseResources() { }
 }
-
-static class Facade
-{
-    // Over the test's own settings, and with the shell's profiles left alone.
-    public static DockyardSetup For(IEngineHost host, TempSettings settings, IReadOnlyList<string>? kubeconfigs = null) =>
-        new(host, settings.Settings, ShellProfilesFor.Nothing)
-        {
-            Kubeconfig = () => new Dockyard.Kind.HostKubeconfig(kubeconfigs ?? []),
-            Errors = new ErrorLog(Path.Combine(Path.GetDirectoryName(settings.File)!, "setup-errors.log")),
-        };
-}
-
-static class ShellProfilesFor
-{
-    public static ShellProfiles Nothing { get; } = new() { Available = () => [], Add = (_, _, _) => { }, Remove = (_, _, _) => { }, Missing = (_, _) => [] };
-}
