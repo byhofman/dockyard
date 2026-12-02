@@ -25,6 +25,9 @@ sealed class DockyardSetupSource(DockyardSetup setup) : ISetupSource
     public IReadOnlyList<string> KeepableOnUninstall => setup.KeepableOnUninstall;
     public Task Import(IProgress<SetupProgress> progress) => Task.Run(() => setup.Import(Ui(progress)));
     public Task StartEngine(EngineId engine) => Task.Run(() => setup.StartEngine(engine));
+    public Task StopEngine(EngineId engine) => Task.Run(() => setup.StopEngine(engine));
+    public IReadOnlyList<EngineId> InstalledEngines() => setup.InstalledEngines().Select(e => e.Engine).ToList();
+    public Task<EngineStatus> EngineStatus(EngineId engine) => Task.Run(() => setup.Status(engine));
     public Task UseEngine(EngineId engine) => Task.Run(() => setup.UseEngine(engine));
     public Task<string> ClusterCa(string cluster) => Task.Run(() => setup.ClusterCa(cluster));
     public Task PushClusterWants() => Task.Run(() => setup.PushClusterWants());

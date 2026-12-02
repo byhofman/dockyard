@@ -90,6 +90,9 @@ public sealed partial class DockyardSetup : IDisposable
     // Engines
 
     public IReadOnlyList<EngineInfo> Engines => host.Engines;
+
+    // The engines this computer has, in the host's order: one that is a component counts once it is installed.
+    public IReadOnlyList<EngineInfo> InstalledEngines() => host.Engines.Where(e => e.Component is not { } id || IsPresent(id)).ToList();
     public Task<bool> IsRunning(string id) => host.IsRunning(Engine(id).Engine);
 
     // Outside the tray, which holds the Linux engine's relay on Windows, an engine runs when its endpoint answers.
@@ -138,6 +141,8 @@ public sealed partial class DockyardSetup : IDisposable
     public Task StartEngine(string id) => StartEngine(Engine(id).Engine);
     public Task StartEngine(EngineId engine) => host.Start(Engine(engine).Engine);
     public Task StopEngine(string id) => host.Stop(Engine(id).Engine);
+    public Task StopEngine(EngineId engine) => host.Stop(Engine(engine).Engine);
+    public Task<EngineStatus> Status(EngineId engine) => Status(Engine(engine).Id);
 
     // Starts it and makes it docker's context, and stops the others when the setting says so.
     public Task UseEngine(string id) => UseEngine(Engine(id).Engine);

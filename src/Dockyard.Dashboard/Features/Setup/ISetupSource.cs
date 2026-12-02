@@ -26,6 +26,10 @@ interface ISetupSource : IClusterSetup
     HandedOverResult? TakeHandedOver() => null;
     Task Import(IProgress<SetupProgress> progress);
     Task StartEngine(EngineId engine);
+    Task StopEngine(EngineId engine);
+    // The engines this computer has; one that is not installed is left out.
+    IReadOnlyList<EngineId> InstalledEngines();
+    Task<EngineStatus> EngineStatus(EngineId engine);
     Task UseEngine(EngineId engine);
 
     // Declared domains: none where there is no Dockyard setup to declare them with.
