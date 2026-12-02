@@ -14,11 +14,14 @@ public partial class MainWindow : Window
 {
     public MainWindow() : this(WindowChrome.ForThisMachine) { }
 
-    internal MainWindow(WindowChrome chrome)
+    internal MainWindow(WindowChrome chrome) : this(chrome, () => Task.Run(ReducedMotion.Asked)) { }
+
+    internal MainWindow(WindowChrome chrome, Func<Task<bool>> reducedMotion)
     {
         InitializeComponent();
         UseChrome(chrome);
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        _ = reducedMotion().ContinueWith(asked => SearchWidth.Animate(SearchBox, asked.Result), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.FromCurrentSynchronizationContext());
         Body.SizeChanged += (_, _) => LogDock.MaxHeight = LogPanel.MaxHeightFor(Body.Bounds.Height);
         EngineMenu.Opened += (_, _) => Dispatcher.UIThread.Post(FocusEngineMenu, DispatcherPriority.Loaded);
         DataContextChanged += (_, _) =>
