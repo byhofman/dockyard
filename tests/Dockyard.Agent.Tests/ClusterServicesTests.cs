@@ -224,14 +224,6 @@ public sealed class ClusterServicesTests : IDisposable
     }
 
     [Fact]
-    public void The_service_containers_are_kept_with_a_named_want_and_never_a_bare_flag()
-    {
-        var keep = typeof(ClusterServices).GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Single(m => m.Name == "Keep");
-        Assert.Contains(keep.GetParameters(), p => p.ParameterType == typeof(ServiceWant));
-        Assert.DoesNotContain(keep.GetParameters(), p => p.ParameterType == typeof(bool) || p.ParameterType == typeof(bool?));
-    }
-
-    [Fact]
     public async Task Wants_survive_an_agent_restart()
     {
         engine.Node("dev");

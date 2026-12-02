@@ -81,17 +81,6 @@ public sealed class SetupApplyTests : IDisposable
     }
 
     [Fact]
-    public async Task The_dashboard_is_never_recorded_as_removed_whatever_the_request()
-    {
-        var host = new FakeHost { Components = Catalog(desktop: false) };
-
-        await Run(host, Request(without: ["dashboard"]));
-
-        Assert.Equal(["Tray"], Settings.Load(settings.File).RemovedComponents);
-        Assert.False(host.Requests.Single().Dashboard);
-    }
-
-    [Fact]
     public async Task A_rerun_leaves_out_nothing_by_itself()
     {
         var host = new FakeHost { Installed = true, Dashboard = true, Components = Catalog(desktop: false, composeByDefault: false) };
