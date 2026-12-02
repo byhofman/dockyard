@@ -88,6 +88,7 @@ sealed class FakeHost : IEngineHost
     public Task<bool> Update(Action<string> log, IReadOnlyList<(Component Component, Release? Release)> components)
     {
         Calls.Add("update " + string.Join(",", components.Select(c => ComponentIds.Name(c.Component))));
+        Replacing?.Invoke();
         return Task.FromResult(false);
     }
 
@@ -106,6 +107,7 @@ sealed class FakeHost : IEngineHost
             log($"doing {phase}");
         }
         Calls.Add($"install dashboard={request.Dashboard} silent={request.Silent}");
+        Replacing?.Invoke();
         Requests.Add(request);
         if (Failure is not null) throw Failure;
         Installed = true;
@@ -138,6 +140,10 @@ sealed class FakeHost : IEngineHost
     }
 
     public void StartApp() => Calls.Add("start");
+    public int DashboardStarts { get; private set; }
+    public void StartDashboard() => DashboardStarts++;
+    // What the host does to a running dashboard while it installs or updates, as replacing its files closes it.
+    public Action? Replacing { get; set; }
     public string DoneMessage(bool reboot) => reboot ? "reboot" : "done";
 
     public Task<bool> SetDashboard(Action<string> log, bool installed)

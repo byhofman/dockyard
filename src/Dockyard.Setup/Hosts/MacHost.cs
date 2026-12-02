@@ -191,6 +191,11 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
         Shell.Spawn("/usr/bin/open", MacBundles.TrayBundle).Dispose();
     }
 
+    public void StartDashboard()
+    {
+        if (MacComponents.HasDashboard) Shell.Spawn("/usr/bin/open", MacBundles.BundleLocation).Dispose();
+    }
+
     public string DoneMessage(bool reboot) => File.Exists(MacLayout.LaunchAgent) ? "Done. Dockyard runs in the menu bar." : "Done. Dockyard and the docker command are ready.";
 
     public Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<Component> keep) => Setup.Uninstall(log, removeData, silent, this);

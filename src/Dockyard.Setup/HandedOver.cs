@@ -21,6 +21,9 @@ public static class HandedOver
         start.Environment[DoneVariable] = reopen.Done;
     }
 
+    // This run finishes a step the dashboard handed over and closed for, and Finish opens the dashboard again.
+    internal static bool Reopens => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(ExeVariable));
+
     // Called by the CLI and the dashboard's command line with how their command ended; a run nobody handed over does nothing.
     public static int Finish(int code, string? error) =>
         Finish(code, error, Environment.GetEnvironmentVariable(ExeVariable), Environment.GetEnvironmentVariable(DoneVariable), Paths.SettingsDir, Open);

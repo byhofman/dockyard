@@ -201,6 +201,13 @@ sealed class LinuxHost : IEngineHost
         Shell.Spawn(LinuxLayout.InstalledExe).Dispose();
     }
 
+    public void StartDashboard()
+    {
+        if (!File.Exists(LinuxLayout.Dashboard)) return;
+        if (!LinuxLayout.HasDisplay(Environment.GetEnvironmentVariable("DISPLAY"), Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"))) return;
+        Shell.Spawn(LinuxLayout.Dashboard).Dispose();
+    }
+
     public string DoneMessage(bool reboot) => "Done. Dockyard and the docker command are ready.";
 
     // Docker's packages, the engine and the docker command among them, stay on Linux anyway.
