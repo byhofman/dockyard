@@ -97,7 +97,7 @@ public sealed class SearchWidthTests
 
     [Theory]
     [MemberData(nameof(Widths))]
-    public Task The_widened_search_box_never_reaches_the_other_title_row_controls(double width) => HeadlessUi.Run(() =>
+    public Task The_widened_search_box_takes_what_room_there_is_and_never_reaches_the_other_title_row_controls(double width) => HeadlessUi.Run(() =>
     {
         var window = Window(reducedMotion: false, width);
         try
@@ -105,8 +105,13 @@ public sealed class SearchWidthTests
             var box = Search(window);
             var reconnecting = window.FindControl<Border>("Reconnecting")!;
             reconnecting.IsVisible = true;
+            Settle(window);
+            double Room() => ((Grid)box.Parent!).ColumnDefinitions[1].ActualWidth - box.Margin.Left - box.Margin.Right;
+            Assert.Equal(Math.Min(SearchWidth.Rest, Room()), box.Bounds.Width, 0.5);
             box.Focus();
             Animate(window);
+            Assert.Equal(Math.Min(SearchWidth.Focused, Room()), box.Bounds.Width, 0.5);
+            if (width == 720) Assert.True(Room() < SearchWidth.Focused, $"{width} leaves room for the whole widened box, so the narrow case is not tried");
 
             var others = new Control[] { window.FindControl<StackPanel>("Logo")!, reconnecting, window.FindControl<Button>("ThemeToggle")!, window.FindControl<Button>("Gear")! };
             var search = InWindow(box, window);
