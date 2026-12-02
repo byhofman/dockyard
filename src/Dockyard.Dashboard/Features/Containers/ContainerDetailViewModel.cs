@@ -11,6 +11,8 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
 {
     readonly EngineSession session;
     readonly Action<string> showError;
+    readonly HostOs host;
+    IReadOnlyDictionary<string, FolderMark> marks = new Dictionary<string, FolderMark>();
     InspectViewModel? inspect;
     FileBrowserViewModel? files;
     string? domain;
@@ -21,8 +23,10 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
     bool? tty;
     bool disposed;
 
-    public ContainerDetailViewModel(ContainersViewModel actions, EngineSession session, ContainerItem item, Action<string> showError)
+    public ContainerDetailViewModel(ContainersViewModel actions, EngineSession session, ContainerItem item, Action<string> showError, HostOs? host = null)
     {
+        this.host = host ?? HostFolder.Current;
+        OpenLinkCommand = new Command<ContainerLink>(OpenLink);
         Actions = actions;
         this.session = session;
         this.showError = showError;
@@ -47,11 +51,12 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
     public Command AskRemoveCommand { get; }
     public Command CloseCommand { get; }
     public Command OpenLogsCommand { get; }
+    public Command<ContainerLink> OpenLinkCommand { get; }
 
     // Made when the tab is opened: Avalonia only sets a tab's content then, and that is what starts the first listing.
     public FileBrowserViewModel? Files => files ??= session.Client is { } client
         ? new FileBrowserViewModel(new ContainerFileSource(client, Item.Id, "/", canWrite: true,
-            listFolder: session.IsWindowsEngine ? null : (dir, ct) => ExecListing.ListAsync(ListingArgs(dir), dir, ct)), showError)
+            listFolder: session.IsWindowsEngine ? null : (dir, ct) => ExecListing.ListAsync(ListingArgs(dir), dir, ct)), showError) { Marks = marks }
         : null;
 
     internal string[] ListingArgs(string directory) => ExecListing.Args(session.CliContext, Item.Id, directory);
@@ -118,13 +123,57 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
             var details = await client.InspectContainerAsync(Item.Id);
             if (disposed) return;
             tty = details.Config.Tty;
-            Inspect = new InspectViewModel(details);
+            Show(details);
             Logs.Start(client, Item.Id, details.Config.Tty);
         }
         catch (Exception ex) when (!disposed)
         {
             showError($"{Item.Name}: {Failures.Explain(ex, "container")}");
         }
+    }
+
+    void Show(ContainerInspect details)
+    {
+        Inspect = new InspectViewModel(details, HostFolderOf);
+        marks = InspectViewModel.MountMarks(details, HostFolderOf).ToDictionary(m => m.Key,
+            m => new FolderMark(m.Value.Text, m.Value.Tip, m.Value.Link is { } link ? () => OpenLink(link) : null));
+        if (files is not null) files.Marks = marks;
+    }
+
+    string? HostFolderOf(string source) =>
+        session.Client is { } c ? HostFolder.For(host, session.Engine, c.Endpoint.Kind, c.IsWindows, source) : null;
+
+    internal Task OpenLink(ContainerLink link)
+    {
+        switch (link.Kind)
+        {
+            case ContainerLinkKind.Volume:
+                return Actions.OpenVolume(link.Target);
+            case ContainerLinkKind.HostFolder:
+                OpenHostFolder(link.Target);
+                break;
+        }
+        return Task.CompletedTask;
+    }
+
+    internal Action<string> FolderOpener { get; init; } = FileManager.Open;
+
+    // A file bound on its own opens the folder it is in.
+    void OpenHostFolder(string path)
+    {
+        var folder = File.Exists(path) ? Path.GetDirectoryName(path) ?? path : path;
+        if (!Directory.Exists(folder))
+        {
+            showError($"{folder} is not there on this computer any more.");
+            return;
+        }
+        if (!FileManager.CanOpen(folder))
+        {
+            showError($"{folder} cannot be opened as you: its owner keeps it to themselves.");
+            return;
+        }
+        try { FolderOpener(folder); }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { showError($"{folder}: {Failures.Explain(e, "open")}"); }
     }
 
     void OnItemChanged(object? sender, PropertyChangedEventArgs e)
@@ -142,7 +191,7 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
         try
         {
             var details = await client.InspectContainerAsync(Item.Id);
-            if (!disposed) Inspect = new InspectViewModel(details);
+            if (!disposed) Show(details);
         }
         catch (DockerException) { }
     }
