@@ -52,6 +52,21 @@ public sealed class LocalPipeTests
         lock (handled) Assert.Equal(all.Select(s => s.Line).Order(), handled.Order());
     }
 
+    // A socket's path holds 104 bytes on macOS and 108 on Linux; this name alone is longer.
+    [Fact]
+    public async Task A_name_longer_than_a_socket_path_is_served()
+    {
+        var name = $"dockyard-local-test-{Guid.NewGuid():N}-{new string('x', 60)}";
+        List<string> handled = [];
+        LocalPipe.Serve(name, line => { lock (handled) handled.Add(line); }, _ => { });
+        await Listening(name);
+
+        Assert.True(LocalPipe.TrySend(name, "show"));
+        for (var i = 0; i < 250 && Count(handled) == 0; i++) await Task.Delay(20);
+
+        lock (handled) Assert.Equal(["show"], handled);
+    }
+
     // #420: Exists asks for the name itself. It is there while the only instance is busy with a client, looking leaves the
     // waiting instance to the next client, and it is gone with the last instance.
     [Fact]
