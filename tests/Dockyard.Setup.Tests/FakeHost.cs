@@ -43,6 +43,8 @@ sealed class FakeHost : IEngineHost
     public string CliExe { get; set; } = Paths.DockyardCliExe;
     // The certificate authority goes in a folder of the test's own, never the user's.
     public string CaDirectory { get; } = Path.Combine(Path.GetTempPath(), "dockyard-tests-ca-" + Guid.NewGuid().ToString("N"));
+    public ICaKeyStore? Keys { get; set; }
+    public ICaKeyStore CaKeys => Keys ?? new FileCaKey(CaDirectory);
     public Exception? TrustFailure { get; set; }
     public Task<bool> TrustCa(Action<string> log, string certificateFile, bool silent) => TrustFailure is { } failure ? Task.FromException<bool>(failure) : Task.FromResult(true);
     public string DomainCaRoot => CaDirectory + "-domains";
