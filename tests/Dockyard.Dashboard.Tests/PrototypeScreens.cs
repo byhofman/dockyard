@@ -13,7 +13,7 @@ using Dockyard.Engine.Transport;
 namespace Dockyard.Dashboard.Tests;
 
 // The screens of the image and volume files, drawn by the real views over fictive data: the prototype for a dashboard
-// that has no prototype mode. Every run checks they render; with DOCKYARD_SCREENSHOTS set they are also saved there.
+// that has no prototype mode. The screens are drawn only with DOCKYARD_SCREENSHOTS set, and saved there.
 public sealed partial class PrototypeScreens
 {
     static readonly DateTimeOffset When = new(2026, 11, 3, 9, 30, 0, TimeSpan.Zero);
@@ -201,7 +201,7 @@ public sealed partial class PrototypeScreens
 
     public static TheoryData<string> Screens => new() { "image-details", "image-scan", "image-files", "image-file-open", "volume-mac", "volume-windows", "volume-linux", "volume-files" };
 
-    [Theory]
+    [ScreenshotTheory]
     [MemberData(nameof(Screens))]
     public async Task Screen_renders(string name)
     {

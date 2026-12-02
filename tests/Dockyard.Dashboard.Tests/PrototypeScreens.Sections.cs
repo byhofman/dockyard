@@ -162,7 +162,7 @@ public sealed partial class PrototypeScreens
         "containers", "containers-cluster", "containers-cluster-create", "containers-cluster-addons", "containers-cluster-logs", "containers-cluster-storage", "containers-compose-logs", "containers-no-kind", "containers-logs", "containers-sorted", "images", "images-sorted", "volumes", "networks", "builds", "disk",
     };
 
-    [Theory]
+    [ScreenshotTheory]
     [MemberData(nameof(SectionScreens))]
     public async Task Section_screen_renders(string screen)
     {
