@@ -17,6 +17,7 @@ sealed class FileBrowserViewModel : Observable, IDisposable
     readonly CancellationTokenSource lifetime = new();
     CancellationTokenSource? loading;
     List<FileRow> all = [];
+    IReadOnlyDictionary<string, FolderMark> marks = new Dictionary<string, FolderMark>();
     string directory;
     string filter = "";
     FileRow? selected;
@@ -57,6 +58,7 @@ sealed class FileBrowserViewModel : Observable, IDisposable
         });
         CloseFileCommand = new Command(() => { Selected = null; return Task.CompletedTask; });
         AllowChangesCommand = new Command(() => this.allowChanges?.Invoke() ?? Task.CompletedTask, () => CanAllowChanges);
+        OpenMarkCommand = new Command<FolderMark>(m => m.Open?.Invoke() ?? Task.CompletedTask, m => m.CanOpen);
         UpdateCrumbs();
     }
 
@@ -70,12 +72,13 @@ sealed class FileBrowserViewModel : Observable, IDisposable
     public Command CancelEditCommand { get; }
     public Command CloseFileCommand { get; }
     public Command AllowChangesCommand { get; }
+    public Command<FolderMark> OpenMarkCommand { get; }
     public bool CanWrite => source.CanWrite;
     public bool IsReadOnly => !source.CanWrite;
     public bool CanAllowChanges => allowChanges is not null;
     public string? Status { get => status; private set { if (Set(ref status, value)) Raise(nameof(HasStatus)); } }
     public bool HasStatus => status is not null;
-    public string Directory { get => directory; private set { if (Set(ref directory, value)) { Raise(nameof(CanGoUp)); UpCommand.Refresh(); UpdateCrumbs(); } } }
+    public string Directory { get => directory; private set { if (Set(ref directory, value)) { Raise(nameof(CanGoUp), nameof(CurrentMark), nameof(HasCurrentMark)); UpCommand.Refresh(); UpdateCrumbs(); } } }
     public bool CanGoUp => directory.TrimEnd('/').Length > root.TrimEnd('/').Length;
     public bool Busy { get => busy; private set { if (Set(ref busy, value)) Raise(nameof(IsFirstLoad), nameof(IsEmptyFolder)); } }
     public bool IsFirstLoad => busy && Rows.Count == 0;
@@ -92,6 +95,25 @@ sealed class FileBrowserViewModel : Observable, IDisposable
     public bool HasChanges => text is not null && text != savedText;
     public FileRow? SelectedFile => selected is { IsDirectory: false } ? selected : null;
     public bool CanDownload => SelectedFile is not null;
+
+    // By path: what is more than the folder (or file) it looks like, such as a container's mount points.
+    public IReadOnlyDictionary<string, FolderMark> Marks
+    {
+        get => marks;
+        set
+        {
+            if (marks.Count == value.Count && marks.All(m => value.TryGetValue(m.Key, out var v) && v.Text == m.Value.Text && v.Tip == m.Value.Tip)) return;
+            marks = value;
+            all = all.Select(r => r with { Mark = MarkOf(r.Path) }).ToList();
+            ShowRows();
+            Raise(nameof(Marks), nameof(CurrentMark), nameof(HasCurrentMark));
+        }
+    }
+
+    public FolderMark? CurrentMark => MarkOf(directory);
+    public bool HasCurrentMark => CurrentMark is not null;
+
+    FolderMark? MarkOf(string path) => marks.GetValueOrDefault(path.Length > 1 ? path.TrimEnd('/') : path);
 
     public string Filter
     {
@@ -162,7 +184,7 @@ sealed class FileBrowserViewModel : Observable, IDisposable
             if (token.IsCancellationRequested) return;
             Status = null;
             Directory = path;
-            all = entries.Select(e => new FileRow(e, path)).ToList();
+            all = entries.Select(e => new FileRow(e, path) { Mark = MarkOf(ContainerFiles.Combine(path, e.Name)) }).ToList();
             listed = true;
             filter = "";
             Raise(nameof(Filter));
