@@ -168,7 +168,7 @@ public sealed class PolishTests
         var shell = new ShellViewModel(new RecordingSetup());
         Assert.DoesNotContain(shell.Sections, s => s.Title == "Tools");
         var settings = shell.SettingsPage;
-        Assert.Equal([.. settings.Groups.Select(g => g.Title), "Registries", SettingDefinitions.ToolsGroup], settings.Tabs.Select(t => t.Title));
+        Assert.Equal([.. settings.Groups.Select(g => g.Title), SettingsViewModel.AppearanceGroup, "Registries", SettingDefinitions.ToolsGroup], settings.Tabs.Select(t => t.Title));
         var domains = Assert.IsType<DomainsPage>(settings.Tabs.Single(t => t.Title == SettingDefinitions.DomainsGroup).Content);
         Assert.All(domains.BuiltIn.Items, i => Assert.Equal(SettingDefinitions.DomainsGroup, i.Definition.Group));
 
@@ -178,11 +178,9 @@ public sealed class PolishTests
         Assert.True(shell.IsSettingsOpen);
         Assert.Same(shell.ToolsPage, settings.SelectedTab!.Content);
         Assert.Null(shell.SidebarSection);
-        Assert.Same(shell.Settings, shell.SettingsEntry);
 
         shell.SidebarSection = shell.Sections[0];
         Assert.False(shell.IsSettingsOpen);
-        Assert.Null(shell.SettingsEntry);
     });
 
     [Fact]

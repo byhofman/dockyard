@@ -33,7 +33,7 @@ public sealed class SettingsScreenTests
                 titles.AddRange(window.GetVisualDescendants().OfType<SettingRow>().Select(r => r.Title!));
             }
             var shown = setup.SettingDefinitions.Where(d => d.Key is not (SettingDefinitions.Source or SettingDefinitions.IncludePrereleases)).Select(d => d.Title).ToList();
-            Assert.Equal(shown, titles);
+            Assert.Equal([.. shown, "Day or night"], titles);
 
             shell.SettingsPage.SelectedTab = shell.SettingsPage.Tabs[0];
             Dispatcher.UIThread.RunJobs();
