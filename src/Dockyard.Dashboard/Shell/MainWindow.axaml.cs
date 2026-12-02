@@ -48,7 +48,7 @@ public partial class MainWindow : Window
         ExtendClientAreaToDecorationsHint = true;
         ExtendClientAreaTitleBarHeightHint = WindowChrome.RowHeight;
         WindowDecorationProperties.SetElementRole(TitleRow, WindowDecorationsElementRole.TitleBar);
-        foreach (var own in new Control[] { Logo, SearchBox, Reconnecting, Gear })
+        foreach (var own in new Control[] { Logo, SearchBox, Reconnecting, ThemeToggle, Gear })
             WindowDecorationProperties.SetElementRole(own, WindowDecorationsElementRole.User);
     }
 

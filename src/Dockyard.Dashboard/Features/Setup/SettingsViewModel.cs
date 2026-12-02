@@ -7,7 +7,7 @@ namespace Dockyard.Dashboard.Features.Setup;
 // A row per setting definition but the download source and prereleases, which are set in Tools beside the tools and the
 // updates they change. A change applies at once; an engine's daemon.json is edited in a dialog and applied there. A tab
 // per group of settings, the domains one with the user's own domains under dockyard.internal's, then the registries docker
-// is logged in to, and Tools last.
+// is logged in to, and Tools last. Appearance, before the registries, is the dashboard's own day or night.
 sealed class SettingsViewModel : Observable
 {
     readonly ISetupSource source;
@@ -15,7 +15,7 @@ sealed class SettingsViewModel : Observable
     SettingsTab? selectedTab;
 
     public SettingsViewModel(ISetupSource source, INotifier? notices = null, ToolsViewModel? tools = null, RegistriesViewModel? registries = null,
-        DomainsViewModel? domains = null)
+        DomainsViewModel? domains = null, DashboardTheme? theme = null)
     {
         this.source = source;
         this.notices = notices;
@@ -30,10 +30,28 @@ sealed class SettingsViewModel : Observable
         [
             .. Groups.Select(g => g.Title == SettingDefinitions.DomainsGroup && domains is not null
                 ? new SettingsTab(g.Title, new DomainsPage(g, domains)) : new SettingsTab(g.Title, g)),
+            .. theme is null ? Array.Empty<SettingsTab>() : [new SettingsTab(AppearanceGroup, new SettingGroup(AppearanceGroup, [ThemeItem(theme)]))],
             .. registries is null ? Array.Empty<SettingsTab>() : [new SettingsTab("Registries", registries)],
             .. tools is null ? Array.Empty<SettingsTab>() : [new SettingsTab(SettingDefinitions.ToolsGroup, tools)],
         ];
         selectedTab = Tabs.FirstOrDefault();
+    }
+
+    public const string AppearanceGroup = "Appearance";
+
+    // The dashboard's own, kept in dashboard.json rather than asked of the facade.
+    static SettingItem ThemeItem(DashboardTheme theme)
+    {
+        var definition = new SettingDefinition(DashboardTheme.SettingKey, "Day or night", "The sun and moon button in the title row flips between day and night.",
+            SettingKind.Choice, [.. Enum.GetNames<ThemeChoice>()], LinuxEngineOnly: false, NeedsAdmin: false, AppearanceGroup,
+            [DashboardTheme.MatchSystemTitle, "Day", "Night"]);
+        var item = new SettingItem(definition, theme.Choice.ToString(), (_, value) =>
+        {
+            if (Enum.TryParse<ThemeChoice>(value, out var choice)) theme.Choose(choice);
+            return Task.CompletedTask;
+        });
+        theme.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(DashboardTheme.Choice)) item.Show(theme.Choice.ToString()); };
+        return item;
     }
 
     public IReadOnlyList<SettingItem> Items { get; }
