@@ -14,6 +14,7 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
     readonly HostOs host;
     readonly Action<string> showInfo;
     CancellationTokenSource? probing;
+    CancellationTokenSource? probingHere;
     IReadOnlyDictionary<string, FolderMark> marks = new Dictionary<string, FolderMark>();
     InspectViewModel? inspect;
     FileBrowserViewModel? files;
@@ -141,8 +142,10 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
 
     void Show(ContainerInspect details)
     {
-        Inspect = new InspectViewModel(details, HostFolderOf);
+        Inspect = new InspectViewModel(details, HostFolderOf,
+            session.Client is { } c ? HostPathScope.For(host, session.Engine, c.Endpoint.Kind, c.IsWindows) : default);
         _ = ProbePaths(Inspect);
+        _ = ProbePathsHere(Inspect);
         marks = InspectViewModel.MountMarks(details, HostFolderOf).ToDictionary(m => m.Key,
             m => new FolderMark(m.Value.Text, m.Value.Tip, m.Value.Link is { } link ? () => OpenLink(link) : null));
         if (files is not null) files.Marks = marks;
@@ -162,6 +165,18 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
         catch (Exception e) when (e is OperationCanceledException or EngineUnavailableException) { }
     }
 
+    async Task ProbePathsHere(InspectViewModel shown)
+    {
+        probingHere?.Cancel();
+        var cancel = probingHere = new CancellationTokenSource();
+        try
+        {
+            var found = await HostPaths.FindAsync(HostPaths.Stat, shown.PathsHere(), cancel.Token);
+            if (!disposed && Inspect == shown) shown.ShowPathsHere(found);
+        }
+        catch (OperationCanceledException) { }
+    }
+
     string? HostFolderOf(string source) =>
         session.Client is { } c ? HostFolder.For(host, session.Engine, c.Endpoint.Kind, c.IsWindows, source) : null;
 
@@ -173,6 +188,9 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
                 return Actions.OpenVolume(link.Target);
             case ContainerLinkKind.HostFolder:
                 OpenHostFolder(link.Target);
+                break;
+            case ContainerLinkKind.HostFile:
+                OpenHostFile(link.Target);
                 break;
             case ContainerLinkKind.Folder:
                 SelectedTab = FilesTab;
@@ -197,6 +215,25 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
     }
 
     internal Action<string> FolderOpener { get; init; } = FileManager.Open;
+    internal Action<string> FileOpener { get; init; } = SystemApp.Open;
+
+    // The real file, so edits count. It is looked at again, as it may have become something the system would run.
+    void OpenHostFile(string path)
+    {
+        switch (HostPaths.Stat(path))
+        {
+            case HostItem.File:
+                try { FileOpener(path); }
+                catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { showError($"{path}: {Failures.Explain(e, "open")}"); }
+                break;
+            case HostItem.Program:
+                OpenHostFolder(Path.GetDirectoryName(path) ?? path);
+                break;
+            default:
+                showError($"{path} is not there on this computer any more.");
+                break;
+        }
+    }
 
     // A file bound on its own opens the folder it is in.
     void OpenHostFolder(string path)
@@ -242,6 +279,7 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
         Item.PropertyChanged -= OnItemChanged;
         Logs.Dispose();
         probing?.Cancel();
+        probingHere?.Cancel();
         files?.Dispose();
         Copies.Dispose();
     }

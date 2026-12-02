@@ -4,8 +4,9 @@ using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Features.Containers;
 
-// hostFolder: where a bind mount's source is on this computer, or null when it is not on this computer.
-sealed class InspectViewModel(ContainerInspect c, Func<string, string?>? hostFolder = null)
+// hostFolder: where a bind mount's source is on this computer, or null when it is not on this computer. scope: which
+// values can name paths on this computer; by default none do.
+sealed class InspectViewModel(ContainerInspect c, Func<string, string?>? hostFolder = null, HostPathScope scope = default)
 {
     public IReadOnlyList<InspectSection> Sections { get; } = Build(c, hostFolder ?? (_ => null));
 
@@ -55,37 +56,93 @@ sealed class InspectViewModel(ContainerInspect c, Func<string, string?>? hostFol
     static readonly string[] PathSections = ["General", "Environment", "Labels"];
     const string FolderTip = "Open this folder in the Files tab";
     const string FileTip = "Open a copy in your editor. Changes to the copy are not written back into the container.";
+    const string HostFolderTip = "Open this folder on this computer";
+    const string HostFileTip = "Open this file in your editor on this computer";
+    const string ProgramTip = "Open the folder this is in on this computer";
 
-    IEnumerable<KeyValue> PathValues => Sections.Where(s => PathSections.Contains(s.Title)).SelectMany(s => s.Items);
+    IReadOnlyDictionary<string, bool> inContainer = new Dictionary<string, bool>();
+    IReadOnlyDictionary<string, HostItem> here = new Dictionary<string, HostItem>();
+
+    // Compose's project labels name paths where compose ran, never in the container.
+    IEnumerable<KeyValue> PathValues => Sections.Where(s => PathSections.Contains(s.Title))
+        .SelectMany(s => s.Items.Where(i => s.Title != "Labels" || !HostPaths.ComposeLabels.Contains(i.Key)));
     IEnumerable<KeyValue> MountPoints => Sections.Where(s => s.Title == "Mounts").SelectMany(s => s.Items);
+    IEnumerable<KeyValue> Linkable => Sections.Where(s => PathSections.Contains(s.Title)).SelectMany(s => s.Items);
+
+    IReadOnlyList<PathLinks.Span> HostSpans(KeyValue item)
+    {
+        var section = Sections.First(s => s.Items.Contains(item)).Title;
+        var compose = section == "Labels" && HostPaths.ComposeLabels.Contains(item.Key);
+        return (compose && scope.ComposeLabels) || (!compose && scope.DrivePaths && section is "Labels" or "Environment")
+            ? HostPaths.Find(item.Value, scope.Host)
+            : [];
+    }
 
     // Every absolute path in the details that may be a file or folder in the container, to ask the engine about.
     public IEnumerable<string> Paths() =>
         PathValues.SelectMany(i => PathLinks.Find(i.Value)).Select(s => s.Path).Concat(MountPoints.Select(i => Trimmed(i.Key)));
 
+    // Every path in the details that may be on this computer, to look for here.
+    public IEnumerable<string> PathsHere() => Linkable.SelectMany(HostSpans).Select(s => s.Path);
+
     // Only the paths found there become links: by path, whether it is a folder.
     public void ShowPaths(IReadOnlyDictionary<string, bool> found)
     {
-        foreach (var item in PathValues)
-            if (Linked(item.Value, found) is { } parts) item.Parts = parts;
+        inContainer = found;
+        ShowLinks();
         foreach (var item in MountPoints)
             if (found.TryGetValue(Trimmed(item.Key), out var folder)) item.KeyParts = [new TextPart(item.Key, Link(Trimmed(item.Key), folder), folder ? FolderTip : FileTip)];
     }
 
-    static IReadOnlyList<TextPart>? Linked(string value, IReadOnlyDictionary<string, bool> found)
+    // Only the paths found on this computer become links to it.
+    public void ShowPathsHere(IReadOnlyDictionary<string, HostItem> found)
     {
+        here = found;
+        ShowLinks();
+    }
+
+    void ShowLinks()
+    {
+        var container = PathValues.ToHashSet();
+        foreach (var item in Linkable)
+            if (Linked(item, container.Contains(item)) is { } parts) item.Parts = parts;
+    }
+
+    // A path on this computer wins over a container path in the same place; a whole value over the entries in it.
+    IReadOnlyList<TextPart>? Linked(KeyValue item, bool container)
+    {
+        var value = item.Value;
+        List<(PathLinks.Span Span, TextPart Part)> links = [];
+        foreach (var span in HostSpans(item))
+            if (here.TryGetValue(span.Path, out var what)) Add(span, HostLink(span, what));
+        if (container)
+            foreach (var span in PathLinks.Find(value))
+                if (inContainer.TryGetValue(span.Path, out var folder))
+                    Add(span, new TextPart(value.Substring(span.Start, span.Length), Link(span.Path, folder), folder ? FolderTip : FileTip));
+        if (links.Count == 0) return null;
+
         List<TextPart> parts = [];
         var at = 0;
-        foreach (var span in PathLinks.Find(value))
+        foreach (var (span, part) in links.OrderBy(l => l.Span.Start))
         {
-            if (!found.TryGetValue(span.Path, out var folder)) continue;
             if (span.Start > at) parts.Add(new TextPart(value[at..span.Start]));
-            parts.Add(new TextPart(value.Substring(span.Start, span.Length), Link(span.Path, folder), folder ? FolderTip : FileTip));
+            parts.Add(part);
             at = span.Start + span.Length;
         }
-        if (parts.Count == 0) return null;
         if (at < value.Length) parts.Add(new TextPart(value[at..]));
         return parts;
+
+        void Add(PathLinks.Span span, TextPart part)
+        {
+            if (!links.Any(l => span.Start < l.Span.Start + l.Span.Length && l.Span.Start < span.Start + span.Length)) links.Add((span, part));
+        }
+
+        TextPart HostLink(PathLinks.Span span, HostItem what) => new(value.Substring(span.Start, span.Length), what switch
+        {
+            HostItem.Folder => new ContainerLink(ContainerLinkKind.HostFolder, span.Path),
+            HostItem.File => new ContainerLink(ContainerLinkKind.HostFile, span.Path),
+            _ => new ContainerLink(ContainerLinkKind.HostFolder, Path.GetDirectoryName(span.Path) ?? span.Path),
+        }, what switch { HostItem.Folder => HostFolderTip, HostItem.File => HostFileTip, _ => ProgramTip });
     }
 
     static ContainerLink Link(string path, bool folder) => new(folder ? ContainerLinkKind.Folder : ContainerLinkKind.File, path);
