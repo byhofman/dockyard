@@ -20,6 +20,7 @@ static class HostPipe
         HostRequest.Stop => "stop",
         HostRequest.DomainsOn => "domains on",
         HostRequest.DomainsOff => "domains off",
+        HostRequest.Recovery => "recovery",
         _ => throw new ArgumentOutOfRangeException(nameof(request)),
     };
 

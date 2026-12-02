@@ -60,6 +60,8 @@ sealed class WindowsHost : IEngineHost
 
     public Task<bool> IsRunning(EngineId engine) => Task.Run(() => engine == EngineId.Linux ? wsl.IsRunning() : WindowsServiceEngine.IsRunning());
 
+    public Task<EngineRecovery?> Recovery(EngineId engine) => engine == EngineId.Linux ? wsl.Recovery() : Task.FromResult<EngineRecovery?>(null);
+
     public Task Start(EngineId engine) => engine == EngineId.Linux ? wsl.Start() : WindowsServiceEngine.Start();
     public Task Stop(EngineId engine) => engine == EngineId.Linux ? wsl.Stop() : WindowsServiceEngine.Stop();
 

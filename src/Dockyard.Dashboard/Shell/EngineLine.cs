@@ -1,3 +1,4 @@
+using Dockyard.Core;
 using Dockyard.Dashboard.Common;
 using Dockyard.Hosts;
 using Dockyard.Setup;
@@ -12,6 +13,7 @@ sealed class EngineLine : Observable
     bool isChoice;
     int? containers;
     int? runningContainers;
+    EngineRecovery? recovery;
 
     public EngineLine(EngineId engine, Func<EngineLine, Task> select, Func<EngineLine, Task> toggle)
     {
@@ -40,6 +42,7 @@ sealed class EngineLine : Observable
         {
             if (!Set(ref run, value)) return;
             if (value != EngineRun.Running) containers = runningContainers = null;
+            if (value != EngineRun.Stopped) recovery = null;
             Raise(nameof(IsRunning), nameof(IsBusy), nameof(CanStart), nameof(CanStop), nameof(ActionText), nameof(ActionName), nameof(StateText), nameof(StateWord), nameof(AutomationName));
             ToggleCommand.Refresh();
         }
@@ -74,6 +77,8 @@ sealed class EngineLine : Observable
     {
         EngineRun.Running when containers is { } all => $"Running · {all} {(all == 1 ? "container" : "containers")}, {runningContainers ?? 0} running",
         EngineRun.Running => "Running",
+        EngineRun.Stopped when recovery is { State: RecoveryState.Starting } => "Stopped by itself · starting it again",
+        EngineRun.Stopped when recovery is { State: RecoveryState.GaveUp } => "Stopped by itself · did not start again",
         EngineRun.Stopped when isChoice && !isActive => "Stopped · starts when you switch to it",
         EngineRun.Stopped => "Stopped",
         EngineRun.Starting => "Starting…",
@@ -91,7 +96,19 @@ sealed class EngineLine : Observable
     {
         if (IsBusy) return;
         Run = status.Running ? EngineRun.Running : EngineRun.Stopped;
+        Lost(status.Recovery);
         Count(status);
+    }
+
+    // What dockyard-host is doing about this engine having stopped by itself; null once it runs, or after it ran again.
+    public EngineRecovery? Recovery => recovery;
+
+    public void Lost(EngineRecovery? found)
+    {
+        var now = run == EngineRun.Stopped && found is { State: not RecoveryState.Restarted } ? found : null;
+        if (now == recovery) return;
+        recovery = now;
+        Raise(nameof(Recovery), nameof(StateText), nameof(AutomationName));
     }
 
     public void Count(EngineStatus status)

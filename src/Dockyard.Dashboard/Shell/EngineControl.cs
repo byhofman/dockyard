@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Dockyard.Core;
 using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Features.Setup;
 using Dockyard.Dashboard.Store;
@@ -16,7 +17,10 @@ sealed class EngineControl : Observable
     readonly INotifier notices;
     readonly Action openEngines;
     readonly HostOs host;
+    static readonly TimeSpan RecoveryPoll = TimeSpan.FromSeconds(5);
     bool isMenuOpen;
+    bool followingRecovery;
+    string? reported;
 
     public EngineControl(EngineSession session, ISetupSource setup, INotifier notices, Action? openEngines = null, HostOs? host = null)
     {
@@ -37,7 +41,11 @@ sealed class EngineControl : Observable
         session.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(EngineSession.Engine)) MarkActive();
-            else if (e.PropertyName == nameof(EngineSession.State)) FollowSession();
+            else if (e.PropertyName == nameof(EngineSession.State))
+            {
+                FollowSession();
+                _ = FollowRecovery();
+            }
             else if (e.PropertyName == nameof(EngineSession.Error)) RaiseView();
         };
     }
@@ -82,7 +90,8 @@ sealed class EngineControl : Observable
         EngineRun.Stopped when session.Engine is { } engine => $"The {EngineSwitch.Name(engine)} engine is stopped",
         _ => "The Docker engine is not running",
     };
-    public string DownText => "Start it here, or from the engine menu at the bottom right."
+    public string DownText => (ActiveRun == EngineRun.Stopped && Active?.Recovery is { } lost ? lost.Text + "." + Environment.NewLine + Environment.NewLine : "")
+        + "Start it here, or from the engine menu at the bottom right."
         + (ActiveRun != EngineRun.Stopped && session.Error is { Length: > 0 } error ? Environment.NewLine + Environment.NewLine + error : "");
     public bool CanStartEngine => session.Engine is not null && !IsActiveBusy;
 
@@ -142,7 +151,12 @@ sealed class EngineControl : Observable
         foreach (var line in Lines.ToList())
         {
             if (line.IsBusy) continue;
-            try { line.Show(await setup.EngineStatus(line.Engine)); }
+            try
+            {
+                var status = await setup.EngineStatus(line.Engine);
+                line.Show(status);
+                Report(status);
+            }
             catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or TimeoutException) { }
         }
         FollowSession();
@@ -213,8 +227,41 @@ sealed class EngineControl : Observable
             var status = await setup.EngineStatus(line.Engine);
             if (line.Run == EngineRun.Checking) line.Show(status);
             else line.Count(status);
+            Report(status);
         }
         catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or TimeoutException) { }
+    }
+
+    // The active engine stopped by itself: dockyard-host starts it again, and while it does, what it says is followed.
+    async Task FollowRecovery()
+    {
+        if (followingRecovery) return;
+        followingRecovery = true;
+        try
+        {
+            while (Active is { IsBusy: false } active)
+            {
+                EngineStatus status;
+                try { status = await setup.EngineStatus(active.Engine); }
+                catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or TimeoutException) { return; }
+                if (active.IsBusy) return;
+                if (!status.Running && status.Recovery is { State: not RecoveryState.Restarted }) active.Run = EngineRun.Stopped;
+                active.Lost(status.Recovery);
+                Report(status);
+                RaiseView();
+                if (status.Running || status.Recovery?.State != RecoveryState.Starting) return;
+                await Task.Delay(RecoveryPoll);
+            }
+        }
+        finally { followingRecovery = false; }
+    }
+
+    // Once per event: the engine was started again, or could not be.
+    void Report(EngineStatus status)
+    {
+        if (status.Recovery is not { State: RecoveryState.Restarted or RecoveryState.GaveUp } recovery || recovery.Text == reported) return;
+        reported = recovery.Text;
+        notices.Activity.Note(recovery.Text, recovery.State == RecoveryState.GaveUp ? ActivityKind.Error : ActivityKind.Info);
     }
 
     void SyncLines()

@@ -179,6 +179,28 @@ public sealed class TrayControllerTests : IAsyncDisposable
         Assert.Contains("Could not check for updates", controller.Menu.Tooltip);
     }
 
+    // #432: what dockyard-host does about an engine that stopped by itself shows while it is down, and not once it runs.
+    [Fact]
+    public async Task An_engine_dockyard_host_is_starting_again_says_so_until_it_runs()
+    {
+        var running = false;
+        var host = new FakeHost
+        {
+            Installed = true,
+            Running = _ => Task.FromResult(running),
+            Recovered = new(RecoveryState.Starting, "The Linux engine stopped without being asked; starting it again (try 1 of 3)"),
+        };
+        var controller = Controller(host);
+
+        await controller.Refresh();
+        Assert.Contains("starting it again (try 1 of 3)", controller.Menu.Tooltip);
+
+        running = true;
+        host.Recovered = host.Recovered with { State = RecoveryState.Restarted, Text = "The Linux engine stopped without being asked at 11:56; Dockyard started it again" };
+        await controller.Refresh();
+        Assert.DoesNotContain("stopped without being asked", controller.Menu.Tooltip);
+    }
+
     [Fact]
     public async Task Settled_waits_for_the_container_list_a_refresh_started_and_its_line_in_the_log()
     {
