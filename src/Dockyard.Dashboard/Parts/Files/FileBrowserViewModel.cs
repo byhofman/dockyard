@@ -148,6 +148,13 @@ sealed class FileBrowserViewModel : Observable, IDisposable
         _ = Go(root);
     }
 
+    // A folder asked for from elsewhere, which is the first listing when the tab was not looked at yet.
+    public Task GoTo(string folder)
+    {
+        loaded = true;
+        return Go(folder.StartsWith(root, StringComparison.Ordinal) ? folder : root);
+    }
+
     void UpdateCrumbs()
     {
         Crumbs.Clear();
