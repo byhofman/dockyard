@@ -9,10 +9,10 @@
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="16,14,16,6">
         <ctl:HeaderRow>
-          <StackPanel Orientation="Horizontal">
+          <DockPanel>
             <CheckBox Classes="pick" IsChecked="{Binding AllSelected}" ToolTip.Tip="Select all" AutomationProperties.Name="Select all volumes" />
             <StackPanel Classes="pagehead"><TextBlock Classes="title" Text="Volumes" /><TextBlock Classes="muted small" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" /></StackPanel>
-          </StackPanel>
+          </DockPanel>
           <ctl:UsageFilterBar DataContext="{Binding Usage}" Margin="0,0,8,0" />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Command="{Binding RemoveUnusedCommand}" ToolTip.Tip="Remove the volumes no container uses, with their data">
