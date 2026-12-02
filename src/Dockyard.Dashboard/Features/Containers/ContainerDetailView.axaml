@@ -81,8 +81,10 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="cont:KeyValue">
                         <Grid ColumnDefinitions="130,*" Margin="0,2">
-                          <TextBlock Classes="muted small" Text="{Binding Key}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Key}" />
-                          <SelectableTextBlock Grid.Column="1" Classes="mono" Text="{Binding Value}" TextWrapping="Wrap" />
+                          <ctl:LinkedText Classes="muted small" Parts="{Binding KeyParts}" TextTrimming="CharacterEllipsis" PlainTip="{Binding Key}"
+                                          LinkCommand="{Binding $parent[UserControl].((cont:ContainerDetailViewModel)DataContext).OpenLinkCommand}" />
+                          <ctl:LinkedText Grid.Column="1" Classes="mono" Parts="{Binding Parts}" TextWrapping="Wrap"
+                                          LinkCommand="{Binding $parent[UserControl].((cont:ContainerDetailViewModel)DataContext).OpenLinkCommand}" />
                         </Grid>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>

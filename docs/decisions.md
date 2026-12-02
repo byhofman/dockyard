@@ -414,6 +414,9 @@ it, and the arrow beside the name says which way (up is ascending). The choice i
   seconds and rows would keep moving.
 - **Images:** Name (the default, A to Z), Usage, Created and Size. Usage, Created and Size start from the most, newest and
   largest, as people mostly want them; untagged images stay after the tagged ones when sorted by name, either way.
+- **Volumes, Networks, Builds (#411):** Volumes by Name (the default; anonymous volumes stay last either way) and Size
+  (largest first). Networks by Name (the default; Docker's own networks stay last either way) and Type, the driver.
+  Builds by Started (the default, newest first), Name and Took (longest first, running builds before the finished ones).
 - Rows a column does not tell apart keep the list's own order after it (`RowOrder`), so equal rows never swap between
   reloads. Sorting rebuilds the rows through the same code as a reload, so picks stay picked by key and a search still
   reveals its row (unfolding its project) under any order. Before this, Compose projects, clusters and single containers
@@ -1068,6 +1071,10 @@ DOK-35, owner 2026-11-24 ("storage enablement should be per kind cluster"). The 
 ## 2026-11-24: Search finds everything, and the dashboard keeps running when closed
 
 Owner feedback (2026-11-24). Search filtered only the section on screen; it now also lists what matches in every section in a dropdown under the box (a few of each, grouped by kind in the sidebar's order), and opening one shows its section with that row picked, unfolding its Compose project. Each section offers its rows through `ISearchable.Find` and `Reveal`, with the same words its own filter matches.
+
+Since clusters became rows in Containers (#103) they have no section of their own, so the Clusters list's `Find` is never
+asked; Containers offers a kind cluster as a result of its own (#413), under Clusters before its containers, and opening
+it picks the cluster's row. Opening a container in a folded cluster unfolds the cluster, as for a Compose project.
 
 Closing the dashboard's window hides it; it stays connected, so opening it from the tray is instant. Quit in the tray's menu ends it too.
 

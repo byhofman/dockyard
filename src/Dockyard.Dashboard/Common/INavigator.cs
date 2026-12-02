@@ -11,4 +11,7 @@ interface INavigator
     bool IsShown(object section);
 
     void OpenUrl(string url);
+
+    // The Volumes section with this volume's files open; false when there is no such volume.
+    Task<bool> OpenVolume(string name);
 }
