@@ -20,11 +20,11 @@ sealed class ShellViewModel : Observable, INavigator
     bool isSearchOpen;
     int hitIndex = -1;
 
-    public ShellViewModel(Features.Setup.ISetupSource? setup = null, ToolCheck? tools = null, Features.Setup.IRegistries? registries = null)
+    public ShellViewModel(Features.Setup.ISetupSource? setup = null, ToolCheck? tools = null, Features.Setup.IRegistries? registries = null, HostOs? host = null)
     {
         Tools = tools ?? new ToolCheck();
         SetupSource = setup ?? new Features.Setup.StubSetupSource();
-        Engine = new EngineControl(Session, SetupSource, Notices);
+        Engine = new EngineControl(Session, SetupSource, Notices, () => ShowSection(SectionId.Tools), host);
         Logs = new LogPanel(Notices.Activity);
         // No tab of its own: clusters are rows in Containers, which shows these details and actions for them.
         Clusters = new ClustersViewModel(Notices, this, Session, SetupSource, Logs);
@@ -75,7 +75,7 @@ sealed class ShellViewModel : Observable, INavigator
 
     // Settings are not searched, so the box goes while they are open.
     public bool ShowsSearch => setup is null && !IsSettingsOpen;
-    public bool ShowsEngineSwitch => Engine.HasEngineSwitch && setup is null;
+    public bool ShowsEngineMenu => setup is null;
 
     public EngineSession Session { get; } = new();
     public Features.Setup.ISetupSource SetupSource { get; }
@@ -83,7 +83,7 @@ sealed class ShellViewModel : Observable, INavigator
     public EngineControl Engine { get; }
 
     // Shown instead of the sections until Dockyard is installed.
-    public Features.Setup.SetupViewModel? Setup { get => setup; set { if (Set(ref setup, value)) Raise(nameof(ShowsSetup), nameof(ShowsEngineDown), nameof(ShowsSearch), nameof(ShowsEngineSwitch)); } }
+    public Features.Setup.SetupViewModel? Setup { get => setup; set { if (Set(ref setup, value)) Raise(nameof(ShowsSetup), nameof(ShowsEngineDown), nameof(ShowsSearch), nameof(ShowsEngineMenu)); } }
     public bool ShowsSetup => setup is not null;
     Features.Setup.SetupViewModel? setup;
     public ContainersViewModel Containers { get; }
