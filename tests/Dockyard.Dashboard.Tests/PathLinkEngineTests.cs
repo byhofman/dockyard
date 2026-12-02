@@ -29,7 +29,7 @@ public sealed class PathLinkEngineTests
             id = (await client.PostNodeAsync($"containers/create?name={name}", new JsonObject
             {
                 ["Image"] = Image,
-                ["Cmd"] = new JsonArray("sleep", "300"),
+                ["Cmd"] = new JsonArray("/bin/sleep", "300"),
                 ["Env"] = new JsonArray("CONF=/etc/passwd", "PATH=/usr/sbin:/usr/bin:/nowhere/bin", "DOCS=https://example.com/etc/passwd"),
                 ["Labels"] = new JsonObject { ["dockyard.test"] = "1" },
                 ["HostConfig"] = new JsonObject { ["Binds"] = new JsonArray($"{name}:/data", "/etc:/host-etc:ro"), ["NetworkMode"] = "none" },
@@ -41,7 +41,7 @@ public sealed class PathLinkEngineTests
                 var details = new InspectViewModel(await client.InspectContainerAsync(id, ct), s => s);
                 var found = await PathProbe.FoldersAsync((path, token) => client.StatPathAsync(id, path, token), details.Paths(), ct);
 
-                Assert.Equal(new Dictionary<string, bool> { ["/etc/passwd"] = false, ["/usr/sbin"] = true, ["/usr/bin"] = true, ["/data"] = true, ["/host-etc"] = true },
+                Assert.Equal(new Dictionary<string, bool> { ["/etc/passwd"] = false, ["/usr/sbin"] = true, ["/usr/bin"] = true, ["/data"] = true, ["/host-etc"] = true, ["/bin/sleep"] = false },
                     found);
                 details.ShowPaths(found);
                 var env = details.Sections.Single(s => s.Title == "Environment").Items;
