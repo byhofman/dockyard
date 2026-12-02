@@ -407,4 +407,9 @@ sealed class ContainersViewModel : ListSection, ISearchable
         catch (Exception ex) { Notices.ShowError($"Could not open {port.Url}: {Failures.Explain(ex, "open")}"); }
         return Task.CompletedTask;
     }
+
+    public async Task OpenVolume(string name)
+    {
+        if (!await navigator.OpenVolume(name)) Notices.ShowError($"There is no volume {name} any more.");
+    }
 }

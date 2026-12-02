@@ -69,6 +69,16 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
         SelectedTab = 0;
     }
 
+    // Reads the volumes again first when it is not among them yet, as one just made by a container.
+    public async Task<bool> ShowFiles(string name)
+    {
+        if (all.All(v => v.Name != name)) await Reload();
+        if (all.FirstOrDefault(v => v.Name == name) is not { } row) return false;
+        Reveal(row);
+        SelectedTab = FilesTab;
+        return true;
+    }
+
     void AskRemove(IReadOnlyList<VolumeRow> rows)
     {
         var removable = rows.Where(v => v.CanRemove).ToList();
