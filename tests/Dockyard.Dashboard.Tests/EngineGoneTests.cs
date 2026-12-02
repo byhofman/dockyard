@@ -15,7 +15,7 @@ public sealed class EngineGoneTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EngineGoneTests).Assembly);
         await session.Dispatch(() =>
         {
-            var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+            var shell = TestShell.New();
             var images = (ImagesViewModel)shell.Sections.Single(s => s.Title == "Images").Content;
             void Show()
             {

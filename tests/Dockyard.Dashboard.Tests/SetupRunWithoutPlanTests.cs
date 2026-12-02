@@ -24,7 +24,7 @@ public sealed class SetupRunWithoutPlanTests
     [Fact]
     public Task Every_section_id_opens_its_section_whatever_its_title() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PolishTests).Assembly).Dispatch(() =>
     {
-        var shell = new ShellViewModel(new RecordingSetup());
+        var shell = TestShell.New();
         foreach (var id in Enum.GetValues<SectionId>().Except([SectionId.Setup]))
         {
             shell.ShowSection(id);

@@ -222,7 +222,7 @@ public sealed partial class PrototypeScreens
 
     static void RenderSection(string screen, string file, double width, double height)
     {
-        var shell = new ShellViewModel(new FakeSetup(installed: true), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New(new FakeSetup(installed: true));
         var engine = shell.Session;
         Set(engine, "client", new DockerClient(DockerEndpoint.Parse("unix:///nonexistent.sock"), Engine()));
         // The field, not the property: Builds answers a context change by asking this machine's docker for its history.

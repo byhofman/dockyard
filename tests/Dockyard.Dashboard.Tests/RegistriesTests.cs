@@ -106,7 +106,7 @@ public sealed class RegistriesTests
     public Task Logging_in_hands_the_password_to_docker_and_forgets_it_then_lists_the_registry() => Ui(() =>
     {
         var registries = new FakeRegistries();
-        var shell = new ShellViewModel(new RecordingSetup());
+        var shell = TestShell.New();
         var page = new RegistriesViewModel(registries, shell.Notices);
         _ = page.Load();
         Assert.True(page.IsEmpty);
@@ -133,7 +133,7 @@ public sealed class RegistriesTests
     public Task An_empty_registry_is_Docker_Hub_and_a_failed_login_shows_docker_s_message_in_the_dialog() => Ui(() =>
     {
         var registries = new FakeRegistries { LoginFailure = "unauthorized: incorrect username or password" };
-        var shell = new ShellViewModel(new RecordingSetup());
+        var shell = TestShell.New();
         var page = new RegistriesViewModel(registries, shell.Notices);
 
         page.LoginCommand.Execute(null);
@@ -155,7 +155,7 @@ public sealed class RegistriesTests
         var registries = new FakeRegistries();
         registries.Logins.Add(new RegistryLogin(Registries.DockerHub, "someone"));
         registries.Logins.Add(new RegistryLogin("ghcr.io", "octo"));
-        var shell = new ShellViewModel(new RecordingSetup());
+        var shell = TestShell.New();
         var page = new RegistriesViewModel(registries, shell.Notices);
         _ = page.Load();
         Assert.Equal(["Docker Hub", "ghcr.io"], page.Items.Select(i => i.Title));

@@ -16,7 +16,7 @@ public sealed class ClusterDetailViewTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ClusterDetailViewTests).Assembly);
         var (tab, context, own) = await session.Dispatch(() =>
         {
-            var shell = new ShellViewModel();
+            var shell = TestShell.New();
             var cluster = new KindCluster("dev", [new KindNode("dev-control-plane", "control-plane", "running")], "v1.33.1", 6443);
             using var detail = new ClusterDetail(shell.Clusters, cluster, shell.Session, shell.Logs, () => { });
             var window = new Window { Content = new ClusterDetailView { DataContext = detail } };
@@ -42,7 +42,7 @@ public sealed class ClusterDetailViewTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ClusterDetailViewTests).Assembly);
         var (rows, note, stoppedNote, reads) = await session.Dispatch(() =>
         {
-            var shell = new ShellViewModel();
+            var shell = TestShell.New();
             var reads = 0;
             var running = new KindCluster("dev", [new KindNode("dev-control-plane", "control-plane", "running")], "v1.33.1", 6443);
             using var detail = new ClusterDetail(shell.Clusters, running, shell.Session, shell.Logs, () => { })
@@ -71,7 +71,7 @@ public sealed class ClusterDetailViewTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ClusterDetailViewTests).Assembly);
         var copy = await session.Dispatch(() =>
         {
-            var shell = new ShellViewModel();
+            var shell = TestShell.New();
             var cluster = new KindCluster("dev", [new KindNode("dev-control-plane", "control-plane", "running")], "v1.33.1", 6443);
             using var detail = new ClusterDetail(shell.Clusters, cluster, shell.Session, shell.Logs, () => { });
             _ = new ClusterDetailView { DataContext = detail };

@@ -36,7 +36,7 @@ public sealed class StoreConstantsAndListingTests
     [Fact]
     public Task The_container_s_charts_hold_as_many_samples_as_the_store_keeps() => Ui(() =>
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         var item = new ContainerItem("abc");
         item.Update(new ContainerSummary { Id = "abc", Names = ["/web"], State = "running", Image = "alpine" });
         for (var i = 0; i < ContainerItem.HistoryLength + 15; i++) item.ApplyUsage(new ContainerUsage(i, (ulong)i, 0));

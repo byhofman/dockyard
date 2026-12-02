@@ -20,7 +20,7 @@ public sealed class ClusterDialogTests
 
     static async Task<ShellViewModel> Shell(string? helm)
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         var client = new DockerClient(Dockyard.Engine.Transport.DockerEndpoint.Parse("unix:///nonexistent.sock"));
         typeof(EngineSession).GetField("client", Any)!.SetValue(shell.Session, client);
         typeof(EngineSession).GetProperty(nameof(EngineSession.State))!.SetValue(shell.Session, SessionState.Unavailable);

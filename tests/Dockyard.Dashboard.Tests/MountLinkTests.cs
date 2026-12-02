@@ -185,7 +185,7 @@ public sealed class MountLinkTests
         var here = Directory.CreateTempSubdirectory("dockyard-bind").FullName;
         try
         {
-            var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+            var shell = TestShell.New();
             Set(shell.Session, "client", new DockerClient(DockerEndpoint.Parse(windows ? "npipe:////./pipe/docker_engine" : "unix:///nonexistent.sock"), new Engine(Box(here), windows)));
             Set(shell.Session, "State", SessionState.Connected);
             var item = new ContainerItem("abc");
