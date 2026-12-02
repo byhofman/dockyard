@@ -1,4 +1,5 @@
 using Dockyard.Dashboard.Store;
+using Dockyard.Tests.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
@@ -6,7 +7,7 @@ namespace Dockyard.Dashboard.Tests;
 // that pods on both nodes write to at once lands in one folder on the engine.
 public sealed class SharedStorageEngineTests
 {
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task Pods_on_both_nodes_write_to_one_ReadWriteMany_claim_and_the_files_are_in_the_engines_folder()
     {
         if (Environment.GetEnvironmentVariable("DOCKYARD_TEST_KIND") is not { Length: > 0 } kind) { Assert.Skip("No kind named"); return; }

@@ -11,6 +11,7 @@ using Dockyard.Dashboard.Parts.Terminals;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
+using Dockyard.Tests.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
@@ -22,11 +23,9 @@ public sealed class CliContextTests
 
     static Task Ui(Func<Task> test) => HeadlessUi.Run(test);
 
-    static bool NoDocker() => CliLocator.Locate("docker") is null;
-
     static ShellViewModel Shell(string context)
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         typeof(EngineSession).GetProperty(nameof(EngineSession.ContextName))!.SetValue(shell.Session, context);
         return shell;
     }
@@ -44,7 +43,7 @@ public sealed class CliContextTests
         for (var i = 0; i < 200 && !done(); i++)
         {
             Dispatcher.UIThread.RunJobs();
-            await Task.Delay(50);
+            await Task.Delay(5);
         }
         Dispatcher.UIThread.RunJobs();
     }
@@ -126,33 +125,47 @@ public sealed class CliContextTests
         Assert.Empty(spelled);
     }
 
+    // A compose that writes down what it was asked and says the context it got does not exist.
+    static (ContainersViewModel Containers, List<IReadOnlyList<string>> Calls) RecordingCompose(ShellViewModel shell)
+    {
+        List<IReadOnlyList<string>> calls = [];
+        var containers = TestSections.Containers(shell, shell.Session, (args, onLine, _) =>
+        {
+            calls.Add(args);
+            onLine($"context \"{args[1]}\" does not exist");
+            return Task.FromResult(1);
+        });
+        return (containers, calls);
+    }
+
     [Fact]
     public Task Builds_list_the_history_of_the_session_s_context() => Ui(async () =>
     {
-        if (NoDocker()) { Assert.Skip("No docker CLI"); return; }
         var shell = Shell(Missing);
         typeof(EngineSession).GetProperty(nameof(EngineSession.State))!.SetValue(shell.Session, SessionState.Connected);
         var builds = Section<BuildsViewModel>(shell);
+        List<IReadOnlyList<string>> calls = [];
+        builds.Docker = args => { calls.Add(args); return Task.FromResult((0, "", "")); };
         await builds.Reload();
-        Assert.Contains(Missing, builds.Hint);
+        Assert.NotEmpty(calls);
+        Assert.All(calls, c => Assert.Equal(["--context", Missing], c.Take(2)));
     });
 
     [Fact]
     public Task Compose_commands_of_a_project_run_on_the_session_s_context() => Ui(async () =>
     {
-        if (NoDocker()) { Assert.Skip("No docker CLI"); return; }
         var shell = Shell(Missing);
+        var (containers, calls) = RecordingCompose(shell);
         List<string> errors = [];
-        var detail = new ComposeDetailViewModel(Section<ContainersViewModel>(shell), shell.Session, new ComposeProject("s11", null, [], []), errors.Add, shell.Tools);
+        var detail = new ComposeDetailViewModel(containers, shell.Session, new ComposeProject("s11", null, [], []), errors.Add, shell.Tools);
         await Invoke(detail, "Cli", "Stopping", new[] { "stop" });
-        await Until(() => errors.Count > 0);
+        Assert.Equal(["--context", Missing, "compose", "-p", "s11", "stop"], Assert.Single(calls));
         Assert.Contains(Missing, Assert.Single(errors));
     });
 
     [Fact]
     public Task The_compose_file_is_checked_on_the_session_s_context() => Ui(async () =>
     {
-        if (NoDocker()) { Assert.Skip("No docker CLI"); return; }
         var dir = Directory.CreateTempSubdirectory("dockyard-s11-compose-").FullName;
         try
         {
@@ -160,11 +173,13 @@ public sealed class CliContextTests
             await File.WriteAllTextAsync(file, "services:\n  web:\n    image: alpine\n");
             var shell = Shell(Missing);
             var detail = new ComposeDetailViewModel(Section<ContainersViewModel>(shell), shell.Session, new ComposeProject("s11", dir, [file], []), _ => { }, shell.Tools);
+            List<IReadOnlyList<string>> calls = [];
+            detail.CheckDelay = TimeSpan.Zero;
+            detail.ComposeConfig = (args, _, _, _) => { calls.Add(args); return Task.FromResult((0, "")); };
             detail.SelectedTab = 1;
-            // docker compose config reads only the files, so a context that does not exist passes: the context is checked in the arguments.
-            Assert.Equal(["--context", Missing], ComposeFile.ConfigArgs(shell.Session.CliContext, detail.Project, file)[..2]);
             await Until(() => detail.FileStatus == "docker compose accepts this file");
             Assert.Equal("docker compose accepts this file", detail.FileStatus);
+            Assert.Equal(ComposeFile.ConfigArgs(Missing, detail.Project, file), Assert.Single(calls));
         }
         finally { Directory.Delete(dir, recursive: true); }
     });
@@ -172,12 +187,11 @@ public sealed class CliContextTests
     [Fact]
     public Task Compose_down_runs_on_the_session_s_context() => Ui(async () =>
     {
-        if (NoDocker()) { Assert.Skip("No docker CLI"); return; }
         var shell = Shell(Missing);
+        var (containers, calls) = RecordingCompose(shell);
         var dialog = new Dialog("Remove", "", "Remove", _ => Task.CompletedTask);
-        var e = await Assert.ThrowsAsync<ComposeFailedException>(() =>
-            Section<ContainersViewModel>(shell).Compose.Down(new ComposeProject("s11", null, [], []), dialog));
-        await Until(() => dialog.Progress?.Contains(Missing) == true);
+        var e = await Assert.ThrowsAsync<ComposeFailedException>(() => containers.Compose.Down(new ComposeProject("s11", null, [], []), dialog));
+        Assert.Equal(["--context", Missing], Assert.Single(calls).Take(2));
         Assert.Contains(Missing, e.Message + dialog.Progress);
     });
 
@@ -213,10 +227,9 @@ public sealed class CliContextTests
         Assert.All(calls, c => Assert.Equal(["--context", context], c.Take(2)));
     });
 
-    [Fact]
+    [OptInFact(OptIn.RealCli)]
     public Task A_cluster_s_volumes_and_headlamp_token_are_read_on_the_session_s_context() => Ui(async () =>
     {
-        if (NoDocker()) { Assert.Skip("No docker CLI"); return; }
         var shell = Shell(Missing);
         var cluster = new KindCluster("s11", [new KindNode("s11-control-plane", "control-plane", "running")], "v1.33.1", 6443);
         var detail = new ClusterDetail(shell.Clusters, cluster, shell.Session, shell.Logs, () => { });

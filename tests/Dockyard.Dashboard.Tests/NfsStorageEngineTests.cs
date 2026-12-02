@@ -1,4 +1,5 @@
 using Dockyard.Dashboard.Store;
+using Dockyard.Tests.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
@@ -6,7 +7,7 @@ namespace Dockyard.Dashboard.Tests;
 // of the class "nfs", and the files are in the dockyard-nfs volume, which the engine's agent runs from the definition.
 public sealed class NfsStorageEngineTests
 {
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task Pods_on_both_nodes_write_to_one_nfs_claim_and_the_files_are_in_the_servers_volume()
     {
         if (Environment.GetEnvironmentVariable("DOCKYARD_TEST_KIND") is not { Length: > 0 } kind) { Assert.Skip("No kind named"); return; }

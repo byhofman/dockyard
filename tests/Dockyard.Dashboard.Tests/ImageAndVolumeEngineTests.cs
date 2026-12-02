@@ -5,6 +5,7 @@ using Dockyard.Dashboard.Parts.Files;
 using Dockyard.Dashboard.Parts.Terminals;
 using Dockyard.Engine;
 using Dockyard.Engine.Transport;
+using Dockyard.Tests.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
@@ -21,7 +22,7 @@ public sealed class ImageAndVolumeEngineTests
         return (new DockerClient(DockerEndpoint.Parse(endpoint)), context);
     }
 
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task An_images_files_are_read_through_a_holder_that_cannot_run_and_is_gone_afterwards()
     {
         if (Engine() is not { } engine) { Assert.Skip("No test engine named"); return; }
@@ -50,7 +51,7 @@ public sealed class ImageAndVolumeEngineTests
         await Assert.ThrowsAsync<NotFoundException>(() => client.InspectContainerAsync(holder, ct));
     }
 
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task A_volume_opens_read_only_and_its_export_is_a_plain_copy()
     {
         if (Engine() is not { } engine) { Assert.Skip("No test engine named"); return; }
@@ -98,7 +99,7 @@ public sealed class ImageAndVolumeEngineTests
         }
     }
 
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task The_shell_is_found_and_an_image_without_one_is_told_apart()
     {
         if (Engine() is not { } engine) { Assert.Skip("No test engine named"); return; }
@@ -114,7 +115,7 @@ public sealed class ImageAndVolumeEngineTests
 
     // What closing the terminal window does to the processes in it: the terminal's process is killed while the shell in
     // the container still runs. The watcher has to remove the container anyway.
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task A_terminal_container_is_removed_when_its_terminal_is_killed()
     {
         if (Engine() is not { } engine) { Assert.Skip("No test engine named"); return; }
