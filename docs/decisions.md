@@ -2,6 +2,35 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-02: Day or night is one sun/moon button, and matching the OS is picked again in Settings
+
+#425, after the design review (artifact Txw4pfpXYaz1VwJ6eqnTRi, version 3; the owner's comment replaces the issue's
+three-choice menu). The title row is logo, search, Reconnecting, the sun/moon button, the cog. The icon shows the mode
+the dashboard is in; a click sets the other one. Until the first click the dashboard follows the OS
+(`RequestedThemeVariant` Default, and the icon follows the OS as it changes); **Settings › Appearance** offers "Match
+Windows" (macOS, the system) again beside Day and Night. The choice is `Theme` in dashboard.json, applied at start
+before the window is built. It is the dashboard's own, so it is not one of the facade's settings and the CLI does not
+show it. The tray has no themed UI of its own (its menu is the OS's native menu), so nothing there follows it. The gear
+is now a cog (the design's), as its own `IconCog`; `IconSettings` stays where it means settings of something else.
+
+## 2026-12-02: The gear is the only way into Settings
+
+#424, after the design review (artifact Txw4pfpXYaz1VwJ6eqnTRi, version 3). This replaces the sidebar entry of
+"Settings keep the sidebar, as its last entry" (2026-11-30): Settings showed twice, so the sidebar's foot entry is gone
+and the title row's gear opens them. The rest of that decision holds: the sidebar stays in view with nothing selected
+while Settings are open, choosing a section leaves them, and the gear pressed again goes back to the section you came
+from.
+
+## 2026-12-02: The search box widens on focus, unless the OS asks for reduced motion
+
+#422. The title row's search box is 300 px wide and grows to 380 px over 150 ms (cubic ease-out) while it has focus,
+shrinking back the same way when focus leaves (the owner's comment on the issue, which drops "and it is empty"). Both
+widths are a `MaxWidth` in the row's star column, so a narrow window keeps the box narrower and it never reaches the logo,
+the Reconnecting pill or the gear. Avalonia does not report reduced motion, so `ReducedMotion` asks the OS once per
+window, off the UI thread: Windows' animation effects (`SPI_GETCLIENTAREAANIMATION`), macOS'
+`accessibilityDisplayShouldReduceMotion`, GNOME's `enable-animations`. Until the answer is in, the box changes width
+without animating.
+
 ## 2026-12-02: The engine menu sits in the status bar and asks the facade which engines are installed
 
 #426, design approved by the owner (artifact Txw4pfpXYaz1VwJ6eqnTRi, version 3). The title row's Linux | Windows segment
