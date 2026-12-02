@@ -20,7 +20,7 @@ sealed class RecordingSetup(bool installed = true) : ISetupSource
     public string SelfId => "DockyardCli";
     public IReadOnlyList<SettingDefinition> SettingDefinitions => global::Dockyard.Setup.SettingDefinitions.All;
     public IReadOnlyList<ComponentRow>? Rows { get; set; }
-    public IReadOnlyList<ComponentRow> Components() => Rows ?? PrototypeScreens.MacRows(Installed);
+    public IReadOnlyList<ComponentRow> Components() => Rows ?? Fictive.MacRows(Installed);
     public int ComponentLoads { get; private set; }
     public HandedOverResult? HandedOver { get; set; }
     public HandedOverResult? TakeHandedOver() { var result = HandedOver; HandedOver = null; return result; }

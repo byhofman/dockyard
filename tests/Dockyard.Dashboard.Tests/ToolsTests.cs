@@ -90,7 +90,7 @@ public sealed class ToolsTests
         {
             var setup = new RecordingSetup
             {
-                Rows = PrototypeScreens.MacRows(installed: true)
+                Rows = Fictive.MacRows(installed: true)
                     .Select(r => r.Id == "DockyardCli" ? r with { Newest = "0.15.0", CanUpdate = true } : r).ToList(),
             };
             var tools = new ToolsViewModel(setup);
@@ -130,7 +130,7 @@ public sealed class ToolsTests
         var setup = new RecordingSetup
         {
             KeepableOnUninstall = ["Engine", "LinuxEngine"],
-            Rows = [.. PrototypeScreens.MacRows(installed: true),
+            Rows = [.. Fictive.MacRows(installed: true),
                 new ComponentRow("Engine", "Docker Engine (Windows)", "Docker", "29.0.2", "29.0.2", SettingDefinitions.DockyardSource, "it runs Windows containers.", null, null, CanAdd: false, CanRemove: false, CanUpdate: false) { HoldsContainers = true }],
         };
         var (shell, tools) = Page(setup);

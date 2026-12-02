@@ -1,6 +1,4 @@
 using System.Net.Sockets;
-using Avalonia.Headless;
-using Avalonia.Threading;
 using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Shell;
 
@@ -46,33 +44,5 @@ public sealed class ErrorScreens
         vm.Notices.ShowError(Timeout());
         Assert.StartsWith("Could not read build contoso-web: It did not answer in time.", Assert.Single(vm.Notices.Toasts).Message);
         return Task.CompletedTask;
-    });
-
-    [ScreenshotTheory]
-    [InlineData("error-toast-bug")]
-    [InlineData("error-dialog-refused")]
-    [InlineData("error-toast-timeout")]
-    public Task Error_screen_renders(string name) => HeadlessUi.Run(async () =>
-    {
-        var vm = TestShell.New();
-        var window = new MainWindow { DataContext = vm, Width = 1100, Height = 640 };
-        window.Show();
-        try
-        {
-            switch (name)
-            {
-                case "error-toast-bug": vm.Notices.ShowError(Failures.Explain(Bug(), "screenshot")); break;
-                case "error-toast-timeout": vm.Notices.ShowError(Timeout()); break;
-                default:
-                    var dialog = RefusedPull();
-                    vm.Notices.Open(dialog);
-                    await dialog.Confirm();
-                    break;
-            }
-            Dispatcher.UIThread.RunJobs();
-            Directory.CreateDirectory(ScreenshotTheoryAttribute.Folder!);
-            window.CaptureRenderedFrame()?.Save(Path.Combine(ScreenshotTheoryAttribute.Folder!, name + ".png"));
-        }
-        finally { window.Close(); }
     });
 }
