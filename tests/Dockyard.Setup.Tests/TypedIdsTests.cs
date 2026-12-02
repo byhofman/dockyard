@@ -5,7 +5,7 @@ namespace Dockyard.Setup.Tests;
 
 #pragma warning disable CA1416 // The catalogs and engine tables are plain data on any system.
 [Trait("Kind", "Unit")]
-[Trait("Component", "Components")]
+[Trait("Component", "ComponentIds")]
 public sealed class TypedIdsTests : IDisposable
 {
     readonly TempSettings settings = new();

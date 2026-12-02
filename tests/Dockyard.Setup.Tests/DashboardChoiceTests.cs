@@ -3,7 +3,7 @@ using Dockyard.Core;
 namespace Dockyard.Setup.Tests;
 
 [Trait("Kind", "Unit")]
-[Trait("Component", "Components")]
+[Trait("Component", "DashboardChoice")]
 public sealed class DashboardChoiceTests
 {
     [Theory]

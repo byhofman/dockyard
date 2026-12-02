@@ -7,7 +7,6 @@ namespace Dockyard.Setup.Tests;
 // Name.Part.swift for a file that only extends Name. Nested types stay inside their type's file; a file of top-level
 // code (main.swift) declares none.
 [Trait("Kind", "Architecture")]
-[Trait("Component", "Layering")]
 public sealed partial class SwiftOneTypePerFileTests
 {
     // Written by SwiftContractTests in the shape of the C# contract it mirrors: one file the agent and the helper share.

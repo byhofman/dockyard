@@ -1,7 +1,6 @@
 namespace Dockyard.Setup.Tests;
 
 [Trait("Kind", "Architecture")]
-[Trait("Component", "Docs")]
 public sealed class DocsLayoutTests
 {
     static string Root()

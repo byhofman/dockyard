@@ -6,7 +6,6 @@ namespace Dockyard.Dashboard.Tests;
 // The dashboard's layers, lowest first (docs/decisions.md): each uses only the ones below it, and a feature uses no other
 // feature.
 [Trait("Kind", "Architecture")]
-[Trait("Component", "Layering")]
 public sealed partial class LayeringTests
 {
     const string Root = "Dockyard.Dashboard";

@@ -37,13 +37,15 @@ The dashboard's screens are not tests: `dotnet run --project tools/Dockyard.Scre
 
 | Project | Components |
 |---|---|
-| Dashboard | `Builds`, `CliContext`, `ClusterAddons`, `ClusterLifecycle`, `ClusterStorage`, `Clusters`, `CodeEditor`, `Compose`, `Containers`, `Controls`, `Dialogs`, `Domains`, `EngineMenu`, `ExternalEdit`, `Failures`, `FileBrowser`, `GlobalSearch`, `Images`, `Kubeconfig`, `Layering`, `Layout`, `LoadBalancer`, `Logs`, `Networks`, `Notices`, `PathLinks`, `Registries`, `ReportIssue`, `Selection`, `Settings`, `Setup`, `Shell`, `Sorting`, `Store`, `TestHarness`, `Theme`, `Tools`, `Volumes` |
-| Setup | `BackgroundDuties`, `ClusterWants`, `Components`, `Docs`, `Elevation`, `EngineConfig`, `Failures`, `GuestStep`, `HostDns`, `Hosts.Linux`, `Hosts.Mac`, `Hosts.Windows`, `Https`, `Kubeconfig`, `Layering`, `Pipes`, `Registries`, `ReportIssue`, `ResourceSaver`, `Scripts`, `Settings`, `Setup`, `ShellProfiles`, `Tray`, `Updates` |
+| Dashboard | `Builds`, `CliContext`, `ClusterAddons`, `ClusterLifecycle`, `ClusterStorage`, `Clusters`, `CodeEditor`, `Compose`, `Containers`, `Controls`, `Dialogs`, `Domains`, `EngineMenu`, `ExternalEdit`, `Failures`, `FileBrowser`, `GlobalSearch`, `HeaderRow`, `Images`, `Kubeconfig`, `ListSort`, `LoadBalancer`, `Logs`, `Networks`, `Notices`, `PanelLayout`, `PathLinks`, `Registries`, `ReportIssue`, `Selection`, `Settings`, `Setup`, `Shell`, `Store`, `Theme`, `Tools`, `Volumes` |
+| Setup | `BackgroundDuties`, `ClusterWants`, `ComponentIds`, `ComponentRules`, `DashboardChoice`, `Elevation`, `EngineConfig`, `Failures`, `GuestStep`, `HostDns`, `Hosts.Linux`, `Hosts.Mac`, `Hosts.Windows`, `Https`, `Kubeconfig`, `Pipes`, `Registries`, `ReportIssue`, `ResourceSaver`, `Settings`, `Setup`, `ShellProfiles`, `Tools`, `Tray`, `TrayInstance`, `Updates` |
 | Agent | `Agent.ClusterServices`, `Agent.Control`, `Agent.Domains`, `Agent.Network`, `Agent.Paths`, `Agent.Ports`, `Agent.Proxy`, `Agent.ResourceSaver`, `Agent.SwiftContract`, `Agent.WindowsEngine`, `Agent.Wire` |
 | Engine | `Engine.Client`, `Engine.Contexts`, `Engine.Failures`, `Engine.Files`, `Engine.Importer`, `Engine.Logs`, `Engine.Scanner`, `Engine.Transport` |
 | Cli | `Cli`, `Cli.Clusters`, `Cli.Contexts`, `ReportIssue`, `Settings`, `Setup` |
 | Tray | `Tray` |
-| InstallTests | `Hosts.Linux`, `Hosts.Mac`, `Hosts.Windows`, `Install.Gate` |
+| InstallTests | `Hosts.Linux`, `Hosts.Mac`, `Hosts.Windows` |
+
+A component is a part of the app that can be tested on its own, named as the code names it. Rules over the whole codebase (layering, one type per file, the docs and script layout) and the tests of the test helpers are `Kind=Architecture` or `Unit` with no component, and run with the full suite.
 
 A component that spans projects (`Settings`, `ReportIssue`, `Kubeconfig`, `Failures`) runs across them with
 `dotnet test --solution Dockyard.slnx --filter-trait "Component=Settings"`.

@@ -19,7 +19,7 @@ namespace Dockyard.Dashboard.Tests;
 // choice is remembered per list, and picks, kept picks and search reveal work under any order.
 [Trait("Kind", "Unit")]
 [Trait("Kind", "Ui")]
-[Trait("Component", "Sorting")]
+[Trait("Component", "ListSort")]
 public sealed class SortedListTests
 {
     static Task Ui(Func<Task> test) => HeadlessUi.Run(test);
