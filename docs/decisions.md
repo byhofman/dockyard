@@ -2,6 +2,14 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-02: The gear is the only way into Settings
+
+#424, after the design review (artifact Txw4pfpXYaz1VwJ6eqnTRi, version 3). This replaces the sidebar entry of
+"Settings keep the sidebar, as its last entry" (2026-11-30): Settings showed twice, so the sidebar's foot entry is gone
+and the title row's gear opens them. The rest of that decision holds: the sidebar stays in view with nothing selected
+while Settings are open, choosing a section leaves them, and the gear pressed again goes back to the section you came
+from.
+
 ## 2026-12-02: The search box widens on focus, unless the OS asks for reduced motion
 
 #422. The title row's search box is 300 px wide and grows to 380 px over 150 ms (cubic ease-out) while it has focus,
