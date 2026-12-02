@@ -18,6 +18,10 @@ namespace Dockyard.Dashboard.Tests;
 
 // #317: the sparklines hold the store's history and the disk categories prune by their kind; #318: a newer folder
 // listing is never failed by the one it replaced.
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "Containers")]
+[Trait("Component", "Store")]
 public sealed class StoreConstantsAndListingTests
 {
     static Task Ui(Func<Task> test) => HeadlessUi.Run(test);

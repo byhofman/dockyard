@@ -3,6 +3,8 @@ using Xunit;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Hosts.Mac")]
 public class MacHostAgentTests
 {
     [Fact]

@@ -14,6 +14,10 @@ using static Dockyard.Dashboard.Tests.Fictive;
 namespace Dockyard.Dashboard.Tests;
 
 // Image and volume files and image scans, over fictive data.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Images")]
+[Trait("Component", "Volumes")]
+[Trait("Component", "FileBrowser")]
 public sealed class ImageFilesAndScanTests
 {
     // Any container starting or stopping rebuilds the rows; that must not close what is being looked at.

@@ -3,6 +3,8 @@ using Dockyard.Shared;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class AppVersionTests
 {
     [Theory]

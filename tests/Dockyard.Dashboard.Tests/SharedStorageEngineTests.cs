@@ -5,6 +5,8 @@ namespace Dockyard.Dashboard.Tests;
 
 // A real two-node cluster with shared storage on the engine the environment names, with a throwaway kubeconfig: a claim
 // that pods on both nodes write to at once lands in one folder on the engine.
+[Trait("Kind", "Engine")]
+[Trait("Component", "ClusterStorage")]
 public sealed class SharedStorageEngineTests
 {
     [OptInFact(OptIn.Engine)]

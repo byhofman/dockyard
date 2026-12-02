@@ -5,6 +5,8 @@ namespace Dockyard.Setup.Tests;
 
 // Each host's install as steps a person recognises, leaving out what the request skips, and a first install walking
 // through them in order.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class InstallPhaseTests : IDisposable
 {
     readonly TempSettings settings = new();

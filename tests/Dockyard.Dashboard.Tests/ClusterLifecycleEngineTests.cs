@@ -2,6 +2,8 @@ using Dockyard.Tests.Shared;
 namespace Dockyard.Dashboard.Tests;
 
 // kind on a throwaway engine named by the environment, as in KindKubeconfigEngineTests.
+[Trait("Kind", "Engine")]
+[Trait("Component", "ClusterLifecycle")]
 public sealed class ClusterLifecycleEngineTests
 {
     const string Unmakeable = """

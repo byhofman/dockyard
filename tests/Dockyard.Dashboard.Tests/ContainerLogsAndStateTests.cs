@@ -12,6 +12,10 @@ using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "Containers")]
+[Trait("Component", "Logs")]
 public sealed class ContainerLogsAndStateTests
 {
     static ContainerItem Stopped(string state, string status)

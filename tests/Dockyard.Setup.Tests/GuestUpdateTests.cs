@@ -10,6 +10,10 @@ namespace Dockyard.Setup.Tests;
 
 // What WslDistro.ApplyGuest does to a running engine when a bundle brings a new start script, a new agent, or nothing new.
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Integration")]
+[Trait("Component", "GuestStep")]
+[Trait("Component", "Hosts.Windows")]
 public sealed class GuestUpdateTests
 {
     const string Init = "/usr/local/sbin/dockyard-init";

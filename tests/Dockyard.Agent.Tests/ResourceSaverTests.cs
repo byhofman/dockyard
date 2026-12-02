@@ -5,6 +5,9 @@ using System.Text;
 namespace Dockyard.Agent.Tests;
 
 /// <summary>When the engine counts as idle, and that its memory is freed once per idle stretch.</summary>
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Integration")]
+[Trait("Component", "Agent.ResourceSaver")]
 public sealed class ResourceSaverTests : IDisposable
 {
     const string Token = "0123456789abcdef0123456789abcdef";

@@ -4,6 +4,8 @@ namespace Dockyard.Setup.Tests;
 
 // #286: what the dashboard, the tray, setup and the CLI show is said in words (ErrorLog.Explain, Failures.Explain), never an
 // exception's own text, and no build turns .NET's texts into resource keys.
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Failures")]
 public sealed partial class PlainErrorRuleTests
 {
     static string Root()

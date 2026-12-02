@@ -7,6 +7,8 @@ using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class SetupScreenTests
 {
     [Fact]

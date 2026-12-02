@@ -7,6 +7,8 @@ namespace Dockyard.Dashboard.Tests;
 
 // A real cluster on a throwaway engine named by the environment: CI's Docker on Linux, Dockyard's WSL engine in the
 // Windows end-to-end run. The kubeconfig is a temporary file, never the runner's or anyone's own.
+[Trait("Kind", "Engine")]
+[Trait("Component", "Kubeconfig")]
 public sealed class KindKubeconfigEngineTests
 {
     [OptInFact(OptIn.Engine)]

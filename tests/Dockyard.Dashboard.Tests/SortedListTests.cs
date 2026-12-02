@@ -17,6 +17,9 @@ namespace Dockyard.Dashboard.Tests;
 
 // #339: Containers and Images sort by a column, Containers by type (kind, Compose, the rest) unless told otherwise; the
 // choice is remembered per list, and picks, kept picks and search reveal work under any order.
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "Sorting")]
 public sealed class SortedListTests
 {
     static Task Ui(Func<Task> test) => HeadlessUi.Run(test);

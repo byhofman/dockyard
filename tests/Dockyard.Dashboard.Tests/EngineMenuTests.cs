@@ -19,6 +19,9 @@ using Dockyard.Shared;
 namespace Dockyard.Dashboard.Tests;
 
 // #426: the engine menu at the bottom right of the status bar.
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "EngineMenu")]
 public sealed class EngineMenuTests
 {
     static void Set(object target, string member, object? value) =>

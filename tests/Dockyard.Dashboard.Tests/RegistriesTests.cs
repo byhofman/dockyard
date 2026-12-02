@@ -9,6 +9,9 @@ using Dockyard.Dashboard.Shell;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "Registries")]
 public sealed class RegistriesTests
 {
     static Task Ui(Action test) =>

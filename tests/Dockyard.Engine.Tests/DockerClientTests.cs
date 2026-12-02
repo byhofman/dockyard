@@ -3,6 +3,9 @@ using Dockyard.Engine.Tests.Support;
 
 namespace Dockyard.Engine.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Integration")]
+[Trait("Component", "Engine.Client")]
 public sealed class DockerClientTests
 {
     [Fact]

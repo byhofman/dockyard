@@ -3,6 +3,8 @@ using Dockyard.Kind;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "ClusterWants")]
 public sealed class ClusterWantsTests : IDisposable
 {
     readonly TempSettings settings = new();

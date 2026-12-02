@@ -7,6 +7,8 @@ namespace Dockyard.Agent.Tests;
 
 // The Mac's dockyard-host is Swift and cannot use these definitions, so its copy of them is generated from them, and this
 // fails while the two differ. DOCKYARD_WRITE_SWIFT_CONTRACT=1 writes the file instead.
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Agent.SwiftContract")]
 public sealed class SwiftContractTests
 {
     const string ContractFile = "macos/DockyardVM/Sources/DockyardVMCore/AgentContract.swift";

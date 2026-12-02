@@ -7,6 +7,9 @@ namespace Dockyard.Setup.Tests;
 
 /// <summary>#176: where a person can approve it, turning HTTPS off and uninstalling take macOS's trust setting for the CA too.</summary>
 [SupportedOSPlatform("macos")]
+[Trait("Kind", "Unit")]
+[Trait("Component", "Hosts.Mac")]
+[Trait("Component", "Https")]
 public sealed class MacTrustTests : IDisposable
 {
     readonly string dir = Path.Combine(Path.GetTempPath(), "dockyard-trust-" + Guid.NewGuid().ToString("N"));

@@ -7,6 +7,8 @@ namespace Dockyard.Setup.Tests;
 // #405: replacing Docker in the distro stops a running engine first and starts it again, whether dockyard-host is up or,
 // as in setup, which replaces it before the user step, not.
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+[Trait("Kind", "Unit")]
+[Trait("Component", "Hosts.Linux")]
 public sealed class LinuxEngineUpdateTests
 {
     static (WslEngine Engine, FakeDistro Distro, FakeHostPipe Host) Engine()

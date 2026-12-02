@@ -8,6 +8,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Integration")]
+[Trait("Component", "Https")]
 public sealed class KeepCertificateTests
 {
     // A stand-in agent that answers every request with reply(n), n counting from 0.

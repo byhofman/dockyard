@@ -6,6 +6,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Updates")]
 public sealed class PinnedTests : IDisposable
 {
     readonly Upstream upstream = new();

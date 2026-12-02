@@ -3,6 +3,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Https")]
 public sealed class LocalCaTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory().FullName;

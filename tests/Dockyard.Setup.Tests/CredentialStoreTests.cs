@@ -3,6 +3,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Registries")]
 public sealed class CredentialStoreTests
 {
     static string B64(string s) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(s));

@@ -3,6 +3,9 @@ using Dockyard.Dashboard.Store;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Architecture")]
+[Trait("Component", "ClusterLifecycle")]
 public sealed class ClusterDefinitionTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-cluster-definitions").FullName;

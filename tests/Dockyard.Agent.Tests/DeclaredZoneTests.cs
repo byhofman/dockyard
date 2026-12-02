@@ -7,6 +7,8 @@ using Dockyard.Engine;
 
 namespace Dockyard.Agent.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Agent.Domains")]
 public class DeclaredZoneTests
 {
     static readonly DnsView Containers = new("containers", IPAddress.Parse("198.19.250.1"), 53, IPAddress.Parse("198.19.250.1"), [IPAddress.Parse("10.0.0.2")], Recursive: true);

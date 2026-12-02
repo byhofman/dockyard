@@ -4,6 +4,8 @@ using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Containers")]
 public sealed class ContainerStoreTests
 {
     static ContainerSummary C(string id, string name, string state = "running", string? project = null, params int[] ports) => new()

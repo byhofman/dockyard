@@ -4,6 +4,9 @@ using Dockyard.Hosts;
 namespace Dockyard.Setup.Tests;
 
 // What a setup run decides from its request, the host and settings.json, seen from outside the facade.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
+[Trait("Component", "Components")]
 public sealed class SetupApplyTests : IDisposable
 {
     readonly TempSettings settings = new();

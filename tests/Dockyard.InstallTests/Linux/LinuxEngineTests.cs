@@ -3,6 +3,9 @@ using System.Text.RegularExpressions;
 
 namespace Dockyard.InstallTests;
 
+[Collection(MachineCollection.Name)]
+[Trait("Kind", "Install")]
+[Trait("Component", "Hosts.Linux")]
 public sealed class LinuxEngineTests(LinuxInstalled linux) : IClassFixture<LinuxInstalled>
 {
     [InstallFact(InstallOs.Linux)]

@@ -5,6 +5,8 @@ using Dockyard.Engine;
 namespace Dockyard.Cli.Tests;
 
 // #286 for the CLI: what a failed command prints is plain words (ErrorLog.Explain); the exception goes to cli-errors.log.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Cli")]
 public sealed class CliErrorTests
 {
     static readonly IReadOnlyList<ComponentInfo> Catalog =

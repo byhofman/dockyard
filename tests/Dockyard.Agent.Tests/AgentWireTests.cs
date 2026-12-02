@@ -8,6 +8,8 @@ namespace Dockyard.Agent.Tests;
 
 // The apps' AgentClient against the agent's AgentApi over a real socket: every call the client makes is one the agent
 // knows, with the fields it reads.
+[Trait("Kind", "Integration")]
+[Trait("Component", "Agent.Wire")]
 public sealed class AgentWireTests : IAsyncDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-wire-").FullName;

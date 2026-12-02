@@ -13,6 +13,8 @@ using Dockyard.Engine.Transport;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Ui")]
+[Trait("Component", "Layout")]
 public sealed class HeaderRowTests
 {
     public static TheoryData<double> Widths => new() { 1100, 800, 420, 240 };

@@ -3,6 +3,8 @@ using Dockyard.Engine;
 
 namespace Dockyard.Agent.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Agent.Ports")]
 public sealed class ChosenPortTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-ports-").FullName;

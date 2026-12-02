@@ -7,6 +7,9 @@ using Dockyard.Dashboard.Store;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Shell")]
+[Trait("Component", "EngineMenu")]
 public sealed class EngineGoneTests
 {
     [Fact]

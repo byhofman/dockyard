@@ -6,6 +6,9 @@ using Dockyard.Engine;
 
 namespace Dockyard.Agent.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Integration")]
+[Trait("Component", "Agent.Domains")]
 public sealed class ClusterIngressTests
 {
     [Theory]

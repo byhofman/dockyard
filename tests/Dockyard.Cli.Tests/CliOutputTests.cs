@@ -5,6 +5,8 @@ using Dockyard.Setup;
 
 namespace Dockyard.Cli.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Cli")]
 public sealed class CliOutputTests
 {
     static readonly IReadOnlyList<ComponentInfo> Catalog =

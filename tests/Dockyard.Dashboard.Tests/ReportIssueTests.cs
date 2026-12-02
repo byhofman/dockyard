@@ -4,6 +4,8 @@ using Dockyard.Dashboard.Shell;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "ReportIssue")]
 public sealed class ReportIssueTests
 {
     [Fact]

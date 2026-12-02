@@ -2,6 +2,8 @@ using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Failures")]
 public sealed class FailureTests
 {
     static void WithLog(Action<List<string>> test)

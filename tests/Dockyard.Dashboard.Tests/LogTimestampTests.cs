@@ -7,6 +7,8 @@ using Dockyard.Engine;
 namespace Dockyard.Dashboard.Tests;
 
 [Collection(nameof(LogTimestampTests))]
+[Trait("Kind", "Unit")]
+[Trait("Component", "Logs")]
 public sealed class LogTimestampTests : IDisposable
 {
     public void Dispose() => DashboardSettings.KeepInMemory();

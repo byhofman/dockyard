@@ -5,6 +5,8 @@ namespace Dockyard.Agent.Tests;
 
 // The agent keeps kind's cloud provider, each cluster's forwarder and dockyard-nfs running from what the host wants,
 // on an engine faked in memory.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Agent.ClusterServices")]
 public sealed class ClusterServicesTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dy-cs").FullName;

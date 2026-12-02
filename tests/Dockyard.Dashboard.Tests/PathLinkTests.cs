@@ -18,6 +18,9 @@ namespace Dockyard.Dashboard.Tests;
 
 // #410: absolute paths in a container's details link to the file or folder when it is there in the container; a file
 // opens as a read-only copy that is never written back, a folder in the Files tab.
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "PathLinks")]
 public sealed class PathLinkTests
 {
     public static TheoryData<string, string[]> Values => new()

@@ -3,6 +3,8 @@ using Dockyard.Tests.Shared;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Layering")]
 public sealed class LayeringTests
 {
     static readonly string[] Layers = ["Dockyard.Core", "Dockyard.Hosts", "Dockyard.Setup"];

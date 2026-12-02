@@ -2,6 +2,9 @@ using System.Diagnostics;
 
 namespace Dockyard.InstallTests;
 
+[Collection(MachineCollection.Name)]
+[Trait("Kind", "Install")]
+[Trait("Component", "Hosts.Windows")]
 public sealed class WindowsComponentTests(WindowsInstalled windows) : IClassFixture<WindowsInstalled>
 {
     [InstallFact(InstallOs.Windows)]

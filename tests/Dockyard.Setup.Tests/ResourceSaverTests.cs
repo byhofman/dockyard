@@ -8,6 +8,8 @@ namespace Dockyard.Setup.Tests;
 
 /// <summary>The resource saver's settings, as dockyard-host reads them, and what a connection gets while the engine is
 /// stopped for being idle.</summary>
+[Trait("Kind", "Unit")]
+[Trait("Component", "ResourceSaver")]
 public sealed class ResourceSaverTests : IDisposable
 {
     readonly TempSettings settings = new();

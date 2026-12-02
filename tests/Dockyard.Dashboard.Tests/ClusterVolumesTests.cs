@@ -1,5 +1,8 @@
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Clusters")]
+[Trait("Component", "ClusterStorage")]
 public sealed class ClusterVolumesTests
 {
     // kubectl get persistentvolumes,persistentvolumeclaims --all-namespaces -o json, cut down to what is read: one volume

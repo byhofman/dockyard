@@ -11,6 +11,9 @@ using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Ui")]
+[Trait("Component", "GlobalSearch")]
+[Trait("Component", "Layout")]
 public sealed class SearchWidthTests
 {
     public static TheoryData<double> Widths => new() { 1240, 860, 720 };

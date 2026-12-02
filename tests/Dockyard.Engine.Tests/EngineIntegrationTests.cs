@@ -3,6 +3,9 @@ using Dockyard.Tests.Shared;
 
 namespace Dockyard.Engine.Tests;
 
+[Trait("Kind", "Engine")]
+[Trait("Component", "Engine.Client")]
+[Trait("Component", "Engine.Files")]
 public sealed class EngineIntegrationTests
 {
     // Dockyard serves the Linux engine on Windows on the tray's pipe.

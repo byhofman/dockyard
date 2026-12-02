@@ -23,6 +23,9 @@ namespace Dockyard.Dashboard.Tests;
 
 // #409: a container's mounts lead to the volume's files or to the bind mount's folder on this computer, from the Inspect
 // tab and from the mount points in the Files tab.
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "PathLinks")]
 public sealed class MountLinkTests
 {
     [Theory]

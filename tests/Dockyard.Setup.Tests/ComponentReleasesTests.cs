@@ -6,6 +6,9 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Updates")]
 public sealed class ComponentReleasesTests : IDisposable
 {
     const string Base = "https://github.com/byhofman/dockyard/releases";

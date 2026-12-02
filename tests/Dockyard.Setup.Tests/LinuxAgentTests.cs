@@ -5,6 +5,8 @@ namespace Dockyard.Setup.Tests;
 // #404 on Linux: the new copy's agent replaces the one setup installed, through setup-linux.sh's agent step, which
 // restarts it only while docker runs.
 [System.Runtime.Versioning.SupportedOSPlatform("linux")]
+[Trait("Kind", "Unit")]
+[Trait("Component", "Hosts.Linux")]
 public sealed class LinuxAgentTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dy-agent").FullName;

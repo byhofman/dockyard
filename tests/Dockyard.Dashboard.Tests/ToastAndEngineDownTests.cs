@@ -7,6 +7,10 @@ using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "Notices")]
+[Trait("Component", "Logs")]
 public sealed class ToastAndEngineDownTests
 {
     [Fact]

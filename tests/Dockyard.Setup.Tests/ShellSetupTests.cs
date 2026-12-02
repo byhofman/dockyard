@@ -5,6 +5,8 @@ using Shell = Dockyard.Core.ShellSetup.Kind;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "ShellProfiles")]
 public sealed class ShellSetupTests : IDisposable
 {
     readonly string home = Directory.CreateTempSubdirectory("dockyard-shell-home").FullName;

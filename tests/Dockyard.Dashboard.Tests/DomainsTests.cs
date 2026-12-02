@@ -5,6 +5,9 @@ using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Settings")]
+[Trait("Component", "Domains")]
 public sealed class DomainsTests
 {
     static Task Ui(Action test) =>

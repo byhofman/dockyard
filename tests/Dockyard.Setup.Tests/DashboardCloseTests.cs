@@ -1,5 +1,7 @@
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Components")]
 public sealed class DashboardCloseTests
 {
     [Theory]

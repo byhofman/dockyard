@@ -6,6 +6,9 @@ using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Integration")]
+[Trait("Component", "Settings")]
+[Trait("Component", "ExternalEdit")]
 public sealed class ExternalEditTests
 {
     static string NewFolder() => Path.Combine(Path.GetTempPath(), "dockyard-edit-tests", Guid.NewGuid().ToString("N"));

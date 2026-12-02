@@ -2,6 +2,9 @@ using Dockyard.Setup;
 
 namespace Dockyard.Cli.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Cli")]
+[Trait("Component", "Settings")]
 public sealed class SettingsCommandTests
 {
     [Fact]

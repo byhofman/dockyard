@@ -8,6 +8,9 @@ using Dockyard.Dashboard.Shell;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "Notices")]
 public sealed class ActivityFooterTests
 {
     [Fact]

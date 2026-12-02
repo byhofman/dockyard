@@ -4,6 +4,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "EngineConfig")]
 public sealed class EngineSettingsTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-engine-settings").FullName;
