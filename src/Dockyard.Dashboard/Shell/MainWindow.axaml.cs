@@ -52,12 +52,13 @@ public partial class MainWindow : Window
             WindowDecorationProperties.SetElementRole(own, WindowDecorationsElementRole.User);
     }
 
-    // The engine shown, or else the first thing that can take focus, so the menu works from the keyboard.
+    // The engine shown, or else the first thing that can take focus, so the menu works from the keyboard. Its focus shows
+    // only when the menu was opened from the keyboard.
     void FocusEngineMenu()
     {
         var controls = EngineMenuPanel.GetVisualDescendants().OfType<InputElement>().Where(c => c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled).ToList();
         var target = controls.OfType<Controls.ChoiceRow>().FirstOrDefault(c => c.IsChecked == true) ?? controls.FirstOrDefault();
-        target?.Focus(NavigationMethod.Tab);
+        target?.Focus(EngineButton.Classes.Contains(":focus-visible") ? NavigationMethod.Tab : NavigationMethod.Unspecified);
     }
 
     void EngineMenuKey(object? sender, KeyEventArgs e)
