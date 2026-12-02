@@ -19,10 +19,10 @@
     <DockPanel Grid.IsSharedSizeScope="True">
       <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="16,14,16,6" IsVisible="{Binding Session.IsConnected}">
         <ctl:HeaderRow>
-          <StackPanel Orientation="Horizontal">
+          <DockPanel>
             <CheckBox Classes="pick" IsChecked="{Binding AllSelected}" ToolTip.Tip="Select all" AutomationProperties.Name="Select all containers" />
             <StackPanel Classes="pagehead"><TextBlock Classes="title" Text="Containers" /><TextBlock Classes="muted small" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" /></StackPanel>
-          </StackPanel>
+          </DockPanel>
           <StackPanel Orientation="Horizontal" Spacing="8">
             <CheckBox IsChecked="{Binding ShowSystem}" VerticalAlignment="Center" Margin="0,0,8,0" Content="Show Dockyard's containers"
                       ToolTip.Tip="Dockyard's own helper containers, such as kind's cloud provider and the NFS server" />
