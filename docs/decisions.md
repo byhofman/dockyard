@@ -2,6 +2,21 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-02: The engine menu sits in the status bar and asks the facade which engines are installed
+
+#426, design approved by the owner (artifact Txw4pfpXYaz1VwJ6eqnTRi, version 3). The title row's Linux | Windows segment
+is gone; the status bar's engine button, left of the version, is always shown, also with one engine.
+
+- **Which engines:** `DockyardSetup.InstalledEngines()` (the host's engine table, a component engine only once installed),
+  the rule the tray already used, now in one place for both. The old switch asked whether both docker contexts existed.
+- **The Windows line** is shown on a Windows host without the Windows engine and nowhere else. "Add them in Settings" opens
+  Settings → Updates & components, where the Windows engine is added; there is no separate Engines tab.
+- **State per engine:** the engine the dashboard shows follows its session (connected or not); every line is asked of the
+  facade (`Status`) when the menu opens and after a start, stop or switch. A start or stop holds "Starting…"/"Stopping…"
+  and disables that line's button until it ends. Stop asks nothing first, as in the tray.
+- **Switching** keeps the existing confirmation dialog. The lines are radio buttons whose check follows the engine shown
+  (`ChoiceRow` does not toggle itself), so a cancelled or failed switch never moves the tick.
+
 ## 2026-12-02: Paths on this computer in a container's details link to this computer
 
 #421, after #409/#410. Compose's project labels (`working_dir`, `config_files`, `environment_file`) name where compose ran, so they are looked for on this computer and never in the container: on Windows for any engine, on Linux and macOS when the engine runs here. A Windows drive path in a Linux container's labels or environment can only have come from the host, so with the Linux engine on this computer those are looked for here too. A path is a whole value or a whole entry of a comma or (Windows) semicolon list, with at most a `name=` in front, because paths hold spaces; plain segments only, as `HostFolder` takes them. A folder opens in the file manager; a file opens itself, not a copy, through `SystemApp`. Anything the system would run or install when opened (PATHEXT and other Windows kinds that run, an executable or a bundle on Linux and macOS) only opens the folder it is in.

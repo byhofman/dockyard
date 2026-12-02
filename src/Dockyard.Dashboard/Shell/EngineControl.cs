@@ -1,41 +1,94 @@
+using System.Collections.ObjectModel;
 using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Features.Setup;
 using Dockyard.Dashboard.Store;
-using Dockyard.Engine;
 using Dockyard.Hosts;
+using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Shell;
 
-// Starting the engine, and on Windows the switch between the Linux and the Windows engine.
+// The engine menu at the bottom right of the status bar: which engine the dashboard shows, a line per installed engine to
+// switch to it, and starting and stopping each.
 sealed class EngineControl : Observable
 {
     readonly EngineSession session;
     readonly ISetupSource setup;
     readonly INotifier notices;
+    readonly Action openEngines;
+    readonly HostOs host;
+    bool isMenuOpen;
 
-    public EngineControl(EngineSession session, ISetupSource setup, INotifier notices)
+    public EngineControl(EngineSession session, ISetupSource setup, INotifier notices, Action? openEngines = null, HostOs? host = null)
     {
         this.session = session;
         this.setup = setup;
         this.notices = notices;
-        HasEngineSwitch = OperatingSystem.IsWindows() && Enum.GetValues<EngineId>().All(e => EngineIds.Context(e) is { } context && DockerContext.Exists(context));
-        SwitchLinuxCommand = new Command(() => { AskSwitch(EngineId.Linux); return Task.CompletedTask; });
-        SwitchWindowsCommand = new Command(() => { AskSwitch(EngineId.Windows); return Task.CompletedTask; });
+        this.openEngines = openEngines ?? (() => { });
+        this.host = host ?? Parts.Files.HostFolder.Current;
         StartEngineCommand = new Command(() => session.Engine is { } engine ? StartEngine(engine) : Task.CompletedTask);
+        ToggleMenuCommand = new Command(() => { IsMenuOpen = !IsMenuOpen; return Task.CompletedTask; });
+        AddWindowsCommand = new Command(() =>
+        {
+            IsMenuOpen = false;
+            this.openEngines();
+            return Task.CompletedTask;
+        });
+        SyncLines();
         session.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(EngineSession.Engine)) Raise(nameof(IsLinuxActive), nameof(IsWindowsActive), nameof(CanStartEngine));
+            if (e.PropertyName == nameof(EngineSession.Engine)) MarkActive();
+            else if (e.PropertyName == nameof(EngineSession.State)) FollowSession();
+            else if (e.PropertyName == nameof(EngineSession.Error)) RaiseView();
         };
     }
 
-    public bool HasEngineSwitch { get; }
-    public bool IsLinuxActive => session.Engine == EngineId.Linux;
-    public bool IsWindowsActive => session.Engine == EngineId.Windows;
-    public bool CanStartEngine => session.Engine is not null;
+    public ObservableCollection<EngineLine> Lines { get; } = [];
+    public bool HasChoice => Lines.Count > 1;
+    public string MenuTitle => HasChoice ? "Engines" : "Engine";
 
-    public Command SwitchLinuxCommand { get; }
-    public Command SwitchWindowsCommand { get; }
+    // A Windows engine can only be added on Windows: elsewhere the menu never mentions it.
+    public bool ShowsAddWindows => host == HostOs.Windows && Lines.All(l => l.Engine != EngineId.Windows);
+
+    public bool IsMenuOpen
+    {
+        get => isMenuOpen;
+        set
+        {
+            if (!Set(ref isMenuOpen, value)) return;
+            if (value) _ = Refresh();
+        }
+    }
+
+    public EngineLine? Active => Lines.FirstOrDefault(l => l.Engine == session.Engine);
+
+    public EngineRun ActiveRun => Active?.Run ?? session.State switch
+    {
+        SessionState.Connected => EngineRun.Running,
+        SessionState.Unavailable => EngineRun.Stopped,
+        _ => EngineRun.Checking,
+    };
+    public bool IsActiveRunning => ActiveRun == EngineRun.Running;
+    public bool IsActiveBusy => ActiveRun is EngineRun.Starting or EngineRun.Stopping;
+
+    public string ButtonText => session.Engine is { } engine ? $"{EngineSwitch.Name(engine)} engine" : "Docker engine";
+    public Avalonia.Media.Geometry? ButtonIcon => session.Engine is { } engine ? EngineLine.IconOf(engine) : null;
+    public string ButtonName => $"{ButtonText}, {EngineLine.StateWordOf(ActiveRun)}";
+    public string ButtonTip => $"{ButtonText}: {EngineLine.StateWordOf(ActiveRun)}. " + (HasChoice ? "Switch engines, or start and stop them" : "Start or stop it");
+
+    // What a section shows while the engine is down: it points to this menu.
+    public string DownTitle => ActiveRun switch
+    {
+        EngineRun.Starting => $"Starting the {Active!.Name} engine…",
+        EngineRun.Stopped when session.Engine is { } engine => $"The {EngineSwitch.Name(engine)} engine is stopped",
+        _ => "The Docker engine is not running",
+    };
+    public string DownText => "Start it here, or from the engine menu at the bottom right."
+        + (ActiveRun != EngineRun.Stopped && session.Error is { Length: > 0 } error ? Environment.NewLine + Environment.NewLine + error : "");
+    public bool CanStartEngine => session.Engine is not null && !IsActiveBusy;
+
     public Command StartEngineCommand { get; }
+    public Command ToggleMenuCommand { get; }
+    public Command AddWindowsCommand { get; }
 
     public void AskSwitch(EngineId engine)
     {
@@ -48,7 +101,7 @@ sealed class EngineControl : Observable
     // The setting is there only where there are two engines; elsewhere there is no other engine to stop.
     bool StopsOtherEngine()
     {
-        try { return setup.GetSetting(Dockyard.Setup.SettingDefinitions.StopOtherEngineOnSwitch) != Dockyard.Setup.SettingDefinitions.Off; }
+        try { return setup.GetSetting(SettingDefinitions.StopOtherEngineOnSwitch) != SettingDefinitions.Off; }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return true; }
     }
 
@@ -73,17 +126,134 @@ sealed class EngineControl : Observable
                 throw new TimeoutException($"The {name} engine did not come up within {Math.Max(1, timeout.TotalMinutes):0} minutes. The activity log shows what Dockyard did.");
             notices.ShowInfo($"Switched to {name} containers");
         }
-        finally { session.PropertyChanged -= Watch; }
+        finally
+        {
+            session.PropertyChanged -= Watch;
+            _ = Refresh();
+        }
     }
 
-    internal async Task StartEngine(EngineId engine)
+    internal Task StartEngine(EngineId engine) => Start(LineFor(engine));
+
+    // Each engine's state as it reports it, and the engines installed meanwhile.
+    public async Task Refresh()
     {
-        using var working = notices.Activity.Working($"Starting the {EngineSwitch.Name(engine)} engine");
+        SyncLines();
+        foreach (var line in Lines.ToList())
+        {
+            if (line.IsBusy) continue;
+            try { line.Show(await setup.EngineStatus(line.Engine)); }
+            catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or TimeoutException) { }
+        }
+        FollowSession();
+    }
+
+    EngineLine LineFor(EngineId engine) => Lines.FirstOrDefault(l => l.Engine == engine) ?? NewLine(engine);
+
+    EngineLine NewLine(EngineId engine)
+    {
+        var line = new EngineLine(engine, Select, Toggle);
+        line.PropertyChanged += (_, _) => RaiseView();
+        return line;
+    }
+
+    Task Select(EngineLine line)
+    {
+        IsMenuOpen = false;
+        AskSwitch(line.Engine);
+        return Task.CompletedTask;
+    }
+
+    Task Toggle(EngineLine line) => line.IsRunning ? Stop(line) : Start(line);
+
+    async Task Start(EngineLine line)
+    {
+        if (line.IsBusy) return;
+        line.Run = EngineRun.Starting;
+        using var working = notices.Activity.Working($"Starting the {line.Name} engine");
         try
         {
-            await setup.StartEngine(engine);
-            session.Start();
+            await setup.StartEngine(line.Engine);
+            line.Run = EngineRun.Running;
+            if (line.Engine == session.Engine) session.Start();
         }
-        catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or TimeoutException) { notices.ShowError(Failures.Explain(e, "engine start")); }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or TimeoutException)
+        {
+            line.Run = EngineRun.Checking;
+            notices.ShowError(Failures.Explain(e, "engine start"));
+        }
+        await Recount(line);
     }
+
+    async Task Stop(EngineLine line)
+    {
+        if (line.IsBusy) return;
+        line.Run = EngineRun.Stopping;
+        using var working = notices.Activity.Working($"Stopping the {line.Name} engine");
+        try
+        {
+            await setup.StopEngine(line.Engine);
+            line.Run = EngineRun.Stopped;
+            if (line.Engine == session.Engine) session.Start();
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or TimeoutException)
+        {
+            line.Run = EngineRun.Checking;
+            notices.ShowError(Failures.Explain(e, "engine stop"));
+        }
+        await Recount(line);
+    }
+
+    // After a start the engine can take a moment to answer, so what it reports only adds its containers; a start or stop
+    // that failed leaves the state to what the engine says.
+    async Task Recount(EngineLine line)
+    {
+        try
+        {
+            var status = await setup.EngineStatus(line.Engine);
+            if (line.Run == EngineRun.Checking) line.Show(status);
+            else line.Count(status);
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or TimeoutException) { }
+    }
+
+    void SyncLines()
+    {
+        IReadOnlyList<EngineId> installed;
+        try { installed = setup.InstalledEngines(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { return; }
+        foreach (var gone in Lines.Where(l => !installed.Contains(l.Engine) && !l.IsBusy).ToList()) Lines.Remove(gone);
+        for (var i = 0; i < installed.Count; i++)
+        {
+            var at = Lines.ToList().FindIndex(l => l.Engine == installed[i]);
+            if (at < 0) Lines.Insert(Math.Min(i, Lines.Count), NewLine(installed[i]));
+            else if (at != i && i < Lines.Count) Lines.Move(at, i);
+        }
+        foreach (var line in Lines) line.IsChoice = HasChoice;
+        MarkActive();
+    }
+
+    void MarkActive()
+    {
+        foreach (var line in Lines) line.IsActive = line.Engine == session.Engine;
+        FollowSession();
+    }
+
+    // The engine the dashboard shows answers or not as the session finds; a start or stop under way keeps its state.
+    void FollowSession()
+    {
+        if (Active is { IsBusy: false } active)
+        {
+            if (session.IsConnected && !active.IsRunning)
+            {
+                active.Run = EngineRun.Running;
+                _ = Recount(active);
+            }
+            else if (session.IsUnavailable) active.Run = EngineRun.Stopped;
+        }
+        RaiseView();
+    }
+
+    void RaiseView() => Raise(nameof(HasChoice), nameof(MenuTitle), nameof(ShowsAddWindows), nameof(Active), nameof(ActiveRun), nameof(IsActiveRunning),
+        nameof(IsActiveBusy), nameof(ButtonText), nameof(ButtonIcon), nameof(ButtonName), nameof(ButtonTip), nameof(DownTitle), nameof(DownText), nameof(CanStartEngine));
 }
