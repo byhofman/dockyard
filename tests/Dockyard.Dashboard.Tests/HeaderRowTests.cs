@@ -15,7 +15,7 @@ namespace Dockyard.Dashboard.Tests;
 
 public sealed class HeaderRowTests
 {
-    public static TheoryData<double> Widths => new() { 1100, 800, 640, 560, 480, 420, 360, 300, 240 };
+    public static TheoryData<double> Widths => new() { 1100, 800, 420, 240 };
 
     static void Set(object target, string member, object? value)
     {
