@@ -184,6 +184,12 @@
     <Style Selector="Button.engineaction.go">
       <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
     </Style>
+    <Style Selector="TextBox#SearchBox">
+      <Setter Property="MaxWidth" Value="{x:Static shell:SearchWidth.Rest}" />
+    </Style>
+    <Style Selector="TextBox#SearchBox:focus-within">
+      <Setter Property="MaxWidth" Value="{x:Static shell:SearchWidth.Focused}" />
+    </Style>
   </Window.Styles>
 
   <Window.Resources>
@@ -212,7 +218,7 @@
             <TextBlock Classes="h1" Text="Dockyard" VerticalAlignment="Center" />
           </StackPanel>
 
-          <TextBox x:Name="SearchBox" Grid.Column="1" Margin="40,0,16,0" MaxWidth="380" HorizontalAlignment="Stretch"
+          <TextBox x:Name="SearchBox" Grid.Column="1" Margin="40,0,16,0" HorizontalAlignment="Stretch"
                    PlaceholderText="{Binding SearchHint}" Text="{Binding Search}" VerticalAlignment="Center" IsVisible="{Binding ShowsSearch}"
                    AutomationProperties.Name="{x:Static shell:ShellViewModel.SearchName}">
             <TextBox.InnerLeftContent>
