@@ -178,11 +178,9 @@ public sealed class PolishTests
         Assert.True(shell.IsSettingsOpen);
         Assert.Same(shell.ToolsPage, settings.SelectedTab!.Content);
         Assert.Null(shell.SidebarSection);
-        Assert.Same(shell.Settings, shell.SettingsEntry);
 
         shell.SidebarSection = shell.Sections[0];
         Assert.False(shell.IsSettingsOpen);
-        Assert.Null(shell.SettingsEntry);
     });
 
     [Fact]

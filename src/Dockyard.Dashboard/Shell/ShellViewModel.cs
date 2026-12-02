@@ -44,7 +44,6 @@ sealed class ShellViewModel : Observable, INavigator
         SettingsPage = new Features.Setup.SettingsViewModel(SetupSource, Notices, ToolsPage, new Features.Setup.RegistriesViewModel(registries ?? new Features.Setup.Registries(), Notices),
             new Features.Setup.DomainsViewModel(SetupSource, Notices));
         Settings = new Section(SectionId.Settings, "Settings", SettingsPage, Section.Resource("IconSettings"));
-        SettingsEntries = [Settings];
         currentSection = Sections[0];
         previousSection = currentSection;
         _ = Tools.Refresh();
@@ -90,13 +89,11 @@ sealed class ShellViewModel : Observable, INavigator
     public ClustersViewModel Clusters { get; }
     public IReadOnlyList<Section> Sections { get; }
 
-    // Kept apart from the sections, at the foot of the sidebar, and reached from the gear as well: Tools is one of its tabs.
+    // Not one of the sections: the gear in the title row opens it. Tools is one of its tabs.
     public Section Settings { get; }
-    public IReadOnlyList<Section> SettingsEntries { get; }
 
-    // What each of the sidebar's two lists shows selected: a section, or Settings.
+    // Nothing is selected in the sidebar while Settings are open.
     public Section? SidebarSection { get => IsSettingsOpen ? null : currentSection; set { if (value is not null) CurrentSection = value; } }
-    public Section? SettingsEntry { get => IsSettingsOpen ? Settings : null; set { if (value is not null) CurrentSection = value; } }
     public Features.Setup.SettingsViewModel SettingsPage { get; }
     public Features.Setup.ToolsViewModel ToolsPage { get; }
     public bool IsSettingsOpen => currentSection == Settings;
@@ -143,7 +140,7 @@ sealed class ShellViewModel : Observable, INavigator
             var from = currentSection;
             if (value is null || !Set(ref currentSection, value)) return;
             if (from != Settings) previousSection = from;
-            Raise(nameof(IsSettingsOpen), nameof(ShowsEngineDown), nameof(ShowsSearch), nameof(SidebarSection), nameof(SettingsEntry));
+            Raise(nameof(IsSettingsOpen), nameof(ShowsEngineDown), nameof(ShowsSearch), nameof(SidebarSection));
             ApplySearch();
             (value.Content as SectionViewModel)?.OnShown();
             if (value.Content is Features.Setup.SettingsViewModel settings)
