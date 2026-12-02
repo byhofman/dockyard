@@ -89,6 +89,9 @@ public sealed partial class PrototypeScreens
         public Task Uninstall(bool removeData, IReadOnlyCollection<string> keep, IProgress<SetupProgress> progress) => Play(progress);
         public Task Import(IProgress<SetupProgress> progress) => Play(progress);
         public Task StartEngine(EngineId engine) => Task.CompletedTask;
+        public Task StopEngine(EngineId engine) => Task.CompletedTask;
+        public IReadOnlyList<EngineId> InstalledEngines() => [EngineId.Linux];
+        public Task<EngineStatus> EngineStatus(EngineId engine) => Task.FromResult(new EngineStatus(true, "28.5.1", "linux/arm64", 7, 3));
         public Task UseEngine(EngineId engine) => Task.CompletedTask;
         public Task<string> ClusterCa(string cluster) => Task.FromResult("");
         public Task PushClusterWants() => Task.CompletedTask;

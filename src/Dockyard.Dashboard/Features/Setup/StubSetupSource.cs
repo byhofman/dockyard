@@ -29,6 +29,9 @@ sealed class StubSetupSource : ISetupSource
     public Task Uninstall(bool removeData, IReadOnlyCollection<string> keep, IProgress<SetupProgress> progress) => throw new InvalidOperationException(NotYet);
     public Task Import(IProgress<SetupProgress> progress) => throw new InvalidOperationException(NotYet);
     public Task StartEngine(EngineId engine) => throw new InvalidOperationException(NotYet);
+    public Task StopEngine(EngineId engine) => throw new InvalidOperationException(NotYet);
+    public IReadOnlyList<EngineId> InstalledEngines() => [];
+    public Task<EngineStatus> EngineStatus(EngineId engine) => Task.FromResult(new EngineStatus(false, null, null, null, null));
     public Task UseEngine(EngineId engine) => throw new InvalidOperationException(NotYet);
     public Task<string> ClusterCa(string cluster) => throw new InvalidOperationException(NotYet);
     public Task PushClusterWants() => Task.CompletedTask;
