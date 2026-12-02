@@ -213,7 +213,7 @@ static partial class Screens
         }
 
         if (!window.GetVisualDescendants().OfType<Control>().Any(c => c is ComponentRowView or SettingRow)) throw new InvalidOperationException($"{screen} drew none of its rows");
-        window.CaptureRenderedFrame()?.Save(Path.Combine(folder, file + ".png"));
+        window.CaptureRenderedFrame()?.Save(Path.Combine(folder, file + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         window.Close();
     }
 }

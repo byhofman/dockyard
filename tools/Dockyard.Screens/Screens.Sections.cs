@@ -316,7 +316,7 @@ static partial class Screens
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Dispatcher.UIThread.RunJobs();
         }
-        window.CaptureRenderedFrame()?.Save(Path.Combine(folder, file + ".png"));
+        window.CaptureRenderedFrame()?.Save(Path.Combine(folder, file + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         window.Close();
         shell.Containers.Shutdown();
         // The order is remembered in the settings every screen shares, so a sorted screen puts the lists' own back.
