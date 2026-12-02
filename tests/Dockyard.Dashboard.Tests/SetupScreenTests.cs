@@ -12,7 +12,7 @@ public sealed class SetupScreenTests
     [Fact]
     public void The_setup_screen_starts_with_only_what_a_new_install_has_by_default()
     {
-        var rows = PrototypeScreens.MacRows(installed: false).Select(r => r.Id == "Kind" ? r with { Default = false } : r).ToList();
+        var rows = Fictive.MacRows(installed: false).Select(r => r.Id == "Kind" ? r with { Default = false } : r).ToList();
         var setup = new SetupViewModel(new RecordingSetup(installed: false) { Rows = rows });
         var items = setup.Groups.SelectMany(g => g.Items).ToList();
         Assert.False(items.Single(i => i.Row.Id == "Kind").IsPicked);

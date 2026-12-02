@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Draws the dashboard's screens over fictive data to PNGs, for looking at; not a test. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RuntimeIdentifier>$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Dockyard.Core" />
+    <Using Include="Dockyard.Kind" />
+    <Compile Include="..\..\tests\Dockyard.Dashboard.Tests\Fixtures\Fictive.cs" Link="Fixtures\Fictive.cs" />
+    <Compile Include="..\..\tests\Dockyard.Dashboard.Tests\RecordingSetup.cs" Link="Fixtures\RecordingSetup.cs" />
+    <Compile Include="..\..\tests\Dockyard.Dashboard.Tests\TestSections.cs" Link="Fixtures\TestSections.cs" />
+    <Compile Include="..\..\tests\Dockyard.Dashboard.Tests\TestShell.cs" Link="Fixtures\TestShell.cs" />
+    <ProjectReference Include="..\..\src\Dockyard.Dashboard\Dockyard.Dashboard.csproj" />
+    <ProjectReference Include="..\..\src\Dockyard.Kind\Dockyard.Kind.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="12.1.5" />
+  </ItemGroup>
+
+</Project>

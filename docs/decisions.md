@@ -1229,7 +1229,7 @@ Tested by killing the terminal's process while the shell runs and waiting for th
 
 ## 2026-11-17: The dashboard's prototype is its real views drawn headless over fictive data
 
-The dashboard is Avalonia and has no `yarn design` mode (2026-11-06). New screens are prototyped as `PrototypeScreens`: the real views and view models over fake file sources and fictive images and volumes, drawn by Avalonia's headless platform with Skia. Every test run draws them; with `DOCKYARD_SCREENSHOTS=<folder>` they are saved as PNGs to look at. The dashboard tests now render with Skia instead of headless drawing for that.
+The dashboard is Avalonia and has no `yarn design` mode (2026-11-06). New screens are prototyped in `tools/Dockyard.Screens`: the real views and view models over fake file sources and fictive images and volumes, drawn by Avalonia's headless platform with Skia. `dotnet run --project tools/Dockyard.Screens -- <folder>` saves every screen as PNGs to look at, in light and dark, at the window's default and its minimum size. Changed 2026-12-02 (owner, #431): they were tests (`PrototypeScreens`, saved with `DOCKYARD_SCREENSHOTS`) and drew 136 whole windows in every run; screens are not tests, so they left the test project for this tool, which shares its fictive data with the tests (`tests/Dockyard.Dashboard.Tests/Fixtures/Fictive.cs`). The dashboard tests still render with Skia instead of headless drawing.
 
 ## 2026-11-15: Downloads are watched from the cluster, and the app stays silent
 
