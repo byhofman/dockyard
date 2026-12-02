@@ -26,10 +26,10 @@
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="16,14,16,6">
         <ctl:HeaderRow>
-          <StackPanel Orientation="Horizontal">
+          <DockPanel>
             <CheckBox Classes="pick" IsChecked="{Binding AllSelected}" ToolTip.Tip="Select all" AutomationProperties.Name="Select all builds" />
             <StackPanel Classes="pagehead"><TextBlock Classes="title" Text="Builds" /><TextBlock Classes="muted small" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" /></StackPanel>
-          </StackPanel>
+          </DockPanel>
           <Button Command="{Binding RefreshCommand}" ToolTip.Tip="Read the build history again">
             <StackPanel Classes="label"><PathIcon Data="{StaticResource IconRefresh}" /><TextBlock Text="Refresh" /></StackPanel>
           </Button>
