@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Dockyard.Dashboard.Parts.Files;
 
-// The absolute Linux paths in a value, such as KUBECONFIG=/etc/kubernetes/admin.conf or each entry of a PATH list. A path
+// The absolute Linux paths in a value, such as CONFIG=/etc/app/settings.yaml or each entry of a PATH list. A path
 // starts at the start of the value or after a space or one of = : , ; " ' ( [ and is never part of a URL; a path with a
 // shell variable or a wildcard in it names no one file, so it is left out.
 static partial class PathLinks
