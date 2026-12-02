@@ -7,6 +7,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Tools")]
 public sealed class ToolTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-tool-tests").FullName;

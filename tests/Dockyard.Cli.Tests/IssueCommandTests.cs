@@ -1,5 +1,8 @@
 namespace Dockyard.Cli.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Cli")]
+[Trait("Component", "ReportIssue")]
 public sealed class IssueCommandTests
 {
     [Fact]

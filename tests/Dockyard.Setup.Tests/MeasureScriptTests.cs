@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Architecture")]
 public sealed class MeasureScriptTests
 {
     [Fact]

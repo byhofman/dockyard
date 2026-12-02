@@ -10,35 +10,16 @@ using Dockyard.Dashboard.Features.Setup;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Setup;
 using Dockyard.Shared;
+using Dockyard.Dashboard;
+using Dockyard.Dashboard.Tests;
+using static Dockyard.Dashboard.Tests.Fictive;
 
-namespace Dockyard.Dashboard.Tests;
+namespace Dockyard.Screens;
 
 // Setup, Tools and Settings in the real window over a fictive Mac: the catalog's groups, two updates, tools from Homebrew
 // next to Dockyard's own, and required rows. Each in light and dark, at the window's default and its minimum size.
-public sealed partial class PrototypeScreens
+static partial class Screens
 {
-    internal static IReadOnlyList<ComponentRow> MacRows(bool installed)
-    {
-        const string brew = "Homebrew", own = SettingDefinitions.DockyardSource;
-        ComponentRow Row(string id, string title, string group, string? at, string? newest, string source, string? required, string? needs, string? flag, bool canRemove = false, bool engine = false) =>
-            new(id, title, group, installed ? at : null, installed ? newest : null, source, required, needs, flag,
-                CanAdd: installed && at is null && flag is not null, CanRemove: installed && canRemove && at is not null,
-                CanUpdate: installed && at is not null && newest is not null && at != newest) { Default = !installed || at is not null, HoldsContainers = engine };
-        return
-        [
-            Row("DockyardCli", "Dockyard", "Dockyard", "0.14.2", "0.14.2", own, "it installs and updates everything else here. Uninstall removes it.", null, null),
-            Row("Tray", "Dockyard menu bar app", "Dockyard", "0.14.2", "0.14.2", own, null, "Optional. Keeps the engine in the menu bar and starts at login.", "tray", canRemove: true),
-            Row("Dashboard", "Dashboard", "Dockyard", "0.14.2", "0.14.2", own, null, "Optional. Opens from the menu bar.", "dashboard", canRemove: true),
-            Row("LinuxEngine", "Docker Engine (Linux VM)", "Docker", "29.0.2", "29.0.2", own, "it runs your containers, and it is the only engine here. Uninstall removes it.", null, null, engine: true),
-            Row("DockerCli", "Docker CLI", "Docker", "28.5.1", "29.0.2", brew, "the engine, Compose and Buildx are used through it.", null, null),
-            Row("Compose", "Docker Compose", "Docker", "2.40.3", "2.40.3", brew, null, "Needs the Docker CLI. The dashboard's Compose actions use it.", "compose", canRemove: true),
-            Row("Buildx", "Docker Buildx", "Docker", "0.29.1", "0.29.1", brew, null, "Needs the Docker CLI. docker build uses it.", "buildx", canRemove: true),
-            Row("Kind", "kind (Kubernetes in Docker)", "Kubernetes", "0.29.0", "0.30.0", brew, null, "Local Kubernetes clusters in containers, on the Linux engine. The dashboard makes and runs its clusters with it.", "kind", canRemove: true),
-            Row("Kubectl", "kubectl", "Kubernetes", "1.34.2", "1.34.2", brew, null, "The Kubernetes command line, for kind's clusters and any other.", "kubectl", canRemove: true),
-            Row("Helm", "Helm", "Kubernetes", null, "3.19.2", brew, null, "Kubernetes packages. The dashboard installs Traefik and metrics-server into new clusters with it.", "helm", canRemove: true),
-        ];
-    }
-
     const string DaemonJson = "{\n  \"dns\": [\"192.168.64.1\"],\n  \"log-driver\": \"json-file\",\n  \"log-opts\": { \"max-size\": \"10m\", \"max-file\": \"3\" },\n  \"features\": { \"containerd-snapshotter\": true }\n}\n";
 
     // Every run reports the given lines and then either hangs, which holds the screen in its running state, or ends.
@@ -140,37 +121,31 @@ public sealed partial class PrototypeScreens
         new("brew install helm failed (exit code 1): Error: Permission denied @ apply2files - /opt/homebrew/share/zsh/site-functions/_helm", SetupProgressKind.Error),
     ];
 
-    public static TheoryData<string> SetupScreens => new()
-    {
+    public static readonly string[] SetupNames =
+    [
         "setup-before", "setup-reopened", "setup-first-run", "setup-installing", "setup-error",
         "tools-default", "tools-focus", "tools-updating", "tools-remove", "tools-uninstall", "tools-windows",
         "settings-default", "settings-approving", "settings-engine-file", "settings-registries", "settings-login",
-    };
+    ];
 
     static readonly (string Name, double Width, double Height)[] Sizes = [("default", 1240, 760), ("minimum", 720, 480)];
 
-    [Theory]
-    [MemberData(nameof(SetupScreens))]
-    public async Task Setup_screen_renders(string screen)
+    public static void RenderSetup(string screen, string folder)
     {
-        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PrototypeScreens).Assembly);
-        await session.Dispatch(() =>
+        var app = Application.Current!;
+        try
         {
-            var app = Application.Current!;
-            try
-            {
-                foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
-                    foreach (var size in Sizes)
-                    {
-                        app.RequestedThemeVariant = theme;
-                        Render(screen, $"{screen}-{theme.Key.ToString()!.ToLowerInvariant()}-{size.Name}", size.Width, size.Height);
-                    }
-            }
-            finally { app.RequestedThemeVariant = ThemeVariant.Default; }
-        }, TestContext.Current.CancellationToken);
+            foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+                foreach (var size in Sizes)
+                {
+                    app.RequestedThemeVariant = theme;
+                    Render(screen, $"{screen}-{theme.Key.ToString()!.ToLowerInvariant()}-{size.Name}", size.Width, size.Height, folder);
+                }
+        }
+        finally { app.RequestedThemeVariant = ThemeVariant.Default; }
     }
 
-    static void Render(string screen, string file, double width, double height)
+    static void Render(string screen, string file, double width, double height, string folder)
     {
         var (kind, state) = (screen[..screen.IndexOf('-')], screen[(screen.IndexOf('-') + 1)..]);
         var fake = new FakeSetup(installed: kind != "setup" || state is "reopened" or "installing" or "error")
@@ -185,7 +160,7 @@ public sealed partial class PrototypeScreens
             },
             Fails = state == "error",
         };
-        var shell = new ShellViewModel(fake, registries: new ShotRegistries());
+        var shell = TestShell.New(fake, registries: new ShotRegistries());
         if (kind == "setup") shell.Setup = new SetupViewModel(fake, shell.Notices);
         else shell.ShowSection(DashboardPipe.Section(kind)!.Value);
 
@@ -237,12 +212,8 @@ public sealed partial class PrototypeScreens
             Thread.Sleep(80);
         }
 
-        Assert.True(window.GetVisualDescendants().OfType<Control>().Any(c => c is ComponentRowView or SettingRow), $"{screen} drew none of its rows");
-        if (Environment.GetEnvironmentVariable("DOCKYARD_SCREENSHOTS") is { Length: > 0 } folder)
-        {
-            Directory.CreateDirectory(folder);
-            window.CaptureRenderedFrame()?.Save(Path.Combine(folder, file + ".png"));
-        }
+        if (!window.GetVisualDescendants().OfType<Control>().Any(c => c is ComponentRowView or SettingRow)) throw new InvalidOperationException($"{screen} drew none of its rows");
+        window.CaptureRenderedFrame()?.Save(Path.Combine(folder, file + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         window.Close();
     }
 }

@@ -1,5 +1,6 @@
 namespace Dockyard.InstallTests;
 
+[Trait("Kind", "Unit")]
 public class GateTests
 {
     [Theory]

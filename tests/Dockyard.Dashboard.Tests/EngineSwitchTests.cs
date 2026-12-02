@@ -3,6 +3,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "EngineMenu")]
 public sealed class EngineSwitchTests
 {
     [Fact]

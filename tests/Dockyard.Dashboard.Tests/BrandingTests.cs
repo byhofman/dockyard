@@ -5,6 +5,8 @@ namespace Dockyard.Dashboard.Tests;
 
 // The logo's colours carry the interface's accent, every text token keeps WCAG AA in both themes, and colours live only in
 // the dashboard's theme tokens, so a new logo colour or a stray literal cannot leave the interface behind.
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Theme")]
 public sealed partial class BrandingTests
 {
     static readonly string[] Apps = ["src/Dockyard.Dashboard/App.axaml"];

@@ -3,6 +3,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "ComponentRules")]
 public sealed class ComponentRulesTests
 {
     static readonly IReadOnlyList<ComponentInfo> Catalog =

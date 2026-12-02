@@ -6,6 +6,9 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Images")]
+[Trait("Component", "Volumes")]
 public sealed class VolumeAndImageLogicTests
 {
     [Fact]

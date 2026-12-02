@@ -3,6 +3,8 @@ using Dockyard.Dashboard.Features;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "ClusterAddons")]
 public sealed class ClusterAddonTests
 {
     [Fact]

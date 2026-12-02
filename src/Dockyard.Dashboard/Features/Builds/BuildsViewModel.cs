@@ -49,6 +49,8 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
 
     string Context => Session.CliContext;
 
+    internal Func<IReadOnlyList<string>, Task<(int Exit, string Output, string Error)>> Docker { get; set; } = CliRunner.Output;
+
     public override void OnShown() => _ = Reload();
 
     public override async Task Reload()
@@ -63,7 +65,7 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
         {
             try
             {
-                var (exit, output, stderr) = await CliRunner.Output(BuildHistory.ListArgs(Context));
+                var (exit, output, stderr) = await Docker(BuildHistory.ListArgs(Context));
                 error = exit == 0 ? null : $"docker buildx history could not list the builds: {stderr.Trim()}";
                 all = exit == 0 ? BuildHistory.ParseList(output) : [];
             }
@@ -123,8 +125,8 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
         try
         {
             if (Steps.Count == 0) LoadingSteps = true;
-            var inspecting = CliRunner.Output(BuildHistory.InspectArgs(Context, build.Ref));
-            var reading = CliRunner.Output(BuildHistory.LogsArgs(Context, build.Ref));
+            var inspecting = Docker(BuildHistory.InspectArgs(Context, build.Ref));
+            var reading = Docker(BuildHistory.LogsArgs(Context, build.Ref));
             var (inspect, logs) = (await inspecting, await reading);
             if (Selected?.Ref != build.Ref) return;
             details = inspect.Exit == 0 ? BuildHistory.ParseDetails(inspect.Output) : new BuildDetails(null, null, inspect.Error.Trim());
@@ -157,7 +159,7 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
                 {
                     await d.ForEach(builds, "Removing", b => b.Name, async b =>
                     {
-                        var (exit, _, stderr) = await CliRunner.Output(BuildHistory.RemoveArgs(Context, b.Ref));
+                        var (exit, _, stderr) = await Docker(BuildHistory.RemoveArgs(Context, b.Ref));
                         if (exit != 0) throw new InvalidOperationException(stderr.Trim());
                     });
                 }

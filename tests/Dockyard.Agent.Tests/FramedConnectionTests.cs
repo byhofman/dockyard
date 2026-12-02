@@ -3,6 +3,8 @@ using Dockyard.Engine;
 
 namespace Dockyard.Agent.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Agent.Wire")]
 public sealed class FramedConnectionTests
 {
     sealed class Bytes(byte[] incoming) : IConnection

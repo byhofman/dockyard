@@ -8,6 +8,9 @@ using Dockyard.Dashboard.Shell;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "Notices")]
 public sealed class ActivityFooterTests
 {
     [Fact]
@@ -73,7 +76,7 @@ public sealed class ActivityFooterTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ActivityFooterTests).Assembly);
         await session.Dispatch(() =>
         {
-            var vm = new ShellViewModel();
+            var vm = TestShell.New();
             var window = new MainWindow { DataContext = vm };
             window.Show();
             try

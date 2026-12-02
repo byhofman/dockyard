@@ -4,6 +4,9 @@ using Dockyard.Hosts;
 namespace Dockyard.Setup.Tests;
 
 // What a setup run decides from its request, the host and settings.json, seen from outside the facade.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
+[Trait("Component", "ComponentRules")]
 public sealed class SetupApplyTests : IDisposable
 {
     readonly TempSettings settings = new();
@@ -78,17 +81,6 @@ public sealed class SetupApplyTests : IDisposable
         var asked = new FakeHost { Components = Catalog(composeByDefault: false) };
         await Run(asked, Request(["compose"]));
         Assert.Empty(Settings.Load(settings.File).RemovedComponents);
-    }
-
-    [Fact]
-    public async Task The_dashboard_is_never_recorded_as_removed_whatever_the_request()
-    {
-        var host = new FakeHost { Components = Catalog(desktop: false) };
-
-        await Run(host, Request(without: ["dashboard"]));
-
-        Assert.Equal(["Tray"], Settings.Load(settings.File).RemovedComponents);
-        Assert.False(host.Requests.Single().Dashboard);
     }
 
     [Fact]

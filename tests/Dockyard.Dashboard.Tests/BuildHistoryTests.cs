@@ -2,6 +2,8 @@ using Dockyard.Dashboard.Features.Builds;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Builds")]
 public sealed class BuildHistoryTests
 {
     [Fact]

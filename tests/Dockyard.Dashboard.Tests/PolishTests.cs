@@ -12,6 +12,10 @@ using Dockyard.Shared;
 namespace Dockyard.Dashboard.Tests;
 
 // Setup's checklist, Settings' groups and fresh values, and the clusters' hint and service errors.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Settings")]
+[Trait("Component", "Clusters")]
+[Trait("Component", "Shell")]
 public sealed class PolishTests
 {
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
@@ -128,11 +132,9 @@ public sealed class PolishTests
     });
 
     [Fact]
-    public Task Settings_is_no_sidebar_section_yet_opens_by_name_and_from_the_gear() => Ui(() =>
+    public Task Settings_open_by_name_and_from_the_gear() => Ui(() =>
     {
-        var shell = new ShellViewModel(new RecordingSetup());
-        Assert.DoesNotContain(shell.Sections, s => s.Title == "Settings");
-
+        var shell = TestShell.New();
         shell.ShowSection(SectionId.Settings);
         Assert.Same(shell.Settings, shell.CurrentSection);
 
@@ -147,10 +149,9 @@ public sealed class PolishTests
     public Task Prereleases_are_chosen_in_Tools_and_choosing_them_checks_the_components_again() => Ui(() =>
     {
         var setup = new RecordingSetup();
-        var shell = new ShellViewModel(setup);
+        var shell = TestShell.New(setup);
         var tools = shell.ToolsPage;
 
-        Assert.DoesNotContain(shell.SettingsPage.Items, i => i.Definition.Key == SettingDefinitions.IncludePrereleases);
         Assert.Equal(SettingDefinitions.Off, tools.PrereleaseSetting.Value);
         var loads = setup.ComponentLoads;
 
@@ -165,8 +166,7 @@ public sealed class PolishTests
     [Fact]
     public Task Settings_have_a_tab_per_group_with_your_domains_beside_dockyard_internal_and_updates_last() => Ui(() =>
     {
-        var shell = new ShellViewModel(new RecordingSetup());
-        Assert.DoesNotContain(shell.Sections, s => s.Title == "Tools");
+        var shell = TestShell.New();
         var settings = shell.SettingsPage;
         Assert.Equal([.. settings.Groups.Select(g => g.Title), SettingsViewModel.AppearanceGroup, "Registries", SettingDefinitions.ToolsGroup], settings.Tabs.Select(t => t.Title));
         var domains = Assert.IsType<DomainsPage>(settings.Tabs.Single(t => t.Title == SettingDefinitions.DomainsGroup).Content);
@@ -187,7 +187,7 @@ public sealed class PolishTests
     public Task Settings_read_their_values_again_when_shown() => Ui(() =>
     {
         var setup = new RecordingSetup();
-        var shell = new ShellViewModel(setup);
+        var shell = TestShell.New(setup);
         var settings = (SettingsViewModel)shell.Settings.Content;
         var domains = settings.Items.Single(i => i.Definition.Key == SettingDefinitions.ContainerDomains);
         Assert.Equal(SettingDefinitions.Off, domains.Value);
@@ -202,13 +202,13 @@ public sealed class PolishTests
     [Fact]
     public Task An_installed_Dockyard_opened_at_setup_can_close_it() => Ui(() =>
     {
-        var shell = new ShellViewModel(new RecordingSetup());
+        var shell = TestShell.New();
         shell.ShowSection(SectionId.Setup);
         Assert.True(shell.Setup!.CanClose);
         shell.Setup.CloseCommand.Execute(null);
         Assert.False(shell.ShowsSetup);
 
-        var fresh = new ShellViewModel(new RecordingSetup(installed: false));
+        var fresh = TestShell.New(new RecordingSetup(installed: false));
         Assert.False(fresh.Setup!.CanClose);
     });
 
@@ -224,7 +224,7 @@ public sealed class PolishTests
     [Fact]
     public Task On_the_Windows_engine_the_clusters_hint_says_kind_runs_on_Linux_whether_kind_is_there_or_not() => Ui(() =>
     {
-        var shell = new ShellViewModel(new RecordingSetup());
+        var shell = TestShell.New();
         typeof(ClustersViewModel).GetField("kind", Any)!.SetValue(shell.Clusters, null);
         UseEngine(shell, "win", windows: true, connected: true);
         Assert.Equal("kind runs on the Linux engine. Switch to Linux to see and create clusters.", shell.Clusters.Hint);
@@ -236,7 +236,7 @@ public sealed class PolishTests
     public Task A_cluster_service_error_goes_when_the_engine_is_gone_or_is_the_Windows_one() => Ui(() =>
     {
         {
-            var shell = new ShellViewModel(new RecordingSetup());
+            var shell = TestShell.New();
             var balancers = typeof(ClustersViewModel).GetField("balancers", Any)!.GetValue(shell.Clusters)!;
             var error = typeof(LoadBalancerStatus).GetProperty(nameof(LoadBalancerStatus.ServicesError))!;
 

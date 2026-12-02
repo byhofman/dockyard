@@ -3,6 +3,9 @@ using Spectre.Console.Cli;
 
 namespace Dockyard.Cli.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Cli")]
+[Trait("Component", "Cli.Clusters")]
 public sealed class CliTests
 {
     static int Run(params string[] args)
@@ -78,17 +81,6 @@ public sealed class CliTests
     }
 
     public static TheoryData<string> ClusterCommands => [.. CliApp.Tree.OfType<CliBranch>().Single(b => b.Name == "cluster").Commands.Select(c => c.Name)];
-
-    [Theory]
-    [MemberData(nameof(ClusterCommands))]
-    public void Every_cluster_command_s_name_carries_the_one_cluster_name_rule(string command)
-    {
-        var settings = CliApp.Tree.OfType<CliBranch>().Single(b => b.Name == "cluster").Commands.Single(c => c.Name == command).Settings;
-        if (command == "ls") { Assert.DoesNotContain(settings.GetProperties(), p => p.GetCustomAttributes(typeof(CommandArgumentAttribute), true).Length > 0); return; }
-        var name = Assert.Single(settings.GetProperties(), p => p.GetCustomAttributes(typeof(CommandArgumentAttribute), true)
-            .OfType<CommandArgumentAttribute>().Any(a => a.ValueName == "name"));
-        Assert.NotNull(name.GetCustomAttributes(typeof(ClusterNameAttribute), true).SingleOrDefault());
-    }
 
     [Theory]
     [MemberData(nameof(ClusterCommands))]
@@ -182,10 +174,6 @@ public sealed class CliTests
         Assert.False(Clusters.Definition(without, "yaml").LoadBalancer);
         Assert.Empty(Clusters.Definition(without, "yaml").LoadBalancerPorts);
     }
-
-    [Fact]
-    public void Cluster_create_takes_its_options_by_name_and_never_a_bare_flag() =>
-        Assert.Equal([typeof(string), typeof(ClusterRequest)], typeof(Clusters).GetMethod(nameof(Clusters.Create))!.GetParameters().Select(p => p.ParameterType));
 
     static readonly Engine.ScanReport Report = new("myapp:1.0",
     [

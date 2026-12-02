@@ -3,6 +3,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "EngineConfig")]
 public sealed class EngineConfigTests
 {
     [Fact]

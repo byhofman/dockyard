@@ -3,6 +3,8 @@ using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Containers")]
 public sealed class SystemContainerTests
 {
     static ContainerItem Item(string name, string state = "running", params (string Key, string Value)[] labels)

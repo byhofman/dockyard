@@ -2,6 +2,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Hosts.Windows")]
 public sealed class EngineWatchTests
 {
     // dockyard-host's hold on the engine as the watch sees it: attaching opens the pipes only while the engine answers.

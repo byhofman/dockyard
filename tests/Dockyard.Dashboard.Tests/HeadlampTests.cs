@@ -2,6 +2,8 @@ using Dockyard.Kind;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "ClusterAddons")]
 public sealed class HeadlampTests
 {
     [Fact]

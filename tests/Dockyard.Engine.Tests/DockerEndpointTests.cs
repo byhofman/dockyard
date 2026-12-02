@@ -2,6 +2,8 @@ using Dockyard.Engine.Transport;
 
 namespace Dockyard.Engine.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Engine.Transport")]
 public sealed class DockerEndpointTests
 {
     [Theory]

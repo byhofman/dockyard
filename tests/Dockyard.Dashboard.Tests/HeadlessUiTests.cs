@@ -5,6 +5,8 @@ using Avalonia.Threading;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Architecture")]
 public sealed class HeadlessUiTests
 {
     [Fact]

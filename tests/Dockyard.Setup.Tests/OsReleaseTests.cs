@@ -4,6 +4,9 @@ using Dockyard.Hosts;
 namespace Dockyard.Setup.Tests;
 
 // The os-release files are copied from each distribution's own container image.
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Integration")]
+[Trait("Component", "Hosts.Linux")]
 public sealed class OsReleaseTests
 {
     static string Root()

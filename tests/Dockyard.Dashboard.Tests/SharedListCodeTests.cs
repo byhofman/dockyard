@@ -13,6 +13,10 @@ namespace Dockyard.Dashboard.Tests;
 
 // #303: Containers picks, keeps picks and runs its work with the code every other list uses, and every compose action,
 // from a project's row or from its detail, runs compose the one way ComposeProjects does.
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Containers")]
+[Trait("Component", "Images")]
 public sealed class SharedListCodeTests
 {
     static Task Ui(Func<Task> test) => HeadlessUi.Run(test);
@@ -37,7 +41,7 @@ public sealed class SharedListCodeTests
 
     static async Task<(ShellViewModel Shell, ContainersViewModel Vm, List<Call> Calls)> Containers(int exit = 0, params string[] output)
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         await shell.Tools.Refresh();
         Set(shell.Session, "client", new DockerClient(DockerEndpoint.Parse("unix:///nonexistent-dockyard-s14.sock")));
         Set(shell.Session, "ContextName", "linux");

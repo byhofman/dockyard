@@ -2,6 +2,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Hosts.Windows")]
 public sealed class WslConfigTests
 {
     [Fact]

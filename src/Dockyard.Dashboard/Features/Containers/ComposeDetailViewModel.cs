@@ -24,6 +24,9 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
     IReadOnlyList<int> problemLines = [];
     CancellationTokenSource? check;
 
+    internal TimeSpan CheckDelay { get; set; } = TimeSpan.FromMilliseconds(800);
+    internal Func<IReadOnlyList<string>, string, CancellationToken, bool, Task<(int Exit, string Output)>> ComposeConfig { get; set; } = CliRunner.Capture;
+
     public ComposeDetailViewModel(ContainersViewModel owner, EngineSession session, ComposeProject project, Action<string> showError, ToolCheck? tools = null)
     {
         this.owner = owner;
@@ -267,10 +270,10 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
         var cancel = (check = new CancellationTokenSource()).Token;
         try
         {
-            await Task.Delay(800, cancel);
+            await Task.Delay(CheckDelay, cancel);
             FileStatus = "Checking with docker compose…";
             var context = session.CliContext;
-            var (exit, output) = await CliRunner.Capture(ComposeFile.ConfigArgs(context, Project, path), text, cancel, session.IsWindowsEngine);
+            var (exit, output) = await ComposeConfig(ComposeFile.ConfigArgs(context, Project, path), text, cancel, session.IsWindowsEngine);
             if (cancel.IsCancellationRequested) return;
             FileOk = exit == 0;
             FileStatus = exit == 0 ? "docker compose accepts this file" : output.Length > 0 ? output : $"docker compose config failed (exit code {exit})";

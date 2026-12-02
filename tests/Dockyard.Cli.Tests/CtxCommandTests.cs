@@ -1,5 +1,7 @@
 namespace Dockyard.Cli.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Cli.Contexts")]
 public sealed class CtxCommandTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-ctx-cli-").FullName;

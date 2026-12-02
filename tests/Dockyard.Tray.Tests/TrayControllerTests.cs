@@ -5,6 +5,8 @@ using Dockyard.Setup.Tests;
 
 namespace Dockyard.Tray.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Tray")]
 public sealed class TrayControllerTests : IAsyncDisposable
 {
     readonly TempSettings settings = new();

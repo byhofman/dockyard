@@ -4,6 +4,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Failures")]
 public sealed class ErrorLogTests : IDisposable
 {
     readonly string dir = Path.Combine(Path.GetTempPath(), "dockyard-tests-" + Guid.NewGuid().ToString("N"));

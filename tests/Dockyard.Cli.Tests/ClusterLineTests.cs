@@ -1,5 +1,7 @@
 namespace Dockyard.Cli.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Cli.Clusters")]
 public class ClusterLineTests
 {
     [Fact]

@@ -3,6 +3,9 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Integration")]
+[Trait("Component", "Setup")]
 public sealed class AppFilesTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory().FullName;

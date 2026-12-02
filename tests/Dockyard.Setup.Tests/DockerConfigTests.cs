@@ -5,6 +5,9 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Registries")]
 public sealed class DockerConfigTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-config").FullName;

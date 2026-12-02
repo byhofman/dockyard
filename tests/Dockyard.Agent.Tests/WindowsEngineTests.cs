@@ -7,6 +7,8 @@ namespace Dockyard.Agent.Tests;
 
 /// <summary>What Windows reaches the WSL engine and the agent API through. Only with the tray's token, and docker exec,
 /// attach and run without -d half-close their side once stdin is done, after which the engine writes what the command printed.</summary>
+[Trait("Kind", "Integration")]
+[Trait("Component", "Agent.WindowsEngine")]
 public sealed class WindowsEngineTests : IDisposable
 {
     const string Token = "0123456789abcdef0123456789abcdef";

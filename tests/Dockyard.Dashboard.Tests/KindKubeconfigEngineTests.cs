@@ -1,14 +1,17 @@
 using System.Security.Cryptography.X509Certificates;
 using Dockyard.Dashboard.Store;
+using Dockyard.Tests.Shared;
 using YamlDotNet.RepresentationModel;
 
 namespace Dockyard.Dashboard.Tests;
 
 // A real cluster on a throwaway engine named by the environment: CI's Docker on Linux, Dockyard's WSL engine in the
 // Windows end-to-end run. The kubeconfig is a temporary file, never the runner's or anyone's own.
+[Trait("Kind", "Engine")]
+[Trait("Component", "Kubeconfig")]
 public sealed class KindKubeconfigEngineTests
 {
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task A_cluster_made_in_the_dashboard_is_reachable_from_the_host_with_its_kubeconfig_entries_and_deleting_it_takes_them_out()
     {
         if (Environment.GetEnvironmentVariable("DOCKYARD_TEST_KIND") is not { Length: > 0 } kind) { Assert.Skip("No kind named"); return; }

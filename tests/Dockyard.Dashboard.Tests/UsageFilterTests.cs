@@ -2,6 +2,8 @@ using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Containers")]
 public sealed class UsageFilterTests
 {
     [Fact]

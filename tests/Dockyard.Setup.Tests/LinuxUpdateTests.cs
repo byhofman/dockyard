@@ -4,6 +4,9 @@ using Dockyard.Hosts;
 namespace Dockyard.Setup.Tests;
 
 [System.Runtime.Versioning.SupportedOSPlatform("linux")]
+[Trait("Kind", "Unit")]
+[Trait("Component", "Hosts.Linux")]
+[Trait("Component", "Updates")]
 public sealed class LinuxUpdateTests
 {
     static readonly Release Cli = new(new Version(2, 0, 0), "cli/2.0.0", null);

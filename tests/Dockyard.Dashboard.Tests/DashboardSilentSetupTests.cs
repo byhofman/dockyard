@@ -3,6 +3,8 @@ using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class DashboardSilentSetupTests
 {
     sealed class FakeSetup : IHeadlessSetup

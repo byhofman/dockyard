@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "ClusterLifecycle")]
 public sealed class ClusterBackupTests
 {
     static JsonObject Json(string text) => (JsonObject)JsonNode.Parse(text)!;

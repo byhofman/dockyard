@@ -5,6 +5,8 @@ using Dockyard.Hosts;
 namespace Dockyard.Setup.Tests;
 
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+[Trait("Kind", "Unit")]
+[Trait("Component", "Https")]
 public sealed class HttpsDeclineTests : IDisposable
 {
     readonly TempSettings settings = new();

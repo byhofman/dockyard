@@ -9,6 +9,8 @@ using Dockyard.Dashboard.Shell;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Ui")]
+[Trait("Component", "Dialogs")]
 public sealed class DialogFocusTests
 {
     [Fact]
@@ -17,7 +19,7 @@ public sealed class DialogFocusTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(DialogFocusTests).Assembly);
         var outside = await session.Dispatch(() =>
         {
-            var vm = new ShellViewModel();
+            var vm = TestShell.New();
             var window = new MainWindow { DataContext = vm };
             window.Show();
             try

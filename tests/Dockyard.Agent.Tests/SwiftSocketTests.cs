@@ -1,5 +1,7 @@
 namespace Dockyard.Agent.Tests;
 
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Agent.SwiftContract")]
 public sealed class SwiftSocketTests
 {
     [Fact]

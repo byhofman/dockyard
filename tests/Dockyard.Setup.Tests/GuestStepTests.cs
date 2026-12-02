@@ -5,6 +5,8 @@ using Dockyard.Shared;
 namespace Dockyard.Setup.Tests;
 
 // #404: an update that replaces the dockyard command or the dashboard has the new copy put its engine part in place.
+[Trait("Kind", "Unit")]
+[Trait("Component", "GuestStep")]
 public sealed class GuestStepTests
 {
     const string Cli = "/opt/dockyard/dockyard";

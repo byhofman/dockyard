@@ -4,6 +4,9 @@ using Dockyard.Hosts;
 namespace Dockyard.Setup.Tests;
 
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Hosts.Windows")]
 public sealed class WindowsHostTests
 {
     [Theory]

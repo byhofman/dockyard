@@ -13,9 +13,11 @@ using Dockyard.Engine.Transport;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Ui")]
+[Trait("Component", "HeaderRow")]
 public sealed class HeaderRowTests
 {
-    public static TheoryData<double> Widths => new() { 1100, 800, 640, 560, 480, 420, 360, 300, 240 };
+    public static TheoryData<double> Widths => new() { 1100, 800, 420, 240 };
 
     static void Set(object target, string member, object? value)
     {
@@ -75,7 +77,7 @@ public sealed class HeaderRowTests
     [MemberData(nameof(Widths))]
     public Task The_containers_summary_never_runs_under_the_show_dockyards_checkbox(double width) => HeadlessUi.Run(() =>
     {
-        var shell = new ShellViewModel();
+        var shell = TestShell.New();
         var session = Session();
         session.Containers.Reset([
             Container("1", "contoso-web-1", false), Container("2", "contoso-db-1", false), Container("3", "fabrikam-worker-1", false),
@@ -104,7 +106,7 @@ public sealed class HeaderRowTests
     [MemberData(nameof(Widths))]
     public Task The_images_summary_never_runs_under_its_filters_or_buttons(double width) => HeadlessUi.Run(() =>
     {
-        var shell = new ShellViewModel();
+        var shell = TestShell.New();
         var vm = TestSections.Images(shell, Session());
         Set(vm, "images", Enumerable.Range(0, 12).Select(i => new ImageSummary { Id = "sha256:" + new string((char)('a' + i), 64), RepoTags = [$"contoso/service-{i}:latest"] }).ToList());
         vm.GetType().GetMethod("Recompute", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(vm, []);

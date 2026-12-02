@@ -4,6 +4,10 @@ using Dockyard.Shared;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Integration")]
+[Trait("Component", "Pipes")]
+[Trait("Component", "Hosts.Windows")]
 public sealed class HostAnswerTests
 {
     [Theory]

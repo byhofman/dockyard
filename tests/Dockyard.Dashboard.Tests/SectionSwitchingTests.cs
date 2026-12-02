@@ -10,6 +10,8 @@ using Dockyard.Dashboard.Shell;
 namespace Dockyard.Dashboard.Tests;
 
 // Through the automation peers, which is what UI Automation, VoiceOver and the end-to-end screenshots see.
+[Trait("Kind", "Ui")]
+[Trait("Component", "Shell")]
 public sealed class SectionSwitchingTests
 {
     public static TheoryData<string, Type> Sections => new()
@@ -28,7 +30,7 @@ public sealed class SectionSwitchingTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SectionSwitchingTests).Assembly);
         var (shown, current) = await session.Dispatch(() =>
         {
-            var vm = new ShellViewModel();
+            var vm = TestShell.New();
             var window = new MainWindow { DataContext = vm };
             window.Show();
             try

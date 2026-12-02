@@ -5,6 +5,8 @@ using Dockyard.Engine.Tests.Support;
 
 namespace Dockyard.Engine.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Engine.Logs")]
 public sealed class LogsTests
 {
     static CancellationToken Ct => TestContext.Current.CancellationToken;

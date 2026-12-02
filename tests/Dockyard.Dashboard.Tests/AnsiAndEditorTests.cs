@@ -4,6 +4,9 @@ using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Logs")]
+[Trait("Component", "CodeEditor")]
 public sealed class AnsiAndEditorTests
 {
     [Fact]

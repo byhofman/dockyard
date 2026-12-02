@@ -4,6 +4,8 @@ using Dockyard.Hosts;
 namespace Dockyard.Setup.Tests;
 
 // What the dashboard's Setup, Tools and Settings screens show, decided by the facade rather than by the screens.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class FacadePolishTests : IDisposable
 {
     readonly TempSettings settings = new();

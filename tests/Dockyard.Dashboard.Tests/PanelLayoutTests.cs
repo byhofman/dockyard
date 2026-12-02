@@ -7,6 +7,8 @@ using Dockyard.Dashboard.Shell;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Ui")]
+[Trait("Component", "PanelLayout")]
 public sealed class PanelLayoutTests
 {
     [Fact]

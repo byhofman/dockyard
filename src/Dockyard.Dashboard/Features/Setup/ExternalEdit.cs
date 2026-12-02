@@ -8,8 +8,7 @@ namespace Dockyard.Dashboard.Features.Setup;
 // administrator's or root's, or rendered by Dockyard before each engine start.
 sealed class ExternalEdit : IDisposable
 {
-    static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(250);
-
+    readonly TimeSpan settle;
     readonly Action<string> open;
     readonly Action<string> saved;
     readonly object gate = new();
@@ -18,12 +17,13 @@ sealed class ExternalEdit : IDisposable
     string? last;
     bool disposed;
 
-    public ExternalEdit(string folder, string fileName, Action<string> saved, Action<string>? open = null)
+    public ExternalEdit(string folder, string fileName, Action<string> saved, Action<string>? open = null, TimeSpan? settle = null)
     {
         Folder = folder;
         File = Path.Combine(folder, fileName);
         this.saved = saved;
         this.open = open ?? SystemApp.Open;
+        this.settle = settle ?? TimeSpan.FromMilliseconds(250);
     }
 
     public string Folder { get; }
@@ -80,7 +80,7 @@ sealed class ExternalEdit : IDisposable
     {
         try
         {
-            await Task.Delay(Settle, ct);
+            await Task.Delay(settle, ct);
             if (await Read(ct) is not { } text) return;
             lock (gate)
             {
@@ -98,7 +98,7 @@ sealed class ExternalEdit : IDisposable
         {
             try { return await System.IO.File.ReadAllTextAsync(File, ct); }
             catch (FileNotFoundException) { return null; }
-            catch (IOException) { await Task.Delay(Settle, ct); }
+            catch (IOException) { await Task.Delay(settle, ct); }
         }
         return null;
     }

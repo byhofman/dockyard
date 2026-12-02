@@ -6,12 +6,13 @@ namespace Dockyard.Setup.Tests;
 
 // #287: a source file declares one top-level type and is named after it: Name.cs, or Name.Part.cs for a part of a
 // partial type. Nested types stay inside their type's file.
+[Trait("Kind", "Architecture")]
 public sealed class OneTypePerFileTests
 {
     public static TheoryData<string> Folders()
     {
         var folders = new TheoryData<string>();
-        foreach (var parent in new[] { "src", "tests" })
+        foreach (var parent in new[] { "src", "tests", "tools" })
             foreach (var dir in Directory.EnumerateDirectories(Path.Combine(Root(), parent)).Order(StringComparer.Ordinal))
                 folders.Add($"{parent}/{Path.GetFileName(dir)}");
         return folders;
@@ -24,7 +25,7 @@ public sealed class OneTypePerFileTests
         var outside = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
             .Where(f => !f.Split('/').Any(part => part is "bin" or "obj"))
-            .Where(f => f.Split('/') is not ["src" or "tests", _, _, ..])
+            .Where(f => f.Split('/') is not ["src" or "tests" or "tools", _, _, ..])
             .ToList();
         Assert.True(outside.Count == 0, string.Join("\n", outside));
     }

@@ -1,5 +1,7 @@
 namespace Dockyard.Engine.Tests;
 
+[Trait("Kind", "Integration")]
+[Trait("Component", "Engine.Transport")]
 public sealed class DockerClientTimeoutTests
 {
     [Fact]

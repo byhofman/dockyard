@@ -1,6 +1,8 @@
 namespace Dockyard.Engine.Tests;
 
 // What the agent runs next to kind's clusters: the cloud provider, each cluster's forwarder and dockyard-nfs.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Engine.Client")]
 public sealed class KindServiceContainerTests
 {
     static ClusterBalancer Balancer(string service, string container, params int[] ports) => new(service, container, ports);

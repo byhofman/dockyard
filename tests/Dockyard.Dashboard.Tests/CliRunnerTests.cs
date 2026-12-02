@@ -4,6 +4,8 @@ using Dockyard.Kind;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Integration")]
+[Trait("Component", "CliContext")]
 public sealed class CliRunnerTests
 {
     // #420: the lines go to the UI thread, and the run ends only after its last line got there, however late the UI thread

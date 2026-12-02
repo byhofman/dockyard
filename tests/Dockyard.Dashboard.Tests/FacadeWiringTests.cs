@@ -10,6 +10,9 @@ using Dockyard.Shared;
 namespace Dockyard.Dashboard.Tests;
 
 // What used to go to the tray goes through the facade now.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
+[Trait("Component", "Settings")]
 public sealed class FacadeWiringTests
 {
     [Fact]
@@ -18,7 +21,7 @@ public sealed class FacadeWiringTests
         await HeadlessUi.Run(async () =>
         {
             var setup = new RecordingSetup();
-            var shell = new ShellViewModel(setup);
+            var shell = TestShell.New(setup);
             await shell.Engine.StartEngine(EngineId.Linux);
             var dialog = new Dialog("Switch", "", "Switch", _ => Task.CompletedTask);
             await Assert.ThrowsAsync<TimeoutException>(() => shell.Engine.Switch(EngineId.Windows, dialog, TimeSpan.FromMilliseconds(50)));
@@ -34,7 +37,7 @@ public sealed class FacadeWiringTests
         {
             var setup = new RecordingSetup();
             setup.Set(SettingDefinitions.StopOtherEngineOnSwitch, SettingDefinitions.Off);
-            var shell = new ShellViewModel(setup);
+            var shell = TestShell.New(setup);
             shell.Engine.AskSwitch(EngineId.Windows);
             Assert.Contains("The Linux engine keeps running", shell.Notices.Dialog!.Message);
             shell.Notices.Dialog.CancelCommand.Execute(null);
@@ -51,7 +54,7 @@ public sealed class FacadeWiringTests
         await HeadlessUi.Run(async () =>
         {
             var setup = new RecordingSetup { CaPem = "chain" };
-            var shell = new ShellViewModel(setup);
+            var shell = TestShell.New(setup);
             Assert.Equal("chain", await shell.Clusters.ClusterCa("dev"));
             await shell.Clusters.PushWants();
             Assert.Equal(["ca dev", "wants"], setup.Calls);
@@ -64,7 +67,7 @@ public sealed class FacadeWiringTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(FacadeWiringTests).Assembly);
         await session.Dispatch(() =>
         {
-            var shell = new ShellViewModel(new RecordingSetup());
+            var shell = TestShell.New();
             shell.OpenToolsCommand.Execute(null);
             Assert.Same(shell.Settings, shell.CurrentSection);
             Assert.Same(shell.ToolsPage, shell.SettingsPage.SelectedTab!.Content);
@@ -113,7 +116,7 @@ public sealed class FacadeWiringTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(FacadeWiringTests).Assembly);
         await session.Dispatch(() =>
         {
-            var shell = new ShellViewModel(new RecordingSetup());
+            var shell = TestShell.New();
             shell.OnDuty(new SetupProgress("Looking for updates failed: offline", SetupProgressKind.Warning));
             shell.OnDuty(new SetupProgress("The certificate could not be renewed", SetupProgressKind.Error));
             Assert.Contains(shell.Notices.Activity.Lines, l => l.Text == "Looking for updates failed: offline");
@@ -128,7 +131,7 @@ public sealed class FacadeWiringTests
         await session.Dispatch(() =>
         {
             var setup = new RecordingSetup { HandedOver = new HandedOverResult(true, "Updated Dashboard", DateTimeOffset.UtcNow) };
-            var shell = new ShellViewModel(setup);
+            var shell = TestShell.New(setup);
             shell.ShowHandedOver();
             shell.ShowHandedOver();
             Assert.Equal([("Updated Dashboard", false)], shell.Notices.Toasts.Select(t => (t.Message, t.IsError)));

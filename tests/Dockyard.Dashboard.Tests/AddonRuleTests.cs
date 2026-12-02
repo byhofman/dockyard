@@ -2,6 +2,8 @@ namespace Dockyard.Dashboard.Tests;
 
 // The add-on choices, what one needs of another, and what follows an install, as Dockyard.Kind has them for the CLI and
 // the dashboard alike.
+[Trait("Kind", "Unit")]
+[Trait("Component", "ClusterAddons")]
 public sealed class AddonRuleTests
 {
     [Fact]

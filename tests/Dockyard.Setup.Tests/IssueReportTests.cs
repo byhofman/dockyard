@@ -1,5 +1,8 @@
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Architecture")]
+[Trait("Component", "ReportIssue")]
 public sealed class IssueReportTests
 {
     [Fact]

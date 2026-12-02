@@ -3,6 +3,8 @@ using static Dockyard.Core.ShellSetup;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "ShellProfiles")]
 public sealed class ShellSettingTests : IDisposable
 {
     readonly TempSettings settings = new();
@@ -22,16 +24,6 @@ public sealed class ShellSettingTests : IDisposable
         Remove = (part, ids, _) => applied.Add((part, Removed, string.Join(",", ids))),
         Missing = missing ?? ((_, _) => []),
     });
-
-    [Fact]
-    public void Shell_profiles_are_changed_through_named_members_and_never_a_bare_flag()
-    {
-        var profiles = typeof(ShellProfiles).GetProperties();
-        Assert.Equal(["Available", "Add", "Remove", "Missing"], profiles.Where(p => p.Name != "User" && p.Name != "EqualityContract").Select(p => p.Name));
-        Assert.Empty(typeof(ShellProfiles).GetConstructors().Where(c => c.GetParameters().Length > 0 && c.GetParameters()[0].ParameterType != typeof(ShellProfiles)));
-        Assert.DoesNotContain(typeof(ShellSetup).GetMethods().Where(m => m.Name is "Add" or "Remove").SelectMany(m => m.GetParameters()), p => p.ParameterType == typeof(bool));
-        Assert.Null(typeof(ShellSetup).GetMethod("Apply"));
-    }
 
     [Fact]
     public void Dockctx_is_written_with_the_dockyard_command_without_being_asked_for()

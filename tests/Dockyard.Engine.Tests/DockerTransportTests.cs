@@ -6,6 +6,8 @@ using Dockyard.Engine.Transport;
 
 namespace Dockyard.Engine.Tests;
 
+[Trait("Kind", "Integration")]
+[Trait("Component", "Engine.Transport")]
 public sealed class DockerTransportTests
 {
     static async Task<string> Ping(DockerEndpoint endpoint)
