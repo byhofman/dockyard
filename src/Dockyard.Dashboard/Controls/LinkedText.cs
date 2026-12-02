@@ -16,9 +16,12 @@ sealed class LinkedText : SelectableTextBlock
         AvaloniaProperty.Register<LinkedText, IReadOnlyList<TextPart>?>(nameof(Parts));
     public static readonly StyledProperty<ICommand?> LinkCommandProperty =
         AvaloniaProperty.Register<LinkedText, ICommand?>(nameof(LinkCommand));
+    // The tooltip away from the links.
+    public static readonly StyledProperty<string?> PlainTipProperty = AvaloniaProperty.Register<LinkedText, string?>(nameof(PlainTip));
 
     public IReadOnlyList<TextPart>? Parts { get => GetValue(PartsProperty); set => SetValue(PartsProperty, value); }
     public ICommand? LinkCommand { get => GetValue(LinkCommandProperty); set => SetValue(LinkCommandProperty, value); }
+    public string? PlainTip { get => GetValue(PlainTipProperty); set => SetValue(PlainTipProperty, value); }
 
     protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
 
@@ -26,6 +29,7 @@ sealed class LinkedText : SelectableTextBlock
     {
         base.OnPropertyChanged(change);
         if (change.Property == PartsProperty) Build();
+        if (change.Property == PlainTipProperty) ToolTip.SetTip(this, PlainTip);
     }
 
     void Build()
@@ -68,13 +72,13 @@ sealed class LinkedText : SelectableTextBlock
         base.OnPointerMoved(e);
         var link = LinkAt(e.GetPosition(this));
         Cursor = link is null ? null : new Cursor(StandardCursorType.Hand);
-        ToolTip.SetTip(this, link?.Tip);
+        ToolTip.SetTip(this, link is null ? PlainTip : link.Tip);
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
-        ToolTip.SetTip(this, null);
+        ToolTip.SetTip(this, PlainTip);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)

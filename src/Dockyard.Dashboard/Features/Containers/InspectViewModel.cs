@@ -1,4 +1,5 @@
 using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Parts.Files;
 using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Features.Containers;
@@ -49,6 +50,47 @@ sealed class InspectViewModel(ContainerInspect c, Func<string, string?>? hostFol
 
         return sections;
     }
+
+    // Where the container's own paths can be: not the ports, networks or the sources of its mounts, which are not in it.
+    static readonly string[] PathSections = ["General", "Environment", "Labels"];
+    const string FolderTip = "Open this folder in the Files tab";
+    const string FileTip = "Open a copy in your editor. Changes to the copy are not written back into the container.";
+
+    IEnumerable<KeyValue> PathValues => Sections.Where(s => PathSections.Contains(s.Title)).SelectMany(s => s.Items);
+    IEnumerable<KeyValue> MountPoints => Sections.Where(s => s.Title == "Mounts").SelectMany(s => s.Items);
+
+    // Every absolute path in the details that may be a file or folder in the container, to ask the engine about.
+    public IEnumerable<string> Paths() =>
+        PathValues.SelectMany(i => PathLinks.Find(i.Value)).Select(s => s.Path).Concat(MountPoints.Select(i => Trimmed(i.Key)));
+
+    // Only the paths found there become links: by path, whether it is a folder.
+    public void ShowPaths(IReadOnlyDictionary<string, bool> found)
+    {
+        foreach (var item in PathValues)
+            if (Linked(item.Value, found) is { } parts) item.Parts = parts;
+        foreach (var item in MountPoints)
+            if (found.TryGetValue(Trimmed(item.Key), out var folder)) item.KeyParts = [new TextPart(item.Key, Link(Trimmed(item.Key), folder), folder ? FolderTip : FileTip)];
+    }
+
+    static IReadOnlyList<TextPart>? Linked(string value, IReadOnlyDictionary<string, bool> found)
+    {
+        List<TextPart> parts = [];
+        var at = 0;
+        foreach (var span in PathLinks.Find(value))
+        {
+            if (!found.TryGetValue(span.Path, out var folder)) continue;
+            if (span.Start > at) parts.Add(new TextPart(value[at..span.Start]));
+            parts.Add(new TextPart(value.Substring(span.Start, span.Length), Link(span.Path, folder), folder ? FolderTip : FileTip));
+            at = span.Start + span.Length;
+        }
+        if (parts.Count == 0) return null;
+        if (at < value.Length) parts.Add(new TextPart(value[at..]));
+        return parts;
+    }
+
+    static ContainerLink Link(string path, bool folder) => new(folder ? ContainerLinkKind.Folder : ContainerLinkKind.File, path);
+
+    static string Trimmed(string path) => path.Length > 1 ? path.TrimEnd('/') : path;
 
     static KeyValue Mount(MountPoint m, Func<string, string?> hostFolder)
     {

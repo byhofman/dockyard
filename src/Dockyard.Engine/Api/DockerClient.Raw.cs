@@ -97,4 +97,21 @@ public sealed partial class DockerClient
         }
         catch (NotFoundException) { return false; }
     }
+
+    // The archive API's HEAD: one path's stat in its header, nothing read. Null when there is nothing at the path.
+    public async Task<PathStat?> StatPathAsync(string container, string path, CancellationToken ct = default)
+    {
+        try
+        {
+            using var res = await Send(HttpMethod.Head, $"containers/{Esc(container)}/archive?path={Esc(path)}", null, stream: false, ct);
+            if (!res.Headers.TryGetValues("X-Docker-Container-Path-Stat", out var values) || values.FirstOrDefault() is not { } header) return null;
+            var stat = JsonNode.Parse(Convert.FromBase64String(header));
+            return new PathStat(
+                stat?["name"]?.GetValue<string>() ?? "",
+                stat?["size"]?.GetValue<long>() ?? 0,
+                stat?["mode"]?.GetValue<uint>() ?? 0,
+                stat?["linkTarget"]?.GetValue<string>() is { Length: > 0 } target ? target : null);
+        }
+        catch (NotFoundException) { return null; }
+    }
 }
