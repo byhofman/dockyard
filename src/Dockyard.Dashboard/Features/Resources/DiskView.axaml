@@ -26,7 +26,7 @@
       <ctl:HeaderRow>
         <StackPanel Classes="pagehead">
           <TextBlock Classes="title" Text="Disk usage" />
-          <TextBlock Classes="muted small">
+          <TextBlock Classes="muted small" TextTrimming="CharacterEllipsis">
             <Run Text="{Binding TotalText}" /><Run Text=" used, " /><Run Text="{Binding ReclaimableText}" /><Run Text=" of it unused" />
           </TextBlock>
         </StackPanel>
