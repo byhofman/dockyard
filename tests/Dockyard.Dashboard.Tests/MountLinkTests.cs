@@ -29,6 +29,11 @@ public sealed class MountLinkTests
     [InlineData(HostOs.Windows, EngineId.Linux, EndpointKind.NamedPipe, false, "/mnt/c/Users/me/site", @"C:\Users\me\site")]
     [InlineData(HostOs.Windows, EngineId.Linux, EndpointKind.NamedPipe, false, "/mnt/d", @"D:\")]
     [InlineData(HostOs.Windows, EngineId.Linux, EndpointKind.NamedPipe, false, "/srv/site", @"\\wsl.localhost\dockyard\srv\site")]
+    [InlineData(HostOs.Windows, EngineId.Linux, EndpointKind.NamedPipe, false, "/c/Users/me/Downloads/dockyard-sample/html", @"C:\Users\me\Downloads\dockyard-sample\html")]
+    [InlineData(HostOs.Windows, EngineId.Linux, EndpointKind.NamedPipe, false, "/D/data", @"D:\data")]
+    [InlineData(HostOs.Windows, EngineId.Linux, EndpointKind.NamedPipe, false, "/c", @"C:\")]
+    [InlineData(HostOs.Windows, EngineId.Linux, EndpointKind.NamedPipe, false, "/c/../etc", null)]
+    [InlineData(HostOs.Windows, EngineId.Linux, EndpointKind.NamedPipe, false, "/cd/site", @"\\wsl.localhost\dockyard\cd\site")]
     [InlineData(HostOs.Windows, EngineId.Linux, EndpointKind.NamedPipe, false, "/srv/../etc", null)]
     [InlineData(HostOs.Windows, EngineId.Windows, EndpointKind.NamedPipe, true, @"C:\data\site", @"C:\data\site")]
     [InlineData(HostOs.Windows, EngineId.Windows, EndpointKind.NamedPipe, true, @"C:\data\..\x", null)]
@@ -113,7 +118,7 @@ public sealed class MountLinkTests
     }
 
     // The engine as far as the container's details and the Volumes section ask it.
-    sealed class Engine(ContainerInspect box, bool windows) : HttpMessageHandler
+    internal sealed class Engine(ContainerInspect box, bool windows) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {

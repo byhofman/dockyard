@@ -32,10 +32,17 @@ static partial class HostFolder
         }
     }
 
-    static bool IsLinuxPath(string path) =>
+    // Whether the engine runs on this computer, so that a path a container was given from here is a path here too.
+    public static bool EngineIsLocal(HostOs host, EngineId? engine, EndpointKind endpoint, bool windowsEngine) => host switch
+    {
+        HostOs.Windows => endpoint == EndpointKind.NamedPipe && (windowsEngine || engine == EngineId.Linux),
+        _ => endpoint == EndpointKind.Unix && !windowsEngine,
+    };
+
+    internal static bool IsLinuxPath(string path) =>
         path.StartsWith('/') && !path.Contains('\\') && (path == "/" || Plain(path.TrimEnd('/').Split('/')[1..]));
 
-    static bool IsWindowsPath(string path) =>
+    internal static bool IsWindowsPath(string path) =>
         WindowsRoot().IsMatch(path) && !path.Contains('/') && (path.Length == 3 || Plain(path.TrimEnd('\\').Split('\\')[1..]));
 
     static bool Plain(string[] segments) =>
@@ -44,7 +51,8 @@ static partial class HostFolder
     [GeneratedRegex(@"^[A-Za-z]:\\")]
     private static partial Regex WindowsRoot();
 
-    // WSL puts Windows' drives at /mnt/<letter>.
-    [GeneratedRegex("^/mnt/([a-zA-Z])(/.*)?$")]
+    // WSL mounts Windows' drives at /mnt/<letter> (image/wsl/etc/wsl.conf keeps the default automount root), and setup links
+    // /<letter> to each (WslDistro.DriveLinksScript), which is where the agent sends docker -v C:\x (WindowsPaths.ToLinux).
+    [GeneratedRegex("^/(?:mnt/)?([a-zA-Z])(/.*)?$")]
     private static partial Regex DriveMount();
 }
