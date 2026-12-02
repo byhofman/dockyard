@@ -6,7 +6,7 @@
              x:Class="Dockyard.Dashboard.Features.Resources.NetworksView"
              x:DataType="res:NetworksViewModel">
   <Grid x:Name="Layout" ColumnDefinitions="*,8,420">
-    <DockPanel>
+    <DockPanel Grid.IsSharedSizeScope="True">
       <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="16,14,16,6">
         <ctl:HeaderRow>
           <DockPanel>
@@ -37,12 +37,22 @@
           <TextBlock Classes="muted small" Text="{Binding Busy}" />
         </StackPanel>
       </StackPanel>
-      <ListBox x:Name="List" Classes="rows" Grid.IsSharedSizeScope="True" ItemsSource="{Binding Rows}" SelectionMode="Multiple" SelectedItems="{Binding SelectedItems}" Padding="0,4">
+      <Grid DockPanel.Dock="Top" Margin="16,0,16,2" IsVisible="{Binding !IsEmpty}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" SharedSizeGroup="Pick" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Margin="-2,0,0,0">
+          <ctl:SortHeader Text="Name" Column="{x:Static res:NetworkColumn.Name}" Sort="{Binding Sort}" />
+          <ctl:SortHeader Text="Type" Column="{x:Static res:NetworkColumn.Type}" Sort="{Binding Sort}" />
+        </StackPanel>
+      </Grid>
+      <ListBox x:Name="List" Classes="rows" ItemsSource="{Binding Rows}" SelectionMode="Multiple" SelectedItems="{Binding SelectedItems}" Padding="0,4">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="res:NetworkRow">
             <Grid>
               <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="Pick" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" MinWidth="140" SharedSizeGroup="Subnet" />
                 <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="Containers" />
