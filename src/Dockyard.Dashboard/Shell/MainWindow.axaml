@@ -184,6 +184,12 @@
     <Style Selector="Button.engineaction.go">
       <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
     </Style>
+    <Style Selector="TextBox#SearchBox">
+      <Setter Property="MaxWidth" Value="{x:Static shell:SearchWidth.Rest}" />
+    </Style>
+    <Style Selector="TextBox#SearchBox:focus-within">
+      <Setter Property="MaxWidth" Value="{x:Static shell:SearchWidth.Focused}" />
+    </Style>
   </Window.Styles>
 
   <Window.Resources>
@@ -206,13 +212,13 @@
     <DockPanel>
       <Border x:Name="TitleRow" DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1"
               Padding="16,0" Height="{x:Static shell:WindowChrome.RowHeight}">
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto" VerticalAlignment="Center">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" VerticalAlignment="Center">
           <StackPanel x:Name="Logo" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
             <Image Source="avares://Dockyard.Dashboard/Assets/dockyard.png" Width="26" Height="26" />
             <TextBlock Classes="h1" Text="Dockyard" VerticalAlignment="Center" />
           </StackPanel>
 
-          <TextBox x:Name="SearchBox" Grid.Column="1" Margin="40,0,16,0" MaxWidth="380" HorizontalAlignment="Stretch"
+          <TextBox x:Name="SearchBox" Grid.Column="1" Margin="40,0,16,0" HorizontalAlignment="Stretch"
                    PlaceholderText="{Binding SearchHint}" Text="{Binding Search}" VerticalAlignment="Center" IsVisible="{Binding ShowsSearch}"
                    AutomationProperties.Name="{x:Static shell:ShellViewModel.SearchName}">
             <TextBox.InnerLeftContent>
@@ -262,9 +268,21 @@
             <TextBlock Text="Reconnecting…" />
           </Border>
 
-          <Button x:Name="Gear" Grid.Column="3" Classes="iconbtn" Classes.selected="{Binding IsSettingsOpen}" Command="{Binding SettingsCommand}" ToolTip.Tip="Settings: engines, updates and more"
+          <Button x:Name="ThemeToggle" Grid.Column="3" Classes="iconbtn" Command="{Binding Theme.ToggleCommand}" ToolTip.Tip="{Binding Theme.ToggleTip}"
+                  AutomationProperties.Name="{Binding Theme.ToggleName}" Margin="0,0,4,0" IsVisible="{Binding !ShowsSetup}">
+            <Viewbox Width="19" Height="19">
+              <Panel Width="24" Height="24">
+                <Path x:Name="Sun" IsVisible="{Binding !Theme.IsNight}" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.8" StrokeLineCap="Round"
+                      Data="M16.2 12A4.2 4.2 0 1 1 7.8 12A4.2 4.2 0 1 1 16.2 12Z M12 2.5V4.8 M12 19.2V21.5 M2.5 12H4.8 M19.2 12H21.5 M5.3 5.3L6.9 6.9 M17.1 17.1L18.7 18.7 M5.3 18.7L6.9 17.1 M17.1 6.9L18.7 5.3" />
+                <Path x:Name="Moon" IsVisible="{Binding Theme.IsNight}" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                      Data="M20 14.5A8 8 0 0 1 9.5 4A8 8 0 1 0 20 14.5Z M17 3V6 M15.5 4.5H18.5" />
+              </Panel>
+            </Viewbox>
+          </Button>
+
+          <Button x:Name="Gear" Grid.Column="4" Classes="iconbtn" Classes.selected="{Binding IsSettingsOpen}" Command="{Binding SettingsCommand}" ToolTip.Tip="Settings: engines, updates and more"
                   AutomationProperties.Name="Settings" IsVisible="{Binding !ShowsSetup}">
-            <PathIcon Data="{StaticResource IconSettings}" Width="18" Height="18" />
+            <PathIcon Data="{StaticResource IconCog}" Width="19" Height="19" />
           </Button>
         </Grid>
       </Border>
@@ -447,12 +465,7 @@
                 </StackPanel>
               </DataTemplate>
             </Border.DataTemplates>
-            <DockPanel>
-              <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
-                <ListBox x:Name="SettingsEntry" Classes="sidebar" Margin="0,8" ItemsSource="{Binding SettingsEntries}" SelectedItem="{Binding SettingsEntry}" />
-              </Border>
-              <ListBox x:Name="SectionList" Classes="sidebar" Margin="0,10" ItemsSource="{Binding Sections}" SelectedItem="{Binding SidebarSection}" />
-            </DockPanel>
+            <ListBox x:Name="SectionList" Classes="sidebar" Margin="0,10" ItemsSource="{Binding Sections}" SelectedItem="{Binding SidebarSection}" />
           </Border>
         </Panel>
 

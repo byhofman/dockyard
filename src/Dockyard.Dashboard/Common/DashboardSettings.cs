@@ -11,6 +11,7 @@ sealed class DashboardSettings
     public Dictionary<string, SavedSort> Sorts { get; set; } = [];
     public bool ShowSystemContainers { get; set; } = true;
     public bool ShowLogTimestamps { get; set; }
+    public ThemeChoice Theme { get; set; }
 
     // Kept in memory only: tests change settings without touching the person's dashboard.json.
     bool inMemory;
