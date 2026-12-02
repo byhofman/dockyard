@@ -23,9 +23,12 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
     bool? tty;
     bool disposed;
 
-    public ContainerDetailViewModel(ContainersViewModel actions, EngineSession session, ContainerItem item, Action<string> showError, HostOs? host = null)
+    public ContainerDetailViewModel(ContainersViewModel actions, EngineSession session, ContainerItem item, Action<string> showError, HostOs? host = null,
+        Action<string>? showInfo = null)
     {
         this.host = host ?? HostFolder.Current;
+        this.showInfo = showInfo ?? (_ => { });
+        Copies = new FileCopies((path, to, ct) => session.Client is { } c ? ContainerFiles.SaveToAsync(c, item.Id, path, to, ct) : throw new InvalidOperationException("The engine is not connected."));
         OpenLinkCommand = new Command<ContainerLink>(OpenLink);
         Actions = actions;
         this.session = session;
