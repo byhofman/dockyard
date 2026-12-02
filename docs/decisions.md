@@ -2,6 +2,12 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-02: Paths on this computer in a container's details link to this computer
+
+#421, after #409/#410. Compose's project labels (`working_dir`, `config_files`, `environment_file`) name where compose ran, so they are looked for on this computer and never in the container: on Windows for any engine, on Linux and macOS when the engine runs here. A Windows drive path in a Linux container's labels or environment can only have come from the host, so with the Linux engine on this computer those are looked for here too. A path is a whole value or a whole entry of a comma or (Windows) semicolon list, with at most a `name=` in front, because paths hold spaces; plain segments only, as `HostFolder` takes them. A folder opens in the file manager; a file opens itself, not a copy, through `SystemApp`. Anything the system would run or install when opened (PATHEXT and other Windows kinds that run, an executable or a bundle on Linux and macOS) only opens the folder it is in.
+
+Bind sources under `/<letter>/` map to `<LETTER>:\` like `/mnt/<letter>/`: the distro keeps WSL's default automount root (`/mnt`), setup links `/<letter>` to each drive (`WslDistro.DriveLinksScript`), and the agent sends `docker -v C:\x` there (`WindowsPaths.ToLinux`), which is how a compose project's binds come back.
+
 ## 2026-12-01: After an update of the dockyard command or the dashboard, the new copy puts its engine part in place
 
 #404. Both apps carry the engine part (the WSL guest bundle on Windows, the agent on Linux; on a Mac the dashboard's
@@ -1475,9 +1481,3 @@ DOK-79 and DOK-78. The owner: "dockyard cli is NOT the core and can be uninstall
 - **Both Windows publishes embed the guest and the host** (`-p:GuestBundle`, `-p:HostExe`), so the dashboard can install the engine alone.
 - **Rejected: the dashboard downloads the command to set up.** It would make the command the core again and fail offline.
 - **Tags unchanged.** `cli/`, `tray/`, `dashboard/`, `engine/` and `v*`; the CLI's release stays the latest. The one-liners still fetch the command and run `dockyard setup <args>`.
-
-## 2026-12-02: Paths on this computer in a container's details link to this computer
-
-#421, after #409/#410. Compose's project labels (`working_dir`, `config_files`, `environment_file`) name where compose ran, so they are looked for on this computer and never in the container: on Windows for any engine, on Linux and macOS when the engine runs here. A Windows drive path in a Linux container's labels or environment can only have come from the host, so with the Linux engine on this computer those are looked for here too. A path is a whole value or a whole entry of a comma or (Windows) semicolon list, with at most a `name=` in front, because paths hold spaces; plain segments only, as `HostFolder` takes them. A folder opens in the file manager; a file opens itself, not a copy, through `SystemApp`. Anything the system would run or install when opened (PATHEXT and other Windows kinds that run, an executable or a bundle on Linux and macOS) only opens the folder it is in.
-
-Bind sources under `/<letter>/` map to `<LETTER>:\` like `/mnt/<letter>/`: the distro keeps WSL's default automount root (`/mnt`), setup links `/<letter>` to each drive (`WslDistro.DriveLinksScript`), and the agent sends `docker -v C:\x` there (`WindowsPaths.ToLinux`), which is how a compose project's binds come back.
