@@ -72,10 +72,15 @@
           <PathIcon Data="{StaticResource IconSearch}" Width="12" Height="12" Margin="8,0,0,0" Foreground="{DynamicResource Muted}" />
         </TextBox.InnerLeftContent>
       </TextBox>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0" IsVisible="{Binding IsReadOnly}" VerticalAlignment="Center">
-        <Border Classes="pill"><TextBlock Text="Read-only" /></Border>
-        <Button Classes="link" Content="Allow changes" Command="{Binding AllowChangesCommand}" IsVisible="{Binding CanAllowChanges}"
-                ToolTip.Tip="Open these files again so they can be edited and uploaded to" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0" VerticalAlignment="Center">
+        <Button Classes="link mono" MinHeight="0" Padding="4,0" IsVisible="{Binding HasCurrentMark}"
+                Content="{Binding CurrentMark.Text, FallbackValue=''}" ToolTip.Tip="{Binding CurrentMark.Tip, FallbackValue=''}"
+                Command="{Binding OpenMarkCommand}" CommandParameter="{Binding CurrentMark}" />
+        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsReadOnly}">
+          <Border Classes="pill"><TextBlock Text="Read-only" /></Border>
+          <Button Classes="link" Content="Allow changes" Command="{Binding AllowChangesCommand}" IsVisible="{Binding CanAllowChanges}"
+                  ToolTip.Tip="Open these files again so they can be edited and uploaded to" />
+        </StackPanel>
       </StackPanel>
     </Grid>
 
@@ -95,7 +100,12 @@
                 <PathIcon Data="{StaticResource IconFile}" Width="16" Height="16" Foreground="{DynamicResource Muted}" IsVisible="{Binding IsFile}" />
               </Panel>
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="link mono" Margin="6,0,0,0" MinHeight="0" Padding="4,0" HorizontalAlignment="Left"
+                          Content="{Binding Mark.Text, FallbackValue=''}" ToolTip.Tip="{Binding Mark.Tip, FallbackValue=''}" IsVisible="{Binding HasMark}"
+                          Command="{Binding $parent[UserControl].((files:FileBrowserViewModel)DataContext).OpenMarkCommand}" CommandParameter="{Binding Mark}" />
+                </Grid>
                 <TextBlock Classes="muted small mono" Text="{Binding LinkText}" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsLink}" />
               </StackPanel>
               <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding SizeText}" TextAlignment="Right" VerticalAlignment="Center" />

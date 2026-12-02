@@ -13,7 +13,7 @@ sealed partial record VolumeLocation(string? Path, string Note)
 {
     public const string WslDistro = "dockyard";
 
-    public static HostOs CurrentHost => OperatingSystem.IsWindows() ? HostOs.Windows : OperatingSystem.IsMacOS() ? HostOs.MacOS : HostOs.Linux;
+    public static HostOs CurrentHost => HostFolder.Current;
 
     public static string FileManager(HostOs host) => host switch
     {

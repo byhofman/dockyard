@@ -258,19 +258,22 @@ sealed class ContainersViewModel : ListSection, ISearchable
 
     public void ApplySearch(string text) => Store.Filter = text;
 
-    // The list's own rows, so hidden helpers stay hidden, but each only for what it says itself.
+    // The list's own rows, so hidden helpers stay hidden, but each only for what it says itself. The list's own order puts
+    // clusters first, so a cluster's group comes before its containers'.
     public IEnumerable<SearchResult> Find(string text) => ContainerStore.BuildRows(Store.Items, text).Select(r => r switch
     {
+        ClusterRow k when k.Name.Contains(text, StringComparison.OrdinalIgnoreCase) => new SearchResult(k.Name, k.Location, k, "Clusters", "IconClusters"),
         ProjectRow p when p.Name.Contains(text, StringComparison.OrdinalIgnoreCase) => new SearchResult(p.Name, p.Summary, p, "Compose projects", "IconCompose"),
         ContainerItem c when ContainerStore.Matches(c, text) => new SearchResult(c.Name, c.InProject ? $"{c.Project} · {c.Image}" : c.Image, c),
         _ => null,
     }).OfType<SearchResult>();
 
-    // A container in a folded project unfolds it, so the row is there to pick.
+    // A container in a folded project or cluster unfolds it, so the row is there to pick.
     public void Reveal(object row)
     {
         if (row is ContainerItem { InProject: true } inProject) Store.Expand(inProject.Project);
-        if (row is ContainerItem or ProjectRow) selection.PickKey(RowKey(row));
+        if (row is ContainerItem item && ContainerStore.ClusterOf(item) is { } cluster) Store.Expand(ClusterRow.KeyPrefix + cluster);
+        if (row is ContainerItem or ProjectRow or ClusterRow) selection.PickKey(RowKey(row));
         else selection.Pick([]);
     }
 
@@ -325,7 +328,7 @@ sealed class ContainersViewModel : ListSection, ISearchable
         detail?.Dispose();
         Detail = row switch
         {
-            ContainerItem item => new ContainerDetailViewModel(this, Session, item, Notices.ShowError),
+            ContainerItem item => new ContainerDetailViewModel(this, Session, item, Notices.ShowError, showInfo: Notices.ShowInfo),
             ProjectRow p => new ComposeDetailViewModel(this, Session, p.Project, Notices.ShowError, Tools),
             ClusterRow k => clusters.Detail(k.Cluster, () => SelectedRow = null),
             _ => null,
@@ -406,5 +409,10 @@ sealed class ContainersViewModel : ListSection, ISearchable
         try { Process.Start(new ProcessStartInfo(port.Url) { UseShellExecute = true })?.Dispose(); }
         catch (Exception ex) { Notices.ShowError($"Could not open {port.Url}: {Failures.Explain(ex, "open")}"); }
         return Task.CompletedTask;
+    }
+
+    public async Task OpenVolume(string name)
+    {
+        if (!await navigator.OpenVolume(name)) Notices.ShowError($"There is no volume {name} any more.");
     }
 }

@@ -232,4 +232,185 @@ public sealed class SortedListTests
         }
         return Task.CompletedTask;
     });
+
+    const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+
+    static void Fill<T>(T vm, string field, object value) where T : notnull
+    {
+        typeof(T).GetField(field, Private)!.SetValue(vm, value);
+        typeof(T).GetMethod(field == "volumes" ? "Recompute" : "ApplyFilter", Private)!.Invoke(vm, []);
+    }
+
+    static VolumesViewModel Volumes(ShellViewModel shell)
+    {
+        var vm = new VolumesViewModel(shell.Notices, new EngineSession());
+        var anonymous = new string('f', 64);
+        typeof(VolumesViewModel).GetField("sizes", Private)!.SetValue(vm, new Dictionary<string, long> { ["pgdata"] = 500, ["Cache"] = 9000, [anonymous] = 20 });
+        Fill(vm, "volumes", new List<Volume>
+        {
+            new() { Name = "pgdata", Driver = "local" },
+            new() { Name = anonymous, Driver = "local" },
+            new() { Name = "Cache", Driver = "local" },
+            new() { Name = "assets", Driver = "local" },
+        });
+        return vm;
+    }
+
+    static NetworksViewModel Networks(ShellViewModel shell)
+    {
+        var vm = new NetworksViewModel(shell.Notices, new EngineSession());
+        Fill(vm, "all", new List<NetworkRow>
+        {
+            new("1", "bridge", "bridge", "172.17.0.0/16", 0),
+            new("2", "shop_default", "bridge", "172.18.0.0/16", 2),
+            new("3", "host", "host", "", 0),
+            new("4", "Overlay-net", "overlay", "10.0.0.0/24", 0),
+            new("5", "kind", "bridge", "172.19.0.0/16", 3),
+            new("6", "lan", "macvlan", "192.168.1.0/24", 0),
+        });
+        return vm;
+    }
+
+    static Features.Builds.BuildsViewModel Builds(ShellViewModel shell)
+    {
+        var vm = new Features.Builds.BuildsViewModel(shell.Notices, new EngineSession(), new ToolCheck(_ => Task.FromResult(true)));
+        var at = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+        Fill(vm, "all", new List<Features.Builds.BuildRecord>
+        {
+            new("r1", "web", at, at.AddSeconds(30), "Completed", 5, 5, 0),
+            new("r2", "Api", at.AddMinutes(5), at.AddMinutes(5).AddSeconds(90), "Error", 5, 3, 0),
+            new("r3", "worker", at.AddMinutes(10), null, "Running", 5, 1, 0),
+            new("r4", "docs", at.AddMinutes(2), at.AddMinutes(2).AddSeconds(5), "Completed", 2, 2, 2),
+        });
+        return vm;
+    }
+
+    [Fact]
+    public Task Volumes_sort_by_name_or_size_keep_their_picks_and_anonymous_ones_stay_last_by_name() => Ui(() =>
+    {
+        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var vm = Volumes(shell);
+        var names = () => vm.Rows.Select(r => r.IsAnonymous ? "anonymous" : r.Name).ToList();
+        try
+        {
+            Assert.Equal(["assets", "Cache", "pgdata", "anonymous"], names());
+            vm.Sort.Toggle(VolumeColumn.Name);
+            Assert.Equal(["pgdata", "Cache", "assets", "anonymous"], names());
+
+            vm.SelectedItems.Add(vm.Rows.Single(r => r.Name == "pgdata"));
+            vm.Sort.Toggle(VolumeColumn.Size);
+            Assert.Equal(["Cache", "pgdata", "anonymous", "assets"], names());
+            vm.Sort.Toggle(VolumeColumn.Size);
+            Assert.Equal(["assets", "anonymous", "pgdata", "Cache"], names());
+            Assert.Equal(["pgdata"], vm.Picked.Select(r => r.Name));
+
+            vm.Reveal(vm.Find("cache").Single().Row);
+            Assert.Equal("Cache", vm.Selected?.Name);
+            var again = new ListSort<VolumeColumn>("volumes", VolumeColumn.Name, DashboardSettings.Current);
+            Assert.Equal((VolumeColumn.Size, false), (again.Column, again.Descending));
+        }
+        finally { vm.Sort.Toggle(VolumeColumn.Name); if (vm.Sort.Descending) vm.Sort.Toggle(VolumeColumn.Name); }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Networks_sort_by_name_or_type_and_dockers_own_networks_stay_last_by_name() => Ui(() =>
+    {
+        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var vm = Networks(shell);
+        var names = () => vm.Rows.Select(r => r.Name).ToList();
+        try
+        {
+            Assert.Equal(["kind", "lan", "Overlay-net", "shop_default", "bridge", "host"], names());
+            vm.Sort.Toggle(NetworkColumn.Name);
+            Assert.Equal(["shop_default", "Overlay-net", "lan", "kind", "bridge", "host"], names());
+
+            vm.SelectedItems.Add(vm.Rows.Single(r => r.Name == "lan"));
+            vm.Sort.Toggle(NetworkColumn.Type);
+            Assert.Equal(["kind", "shop_default", "bridge", "host", "lan", "Overlay-net"], names());
+            vm.Sort.Toggle(NetworkColumn.Type);
+            Assert.Equal(["Overlay-net", "lan", "host", "kind", "shop_default", "bridge"], names());
+            Assert.Equal(["lan"], vm.Picked.Select(r => r.Name));
+        }
+        finally { vm.Sort.Toggle(NetworkColumn.Name); if (vm.Sort.Descending) vm.Sort.Toggle(NetworkColumn.Name); }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Builds_sort_newest_first_by_default_and_by_name_or_how_long_they_took() => Ui(() =>
+    {
+        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var vm = Builds(shell);
+        var names = () => vm.Rows.Select(r => r.Name).ToList();
+        try
+        {
+            Assert.Equal(["worker", "Api", "docs", "web"], names());
+            vm.Sort.Toggle(Features.Builds.BuildColumn.Started);
+            Assert.Equal(["web", "docs", "Api", "worker"], names());
+            vm.Sort.Toggle(Features.Builds.BuildColumn.Name);
+            Assert.Equal(["Api", "docs", "web", "worker"], names());
+            vm.Sort.Toggle(Features.Builds.BuildColumn.Took);
+            Assert.Equal(["worker", "Api", "web", "docs"], names());
+            vm.Sort.Toggle(Features.Builds.BuildColumn.Took);
+            Assert.Equal(["docs", "web", "Api", "worker"], names());
+        }
+        finally { vm.Sort.Toggle(Features.Builds.BuildColumn.Started); if (!vm.Sort.Descending) vm.Sort.Toggle(Features.Builds.BuildColumn.Started); }
+        return Task.CompletedTask;
+    });
+
+    static async Task ClickHeader(Window window, string text)
+    {
+        var header = window.GetVisualDescendants().OfType<SortHeader>().Single(h => h.Text == text);
+        var at = header.TranslatePoint(new Point(header.Bounds.Width / 2, header.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        await Task.Yield();
+    }
+
+    [Fact]
+    public Task Volumes_networks_and_builds_render_their_headers_and_a_click_sorts() => Ui(async () =>
+    {
+        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var volumes = Volumes(shell);
+        var networks = Networks(shell);
+        var builds = Builds(shell);
+        var views = new (Control View, string[] Headers, string Click, Func<string> First)[]
+        {
+            (new VolumesView { DataContext = volumes }, ["Name", "Size"], "Size", () => volumes.Rows[0].Name),
+            (new NetworksView { DataContext = networks }, ["Name", "Type"], "Type", () => networks.Rows[0].Name),
+            (new Features.Builds.BuildsView { DataContext = builds }, ["Name", "Started", "Took"], "Name", () => builds.Rows[0].Name),
+        };
+        try
+        {
+            foreach (var (view, expected, click, first) in views)
+            {
+                var window = new Window { Width = 1100, Height = 640, Content = view };
+                window.Show();
+                try
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    var headers = window.GetVisualDescendants().OfType<SortHeader>().ToList();
+                    Assert.Equal(expected, headers.Select(h => h.Text));
+                    Assert.All(headers, h => Assert.True(h.IsEffectivelyVisible && h.Bounds.Width > 0));
+                    await ClickHeader(window, click);
+                    Assert.True(headers.Single(h => h.Text == click).IsSorted);
+                    Assert.Single(headers, h => h.IsSorted);
+                }
+                finally { window.Close(); }
+            }
+            Assert.Equal((VolumeColumn.Size, true), (volumes.Sort.Column, volumes.Sort.Descending));
+            Assert.Equal("Cache", volumes.Rows[0].Name);
+            Assert.Equal((NetworkColumn.Type, false), (networks.Sort.Column, networks.Sort.Descending));
+            Assert.Equal("kind", networks.Rows[0].Name);
+            Assert.Equal((Features.Builds.BuildColumn.Name, false), (builds.Sort.Column, builds.Sort.Descending));
+            Assert.Equal("Api", builds.Rows[0].Name);
+        }
+        finally
+        {
+            volumes.Sort.Toggle(VolumeColumn.Name); if (volumes.Sort.Descending) volumes.Sort.Toggle(VolumeColumn.Name);
+            networks.Sort.Toggle(NetworkColumn.Name); if (networks.Sort.Descending) networks.Sort.Toggle(NetworkColumn.Name);
+            builds.Sort.Toggle(Features.Builds.BuildColumn.Started); if (!builds.Sort.Descending) builds.Sort.Toggle(Features.Builds.BuildColumn.Started);
+        }
+    });
 }

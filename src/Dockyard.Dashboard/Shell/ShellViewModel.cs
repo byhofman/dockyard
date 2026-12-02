@@ -30,7 +30,7 @@ sealed class ShellViewModel : Observable, INavigator
         Clusters = new ClustersViewModel(Notices, this, Session, SetupSource, Logs);
         Containers = new ContainersViewModel(Notices, this, Session, Tools, Logs, Clusters);
         var images = new ImagesViewModel(Notices, this, Session, Clusters);
-        var volumes = new VolumesViewModel(Notices, Session);
+        volumes = new VolumesViewModel(Notices, Session);
         Sections =
         [
             new Section(SectionId.Containers, "Containers", Containers, Section.Resource("IconContainers")),
@@ -124,6 +124,14 @@ sealed class ShellViewModel : Observable, INavigator
     }
 
     public bool IsShown(object section) => CurrentSection.Content == section;
+
+    readonly VolumesViewModel volumes;
+
+    public Task<bool> OpenVolume(string name)
+    {
+        ShowSection(SectionId.Volumes);
+        return volumes.ShowFiles(name);
+    }
 
     public static SectionId? InitialSection { get; set; }
 

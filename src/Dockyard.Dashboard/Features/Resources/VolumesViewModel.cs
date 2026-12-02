@@ -24,6 +24,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
         OpenLocationCommand = new Command(() => { OpenLocation(); return Task.CompletedTask; }, () => Location?.Path is not null);
         session.Connected += () => _ = Reload();
         Usage.Changed += ApplyFilter;
+        Sort.Changed += ApplyFilter;
         session.ResourceChanged += r => { if (r.Kind == RouteKind.Volumes) ScheduleReload(); };
         session.Containers.RowsChanged += Recompute;
     }
@@ -67,6 +68,16 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
         if (before?.Name == Selected?.Name) return;
         CloseFiles();
         SelectedTab = 0;
+    }
+
+    // Reads the volumes again first when it is not among them yet, as one just made by a container.
+    public async Task<bool> ShowFiles(string name)
+    {
+        if (all.All(v => v.Name != name)) await Reload();
+        if (all.FirstOrDefault(v => v.Name == name) is not { } row) return false;
+        Reveal(row);
+        SelectedTab = FilesTab;
+        return true;
     }
 
     void AskRemove(IReadOnlyList<VolumeRow> rows)
@@ -214,6 +225,19 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
 
     public UsageFilter Usage { get; } = new();
     protected override bool Shows(VolumeRow row) => Usage.Shows(row.InUse);
+
+    // By name with anonymous volumes last, unless a column header says otherwise; sizes start from the largest.
+    public ListSort<VolumeColumn> Sort { get; } = new("volumes", VolumeColumn.Name, DashboardSettings.Current, c => c is VolumeColumn.Size);
+
+    protected override IEnumerable<VolumeRow> Ordered(IEnumerable<VolumeRow> rows) => Sort.Order(rows, By, (a, b) =>
+        a.IsAnonymous != b.IsAnonymous ? a.IsAnonymous.CompareTo(b.IsAnonymous) : RowOrder.Text(a.Name, b.Name));
+
+    static Comparison<VolumeRow> By(VolumeColumn column) => column switch
+    {
+        VolumeColumn.Size => (a, b) => (a.Size ?? -1).CompareTo(b.Size ?? -1),
+        _ => (a, b) => a.IsAnonymous || b.IsAnonymous ? 0 : RowOrder.Text(a.Name, b.Name),
+    };
+
     protected override void ShowEverything() => Usage.Current = UsageFilter.Kind.All;
 
     protected override IEnumerable<VolumeRow> All => all;
