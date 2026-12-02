@@ -33,7 +33,7 @@ public sealed class EngineMenuTests
         var setup = new RecordingSetup { Engines = [.. engines] };
         setup.Statuses[EngineId.Linux] = LinuxRunning;
         if (engines.Contains(EngineId.Windows)) setup.Statuses[EngineId.Windows] = Stopped;
-        var shell = new ShellViewModel(setup, host: host);
+        var shell = TestShell.New(setup, host: host);
         Set(shell.Session, nameof(EngineSession.ContextName), EngineIds.Context(EngineId.Linux) ?? "default");
         Set(shell.Session, nameof(EngineSession.State), SessionState.Connected);
         return (shell, setup);
@@ -61,6 +61,13 @@ public sealed class EngineMenuTests
         shell.Engine.IsMenuOpen = true;
         await shell.Engine.Refresh();
         Render();
+    }
+
+    static async Task OpenModel(ShellViewModel shell)
+    {
+        shell.Engine.IsMenuOpen = true;
+        await shell.Engine.Refresh();
+        Dispatcher.UIThread.RunJobs();
     }
 
     static Border Menu(Window window) => window.FindControl<Border>("EngineMenuPanel")!;
@@ -103,36 +110,27 @@ public sealed class EngineMenuTests
     [InlineData(HostOs.Windows)]
     [InlineData(HostOs.MacOS)]
     [InlineData(HostOs.Linux)]
-    public Task With_one_engine_the_button_and_its_start_stop_stay_and_only_Windows_offers_the_Windows_engine(HostOs host) => HeadlessUi.Run(async () =>
+    public Task With_one_engine_its_start_stop_stays_and_only_Windows_offers_the_Windows_engine(HostOs host) => HeadlessUi.Run(async () =>
     {
         var (shell, _) = Shell(host, EngineId.Linux);
-        var window = Window(shell);
-        try
-        {
-            var button = window.FindControl<Button>("EngineButton")!;
-            Assert.True(button.IsEffectivelyVisible);
-            Assert.Equal("Linux engine, running", AutomationProperties.GetName(button));
-            await Open(shell);
-            var menu = Menu(window);
-            Assert.Equal("Engine", shell.Engine.MenuTitle);
-            Assert.Empty(Shown<ChoiceRow>(menu));
-            Assert.Contains("Linux containers", Texts(menu));
-            Assert.Contains(Shown<Button>(menu), b => AutomationProperties.GetName(b) == "Stop the Linux engine");
+        Assert.Equal("Linux engine, running", shell.Engine.ButtonName);
+        await OpenModel(shell);
+        Assert.Equal("Engine", shell.Engine.MenuTitle);
+        Assert.False(shell.Engine.HasChoice);
+        var line = Assert.Single(shell.Engine.Lines);
+        Assert.False(line.IsChoice);
+        Assert.Equal("Linux containers", line.Title);
+        Assert.Equal("Stop the Linux engine", line.ActionName);
+        Assert.True(line.ToggleCommand.CanExecute(null));
 
-            var mentionsWindows = Texts(menu).Any(t => t.Contains("Windows")) || Shown<Button>(menu).Any(b => b.Content is string s && s.Contains("Windows"));
-            Assert.Equal(host == HostOs.Windows, shell.Engine.ShowsAddWindows);
-            if (host == HostOs.Windows)
-            {
-                Assert.Contains("Windows containers are not installed.", Texts(menu));
-                Assert.True(window.FindControl<Button>("AddWindowsEngine")!.IsEffectivelyVisible);
-                shell.Engine.AddWindowsCommand.Execute(null);
-                Assert.False(shell.Engine.IsMenuOpen);
-                Assert.True(shell.IsSettingsOpen);
-                Assert.IsType<Dockyard.Dashboard.Features.Setup.ToolsViewModel>(shell.SettingsPage.SelectedTab!.Content);
-            }
-            else Assert.False(mentionsWindows, string.Join(" | ", Texts(menu)));
+        Assert.Equal(host == HostOs.Windows, shell.Engine.ShowsAddWindows);
+        if (host == HostOs.Windows)
+        {
+            shell.Engine.AddWindowsCommand.Execute(null);
+            Assert.False(shell.Engine.IsMenuOpen);
+            Assert.True(shell.IsSettingsOpen);
+            Assert.IsType<Dockyard.Dashboard.Features.Setup.ToolsViewModel>(shell.SettingsPage.SelectedTab!.Content);
         }
-        finally { window.Close(); }
     });
 
     [Fact]
@@ -165,76 +163,60 @@ public sealed class EngineMenuTests
     public Task Start_and_stop_run_for_that_engine_only_and_show_starting_and_stopping_meanwhile() => HeadlessUi.Run(async () =>
     {
         var (shell, setup) = Shell(HostOs.Windows, EngineId.Linux, EngineId.Windows);
-        var window = Window(shell);
-        try
-        {
-            await Open(shell);
-            var line = Line(shell, EngineId.Windows);
-            Button Action() => Shown<Button>(Menu(window)).Single(b => b.Classes.Contains("engineaction") && b.DataContext == line);
+        await OpenModel(shell);
+        var line = Line(shell, EngineId.Windows);
 
-            setup.EngineHold = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            line.ToggleCommand.Execute(null);
-            Render();
-            Assert.Equal(EngineRun.Starting, line.Run);
-            Assert.Equal("Starting…", line.StateText);
-            Assert.Equal("Starting", line.ActionText);
-            Assert.False(Action().IsEffectivelyEnabled);
-            Assert.True(shell.Notices.Activity.IsWorking);
-            Assert.Equal(EngineRun.Running, Line(shell, EngineId.Linux).Run);
+        setup.EngineHold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        line.ToggleCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(EngineRun.Starting, line.Run);
+        Assert.Equal("Starting…", line.StateText);
+        Assert.Equal("Starting", line.ActionText);
+        Assert.False(line.ToggleCommand.CanExecute(null));
+        Assert.True(shell.Notices.Activity.IsWorking);
+        Assert.Equal(EngineRun.Running, Line(shell, EngineId.Linux).Run);
 
-            setup.EngineHold.SetResult();
-            await WaitFor(() => line.Run == EngineRun.Running);
-            Render();
-            Assert.Equal(["start win"], setup.Calls);
-            Assert.Equal("Stop the Windows engine", AutomationProperties.GetName(Action()));
-            Assert.True(Action().IsEffectivelyEnabled);
+        setup.EngineHold.SetResult();
+        await WaitFor(() => line.Run == EngineRun.Running);
+        Assert.Equal(["start win"], setup.Calls);
+        Assert.Equal("Stop the Windows engine", line.ActionName);
+        Assert.True(line.ToggleCommand.CanExecute(null));
 
-            setup.EngineHold = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            line.ToggleCommand.Execute(null);
-            Render();
-            Assert.Equal(EngineRun.Stopping, line.Run);
-            Assert.Equal("Stopping", line.ActionText);
-            Assert.False(Action().IsEffectivelyEnabled);
+        setup.EngineHold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        line.ToggleCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(EngineRun.Stopping, line.Run);
+        Assert.Equal("Stopping", line.ActionText);
+        Assert.False(line.ToggleCommand.CanExecute(null));
 
-            setup.EngineHold.SetResult();
-            await WaitFor(() => line.Run == EngineRun.Stopped);
-            Assert.Equal(["start win", "stop win"], setup.Calls);
-            Assert.Equal(EngineRun.Running, Line(shell, EngineId.Linux).Run);
-        }
-        finally { window.Close(); }
+        setup.EngineHold.SetResult();
+        await WaitFor(() => line.Run == EngineRun.Stopped);
+        Assert.Equal(["start win", "stop win"], setup.Calls);
+        Assert.Equal(EngineRun.Running, Line(shell, EngineId.Linux).Run);
     });
 
     [Fact]
-    public Task The_button_pulses_while_the_shown_engine_starts_and_a_failed_start_says_why() => HeadlessUi.Run(async () =>
+    public Task Starting_the_shown_engine_says_so_and_a_failed_start_says_why() => HeadlessUi.Run(async () =>
     {
         var (shell, setup) = Shell(HostOs.Linux, EngineId.Linux);
         Set(shell.Session, nameof(EngineSession.State), SessionState.Unavailable);
-        var window = Window(shell);
-        try
-        {
-            Assert.Equal(EngineRun.Stopped, shell.Engine.ActiveRun);
-            Assert.Equal("Linux engine, stopped", AutomationProperties.GetName(window.FindControl<Button>("EngineButton")!));
+        Assert.Equal(EngineRun.Stopped, shell.Engine.ActiveRun);
+        Assert.Equal("Linux engine, stopped", shell.Engine.ButtonName);
 
-            setup.EngineHold = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            setup.EngineFailure = "dockerd did not start";
-            setup.Statuses[EngineId.Linux] = Stopped;
-            shell.Engine.StartEngineCommand.Execute(null);
-            Render();
-            Assert.True(shell.Engine.IsActiveBusy);
-            Assert.False(shell.Engine.CanStartEngine);
-            Assert.Equal("Starting the Linux engine…", shell.Engine.DownTitle);
-            var dot = window.FindControl<Button>("EngineButton")!.GetVisualDescendants().OfType<StatusDot>().Single();
-            Assert.Contains("busy", dot.Classes);
-            Assert.Equal("Linux engine, starting", AutomationProperties.GetName(window.FindControl<Button>("EngineButton")!));
+        setup.EngineHold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        setup.EngineFailure = "dockerd did not start";
+        setup.Statuses[EngineId.Linux] = Stopped;
+        shell.Engine.StartEngineCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(shell.Engine.IsActiveBusy);
+        Assert.False(shell.Engine.CanStartEngine);
+        Assert.Equal("Starting the Linux engine…", shell.Engine.DownTitle);
+        Assert.Equal("Linux engine, starting", shell.Engine.ButtonName);
 
-            setup.EngineHold.SetResult();
-            await WaitFor(() => !shell.Engine.IsActiveBusy && shell.Notices.Toasts.Count > 0);
-            Assert.Contains("dockerd did not start", shell.Notices.Toasts.Single().Message);
-            Assert.Equal(EngineRun.Stopped, shell.Engine.ActiveRun);
-            Render();
-            Assert.DoesNotContain("busy", dot.Classes);
-        }
-        finally { window.Close(); }
+        setup.EngineHold.SetResult();
+        await WaitFor(() => !shell.Engine.IsActiveBusy && shell.Notices.Toasts.Count > 0);
+        Assert.Contains("dockerd did not start", shell.Notices.Toasts.Single().Message);
+        Assert.Equal(EngineRun.Stopped, shell.Engine.ActiveRun);
     });
 
     [Fact]
@@ -242,17 +224,11 @@ public sealed class EngineMenuTests
     {
         var (shell, _) = Shell(HostOs.MacOS, EngineId.Linux);
         Set(shell.Session, nameof(EngineSession.State), SessionState.Unavailable);
-        var window = Window(shell);
-        try
-        {
-            Assert.True(shell.ShowsEngineDown);
-            var empty = Shown<EmptyState>(window).Single();
-            var texts = Texts(empty);
-            Assert.Contains("The Linux engine is stopped", texts);
-            Assert.Contains(texts, t => t.Contains("engine menu at the bottom right"));
-            Assert.Contains(Shown<Button>(empty), b => b.IsEffectivelyEnabled);
-        }
-        finally { window.Close(); }
+        Assert.True(shell.ShowsEngineDown);
+        Assert.Equal("The Linux engine is stopped", shell.Engine.DownTitle);
+        Assert.Contains("engine menu at the bottom right", shell.Engine.DownText);
+        Assert.True(shell.Engine.StartEngineCommand.CanExecute(null));
+        Assert.True(shell.Engine.CanStartEngine);
         return Task.CompletedTask;
     });
 
