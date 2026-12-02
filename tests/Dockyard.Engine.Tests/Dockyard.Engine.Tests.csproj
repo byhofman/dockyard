@@ -10,7 +10,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
-    <Compile Include="..\Shared\OptIn.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\OptIn*.cs" LinkBase="Shared" />
     <ProjectReference Include="..\..\src\Dockyard.Engine\Dockyard.Engine.csproj" />
     <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
