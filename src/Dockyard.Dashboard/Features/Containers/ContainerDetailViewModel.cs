@@ -12,6 +12,8 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
     readonly EngineSession session;
     readonly Action<string> showError;
     readonly HostOs host;
+    readonly Action<string> showInfo;
+    CancellationTokenSource? probing;
     IReadOnlyDictionary<string, FolderMark> marks = new Dictionary<string, FolderMark>();
     InspectViewModel? inspect;
     FileBrowserViewModel? files;
@@ -23,9 +25,12 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
     bool? tty;
     bool disposed;
 
-    public ContainerDetailViewModel(ContainersViewModel actions, EngineSession session, ContainerItem item, Action<string> showError, HostOs? host = null)
+    public ContainerDetailViewModel(ContainersViewModel actions, EngineSession session, ContainerItem item, Action<string> showError, HostOs? host = null,
+        Action<string>? showInfo = null)
     {
         this.host = host ?? HostFolder.Current;
+        this.showInfo = showInfo ?? (_ => { });
+        Copies = new FileCopies((path, to, ct) => session.Client is { } c ? ContainerFiles.SaveToAsync(c, item.Id, path, to, ct) : throw new InvalidOperationException("The engine is not connected."));
         OpenLinkCommand = new Command<ContainerLink>(OpenLink);
         Actions = actions;
         this.session = session;
@@ -52,6 +57,8 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
     public Command CloseCommand { get; }
     public Command OpenLogsCommand { get; }
     public Command<ContainerLink> OpenLinkCommand { get; }
+    internal FileCopies Copies { get; init; }
+    public const int FilesTab = 1;
 
     // Made when the tab is opened: Avalonia only sets a tab's content then, and that is what starts the first listing.
     public FileBrowserViewModel? Files => files ??= session.Client is { } client
@@ -135,9 +142,24 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
     void Show(ContainerInspect details)
     {
         Inspect = new InspectViewModel(details, HostFolderOf);
+        _ = ProbePaths(Inspect);
         marks = InspectViewModel.MountMarks(details, HostFolderOf).ToDictionary(m => m.Key,
             m => new FolderMark(m.Value.Text, m.Value.Tip, m.Value.Link is { } link ? () => OpenLink(link) : null));
         if (files is not null) files.Marks = marks;
+    }
+
+    // Only paths that are there become links, so none leads to nothing; the details show at once and the links follow.
+    async Task ProbePaths(InspectViewModel shown)
+    {
+        if (session.Client is not { } client || client.IsWindows) return;
+        probing?.Cancel();
+        var cancel = probing = new CancellationTokenSource();
+        try
+        {
+            var found = await PathProbe.FoldersAsync((path, ct) => client.StatPathAsync(Item.Id, path, ct), shown.Paths(), cancel.Token);
+            if (!disposed && Inspect == shown) shown.ShowPaths(found);
+        }
+        catch (Exception e) when (e is OperationCanceledException or EngineUnavailableException) { }
     }
 
     string? HostFolderOf(string source) =>
@@ -152,8 +174,26 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
             case ContainerLinkKind.HostFolder:
                 OpenHostFolder(link.Target);
                 break;
+            case ContainerLinkKind.Folder:
+                SelectedTab = FilesTab;
+                return Files?.GoTo(link.Target) ?? Task.CompletedTask;
+            case ContainerLinkKind.File:
+                return OpenCopy(link.Target);
         }
         return Task.CompletedTask;
+    }
+
+    async Task OpenCopy(string path)
+    {
+        try
+        {
+            var copy = await Copies.OpenAsync(path);
+            showInfo($"Opened a copy of {path} from {Item.Name}: {copy}. It is read-only, and changes to it are not written back into the container.");
+        }
+        catch (Exception e) when (e is DockerException or IOException or UnauthorizedAccessException or EngineUnavailableException or InvalidOperationException or System.ComponentModel.Win32Exception or InvalidDataException)
+        {
+            showError($"{path}: {Failures.Explain(e, "files")}");
+        }
     }
 
     internal Action<string> FolderOpener { get; init; } = FileManager.Open;
@@ -201,6 +241,8 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
         disposed = true;
         Item.PropertyChanged -= OnItemChanged;
         Logs.Dispose();
+        probing?.Cancel();
         files?.Dispose();
+        Copies.Dispose();
     }
 }
