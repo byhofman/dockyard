@@ -21,6 +21,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         UseChrome(chrome);
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, LeaveSearchOnPressElsewhere, RoutingStrategies.Tunnel, handledEventsToo: true);
         _ = reducedMotion().ContinueWith(asked => SearchWidth.Animate(SearchBox, asked.Result), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.FromCurrentSynchronizationContext());
         Body.SizeChanged += (_, _) => LogDock.MaxHeight = LogPanel.MaxHeightFor(Body.Bounds.Height);
         EngineMenu.Opened += (_, _) => Dispatcher.UIThread.Post(FocusEngineMenu, DispatcherPriority.Loaded);
@@ -148,7 +149,7 @@ public partial class MainWindow : Window
         }
         else if (SearchBox.IsFocused && DataContext is ShellViewModel shell && shell.IsSearchOpen && e.Key is Key.Down or Key.Up or Key.Enter or Key.Escape)
         {
-            if (e.Key == Key.Escape) shell.IsSearchOpen = false;
+            if (e.Key == Key.Escape) LeaveSearch();
             else if (e.Key == Key.Enter) shell.OpenHit();
             else shell.MoveHit(e.Key == Key.Down ? 1 : -1);
             SearchResults.ScrollIntoView(shell.HitIndex);
@@ -156,10 +157,26 @@ public partial class MainWindow : Window
         }
         else if (e.Key == Key.Escape && SearchBox.IsFocused)
         {
-            SearchBox.Text = "";
-            Focus();
+            LeaveSearch();
             e.Handled = true;
         }
+    }
+
+    // Avalonia moves focus only to a focusable control that was pressed, so a press on a list's empty space, the sidebar
+    // or the status bar would leave the search box focused, wide and with its caret.
+    void LeaveSearchOnPressElsewhere(object? sender, PointerPressedEventArgs e)
+    {
+        if (!SearchBox.IsFocused || e.Source is not Visual pressed) return;
+        if (pressed == SearchBox || SearchBox.IsVisualAncestorOf(pressed)) return;
+        if (SearchPopup.Child is { } results && (pressed == results || results.IsVisualAncestorOf(pressed))) return;
+        if (pressed.GetSelfAndVisualAncestors().TakeWhile(v => v != this).OfType<InputElement>().Any(c => c.Focusable && c.IsEffectivelyEnabled)) return;
+        LeaveSearch();
+    }
+
+    void LeaveSearch()
+    {
+        if (DataContext is ShellViewModel shell) shell.IsSearchOpen = false;
+        FocusManager?.Focus(null);
     }
 
     void OpenSearchResult(object? sender, TappedEventArgs e)
