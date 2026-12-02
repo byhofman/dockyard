@@ -2,6 +2,24 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-02: The agent waits for dockerd before it picks who answers for names, and hands its ports to the containers once dockerd answers
+
+#435. dockyard-init (WSL) and the Mac VM's inittab start the agent next to dockerd. The agent tried `Services.Start` once,
+at once; dockerd answered 14 seconds later, so it took its own DNS and domain proxy for good, and dockerd's restart policy
+then brought `dockyard-dns` and `dockyard-proxy` back to loop on "address already in use".
+
+- **Wait first:** `NameServices` asks dockerd (`_ping`) every 2 seconds for up to 60 seconds before it decides. Nothing
+  answers names meanwhile, as before while images were pulled; the engine, the control port and the API answer at once.
+- **Move to the containers, not remove them:** the containers are the design (#249) and the fallback exists for when
+  their images cannot be had. So an agent on the fallback because dockerd did not answer keeps asking, and once dockerd
+  answers it stops its fallback servers, waits until every one of them has closed its ports, and only then runs
+  `Services.Start`. Removing the containers instead would keep the agent on the fallback for the rest of the session for
+  no reason, and the next agent start would bring them back anyway.
+- **Fallback for good** only when dockerd answers and the containers still do not start (their images cannot be had):
+  `Services.Start` has removed them then, so nothing else wants the ports, and the agent does not retry a pull every few
+  seconds. A dockerd that never answers keeps the fallback.
+- dockyard-init is unchanged: the wait is in the agent, so WSL, the Mac VM and a Linux host get it alike.
+
 ## 2026-12-02: dockyard-host starts the Linux engine again when its distro stops without being asked
 
 #432. On 2026-12-02 the distro stopped 70 seconds after a wake from Modern Standby and stayed down until the owner
