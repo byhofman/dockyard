@@ -15,6 +15,8 @@ sealed class WslEngine(WslDistro distro, PinnedDownloads pinned, string? hostPip
 
     public bool IsRunning() => HostPipe.Ask(HostRequest.Status, Quick, hostPipe).GetAwaiter().GetResult() == HostPipe.Running;
 
+    public async Task<EngineRecovery?> Recovery() => EngineRecovery.Parse(await HostPipe.Ask(HostRequest.Recovery, Quick, hostPipe));
+
     // Only dockyard-host's pipes reach the engine; an engine that already runs gets them without being started again.
     public async Task<bool> RelayToEngine() => await ensureHost(hostPipe) && await HostPipe.Ask(HostRequest.Attach, TimeSpan.FromSeconds(30), hostPipe) == HostPipe.Running;
 

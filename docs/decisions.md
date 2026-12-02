@@ -2,6 +2,27 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-02: dockyard-host starts the Linux engine again when its distro stops without being asked
+
+#432. On 2026-12-02 the distro stopped 70 seconds after a wake from Modern Standby and stayed down until the owner
+started it. `EngineWatch` (#419) now tells three ends apart: a stop someone asked for (engine menu, tray, CLI, setup) and
+the idle stop call `Stopped()` and are left alone; an engine that went silent while its distro runs only gets its pipes
+back once it answers; an engine whose distro is gone while it was wanted is started again through dockyard-host's normal
+start, so its containers come back per their restart policy. That counts a crash of the WSL VM and a `wsl --shutdown`
+too: from Windows they look the same as the wake.
+
+- **Limits:** the first start at once, then after 30 seconds, then after 2 minutes (`EngineWatch.Backoff`); after the
+  third failure in a row it stays stopped until it is started. Each start is the normal one, with its 90-second wait.
+- **Where it shows:** dockyard-host answers a `recovery` request off its gate, so the tray and the dashboard can ask while
+  a start holds it (`EngineRecovery`: starting, restarted, gave-up, and a sentence). The tray shows it as its problem line
+  while the engine is down; the dashboard's engine line says "Stopped by itself · starting it again" or "· did not start
+  again", the stopped page leads with the sentence, and the activity log gets the restart (info) or the giving up
+  (error) once. `host.log` has every step.
+- **The cause** is not in Dockyard's settings: `.wslconfig` only sets mirrored networking, `wsl.conf` neither stops nor
+  times out the distro, and the agent's memory freeing (sync, drop_caches, compact) ends no process. The engine's
+  session ends when dockerd ends, and nothing kept dockerd's output, so dockyard-init now writes it to
+  `/var/log/dockerd.log` (kept under 1 MB, like the agent's) to show why next time.
+
 ## 2026-12-02: Day or night is one sun/moon button, and matching the OS is picked again in Settings
 
 #425, after the design review (artifact Txw4pfpXYaz1VwJ6eqnTRi, version 3; the owner's comment replaces the issue's

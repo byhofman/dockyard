@@ -9,6 +9,9 @@ interface IEngineHost
     bool IsInstalled { get; }
 
     Task<bool> IsRunning(EngineId engine);
+
+    // Only Windows' Linux engine is started again by Dockyard when it stops by itself.
+    Task<EngineRecovery?> Recovery(EngineId engine) => Task.FromResult<EngineRecovery?>(null);
     Task Start(EngineId engine);
     Task Stop(EngineId engine);
     EngineId ActiveEngine();
