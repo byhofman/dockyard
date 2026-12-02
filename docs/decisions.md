@@ -2,6 +2,16 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-02: The search box widens on focus, unless the OS asks for reduced motion
+
+#422. The title row's search box is 300 px wide and grows to 380 px over 150 ms (cubic ease-out) while it has focus,
+shrinking back the same way when focus leaves (the owner's comment on the issue, which drops "and it is empty"). Both
+widths are a `MaxWidth` in the row's star column, so a narrow window keeps the box narrower and it never reaches the logo,
+the Reconnecting pill or the gear. Avalonia does not report reduced motion, so `ReducedMotion` asks the OS once per
+window, off the UI thread: Windows' animation effects (`SPI_GETCLIENTAREAANIMATION`), macOS'
+`accessibilityDisplayShouldReduceMotion`, GNOME's `enable-animations`. Until the answer is in, the box changes width
+without animating.
+
 ## 2026-12-02: The engine menu sits in the status bar and asks the facade which engines are installed
 
 #426, design approved by the owner (artifact Txw4pfpXYaz1VwJ6eqnTRi, version 3). The title row's Linux | Windows segment
