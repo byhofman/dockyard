@@ -10,6 +10,8 @@ public sealed class ExternalEditTests
 {
     static string NewFolder() => Path.Combine(Path.GetTempPath(), "dockyard-edit-tests", Guid.NewGuid().ToString("N"));
 
+    static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(10);
+
     // Until the watcher's save reaches the UI thread, or a few seconds pass.
     static void PumpUntil(Func<bool> done)
     {
@@ -21,6 +23,17 @@ public sealed class ExternalEditTests
         }
     }
 
+    // Long enough for a save the watcher saw to come back, were it to.
+    static void PumpFor(TimeSpan time)
+    {
+        var until = DateTime.UtcNow + time;
+        while (DateTime.UtcNow < until)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(10);
+        }
+    }
+
     [Fact]
     public async Task A_save_in_place_or_by_renaming_over_the_copy_comes_back_once_and_closing_removes_the_copy()
     {
@@ -29,7 +42,7 @@ public sealed class ExternalEditTests
         {
             var saves = new List<string>();
             var opened = new List<string>();
-            var edit = new ExternalEdit(NewFolder(), "daemon.json", saves.Add, opened.Add);
+            var edit = new ExternalEdit(NewFolder(), "daemon.json", saves.Add, opened.Add, Settle);
 
             edit.Open("{}");
             Assert.Equal([edit.File], opened);
@@ -46,7 +59,7 @@ public sealed class ExternalEditTests
             Assert.Equal("""{ "debug": false }""", saves[^1]);
 
             File.WriteAllText(edit.File, """{ "debug": false }""");
-            PumpUntil(() => false);
+            PumpFor(TimeSpan.FromMilliseconds(300));
             Assert.Equal(2, saves.Count);
 
             edit.Dispose();
@@ -67,7 +80,7 @@ public sealed class ExternalEditTests
             var folder = NewFolder();
             var opened = new List<string>();
             string? engine = null;
-            shell.SettingsPage.ExternalEditor = (e, saved) => { engine = e; return new ExternalEdit(folder, "daemon.json", saved, opened.Add); };
+            shell.SettingsPage.ExternalEditor = (e, saved) => { engine = e; return new ExternalEdit(folder, "daemon.json", saved, opened.Add, Settle); };
 
             shell.SettingsPage.Items.First(i => i.Definition.Key == item.Key).EditCommand.Execute(null);
             var dialog = shell.Notices.Dialog!;
