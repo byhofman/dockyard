@@ -32,6 +32,7 @@ sealed class WslEngineHost : IEngineLink, IDisposable
 
     public async Task<string> Handle(HostRequest request)
     {
+        if (request == HostRequest.Recovery) return watch.Recovery?.Wire() ?? HostPipe.Ok;
         await gate.WaitAsync();
         try
         {
@@ -66,6 +67,12 @@ sealed class WslEngineHost : IEngineLink, IDisposable
         list.Split('\n').Select(l => l.Trim().Trim('\0')).Contains(WslPaths.DistroName, StringComparer.OrdinalIgnoreCase);
 
     void IEngineLink.Release() => Release();
+
+    async Task<string?> IEngineLink.Start()
+    {
+        try { return HostPipe.Failure(await Start()); }
+        catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { return e.Message; }
+    }
 
     // An engine that runs already, started before this one or by an older Dockyard, gets its pipes.
     public async Task<bool> Attach()
@@ -218,7 +225,8 @@ sealed class WslEngineHost : IEngineLink, IDisposable
         }
     }
 
-    // Probes the attached engine, and attaches again to one that was lost once it answers.
+    // Probes the attached engine, attaches again to one that was lost once it answers, and starts again one whose distro
+    // stopped without being asked.
     public async Task WatchEngine(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)

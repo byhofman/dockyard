@@ -62,6 +62,8 @@ sealed class FakeHost : IEngineHost
 
     public Func<EngineId, Task<bool>>? Running { get; set; }
     public Task<bool> IsRunning(EngineId engine) => Running?.Invoke(engine) ?? Task.FromResult(false);
+    public EngineRecovery? Recovered { get; set; }
+    public Task<EngineRecovery?> Recovery(EngineId engine) => Task.FromResult(Recovered);
     public Action<EngineId>? StartedEngine { get; set; }
     public Task Start(EngineId engine)
     {

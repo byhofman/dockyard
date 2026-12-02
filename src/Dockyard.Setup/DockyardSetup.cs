@@ -118,20 +118,23 @@ public sealed partial class DockyardSetup : IDisposable
     public async Task<EngineStatus> Status(string id)
     {
         var engine = Engine(id);
-        if (!await IsAnswering(engine.Id)) return new(false, null, null, null, null);
+        var recovery = await host.Recovery(engine.Engine);
+        if (!await IsAnswering(engine.Id)) return new(false, null, null, null, null, recovery);
         try
         {
             using var client = new Dockyard.Engine.DockerClient(Dockyard.Engine.Transport.DockerEndpoint.Parse(engine.Endpoint));
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var version = await client.VersionAsync(timeout.Token);
             var containers = await client.ListContainersAsync(all: true, timeout.Token);
-            return new(true, version.Version, $"{version.Os}/{version.Arch}", containers.Count, containers.Count(c => c.State == "running"));
+            return new(true, version.Version, $"{version.Os}/{version.Arch}", containers.Count, containers.Count(c => c.State == "running"), recovery);
         }
         catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or TimeoutException or Dockyard.Engine.EngineUnavailableException)
         {
-            return new(true, null, null, null, null);
+            return new(true, null, null, null, null, recovery);
         }
     }
+
+    public Task<EngineRecovery?> Recovery(string id) => host.Recovery(Engine(id).Engine);
 
     // What the last check by any app found to have an update, less what was updated since; null before any check.
     public IReadOnlySet<string>? KnownUpdates() => UpdateState.Read(settings.Folder);
