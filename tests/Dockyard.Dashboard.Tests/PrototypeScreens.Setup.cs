@@ -149,7 +149,7 @@ public sealed partial class PrototypeScreens
 
     static readonly (string Name, double Width, double Height)[] Sizes = [("default", 1240, 760), ("minimum", 720, 480)];
 
-    [Theory]
+    [ScreenshotTheory]
     [MemberData(nameof(SetupScreens))]
     public async Task Setup_screen_renders(string screen)
     {
