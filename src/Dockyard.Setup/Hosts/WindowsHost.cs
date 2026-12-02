@@ -289,6 +289,11 @@ sealed class WindowsHost : IEngineHost
         if (File.Exists(Paths.AppExe)) Shell.StartUnelevated(Paths.AppExe);
     }
 
+    public void StartDashboard()
+    {
+        if (File.Exists(Paths.DashboardExe)) Shell.StartUnelevated(Paths.DashboardExe);
+    }
+
     public string DoneMessage(bool reboot) => reboot
         ? "Restart Windows to finish. Dockyard carries on by itself after the restart."
         : File.Exists(Paths.AppExe) ? "Done. Dockyard runs in the tray." : "Done. Dockyard and the docker command are ready.";

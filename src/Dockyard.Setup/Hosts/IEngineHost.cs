@@ -75,6 +75,8 @@ interface IEngineHost
     void StartTrayServices(Action<string> warn) { }
 
     void StartApp();
+    // As the user who runs setup, never elevated, with its window shown.
+    void StartDashboard();
     string DoneMessage(bool reboot);
 
     // True for the installed copy; false for dockyard setup run from a download.
