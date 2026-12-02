@@ -51,7 +51,12 @@ mkdir -p /var/log
 keep_agent </dev/null >/dev/null 2>&1 &
 # dockerd has no TCP listener of its own: whatever reaches a port here, every Windows user and web page can reach too.
 # The agent serves the engine to Windows only with the tray's token. DOCKYARD_TCP asks for a plain port, for tests.
+# Its output goes to a log of its own, kept the same way: in WSL nothing reads the session's, and an engine that ended by
+# itself leaves only this to say why.
+engine_log=/var/log/dockerd.log
+if [ "$(stat -c %s "$engine_log" 2>/dev/null || echo 0)" -ge 1048576 ]; then mv -f "$engine_log" "$engine_log.1"; fi
+echo "dockyard-init: $(date -u +%Y-%m-%dT%H:%M:%SZ) starting dockerd" >>"$engine_log"
 if [ -z "$tcp" ]; then
-  exec dockerd -H unix:///var/run/docker.sock
+  exec dockerd -H unix:///var/run/docker.sock >>"$engine_log" 2>&1
 fi
-exec dockerd -H unix:///var/run/docker.sock -H "tcp://$tcp" --tls=false
+exec dockerd -H unix:///var/run/docker.sock -H "tcp://$tcp" --tls=false >>"$engine_log" 2>&1

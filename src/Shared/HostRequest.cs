@@ -10,4 +10,6 @@ enum HostRequest
     Stop,
     DomainsOn,
     DomainsOff,
+    // What dockyard-host did about an engine that stopped without being asked (EngineRecovery); answered while a start runs.
+    Recovery,
 }
