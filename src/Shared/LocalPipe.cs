@@ -1,6 +1,9 @@
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Security.Principal;
+using System.Text;
 using Dockyard.Engine;
 
 namespace Dockyard.Shared;
@@ -9,13 +12,32 @@ static class LocalPipe
 {
     public static string DashboardName => $"dockyard-dashboard-{Environment.UserName}";
 
-    // .NET maps named pipes to unix sockets named CoreFxPipe_<name> in the temp directory. On Windows the name is looked up
-    // with WaitNamedPipe, which fails with file-not-found only when no instance exists and connects to none: File.Exists
-    // would open it, taking the server's waiting instance, and the \\.\pipe\ listing skips a live name now and then while
-    // other pipes come and go.
+    // What servers and clients give .NET for a name. On Unix that is the socket's path: .NET would make it CoreFxPipe_<name>
+    // in the temp directory, but a socket's path holds at most 104 bytes on macOS, whose temp directory alone takes about 50,
+    // and a server on a path that does not fit never listens. Such a name gets a short path of its own there instead.
+    public static string Address(string name)
+    {
+        if (OperatingSystem.IsWindows()) return name;
+        var path = Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + name);
+        return Fits(path) ? path : Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(name)))[..16]);
+    }
+
+    static bool Fits(string socketPath)
+    {
+        try
+        {
+            _ = new UnixDomainSocketEndPoint(socketPath);
+            return true;
+        }
+        catch (ArgumentOutOfRangeException) { return false; }
+    }
+
+    // On Windows the name is looked up with WaitNamedPipe, which fails with file-not-found only when no instance exists and
+    // connects to none: File.Exists would open it, taking the server's waiting instance, and the \\.\pipe\ listing skips a
+    // live name now and then while other pipes come and go.
     public static bool Exists(string name)
     {
-        if (!OperatingSystem.IsWindows()) return File.Exists(Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + name));
+        if (!OperatingSystem.IsWindows()) return File.Exists(Address(name));
         return WaitNamedPipe(@"\\.\pipe\" + name, 1) || Marshal.GetLastPInvokeError() != FileNotFound;
     }
 
@@ -43,7 +65,7 @@ static class LocalPipe
         if (!Exists(name)) return false;
         try
         {
-            using var pipe = new NamedPipeClientStream(".", name, PipeDirection.Out, ClientOptions);
+            using var pipe = new NamedPipeClientStream(".", Address(name), PipeDirection.Out, ClientOptions);
             pipe.Connect(timeoutMs);
             CheckOwner(pipe);
             using var writer = new StreamWriter(pipe);
@@ -97,5 +119,5 @@ static class LocalPipe
 
     // Two: the one being read and the one waiting.
     static NamedPipeServerStream Listen(string name) =>
-        new(name, PipeDirection.In, 2, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
+        new(Address(name), PipeDirection.In, 2, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
 }

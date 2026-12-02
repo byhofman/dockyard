@@ -93,15 +93,15 @@ public sealed class MacUpdateTests
         var bundle = Path.Combine(Directory.CreateTempSubdirectory("dockyard-pgrep").FullName, "Dock(yard).app");
         var macos = Path.Combine(bundle, "Contents", "MacOS");
         Directory.CreateDirectory(macos);
-        var sleep = File.Exists("/bin/sleep") ? "/bin/sleep" : "/usr/bin/sleep";
         List<System.Diagnostics.Process> started = [];
         try
         {
             foreach (var name in new[] { MacLayout.DashboardName, "dockyard-host", MacLayout.DashboardName + "2" })
             {
                 // A link, not a copy: a file just written cannot be run (ETXTBSY) while a fork elsewhere in this process still holds it open.
-                File.CreateSymbolicLink(Path.Combine(macos, name), sleep);
-                started.Add(System.Diagnostics.Process.Start(Path.Combine(macos, name), "30"));
+                // To the shell, not sleep: a multi-call coreutils (uutils on Ubuntu 26.04) refuses to run under another name.
+                File.CreateSymbolicLink(Path.Combine(macos, name), "/bin/sh");
+                started.Add(System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(macos, name), ["-c", "read _"]) { RedirectStandardInput = true })!);
             }
             var pgrep = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("pgrep", ["-f", MacBundles.BundleAppsPattern(bundle, File.Exists)]) { RedirectStandardOutput = true })!;
             var found = (await pgrep.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken)).Split('\n', StringSplitOptions.RemoveEmptyEntries);

@@ -41,7 +41,7 @@ static class HostPipe
         try
         {
             using var cts = new CancellationTokenSource(timeout);
-            await using var pipe = new NamedPipeClientStream(".", name ?? Name, PipeDirection.InOut, LocalPipe.ClientOptions | PipeOptions.Asynchronous);
+            await using var pipe = new NamedPipeClientStream(".", LocalPipe.Address(name ?? Name), PipeDirection.InOut, LocalPipe.ClientOptions | PipeOptions.Asynchronous);
             await Connect(pipe, cts.Token);
             LocalPipe.CheckOwner(pipe);
             using var reader = new StreamReader(pipe);
@@ -110,6 +110,6 @@ static class HostPipe
         finally { await waiting.DisposeAsync(); }
     }
 
-    static NamedPipeServerStream Listen(string name) => new(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+    static NamedPipeServerStream Listen(string name) => new(LocalPipe.Address(name), PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
         PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
 }
