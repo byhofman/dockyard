@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Dockyard.Engine;
 
@@ -9,11 +10,19 @@ static class LocalPipe
     public static string DashboardName => $"dockyard-dashboard-{Environment.UserName}";
 
     // .NET maps named pipes to unix sockets named CoreFxPipe_<name> in the temp directory. On Windows the name is looked up
-    // in the pipe listing: File.Exists would open it, taking the server's waiting instance, so a request right after found
-    // none.
-    public static bool Exists(string name) => OperatingSystem.IsWindows()
-        ? Directory.EnumerateFiles(@"\\.\pipe\").Contains(@"\\.\pipe\" + name, StringComparer.OrdinalIgnoreCase)
-        : File.Exists(Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + name));
+    // with WaitNamedPipe, which fails with file-not-found only when no instance exists and connects to none: File.Exists
+    // would open it, taking the server's waiting instance, and the \\.\pipe\ listing skips a live name now and then while
+    // other pipes come and go.
+    public static bool Exists(string name)
+    {
+        if (!OperatingSystem.IsWindows()) return File.Exists(Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + name));
+        return WaitNamedPipe(@"\\.\pipe\" + name, 1) || Marshal.GetLastPInvokeError() != FileNotFound;
+    }
+
+    const int FileNotFound = 2;
+
+    [DllImport("kernel32.dll", EntryPoint = "WaitNamedPipeW", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool WaitNamedPipe(string name, uint timeoutMs);
 
     // On Windows, CurrentUserOnly compares the pipe's owner with the token's default owner, which is BUILTIN\Administrators
     // in an elevated process, so an elevated client never reached this user's own servers. Clients check the owner

@@ -136,8 +136,9 @@ static class Https
                 reachable = true;
                 failures.Recovered();
             }
-            catch (Exception e) when (!ct.IsCancellationRequested)
+            catch (Exception e)
             {
+                if (ct.IsCancellationRequested) return;
                 reachable = false;
                 if (e is not (IOException or SocketException or TimeoutException or EngineUnavailableException or OperationCanceledException)) failures.Failed(e);
             }
