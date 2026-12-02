@@ -41,7 +41,7 @@ static class HostPipe
         {
             using var cts = new CancellationTokenSource(timeout);
             await using var pipe = new NamedPipeClientStream(".", name ?? Name, PipeDirection.InOut, LocalPipe.ClientOptions | PipeOptions.Asynchronous);
-            await pipe.ConnectAsync(cts.Token);
+            await Connect(pipe, cts.Token);
             LocalPipe.CheckOwner(pipe);
             using var reader = new StreamReader(pipe);
             await using var writer = new StreamWriter(pipe) { AutoFlush = true };
@@ -49,6 +49,21 @@ static class HostPipe
             return await reader.ReadLineAsync(cts.Token);
         }
         catch (Exception e) when (e is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException) { return null; }
+    }
+
+    // ConnectAsync blocks a thread-pool thread until an instance is free. Asks to a busy server in the same process, as in the
+    // tests, then held every pool thread while the accept loops' next instances waited in the pool's queue, for seconds.
+    static async Task Connect(NamedPipeClientStream pipe, CancellationToken ct)
+    {
+        while (true)
+        {
+            try
+            {
+                pipe.Connect(1);
+                return;
+            }
+            catch (TimeoutException) { await Task.Delay(10, ct); }
+        }
     }
 
     // Several accept loops, so asks at the same time do not queue behind one; each always has an instance waiting: the next

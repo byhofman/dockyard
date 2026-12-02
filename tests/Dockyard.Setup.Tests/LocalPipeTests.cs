@@ -1,3 +1,4 @@
+using System.IO.Pipes;
 using Dockyard.Shared;
 
 namespace Dockyard.Setup.Tests;
@@ -47,6 +48,25 @@ public sealed class LocalPipeTests
         var all = sent.SelectMany(s => s).ToList();
         Assert.Empty(all.Where(s => !s.Sent).Select(s => s.Line));
         lock (handled) Assert.Equal(all.Select(s => s.Line).Order(), handled.Order());
+    }
+
+    // #420: Exists asks for the name itself. It is there while the only instance is busy with a client, looking leaves the
+    // waiting instance to the next client, and it is gone with the last instance.
+    [Fact]
+    public void A_pipe_exists_exactly_while_an_instance_of_it_does()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var name = $"dockyard-local-test-{Guid.NewGuid():N}";
+        Assert.False(LocalPipe.Exists(name));
+        using (var server = new NamedPipeServerStream(name, PipeDirection.In, 1))
+        {
+            for (var i = 0; i < 100; i++) Assert.True(LocalPipe.Exists(name));
+            using var client = new NamedPipeClientStream(".", name, PipeDirection.Out);
+            client.Connect(0);
+            server.WaitForConnection();
+            Assert.True(LocalPipe.Exists(name));
+        }
+        Assert.False(LocalPipe.Exists(name));
     }
 
     static async Task Listening(string name)
