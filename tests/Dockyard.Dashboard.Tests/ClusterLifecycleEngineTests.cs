@@ -1,3 +1,4 @@
+using Dockyard.Tests.Shared;
 namespace Dockyard.Dashboard.Tests;
 
 // kind on a throwaway engine named by the environment, as in KindKubeconfigEngineTests.
@@ -12,7 +13,7 @@ public sealed class ClusterLifecycleEngineTests
         - role: control-plane
         """;
 
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task A_create_that_leaves_no_nodes_takes_its_definition_out_again()
     {
         if (Environment.GetEnvironmentVariable("DOCKYARD_TEST_KIND") is not { Length: > 0 } kind) { Assert.Skip("No kind named"); return; }
@@ -37,7 +38,7 @@ public sealed class ClusterLifecycleEngineTests
         }
     }
 
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task A_remake_that_fails_keeps_the_definition_aside_where_the_agent_does_not_look()
     {
         if (Environment.GetEnvironmentVariable("DOCKYARD_TEST_KIND") is not { Length: > 0 } kind) { Assert.Skip("No kind named"); return; }

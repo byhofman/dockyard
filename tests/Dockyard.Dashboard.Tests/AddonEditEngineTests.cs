@@ -1,4 +1,5 @@
 using Dockyard.Dashboard.Store;
+using Dockyard.Tests.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
@@ -6,7 +7,7 @@ namespace Dockyard.Dashboard.Tests;
 // the dashboard do. The kubeconfig is a temporary file and the agent is never told: the wants go nowhere.
 public sealed class AddonEditEngineTests
 {
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task A_cluster_gets_its_addons_at_creation_and_an_edit_adds_Headlamp_with_Traefik_and_keeps_it_in_its_definition()
     {
         if (Environment.GetEnvironmentVariable("DOCKYARD_TEST_KIND") is not { Length: > 0 } kind) { Assert.Skip("No kind named"); return; }
