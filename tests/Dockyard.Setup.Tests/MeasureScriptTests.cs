@@ -4,7 +4,6 @@ using System.Text.RegularExpressions;
 namespace Dockyard.Setup.Tests;
 
 [Trait("Kind", "Architecture")]
-[Trait("Component", "Scripts")]
 public sealed class MeasureScriptTests
 {
     [Fact]

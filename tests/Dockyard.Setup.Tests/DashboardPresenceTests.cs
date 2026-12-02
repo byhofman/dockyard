@@ -6,7 +6,7 @@ namespace Dockyard.Setup.Tests;
 
 // #285: whether the dashboard is installed comes from its files, by one rule, in every view and every change.
 [Trait("Kind", "Unit")]
-[Trait("Component", "Components")]
+[Trait("Component", "ComponentRules")]
 public sealed class DashboardPresenceTests : IDisposable
 {
     static readonly string Dashboard = ComponentIds.Name(Component.Dashboard);

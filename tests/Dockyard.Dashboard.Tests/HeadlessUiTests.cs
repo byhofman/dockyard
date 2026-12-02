@@ -7,7 +7,6 @@ namespace Dockyard.Dashboard.Tests;
 
 [Trait("Kind", "Unit")]
 [Trait("Kind", "Architecture")]
-[Trait("Component", "TestHarness")]
 public sealed class HeadlessUiTests
 {
     [Fact]

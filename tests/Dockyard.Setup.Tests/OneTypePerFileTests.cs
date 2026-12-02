@@ -7,7 +7,6 @@ namespace Dockyard.Setup.Tests;
 // #287: a source file declares one top-level type and is named after it: Name.cs, or Name.Part.cs for a part of a
 // partial type. Nested types stay inside their type's file.
 [Trait("Kind", "Architecture")]
-[Trait("Component", "Layering")]
 public sealed class OneTypePerFileTests
 {
     public static TheoryData<string> Folders()
