@@ -203,7 +203,7 @@ sealed class ContainerStore
 
 
     // A node of a kind cluster, or a load balancer proxy for one of its services.
-    static string? ClusterOf(ContainerItem i) =>
+    internal static string? ClusterOf(ContainerItem i) =>
         i.Labels.GetValueOrDefault(KindClusters.ClusterLabel) ?? i.Labels.GetValueOrDefault(LoadBalancers.ClusterLabel)
         ?? i.Labels.GetValueOrDefault(LoadBalancers.ForwarderClusterLabel);
 

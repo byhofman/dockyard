@@ -1069,6 +1069,10 @@ DOK-35, owner 2026-11-24 ("storage enablement should be per kind cluster"). The 
 
 Owner feedback (2026-11-24). Search filtered only the section on screen; it now also lists what matches in every section in a dropdown under the box (a few of each, grouped by kind in the sidebar's order), and opening one shows its section with that row picked, unfolding its Compose project. Each section offers its rows through `ISearchable.Find` and `Reveal`, with the same words its own filter matches.
 
+Since clusters became rows in Containers (#103) they have no section of their own, so the Clusters list's `Find` is never
+asked; Containers offers a kind cluster as a result of its own (#413), under Clusters before its containers, and opening
+it picks the cluster's row. Opening a container in a folded cluster unfolds the cluster, as for a Compose project.
+
 Closing the dashboard's window hides it; it stays connected, so opening it from the tray is instant. Quit in the tray's menu ends it too.
 
 ## 2026-11-24: Setup only installs or updates; the installed app's window manages, and the tray finds updates itself
