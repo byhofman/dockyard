@@ -39,7 +39,7 @@ The dashboard's screens are not tests: `dotnet run --project tools/Dockyard.Scre
 |---|---|
 | Dashboard | `Builds`, `CliContext`, `ClusterAddons`, `ClusterLifecycle`, `ClusterStorage`, `Clusters`, `CodeEditor`, `Compose`, `Containers`, `Controls`, `Dialogs`, `Domains`, `EngineMenu`, `ExternalEdit`, `Failures`, `FileBrowser`, `GlobalSearch`, `HeaderRow`, `Images`, `Kubeconfig`, `ListSort`, `LoadBalancer`, `Logs`, `Networks`, `Notices`, `PanelLayout`, `PathLinks`, `Registries`, `ReportIssue`, `Selection`, `Settings`, `Setup`, `Shell`, `Store`, `Theme`, `Tools`, `Volumes` |
 | Setup | `BackgroundDuties`, `ClusterWants`, `ComponentIds`, `ComponentRules`, `DashboardChoice`, `Elevation`, `EngineConfig`, `Failures`, `GuestStep`, `HostDns`, `Hosts.Linux`, `Hosts.Mac`, `Hosts.Windows`, `Https`, `Kubeconfig`, `Pipes`, `Registries`, `ReportIssue`, `ResourceSaver`, `Settings`, `Setup`, `ShellProfiles`, `Tools`, `Tray`, `TrayInstance`, `Updates` |
-| Agent | `Agent.ClusterServices`, `Agent.Control`, `Agent.Domains`, `Agent.Network`, `Agent.Paths`, `Agent.Ports`, `Agent.Proxy`, `Agent.ResourceSaver`, `Agent.SwiftContract`, `Agent.WindowsEngine`, `Agent.Wire` |
+| Agent | `Agent.ClusterServices`, `Agent.Control`, `Agent.Domains`, `Agent.NameServices`, `Agent.Network`, `Agent.Paths`, `Agent.Ports`, `Agent.Proxy`, `Agent.ResourceSaver`, `Agent.SwiftContract`, `Agent.WindowsEngine`, `Agent.Wire` |
 | Engine | `Engine.Client`, `Engine.Contexts`, `Engine.Failures`, `Engine.Files`, `Engine.Importer`, `Engine.Logs`, `Engine.Scanner`, `Engine.Transport` |
 | Cli | `Cli`, `Cli.Clusters`, `Cli.Contexts`, `ReportIssue`, `Settings`, `Setup` |
 | Tray | `Tray` |
