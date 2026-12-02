@@ -109,6 +109,7 @@ sealed class TrayController : ITrayActions
         foreach (var e in setup.Engines)
             engines.Add(new TrayEngine(e.Id, e.Name, await IsRunning(e.Id), e.Id == active, installed.Contains(e)));
         activeRunning = engines.Any(e => e.Active && e.Running);
+        var lost = activeRunning ? null : await Lost(active);
         if (problemFromDuty && activeRunning)
         {
             problem = null;
@@ -117,7 +118,7 @@ sealed class TrayController : ITrayActions
         if (setup.KnownUpdates() is { } updates) updateAvailable = updates.Count > 0;
         if (!updateAvailable) updateVersion = null;
         kube = ReadKubeContexts();
-        Menu.Update(new TrayState(engines, setup.HasDashboard, containers, busy, updateAvailable, problem, kube.Names, kube.Current, updateVersion, failed is not null));
+        Menu.Update(new TrayState(engines, setup.HasDashboard, containers, busy, updateAvailable, problem ?? lost, kube.Names, kube.Current, updateVersion, failed is not null));
         Changed?.Invoke();
         Background(RefreshContainers(engines.FirstOrDefault(e => e.Active && e.Running)));
     }
@@ -127,6 +128,13 @@ sealed class TrayController : ITrayActions
     {
         try { return setup.KubeContexts(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new KubeContexts([], null); }
+    }
+
+    // What dockyard-host says about a stopped engine it is starting again, or gave up on.
+    async Task<string?> Lost(string engine)
+    {
+        try { return await setup.Recovery(engine) is { State: not RecoveryState.Restarted } recovery ? recovery.Text : null; }
+        catch (Exception e) when (e is IOException or InvalidOperationException) { return null; }
     }
 
     async Task<bool> IsRunning(string engine)
