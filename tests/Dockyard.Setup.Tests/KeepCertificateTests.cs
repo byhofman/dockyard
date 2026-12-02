@@ -66,6 +66,41 @@ public sealed class KeepCertificateTests
         Assert.Equal(["Giving the engine its HTTPS certificate and domains: unknown request", "Giving the engine its HTTPS certificate and domains: works again"], lines);
     }
 
+    sealed class KeysThatFailOnStop(CancellationTokenSource stop) : ICaKeyStore
+    {
+        public Task<string?> Read()
+        {
+            stop.Cancel();
+            throw new IOException("the keychain went away");
+        }
+
+        public Task Write(string keyPem) => Task.CompletedTask;
+        public Task Delete() => Task.CompletedTask;
+    }
+
+    // #420: setup's shutdown waits for the loop and expects it to end as stopped. A failure thrown while it is being stopped,
+    // such as a refused connection when the engine went first, escaped instead.
+    [Fact]
+    public async Task A_failure_while_it_is_stopped_ends_it_as_stopped()
+    {
+        using var agent = new FakeAgent(_ => """{"domains":[]}""");
+        using var ct = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var host = new FakeHost { Keys = new KeysThatFailOnStop(ct) };
+        Directory.CreateDirectory(host.CaDirectory);
+        try
+        {
+            await File.WriteAllTextAsync(LocalCa.CertificateFile(host.CaDirectory), "");
+            List<string> lines = [];
+            var keeping = Https.KeepCertificateCurrent(agent.Client, host, () => new Settings { HttpsEnabled = true }, lines.Add, TimeSpan.FromMilliseconds(10), ct.Token);
+
+            try { await keeping; }
+            catch (OperationCanceledException) { }
+            Assert.True(ct.IsCancellationRequested);
+            Assert.Empty(lines);
+        }
+        finally { Directory.Delete(host.CaDirectory, recursive: true); }
+    }
+
     [Fact]
     public async Task An_engine_that_is_not_there_is_waited_for_without_a_word()
     {
