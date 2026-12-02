@@ -40,9 +40,10 @@ sealed class ShellViewModel : Observable, INavigator
             new Section(SectionId.Builds, "Builds", new Features.Builds.BuildsViewModel(Notices, Session, Tools), Section.Resource("IconBuilds")),
             new Section(SectionId.Disk, "Disk", new DiskViewModel(Notices, this, Session, images, volumes), Section.Resource("IconDisk")),
         ];
+        Theme = new DashboardTheme(DashboardSettings.Current, Avalonia.Application.Current);
         ToolsPage = new Features.Setup.ToolsViewModel(SetupSource, Notices, Tools);
         SettingsPage = new Features.Setup.SettingsViewModel(SetupSource, Notices, ToolsPage, new Features.Setup.RegistriesViewModel(registries ?? new Features.Setup.Registries(), Notices),
-            new Features.Setup.DomainsViewModel(SetupSource, Notices));
+            new Features.Setup.DomainsViewModel(SetupSource, Notices), Theme);
         Settings = new Section(SectionId.Settings, "Settings", SettingsPage, Section.Resource("IconSettings"));
         currentSection = Sections[0];
         previousSection = currentSection;
@@ -94,6 +95,7 @@ sealed class ShellViewModel : Observable, INavigator
 
     // Nothing is selected in the sidebar while Settings are open.
     public Section? SidebarSection { get => IsSettingsOpen ? null : currentSection; set { if (value is not null) CurrentSection = value; } }
+    public DashboardTheme Theme { get; }
     public Features.Setup.SettingsViewModel SettingsPage { get; }
     public Features.Setup.ToolsViewModel ToolsPage { get; }
     public bool IsSettingsOpen => currentSection == Settings;

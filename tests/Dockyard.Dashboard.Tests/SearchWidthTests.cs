@@ -106,7 +106,7 @@ public sealed class SearchWidthTests
             box.Focus();
             Animate(window);
 
-            var others = new Control[] { window.FindControl<StackPanel>("Logo")!, reconnecting, window.FindControl<Button>("Gear")! };
+            var others = new Control[] { window.FindControl<StackPanel>("Logo")!, reconnecting, window.FindControl<Button>("ThemeToggle")!, window.FindControl<Button>("Gear")! };
             var search = InWindow(box, window);
             Assert.True(search.Width > 0);
             foreach (var other in others)
