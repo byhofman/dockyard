@@ -35,6 +35,15 @@ public sealed class SearchWidthTests
         window.UpdateLayout();
     }
 
+    // Pointer input and InputHitTest find controls in the last rendered frame, not in the layout: before a frame has been
+    // rendered they find nothing, and after a layout change they find where things were.
+    static void Render(Window window)
+    {
+        Settle(window);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Settle(window);
+    }
+
     // A render timer tick is a frame, and the animation clock moves by the time that really passed between frames.
     static void Animate(Window window)
     {
@@ -139,6 +148,7 @@ public sealed class SearchWidthTests
             var shell = (ShellViewModel)window.DataContext!;
             void Press(Point at)
             {
+                Render(window);
                 window.MouseMove(at);
                 window.MouseDown(at, MouseButton.Left);
                 window.MouseUp(at, MouseButton.Left);
@@ -154,6 +164,7 @@ public sealed class SearchWidthTests
             FocusSearch();
             var activity = window.FindControl<Button>("ActivityButton")!;
             var gap = activity.TranslatePoint(new Point(activity.Bounds.Width + 40, activity.Bounds.Height / 2), window)!.Value;
+            Render(window);
             Assert.DoesNotContain(((Visual)window.InputHitTest(gap)!).GetSelfAndVisualAncestors().TakeWhile(v => v != window), v => v is InputElement { Focusable: true });
             Press(gap);
             Assert.False(box.IsFocused);
