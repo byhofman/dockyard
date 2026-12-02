@@ -84,7 +84,7 @@ public sealed class HostAnswerTests
     [Fact]
     public void Requests_stay_as_they_are_on_the_wire_and_parse_back()
     {
-        Assert.Equal(["status", "attach", "start", "stop", "domains on", "domains off"], Enum.GetValues<HostRequest>().Select(HostPipe.Wire));
+        Assert.Equal(["status", "attach", "start", "stop", "domains on", "domains off", "recovery"], Enum.GetValues<HostRequest>().Select(HostPipe.Wire));
         Assert.All(Enum.GetValues<HostRequest>(), r => Assert.Equal(r, HostPipe.Parse(HostPipe.Wire(r))));
         Assert.Null(HostPipe.Parse("reboot"));
         Assert.Equal("no relay", HostPipe.Failure(HostPipe.Error("no relay")));
