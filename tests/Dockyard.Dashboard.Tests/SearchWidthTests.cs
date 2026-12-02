@@ -1,6 +1,9 @@
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Layout;
 using Avalonia.Threading;
 using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Shell;
@@ -51,15 +54,22 @@ public sealed class SearchWidthTests
             var box = Search(window);
             Assert.Equal(SearchWidth.Rest, box.Bounds.Width, 0.5);
 
+            var transition = Assert.IsType<DoubleTransition>(Assert.Single(box.Transitions!));
+            Assert.Equal(Layoutable.MaxWidthProperty, transition.Property);
+            Assert.Equal(SearchWidth.Duration, transition.Duration);
+            Assert.IsType<CubicEaseOut>(transition.Easing);
+
+            // The animation clock moves only on a frame, by the time that really passed; without a frame the box has not jumped.
             box.Focus();
-            Frames(window, 2);
-            Assert.InRange(box.Bounds.Width, SearchWidth.Rest + 1, SearchWidth.Focused - 1);
+            Settle(window);
+            Assert.True(box.IsFocused);
+            Assert.Equal(SearchWidth.Rest, box.Bounds.Width, 0.5);
             Frames(window, 30);
             Assert.Equal(SearchWidth.Focused, box.Bounds.Width, 0.5);
 
             window.FindControl<Button>("Gear")!.Focus();
-            Frames(window, 2);
-            Assert.InRange(box.Bounds.Width, SearchWidth.Rest + 1, SearchWidth.Focused - 1);
+            Settle(window);
+            Assert.Equal(SearchWidth.Focused, box.Bounds.Width, 0.5);
             Frames(window, 30);
             Assert.Equal(SearchWidth.Rest, box.Bounds.Width, 0.5);
         }
