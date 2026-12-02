@@ -332,12 +332,23 @@ public sealed partial class DockyardSetup : IDisposable
         var here = items.Except(mine).ToList();
         if (here.Count > 0)
         {
+            var dashboardWasOpen = DashboardOpen();
             var exits = await host.Update(log, here);
             UpdateState.Updated(settings.Folder, here.Select(i => ComponentIds.Name(i.Component)));
+            ReopenDashboard(dashboardWasOpen);
             if (exits) ExitRequested?.Invoke();
         }
         if (mine.Count > 0) HandOver(log, ["update", .. mine.Select(i => ComponentIds.Name(i.Component))], mine.Select(i => i.Component).ToList(),
             $"Updated {string.Join(" and ", mine.Select(i => Find(i.Component).Title))}");
+    }
+
+    // Whether this user's dashboard has its window up. A run the dashboard handed over leaves opening it again to HandedOver.
+    internal Func<bool> DashboardOpen { get; init; } = () => !HandedOver.Reopens && Dockyard.Shared.LocalPipe.Exists(Dockyard.Shared.LocalPipe.DashboardName);
+
+    // Setup closes a running dashboard to replace it; one that was open comes back.
+    void ReopenDashboard(bool wasOpen)
+    {
+        if (wasOpen && host.HasDashboard && !DashboardOpen()) host.StartDashboard();
     }
 
     // Which of Dockyard's own apps this process is, null for a command-line run. An app does not change itself or replace
@@ -463,6 +474,7 @@ public sealed partial class DockyardSetup : IDisposable
         var phases = host.InstallPlan(installRequest);
         var steps = new SetupSteps(SetupPlan.Steps(phases, adds, removes, request.Start), phases.Count, progress, log);
 
+        var dashboardWasOpen = DashboardOpen();
         var reboot = await host.Install(steps.InstallLog, installRequest);
         steps.PhasesDone();
         // Setup turns trusted HTTPS on through the file.
@@ -481,7 +493,11 @@ public sealed partial class DockyardSetup : IDisposable
         if (request.Start) steps.Next(InstallPhases.StartingUp);
         await Finish(progress, log);
         if (SetupPlan.Unfinished(reboot, host.IsInstalled, host.HasDashboard, plan.Dashboard) is { } unfinished) throw new InvalidOperationException(unfinished);
-        if (request.Start && !reboot) host.StartApp();
+        if (request.Start && !reboot)
+        {
+            host.StartApp();
+            ReopenDashboard(dashboardWasOpen);
+        }
         log(host.DoneMessage(reboot));
         return reboot ? RebootRequired : Ok;
     }
