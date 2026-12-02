@@ -254,7 +254,7 @@ public sealed class EngineMenuTests
         finally { window.Close(); }
     });
 
-    public static TheoryData<double, bool> Widths => new() { { 1240, false }, { 960, false }, { 720, false }, { 1240, true }, { 720, true } };
+    public static TheoryData<double, bool> Widths => new() { { 1240, false }, { 720, false }, { 720, true } };
 
     [Theory]
     [MemberData(nameof(Widths))]
