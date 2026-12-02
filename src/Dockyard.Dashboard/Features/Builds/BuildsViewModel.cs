@@ -22,6 +22,7 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
         RemoveCommand = new Command(() => { AskRemove(Picked); return Task.CompletedTask; }, () => SelectionCount > 0);
         RemoveRowCommand = new Command<BuildRecord>(b => { AskRemove([b]); return Task.CompletedTask; });
         session.Connected += () => _ = Reload();
+        Sort.Changed += ApplyFilter;
         session.ResourceChanged += r => { if (r.Kind == RouteKind.Images) ScheduleReload(); };
         session.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(EngineSession.ContextName)) _ = Reload(); };
     }
@@ -79,6 +80,21 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
 
     protected override object Key(BuildRecord row) => row.Ref;
     protected override IEnumerable<BuildRecord> All => all;
+
+    // Newest first, unless a column header says otherwise; how long builds took starts from the longest, running ones first.
+    public ListSort<BuildColumn> Sort { get; } = new("builds", BuildColumn.Started, DashboardSettings.Current, c => c is not BuildColumn.Name);
+
+    protected override IEnumerable<BuildRecord> Ordered(IEnumerable<BuildRecord> rows) => Sort.Order(rows, By, (a, b) =>
+        b.Started.CompareTo(a.Started) is var c and not 0 ? c : string.CompareOrdinal(a.Ref, b.Ref));
+
+    static Comparison<BuildRecord> By(BuildColumn column) => column switch
+    {
+        BuildColumn.Name => (a, b) => RowOrder.Text(a.Name, b.Name),
+        BuildColumn.Took => (a, b) => Took(a).CompareTo(Took(b)),
+        _ => (a, b) => a.Started.CompareTo(b.Started),
+    };
+
+    static TimeSpan Took(BuildRecord build) => build.IsRunning ? TimeSpan.MaxValue : build.Duration ?? TimeSpan.Zero;
 
     protected override void EngineGone()
     {
