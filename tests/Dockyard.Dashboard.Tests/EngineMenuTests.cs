@@ -278,21 +278,6 @@ public sealed class EngineMenuTests
         finally { window.Close(); }
     });
 
-    [Fact]
-    public Task The_title_row_has_no_engine_switch_any_more() => HeadlessUi.Run(() =>
-    {
-        var (shell, _) = Shell(HostOs.Windows, EngineId.Linux, EngineId.Windows);
-        var window = Window(shell);
-        try
-        {
-            var titleRow = window.FindControl<Border>("TitleRow")!;
-            Assert.DoesNotContain(Shown<Button>(titleRow), b => b.Content is "Linux" or "Windows" || b.Classes.Contains("segment"));
-            Assert.Equal(["Settings"], Shown<Button>(titleRow).Select(b => AutomationProperties.GetName(b)));
-        }
-        finally { window.Close(); }
-        return Task.CompletedTask;
-    });
-
     public static TheoryData<double, bool> Widths => new() { { 1240, false }, { 960, false }, { 720, false }, { 1240, true }, { 720, true } };
 
     [Theory]

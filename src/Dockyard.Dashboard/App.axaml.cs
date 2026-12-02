@@ -30,6 +30,7 @@ public partial class App : Application
         // One facade for the screens and the background duties alike.
         var setup = DockyardSetup.ForThisMachine();
         var vm = new ShellViewModel(new Features.Setup.DockyardSetupSource(setup));
+        vm.Theme.Apply();
         Failures.Show = vm.Notices.ShowError;
         var window = new MainWindow { DataContext = vm };
         if (ShellViewModel.InitialSection is { } first) vm.ShowSection(first);

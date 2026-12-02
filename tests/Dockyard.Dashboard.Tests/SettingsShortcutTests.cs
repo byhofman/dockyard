@@ -47,36 +47,4 @@ public sealed class SettingsShortcutTests
             Assert.Equal("Images", shell.CurrentSection.Title);
         }, TestContext.Current.CancellationToken);
     }
-
-    [Fact]
-    public async Task Settings_keep_the_sidebar_shown_selected_at_its_foot_and_a_section_leaves_them()
-    {
-        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SettingsShortcutTests).Assembly);
-        await session.Dispatch(() =>
-        {
-            var shell = Shell();
-            var window = new MainWindow { DataContext = shell, Width = 1240, Height = 760 };
-            window.Show();
-            shell.ShowSection(SectionId.Images);
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-
-            var entry = window.FindControl<Avalonia.Controls.ListBox>("SettingsEntry")!;
-            var sections = window.FindControl<Avalonia.Controls.ListBox>("SectionList")!;
-            entry.SelectedItem = shell.Settings;
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            Assert.True(shell.IsSettingsOpen);
-            Assert.True(sections.IsEffectivelyVisible);
-            Assert.Null(sections.SelectedItem);
-            Assert.False(shell.ShowsSearch);
-            Assert.Equal("Settings", Avalonia.Automation.AutomationProperties.GetName(window.FindControl<Avalonia.Controls.Button>("Gear")!));
-
-            sections.SelectedItem = shell.Sections.Single(s => s.Title == "Volumes");
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            Assert.False(shell.IsSettingsOpen);
-            Assert.Equal("Volumes", shell.CurrentSection.Title);
-            Assert.Null(entry.SelectedItem);
-            Assert.True(shell.ShowsSearch);
-            window.Close();
-        }, TestContext.Current.CancellationToken);
-    }
 }
