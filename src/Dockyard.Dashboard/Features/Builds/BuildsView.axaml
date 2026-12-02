@@ -23,7 +23,7 @@
   </UserControl.Styles>
 
   <Grid x:Name="Layout" ColumnDefinitions="*,8,420">
-    <DockPanel>
+    <DockPanel Grid.IsSharedSizeScope="True">
       <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="16,14,16,6">
         <ctl:HeaderRow>
           <DockPanel>
@@ -45,17 +45,30 @@
         </Border>
         <ctl:SectionHint Text="{Binding Hint}" IsVisible="{Binding HasHint}" />
       </StackPanel>
-      <ListBox x:Name="List" Classes="rows" Grid.IsSharedSizeScope="True" ItemsSource="{Binding Rows}" SelectionMode="Multiple" SelectedItems="{Binding SelectedItems}" Padding="0,4">
+      <Grid DockPanel.Dock="Top" Margin="16,0,16,2" IsVisible="{Binding !IsEmpty}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" SharedSizeGroup="Pick" />
+          <ColumnDefinition Width="Auto" SharedSizeGroup="Status" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" MinWidth="150" SharedSizeGroup="Started" />
+          <ColumnDefinition Width="Auto" MinWidth="70" SharedSizeGroup="Took" />
+          <ColumnDefinition Width="Auto" SharedSizeGroup="Actions" />
+        </Grid.ColumnDefinitions>
+        <ctl:SortHeader Grid.Column="2" Text="Name" Column="{x:Static bld:BuildColumn.Name}" Sort="{Binding Sort}" Margin="-2,0,0,0" />
+        <ctl:SortHeader Grid.Column="3" Text="Started" Column="{x:Static bld:BuildColumn.Started}" Sort="{Binding Sort}" Margin="6,0,0,0" />
+        <ctl:SortHeader Grid.Column="4" Text="Took" Column="{x:Static bld:BuildColumn.Took}" Sort="{Binding Sort}" HorizontalAlignment="Right" Margin="0,0,-2,0" />
+      </Grid>
+      <ListBox x:Name="List" Classes="rows" ItemsSource="{Binding Rows}" SelectionMode="Multiple" SelectedItems="{Binding SelectedItems}" Padding="0,4">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="bld:BuildRecord">
             <Grid>
               <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="Pick" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="Status" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" MinWidth="150" SharedSizeGroup="Started" />
                 <ColumnDefinition Width="Auto" MinWidth="70" SharedSizeGroup="Took" />
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="Actions" />
               </Grid.ColumnDefinitions>
               <CheckBox Classes="pick" IsChecked="{Binding $parent[ListBoxItem].IsSelected}" AutomationProperties.Name="{Binding Name}" />
               <Panel Grid.Column="1" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip.Tip="{Binding StatusText}">
