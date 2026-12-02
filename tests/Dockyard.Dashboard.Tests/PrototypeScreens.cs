@@ -85,7 +85,7 @@ public sealed partial class PrototypeScreens
             Assert.False(vm.HasFiles);
             Assert.Equal(0, vm.SelectedTab);
 
-            var images = TestSections.Images(new ShellViewModel(), Session("dockyard", "unix:///nonexistent.sock"));
+            var images = TestSections.Images(TestShell.New(), Session("dockyard", "unix:///nonexistent.sock"));
             Set(images, "images", new List<ImageSummary> { new() { Id = "sha256:" + new string('a', 64), RepoTags = ["contoso/web:2.4"] }, new() { Id = "sha256:" + new string('b', 64), RepoTags = ["fabrikam/worker:1.0"] } });
             Call(images, "Recompute");
             images.Selected = images.Rows[0];
@@ -167,7 +167,7 @@ public sealed partial class PrototypeScreens
         await session.Dispatch(() =>
         {
             List<IReadOnlyList<string>> calls = [];
-            var vm = ScannableImages(new ShellViewModel(), calls);
+            var vm = ScannableImages(TestShell.New(), calls);
             vm.ScanCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
 
@@ -191,7 +191,7 @@ public sealed partial class PrototypeScreens
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PrototypeScreens).Assembly);
         await session.Dispatch(() =>
         {
-            var vm = ScannableImages(new ShellViewModel(), [], exit: 1, output: "", error: "[0001]  WARN unrelated\n[0015] ERROR could not fetch image\n");
+            var vm = ScannableImages(TestShell.New(), [], exit: 1, output: "", error: "[0001]  WARN unrelated\n[0015] ERROR could not fetch image\n");
             vm.ScanCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal("contoso/web:2.4 could not be scanned: could not fetch image", vm.Scan!.Error);
@@ -208,7 +208,7 @@ public sealed partial class PrototypeScreens
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PrototypeScreens).Assembly);
         await session.Dispatch(() =>
         {
-            var shell = new ShellViewModel();
+            var shell = TestShell.New();
             Control view;
             if (name == "image-scan")
             {

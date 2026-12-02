@@ -63,7 +63,7 @@ public sealed class ExternalEditTests
             var setup = new RecordingSetup();
             var item = setup.SettingDefinitions.First(d => d.Kind == SettingKind.EngineFile);
             setup.Set(item.Key, """{ "debug": false }""");
-            var shell = new ShellViewModel(setup);
+            var shell = TestShell.New(setup);
             var folder = NewFolder();
             var opened = new List<string>();
             string? engine = null;

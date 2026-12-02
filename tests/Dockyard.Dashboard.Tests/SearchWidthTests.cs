@@ -17,7 +17,7 @@ public sealed class SearchWidthTests
 
     static MainWindow Window(bool reducedMotion, double width = 1240)
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         var window = new MainWindow(WindowChrome.ForThisMachine, () => Task.FromResult(reducedMotion)) { DataContext = shell, Width = width, Height = 760 };
         window.Show();
         shell.ShowSection(SectionId.Images);

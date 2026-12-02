@@ -185,7 +185,7 @@ public sealed partial class PrototypeScreens
             },
             Fails = state == "error",
         };
-        var shell = new ShellViewModel(fake, registries: new ShotRegistries());
+        var shell = TestShell.New(fake, registries: new ShotRegistries());
         if (kind == "setup") shell.Setup = new SetupViewModel(fake, shell.Notices);
         else shell.ShowSection(DashboardPipe.Section(kind)!.Value);
 

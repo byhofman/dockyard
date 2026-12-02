@@ -35,7 +35,7 @@ public sealed class ClusterCommandRuleTests
 
     static async Task<ClustersViewModel> In(State state)
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         var clusters = shell.Clusters;
         UseEngine(shell, windows: false);
         shell.Session.Containers.Reset([Node(state == State.Stopped ? "exited" : "running")]);

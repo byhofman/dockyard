@@ -28,7 +28,7 @@ public sealed class SectionSwitchingTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SectionSwitchingTests).Assembly);
         var (shown, current) = await session.Dispatch(() =>
         {
-            var vm = new ShellViewModel();
+            var vm = TestShell.New();
             var window = new MainWindow { DataContext = vm };
             window.Show();
             try

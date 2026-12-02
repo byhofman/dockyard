@@ -73,7 +73,7 @@ public sealed class ActivityFooterTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ActivityFooterTests).Assembly);
         await session.Dispatch(() =>
         {
-            var vm = new ShellViewModel();
+            var vm = TestShell.New();
             var window = new MainWindow { DataContext = vm };
             window.Show();
             try

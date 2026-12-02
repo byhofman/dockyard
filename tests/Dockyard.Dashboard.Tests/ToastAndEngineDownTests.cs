@@ -15,7 +15,7 @@ public sealed class ToastAndEngineDownTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToastAndEngineDownTests).Assembly);
         await session.Dispatch(() =>
         {
-            var shell = new ShellViewModel(new RecordingSetup());
+            var shell = TestShell.New();
             foreach (var n in Enumerable.Range(1, 4)) shell.Notices.ShowError($"failure {n}");
             Assert.Equal(["failure 2", "failure 3", "failure 4"], shell.Notices.Toasts.Select(t => t.Message));
 
@@ -33,7 +33,7 @@ public sealed class ToastAndEngineDownTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToastAndEngineDownTests).Assembly);
         await session.Dispatch(() =>
         {
-            var shell = new ShellViewModel(new RecordingSetup());
+            var shell = TestShell.New();
             shell.Notices.Activity.Note("the activity");
             foreach (var name in new[] { "web-1", "worker-1" })
                 shell.Logs.Tabs.Add(new LogTab(name, name, new LogsViewModel(), null));
@@ -80,7 +80,7 @@ public sealed class ToastAndEngineDownTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToastAndEngineDownTests).Assembly);
         await session.Dispatch(() =>
         {
-            var shell = new ShellViewModel(new RecordingSetup());
+            var shell = TestShell.New();
             typeof(Dockyard.Dashboard.Store.EngineSession).GetProperty(nameof(Dockyard.Dashboard.Store.EngineSession.State))!
                 .SetValue(shell.Session, Dockyard.Dashboard.Store.SessionState.Unavailable);
             foreach (var section in shell.Sections)

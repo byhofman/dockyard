@@ -182,7 +182,7 @@ public sealed class HostPathLinkTests
         try
         {
             var box = Box(new() { [WorkingDir] = project, [ConfigFiles] = $"{compose},{overrides}" }, windows ? [$"SITE={project}"] : []);
-            var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+            var shell = TestShell.New();
             MountLinkTests.Set(shell.Session, "client", new DockerClient(DockerEndpoint.Parse(windows ? "npipe:////./pipe/dockyard_linux" : "unix:///nonexistent.sock"), new MountLinkTests.Engine(box, false)));
             if (windows) MountLinkTests.Set(shell.Session, "contextName", EngineIds.Context(EngineId.Linux));
             var item = new ContainerItem("abc");

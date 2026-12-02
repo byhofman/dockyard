@@ -37,7 +37,7 @@ public sealed class SharedListCodeTests
 
     static async Task<(ShellViewModel Shell, ContainersViewModel Vm, List<Call> Calls)> Containers(int exit = 0, params string[] output)
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         await shell.Tools.Refresh();
         Set(shell.Session, "client", new DockerClient(DockerEndpoint.Parse("unix:///nonexistent-dockyard-s14.sock")));
         Set(shell.Session, "ContextName", "linux");

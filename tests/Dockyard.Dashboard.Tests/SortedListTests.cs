@@ -111,7 +111,7 @@ public sealed class SortedListTests
 
     static (ShellViewModel Shell, ContainersViewModel Vm) Containers()
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         var vm = shell.Containers;
         shell.Session.Containers.Reset(Mixed().Select(c => Summary(c.Id, c.Name, c.Image, c.State, c.Labels.ToDictionary())));
         return (shell, vm);
@@ -171,7 +171,7 @@ public sealed class SortedListTests
     [Fact]
     public Task Images_sort_by_a_column_keep_their_picks_and_untagged_ones_stay_last_by_name() => Ui(() =>
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         var vm = Images(shell);
         var refs = () => vm.Rows.Select(r => r.Reference).ToList();
         try
@@ -202,7 +202,7 @@ public sealed class SortedListTests
     [Fact]
     public Task A_click_on_a_rendered_header_sorts_the_list_and_shows_which_way() => Ui(() =>
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         var vm = Images(shell);
         var window = new Window { Width = 1100, Height = 640, Content = new ImagesView { DataContext = vm } };
         window.Show();
@@ -288,7 +288,7 @@ public sealed class SortedListTests
     [Fact]
     public Task Volumes_sort_by_name_or_size_keep_their_picks_and_anonymous_ones_stay_last_by_name() => Ui(() =>
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         var vm = Volumes(shell);
         var names = () => vm.Rows.Select(r => r.IsAnonymous ? "anonymous" : r.Name).ToList();
         try
@@ -316,7 +316,7 @@ public sealed class SortedListTests
     [Fact]
     public Task Networks_sort_by_name_or_type_and_dockers_own_networks_stay_last_by_name() => Ui(() =>
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         var vm = Networks(shell);
         var names = () => vm.Rows.Select(r => r.Name).ToList();
         try
@@ -339,7 +339,7 @@ public sealed class SortedListTests
     [Fact]
     public Task Builds_sort_newest_first_by_default_and_by_name_or_how_long_they_took() => Ui(() =>
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         var vm = Builds(shell);
         var names = () => vm.Rows.Select(r => r.Name).ToList();
         try
@@ -371,7 +371,7 @@ public sealed class SortedListTests
     [Fact]
     public Task Volumes_networks_and_builds_render_their_headers_and_a_click_sorts() => Ui(async () =>
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         var volumes = Volumes(shell);
         var networks = Networks(shell);
         var builds = Builds(shell);

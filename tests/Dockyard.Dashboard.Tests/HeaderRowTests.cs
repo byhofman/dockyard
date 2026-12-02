@@ -75,7 +75,7 @@ public sealed class HeaderRowTests
     [MemberData(nameof(Widths))]
     public Task The_containers_summary_never_runs_under_the_show_dockyards_checkbox(double width) => HeadlessUi.Run(() =>
     {
-        var shell = new ShellViewModel();
+        var shell = TestShell.New();
         var session = Session();
         session.Containers.Reset([
             Container("1", "contoso-web-1", false), Container("2", "contoso-db-1", false), Container("3", "fabrikam-worker-1", false),
@@ -104,7 +104,7 @@ public sealed class HeaderRowTests
     [MemberData(nameof(Widths))]
     public Task The_images_summary_never_runs_under_its_filters_or_buttons(double width) => HeadlessUi.Run(() =>
     {
-        var shell = new ShellViewModel();
+        var shell = TestShell.New();
         var vm = TestSections.Images(shell, Session());
         Set(vm, "images", Enumerable.Range(0, 12).Select(i => new ImageSummary { Id = "sha256:" + new string((char)('a' + i), 64), RepoTags = [$"contoso/service-{i}:latest"] }).ToList());
         vm.GetType().GetMethod("Recompute", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(vm, []);

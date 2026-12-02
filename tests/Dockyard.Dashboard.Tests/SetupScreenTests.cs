@@ -26,7 +26,7 @@ public sealed class SetupScreenTests
         await session.Dispatch(() =>
         {
             var setup = new RecordingSetup(installed: false);
-            var shell = new ShellViewModel(setup);
+            var shell = TestShell.New(setup);
             var window = new MainWindow { DataContext = shell, Width = 1240, Height = 760 };
             window.Show();
             Dispatcher.UIThread.RunJobs();

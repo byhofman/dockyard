@@ -66,7 +66,7 @@ public sealed class ThemeToggleTests
     [Fact]
     public Task Settings_pick_match_the_OS_again_and_follow_the_toggle() => HeadlessUi.Run(() =>
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         try
         {
             var tab = shell.SettingsPage.Tabs.Single(t => t.Title == SettingsViewModel.AppearanceGroup);

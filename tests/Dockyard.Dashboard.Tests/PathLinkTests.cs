@@ -179,7 +179,7 @@ public sealed class PathLinkTests
     {
         var stats = new Dictionary<string, PathStat> { ["/etc/kubernetes/admin.conf"] = File("admin.conf"), ["/usr/bin"] = Dir("bin") };
         var engine = new Engine(Box(), stats, new() { ["/etc/kubernetes/admin.conf"] = "apiVersion: v1\n" });
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         MountLinkTests.Set(shell.Session, "client", new DockerClient(DockerEndpoint.Parse("unix:///nonexistent.sock"), engine));
         var item = new ContainerItem("abc");
         item.Update(new ContainerSummary { Id = "abc", Names = ["/kube"], State = "exited", Image = "kindest/node" });
