@@ -325,7 +325,7 @@ sealed class ContainersViewModel : ListSection, ISearchable
         detail?.Dispose();
         Detail = row switch
         {
-            ContainerItem item => new ContainerDetailViewModel(this, Session, item, Notices.ShowError),
+            ContainerItem item => new ContainerDetailViewModel(this, Session, item, Notices.ShowError, showInfo: Notices.ShowInfo),
             ProjectRow p => new ComposeDetailViewModel(this, Session, p.Project, Notices.ShowError, Tools),
             ClusterRow k => clusters.Detail(k.Cluster, () => SelectedRow = null),
             _ => null,
