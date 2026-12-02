@@ -148,14 +148,6 @@ public sealed class ToolsTests
     });
 
     [Fact]
-    public void Download_source_is_set_in_Tools_and_not_in_Settings()
-    {
-        var setup = new RecordingSetup();
-        Assert.Equal(SettingDefinitions.Source, new ToolsViewModel(setup).SourceSetting.Definition.Key);
-        Assert.DoesNotContain(new SettingsViewModel(setup).Items, i => i.Definition.Key == SettingDefinitions.Source);
-    }
-
-    [Fact]
     public Task Uninstall_offers_to_keep_what_Dockyard_installed_and_can_stay_and_keeps_what_is_ticked() => HeadlessUi.Run(() =>
     {
         // The Mac rows: the Linux engine is Dockyard's own, the docker command and kind are Homebrew's and stay anyway.

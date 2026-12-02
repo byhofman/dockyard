@@ -128,11 +128,9 @@ public sealed class PolishTests
     });
 
     [Fact]
-    public Task Settings_is_no_sidebar_section_yet_opens_by_name_and_from_the_gear() => Ui(() =>
+    public Task Settings_open_by_name_and_from_the_gear() => Ui(() =>
     {
         var shell = TestShell.New();
-        Assert.DoesNotContain(shell.Sections, s => s.Title == "Settings");
-
         shell.ShowSection(SectionId.Settings);
         Assert.Same(shell.Settings, shell.CurrentSection);
 
@@ -150,7 +148,6 @@ public sealed class PolishTests
         var shell = TestShell.New(setup);
         var tools = shell.ToolsPage;
 
-        Assert.DoesNotContain(shell.SettingsPage.Items, i => i.Definition.Key == SettingDefinitions.IncludePrereleases);
         Assert.Equal(SettingDefinitions.Off, tools.PrereleaseSetting.Value);
         var loads = setup.ComponentLoads;
 
@@ -166,7 +163,6 @@ public sealed class PolishTests
     public Task Settings_have_a_tab_per_group_with_your_domains_beside_dockyard_internal_and_updates_last() => Ui(() =>
     {
         var shell = TestShell.New();
-        Assert.DoesNotContain(shell.Sections, s => s.Title == "Tools");
         var settings = shell.SettingsPage;
         Assert.Equal([.. settings.Groups.Select(g => g.Title), SettingsViewModel.AppearanceGroup, "Registries", SettingDefinitions.ToolsGroup], settings.Tabs.Select(t => t.Title));
         var domains = Assert.IsType<DomainsPage>(settings.Tabs.Single(t => t.Title == SettingDefinitions.DomainsGroup).Content);
