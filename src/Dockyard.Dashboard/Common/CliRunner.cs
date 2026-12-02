@@ -24,13 +24,15 @@ static class CliRunner
         using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start docker");
         void Forward(string? line)
         {
-            if (line is not null) Dispatcher.UIThread.Post(() => onLine(line));
+            if (line is not null) Dispatcher.UIThread.Post(() => onLine(line), DispatcherPriority.Default);
         }
         process.OutputDataReceived += (_, e) => Forward(e.Data);
         process.ErrorDataReceived += (_, e) => Forward(e.Data);
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         await process.WaitForExitAsync();
+        // Every line was posted before the streams ended; this runs after them, so the caller has seen the last one.
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Default);
         return process.ExitCode;
     }
 
