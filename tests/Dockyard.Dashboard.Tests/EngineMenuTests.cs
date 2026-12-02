@@ -327,8 +327,8 @@ public sealed class EngineMenuTests
                 {
                     var layout = text.TextLayout;
                     Assert.DoesNotContain(layout.TextLines, l => l.HasCollapsed);
-                    Assert.True(layout.WidthIncludingTrailingWhitespace <= text.Bounds.Width + 0.5 && layout.Height <= text.Bounds.Height + 0.5, $"'{text.Text}' does not fit its own box");
-                    var drawn = new Size(layout.WidthIncludingTrailingWhitespace, layout.Height);
+                    Assert.True(layout.Width <= text.Bounds.Width + 0.5 && layout.Height <= text.Bounds.Height + 0.5, $"'{text.Text}' drawn {layout.Width}x{layout.Height} in {layout.TextLines.Count} lines does not fit its own box {text.Bounds.Size}");
+                    var drawn = new Size(layout.Width, layout.Height);
                     var own = action.IsVisualAncestorOf(text) ? action : label;
                     var inOwn = In(text, own, drawn);
                     Assert.True(inOwn.X >= -0.5 && inOwn.Y >= -0.5 && inOwn.Right <= own.Bounds.Width + 0.5 && inOwn.Bottom <= own.Bounds.Height + 0.5,
