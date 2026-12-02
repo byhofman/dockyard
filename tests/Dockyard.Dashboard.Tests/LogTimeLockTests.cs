@@ -10,6 +10,8 @@ using Dockyard.Dashboard.Shell;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Ui")]
+[Trait("Component", "Logs")]
 public sealed class LogTimeLockTests
 {
     static readonly DateTimeOffset Start = new(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);

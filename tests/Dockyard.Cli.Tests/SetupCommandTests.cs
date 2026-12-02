@@ -4,6 +4,9 @@ using Dockyard.Setup;
 
 namespace Dockyard.Cli.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Cli")]
+[Trait("Component", "Setup")]
 public sealed class SetupCommandTests : IDisposable
 {
     readonly string image = Path.GetTempFileName();

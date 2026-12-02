@@ -2,6 +2,9 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Hosts.Linux")]
 public sealed class LinuxTrayStopTests
 {
     [Theory]

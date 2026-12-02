@@ -3,6 +3,8 @@ using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "ClusterStorage")]
 public sealed class SharedStorageTests
 {
     [Fact]

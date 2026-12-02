@@ -2,6 +2,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "GuestStep")]
 public sealed class EngineRestartRuleTests
 {
     const string Init = "/usr/local/sbin/dockyard-init";

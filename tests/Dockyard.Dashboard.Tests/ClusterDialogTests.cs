@@ -8,6 +8,8 @@ using Dockyard.Engine;
 namespace Dockyard.Dashboard.Tests;
 
 // The create and add-ons dialogs build their add-on boxes from Dockyard.Kind's list, and keep what one needs with it.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Clusters")]
 public sealed class ClusterDialogTests
 {
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;

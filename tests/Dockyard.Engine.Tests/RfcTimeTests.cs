@@ -2,6 +2,8 @@ using Dockyard.Engine.Internal;
 
 namespace Dockyard.Engine.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Engine.Client")]
 public sealed class RfcTimeTests
 {
     [Fact]

@@ -7,6 +7,10 @@ using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Images")]
+[Trait("Component", "Volumes")]
+[Trait("Component", "Networks")]
 public sealed class ResourceLogicTests
 {
     static ContainerItem Item(string id, string name, string state = "running", string? project = null, string? service = null,

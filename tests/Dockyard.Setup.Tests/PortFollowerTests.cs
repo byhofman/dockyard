@@ -6,6 +6,8 @@ using Dockyard.Engine.Transport;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Hosts.Windows")]
 public sealed class PortFollowerTests
 {
     // An engine whose running containers publish what ports says, and whose events stream sends events and then ends.

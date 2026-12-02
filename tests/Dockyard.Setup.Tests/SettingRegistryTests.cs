@@ -5,6 +5,8 @@ using Xunit;
 namespace Dockyard.Setup.Tests;
 
 // #284: a setting is defined once, with what reading and changing it does, so no key falls through to another's handler.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Settings")]
 public sealed class SettingRegistryTests : IDisposable
 {
     static readonly EngineInfo Linux = new(EngineId.Linux, "Linux", "Linux containers", "", "ctx", "unix:///x");

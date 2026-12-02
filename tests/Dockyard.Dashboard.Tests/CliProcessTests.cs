@@ -2,6 +2,9 @@ using Dockyard.Tests.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Integration")]
+[Trait("Kind", "Architecture")]
+[Trait("Component", "CliContext")]
 public sealed class CliProcessTests
 {
     // The system shell, so the runner is checked on a process every machine has.

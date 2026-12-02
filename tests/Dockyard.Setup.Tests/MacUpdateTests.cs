@@ -3,6 +3,10 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Integration")]
+[Trait("Component", "Hosts.Mac")]
+[Trait("Component", "Updates")]
 public sealed class MacUpdateTests
 {
     [Fact]

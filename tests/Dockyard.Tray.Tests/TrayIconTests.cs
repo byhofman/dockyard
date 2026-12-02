@@ -4,6 +4,9 @@ using Dockyard.Tray;
 
 namespace Dockyard.Tray.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Tray")]
 public sealed partial class TrayIconTests
 {
     // The brightest light and the darkest-but-one dark menu bar and taskbar it sits on (macOS, Windows 11).

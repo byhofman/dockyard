@@ -6,6 +6,8 @@ namespace Dockyard.Engine.Tests;
 
 // #319: an import with volumes makes an empty image on each engine and removes each from its own engine. Run against
 // two fake engines: this machine has no Docker Desktop to import from.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Engine.Importer")]
 public sealed class EngineImporterTests
 {
     static CancellationToken Ct => TestContext.Current.CancellationToken;

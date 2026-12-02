@@ -5,6 +5,9 @@ namespace Dockyard.Dashboard.Tests;
 
 // A real cluster on a throwaway engine named by the environment, made and changed through ClusterLifecycle as the CLI and
 // the dashboard do. The kubeconfig is a temporary file and the agent is never told: the wants go nowhere.
+[Trait("Kind", "Engine")]
+[Trait("Component", "Clusters")]
+[Trait("Component", "ClusterAddons")]
 public sealed class AddonEditEngineTests
 {
     [OptInFact(OptIn.Engine)]

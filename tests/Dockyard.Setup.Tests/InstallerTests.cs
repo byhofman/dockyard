@@ -3,6 +3,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class InstallerTests : IDisposable
 {
     readonly List<string> output = [];

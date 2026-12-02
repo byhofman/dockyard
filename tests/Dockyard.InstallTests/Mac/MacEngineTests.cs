@@ -2,6 +2,9 @@ using System.Text.RegularExpressions;
 
 namespace Dockyard.InstallTests;
 
+[Collection(MachineCollection.Name)]
+[Trait("Kind", "Install")]
+[Trait("Component", "Hosts.Mac")]
 public sealed class MacEngineTests(MacInstalled mac) : IClassFixture<MacInstalled>
 {
     // Needs a Mac that can run a VM: Apple-silicon CI runners have no nested virtualization.

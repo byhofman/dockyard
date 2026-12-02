@@ -1,5 +1,7 @@
 namespace Dockyard.Engine.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Engine.Failures")]
 public sealed class EngineUnavailableMessageTests
 {
     static readonly Transport.DockerEndpoint Pipe = Transport.DockerEndpoint.Parse("npipe:////./pipe/dockyard_linux");

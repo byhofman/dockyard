@@ -11,6 +11,10 @@ namespace Dockyard.Dashboard.Tests;
 
 // On a throwaway engine named by the environment: CI's Docker on Linux, Dockyard's WSL engine in the Windows end-to-end
 // run. Everything made here is removed again, also when a check fails.
+[Trait("Kind", "Engine")]
+[Trait("Component", "Images")]
+[Trait("Component", "Volumes")]
+[Trait("Component", "FileBrowser")]
 public sealed class ImageAndVolumeEngineTests
 {
     const string Image = "alpine:3.24";

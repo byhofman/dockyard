@@ -12,6 +12,10 @@ using Dockyard.Shared;
 namespace Dockyard.Dashboard.Tests;
 
 // Setup's checklist, Settings' groups and fresh values, and the clusters' hint and service errors.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Settings")]
+[Trait("Component", "Clusters")]
+[Trait("Component", "Shell")]
 public sealed class PolishTests
 {
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;

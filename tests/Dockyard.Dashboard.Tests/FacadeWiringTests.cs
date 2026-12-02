@@ -10,6 +10,9 @@ using Dockyard.Shared;
 namespace Dockyard.Dashboard.Tests;
 
 // What used to go to the tray goes through the facade now.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
+[Trait("Component", "Settings")]
 public sealed class FacadeWiringTests
 {
     [Fact]

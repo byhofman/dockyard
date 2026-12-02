@@ -12,6 +12,8 @@ namespace Dockyard.Dashboard.Tests;
 
 // #409, #410 on a throwaway engine named by the environment: a container with a named volume, a bind mount and paths in
 // its environment, stopped and running. Everything made here is removed again, also when a check fails.
+[Trait("Kind", "Engine")]
+[Trait("Component", "PathLinks")]
 public sealed class PathLinkEngineTests
 {
     const string Image = "alpine:3.24";

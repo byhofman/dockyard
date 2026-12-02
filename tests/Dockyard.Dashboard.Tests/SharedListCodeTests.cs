@@ -13,6 +13,10 @@ namespace Dockyard.Dashboard.Tests;
 
 // #303: Containers picks, keeps picks and runs its work with the code every other list uses, and every compose action,
 // from a project's row or from its detail, runs compose the one way ComposeProjects does.
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Containers")]
+[Trait("Component", "Images")]
 public sealed class SharedListCodeTests
 {
     static Task Ui(Func<Task> test) => HeadlessUi.Run(test);

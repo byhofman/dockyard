@@ -3,6 +3,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "BackgroundDuties")]
 public sealed class BackgroundDutiesTests : IDisposable
 {
     readonly TempSettings settings = new();

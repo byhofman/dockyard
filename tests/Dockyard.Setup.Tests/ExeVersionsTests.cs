@@ -2,6 +2,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Updates")]
 public sealed class ExeVersionsTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-exe-").FullName;

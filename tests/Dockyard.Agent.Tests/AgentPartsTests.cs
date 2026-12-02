@@ -8,6 +8,9 @@ namespace Dockyard.Agent.Tests;
 
 // Each of the agent's parts on its own, over real sockets: the docker proxy, the port forwarder, the control channel,
 // the port watcher, the memory report and the process runner.
+[Trait("Kind", "Integration")]
+[Trait("Component", "Agent.Proxy")]
+[Trait("Component", "Agent.Control")]
 public sealed class AgentPartsTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-parts-").FullName;

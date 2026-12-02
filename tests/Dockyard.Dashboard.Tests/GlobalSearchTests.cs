@@ -8,6 +8,8 @@ using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "GlobalSearch")]
 public sealed class GlobalSearchTests
 {
     sealed class Fake(params SearchResult[] results) : ISearchable

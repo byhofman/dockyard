@@ -17,6 +17,9 @@ namespace Dockyard.Dashboard.Tests;
 
 // Every docker, kind and kubectl call reaches the engine the dashboard shows: the session's context, or default while
 // none resolved, decided once in DockerContext.ForCli.
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Architecture")]
+[Trait("Component", "CliContext")]
 public sealed class CliContextTests
 {
     const string Missing = "dockyard-test-s11-no-such-context";

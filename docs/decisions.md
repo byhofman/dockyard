@@ -2,6 +2,20 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-02: Tests are tagged by kind and component, and the engine and docker command are opt-in
+
+#431, applying byhofman-standards 4.4.1 `tests.md`. Every test class carries `Kind` (Unit, Ui, Integration,
+Architecture, Engine, RealCli, Install) and its `Component`s; `tests/README.md` lists them with the filters. Tests that
+reached a real engine whenever one answered (the engine-gated dashboard tests and `EngineIntegrationTests`, which pulled
+images over the machine's own Linux engine) and the few that need the installed docker command now run only with
+`DOCKYARD_ENGINE_TESTS=1` or `DOCKYARD_CLI_TESTS=1`, set by the build workflow's Linux job on its throwaway runner; a plain
+`dotnet test` on a developer's machine touches neither. The context tests run over recording runners instead
+(`BuildsViewModel.Docker`, the compose runner, `ComposeDetailViewModel.ComposeConfig`), the compose check's debounce and
+the external editor's settle are injectable, and every dashboard test builds its shell through `TestShell`, which starts
+no docker process. The pipe and socket tests of our own protocols (HostPipe, LocalPipe, the agent's proxy, forwarder and
+control channel) stay `Integration` on real local pipes and sockets: the wire is what they test, and what #418 and #420
+broke. The install tests run one at a time in the `Machine` collection instead of a switch that serialised the project.
+
 ## 2026-12-02: Day or night is one sun/moon button, and matching the OS is picked again in Settings
 
 #425, after the design review (artifact Txw4pfpXYaz1VwJ6eqnTRi, version 3; the owner's comment replaces the issue's

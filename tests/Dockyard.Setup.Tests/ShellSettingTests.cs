@@ -3,6 +3,8 @@ using static Dockyard.Core.ShellSetup;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "ShellProfiles")]
 public sealed class ShellSettingTests : IDisposable
 {
     readonly TempSettings settings = new();

@@ -3,6 +3,9 @@ using Spectre.Console.Cli;
 
 namespace Dockyard.Cli.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Cli")]
+[Trait("Component", "Cli.Clusters")]
 public sealed class CliTests
 {
     static int Run(params string[] args)

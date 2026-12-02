@@ -5,6 +5,8 @@ namespace Dockyard.Dashboard.Tests;
 
 // A real two-node cluster with NFS storage on the engine the environment names: pods on both nodes write to one claim
 // of the class "nfs", and the files are in the dockyard-nfs volume, which the engine's agent runs from the definition.
+[Trait("Kind", "Engine")]
+[Trait("Component", "ClusterStorage")]
 public sealed class NfsStorageEngineTests
 {
     [OptInFact(OptIn.Engine)]

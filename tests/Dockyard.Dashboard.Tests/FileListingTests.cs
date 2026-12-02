@@ -6,6 +6,8 @@ using Dockyard.Engine.Transport;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "FileBrowser")]
 public sealed class FileListingTests
 {
     [Fact]

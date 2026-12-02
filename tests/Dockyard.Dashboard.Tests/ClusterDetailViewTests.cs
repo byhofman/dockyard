@@ -8,6 +8,8 @@ using Dockyard.Kind;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Ui")]
+[Trait("Component", "Clusters")]
 public sealed class ClusterDetailViewTests
 {
     [Fact]

@@ -7,6 +7,8 @@ using Component = Dockyard.Core.Component;
 namespace Dockyard.Setup.Tests;
 
 [SupportedOSPlatform("windows")]
+[Trait("Kind", "Unit")]
+[Trait("Component", "Elevation")]
 public sealed class ElevationTests
 {
     [Theory]

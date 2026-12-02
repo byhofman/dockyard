@@ -4,6 +4,8 @@ using Dockyard.Hosts;
 namespace Dockyard.Setup.Tests;
 
 // What front ends show of the catalog and the settings, decided here once.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Settings")]
 public sealed class SettingCopyTests
 {
     [Fact]

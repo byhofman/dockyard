@@ -2,6 +2,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Tray")]
 public sealed class TrayContainersTests
 {
     static Dockyard.Engine.ContainerSummary C(string name, string state, string? project = null, int? port = null, bool helper = false, string? cluster = null) => new()

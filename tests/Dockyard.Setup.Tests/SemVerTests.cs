@@ -4,6 +4,8 @@ using Dockyard.Setup;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Updates")]
 public sealed class SemVerTests
 {
     [Theory]

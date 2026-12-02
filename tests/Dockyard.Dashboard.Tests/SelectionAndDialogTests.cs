@@ -14,6 +14,10 @@ using Dockyard.Engine.Transport;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "Selection")]
+[Trait("Component", "Dialogs")]
 public sealed class SelectionAndDialogTests
 {
     static Task Ui(Action test) =>

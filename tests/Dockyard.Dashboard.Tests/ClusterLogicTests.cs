@@ -3,6 +3,8 @@ using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Clusters")]
 public sealed class ClusterLogicTests
 {
     static ContainerItem Node(string cluster, string role, string state = "running", string image = "kindest/node:v1.37.0@sha256:a1ed56", int? apiPort = null)

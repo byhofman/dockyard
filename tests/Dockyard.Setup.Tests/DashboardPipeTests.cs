@@ -2,6 +2,8 @@ using Dockyard.Shared;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Pipes")]
 public sealed class DashboardPipeTests
 {
     [Fact]

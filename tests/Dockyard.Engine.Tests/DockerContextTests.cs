@@ -4,6 +4,8 @@ using Dockyard.Engine.Transport;
 
 namespace Dockyard.Engine.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Engine.Contexts")]
 public sealed class DockerContextTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dy-ctx-").FullName;

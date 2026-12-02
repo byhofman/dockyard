@@ -2,6 +2,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "EngineConfig")]
 public sealed class DaemonJsonTests
 {
     const string Host = "npipe:////./pipe/docker_windows";

@@ -141,6 +141,9 @@ jobs:
 
       - name: Test
         env:
+          # A throwaway runner with an engine of its own, so the engine and docker command tests run here.
+          DOCKYARD_ENGINE_TESTS: '1'
+          DOCKYARD_CLI_TESTS: '1'
           DOCKYARD_TEST_ENDPOINT: unix:///var/run/docker.sock
         run: DOCKYARD_TEST_KIND="$RUNNER_TEMP/kind" dotnet test --solution Dockyard.slnx --filter-not-trait "Category=Install"
 

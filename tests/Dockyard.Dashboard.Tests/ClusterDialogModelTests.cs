@@ -4,6 +4,8 @@ using Dockyard.Dashboard.Features.Clusters;
 namespace Dockyard.Dashboard.Tests;
 
 // The create and add-ons dialogs on their own, without the clusters screen that opens them.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Clusters")]
 public sealed class ClusterDialogModelTests
 {
     static readonly KindCluster Dev = new("dev", [new KindNode("dev-control-plane", "control-plane", "running")], "v1.33.1", 6443);

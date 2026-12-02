@@ -4,6 +4,8 @@ using Xunit;
 namespace Dockyard.Setup.Tests;
 
 // updates.json is read by every app of every version installed side by side: its format stays as it is.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Updates")]
 public sealed class UpdateStateTests : IDisposable
 {
     readonly string folder = Directory.CreateTempSubdirectory("dockyard-update-state-").FullName;

@@ -3,6 +3,8 @@ using Xunit;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Settings")]
 public class SettingsTests
 {
     [Fact]

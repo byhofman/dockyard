@@ -1,5 +1,7 @@
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class HandedOverTests : IDisposable
 {
     readonly string folder = Directory.CreateTempSubdirectory("dockyard-handed-over-").FullName;

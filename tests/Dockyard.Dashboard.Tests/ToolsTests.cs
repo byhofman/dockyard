@@ -10,6 +10,9 @@ using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "Tools")]
 public sealed class ToolsTests
 {
     static bool HasButton(Control row, string text) =>

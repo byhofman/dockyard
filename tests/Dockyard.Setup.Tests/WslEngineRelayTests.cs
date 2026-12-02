@@ -7,6 +7,9 @@ using Dockyard.Engine;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Integration")]
+[Trait("Component", "Hosts.Windows")]
+[Trait("Component", "Pipes")]
 public sealed class WslEngineRelayTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dy-gate").FullName;

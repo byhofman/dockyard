@@ -4,6 +4,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class FacadeTests : IDisposable
 {
     readonly TempSettings settings = new();

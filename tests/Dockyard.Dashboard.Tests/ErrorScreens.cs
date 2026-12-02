@@ -5,6 +5,9 @@ using Dockyard.Dashboard.Shell;
 namespace Dockyard.Dashboard.Tests;
 
 // #286: failures as the window shows them, in words.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Notices")]
+[Trait("Component", "Failures")]
 public sealed class ErrorScreens
 {
     static NullReferenceException Bug() => new("Object reference not set to an instance of an object.");

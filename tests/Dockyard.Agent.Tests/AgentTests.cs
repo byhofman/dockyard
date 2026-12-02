@@ -4,6 +4,8 @@ using Dockyard.Engine;
 
 namespace Dockyard.Agent.Tests;
 
+[Trait("Kind", "Integration")]
+[Trait("Component", "Agent.Proxy")]
 public sealed class AgentTests
 {
     [Theory]

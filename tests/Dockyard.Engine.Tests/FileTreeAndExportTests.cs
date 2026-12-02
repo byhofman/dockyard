@@ -2,6 +2,8 @@ using System.Formats.Tar;
 
 namespace Dockyard.Engine.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Engine.Files")]
 public sealed class FileTreeAndExportTests
 {
     sealed record Item(string Name, TarEntryType Type, string Content = "", string? Link = null);

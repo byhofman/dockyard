@@ -9,6 +9,8 @@ using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Ui")]
+[Trait("Component", "Settings")]
 public sealed class SettingsScreenTests
 {
     [Fact]

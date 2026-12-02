@@ -8,6 +8,9 @@ using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Settings")]
+[Trait("Component", "Shell")]
 public sealed class SettingsShortcutTests
 {
     static ShellViewModel Shell() => new(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));

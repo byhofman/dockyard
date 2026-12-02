@@ -8,6 +8,9 @@ using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "Controls")]
 public sealed class ControlsTests
 {
     static T Shown<T>(T control) where T : Control
