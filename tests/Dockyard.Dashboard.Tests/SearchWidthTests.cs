@@ -11,13 +11,15 @@ using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Ui")]
+[Trait("Component", "GlobalSearch")]
 public sealed class SearchWidthTests
 {
     public static TheoryData<double> Widths => new() { 1240, 860, 720 };
 
     static MainWindow Window(bool reducedMotion, double width = 1240)
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         var window = new MainWindow(WindowChrome.ForThisMachine, () => Task.FromResult(reducedMotion)) { DataContext = shell, Width = width, Height = 760 };
         window.Show();
         shell.ShowSection(SectionId.Images);

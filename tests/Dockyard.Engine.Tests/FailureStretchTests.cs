@@ -1,5 +1,7 @@
 namespace Dockyard.Engine.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Engine.Failures")]
 public sealed class FailureStretchTests
 {
     [Fact]

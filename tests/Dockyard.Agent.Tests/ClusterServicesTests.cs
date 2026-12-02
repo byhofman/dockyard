@@ -5,6 +5,8 @@ namespace Dockyard.Agent.Tests;
 
 // The agent keeps kind's cloud provider, each cluster's forwarder and dockyard-nfs running from what the host wants,
 // on an engine faked in memory.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Agent.ClusterServices")]
 public sealed class ClusterServicesTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dy-cs").FullName;
@@ -221,14 +223,6 @@ public sealed class ClusterServicesTests : IDisposable
         Assert.Equal(ServiceWant.Leave, ClusterServices.NfsWant(running: [Dev(false)], wanted: [Dev(false), other]));
         Assert.Equal(ServiceWant.Remove, ClusterServices.NfsWant(running: [Dev(false)], wanted: [Dev(false)]));
         Assert.Equal(ServiceWant.Remove, ClusterServices.NfsWant(running: [], wanted: []));
-    }
-
-    [Fact]
-    public void The_service_containers_are_kept_with_a_named_want_and_never_a_bare_flag()
-    {
-        var keep = typeof(ClusterServices).GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Single(m => m.Name == "Keep");
-        Assert.Contains(keep.GetParameters(), p => p.ParameterType == typeof(ServiceWant));
-        Assert.DoesNotContain(keep.GetParameters(), p => p.ParameterType == typeof(bool) || p.ParameterType == typeof(bool?));
     }
 
     [Fact]

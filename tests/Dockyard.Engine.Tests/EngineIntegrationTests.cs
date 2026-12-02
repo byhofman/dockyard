@@ -1,18 +1,21 @@
 using Dockyard.Engine.Transport;
+using Dockyard.Tests.Shared;
 
 namespace Dockyard.Engine.Tests;
 
-[Trait("Category", "Engine")]
+[Trait("Kind", "Engine")]
+[Trait("Component", "Engine.Client")]
+[Trait("Component", "Engine.Files")]
 public sealed class EngineIntegrationTests
 {
     // Dockyard serves the Linux engine on Windows on the tray's pipe.
     static string LinuxEngine => OperatingSystem.IsWindows() ? "npipe:////./pipe/dockyard_linux" : "tcp://127.0.0.1:2375";
 
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public Task Linux_container_lifecycle() =>
         Lifecycle(LinuxEngine, "alpine:3.20", ["sh", "-c", "echo hello; echo oops >&2"]);
 
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public Task Windows_container_lifecycle()
     {
         if (!OperatingSystem.IsWindows()) Assert.Skip("Windows engine only exists on Windows");
@@ -20,7 +23,7 @@ public sealed class EngineIntegrationTests
             ["cmd", "/c", "echo hello& echo oops 1>&2"]);
     }
 
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task Linux_lists_resources_and_disk_usage()
     {
         var client = await TryConnect(LinuxEngine);
@@ -37,7 +40,7 @@ public sealed class EngineIntegrationTests
     }
 
     // A throwaway engine named by the environment: CI's on Linux, or a VM started for this on a Mac. Never whatever happens to be the default.
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task Files_in_a_container_and_in_a_volume_can_be_listed_read_and_written()
     {
         if (Environment.GetEnvironmentVariable("DOCKYARD_TEST_ENDPOINT") is not { Length: > 0 } endpoint) { Assert.Skip("No test engine named"); return; }

@@ -6,16 +6,19 @@ using Dockyard.Dashboard.Parts.Files;
 using Dockyard.Engine;
 using Dockyard.Engine.Transport;
 using Dockyard.Hosts;
+using Dockyard.Tests.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
 // #409, #410 on a throwaway engine named by the environment: a container with a named volume, a bind mount and paths in
 // its environment, stopped and running. Everything made here is removed again, also when a check fails.
+[Trait("Kind", "Engine")]
+[Trait("Component", "PathLinks")]
 public sealed class PathLinkEngineTests
 {
     const string Image = "alpine:3.24";
 
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task Paths_that_are_in_the_container_link_and_a_file_copies_out()
     {
         if (Environment.GetEnvironmentVariable("DOCKYARD_TEST_ENDPOINT") is not { Length: > 0 } endpoint) { Assert.Skip("No test engine named"); return; }
@@ -72,7 +75,7 @@ public sealed class PathLinkEngineTests
 
     // #421 on Windows' Linux engine: a bind mount asked for by Windows path comes back as /c/..., which is that folder
     // again here, and Compose's labels and a drive path in the environment are found on this computer.
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task A_Windows_bind_source_and_host_paths_lead_back_to_this_computer()
     {
         if (Environment.GetEnvironmentVariable("DOCKYARD_TEST_ENDPOINT") is not { Length: > 0 } endpoint) { Assert.Skip("No test engine named"); return; }

@@ -4,6 +4,8 @@ using Dockyard.Dashboard.Shell;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "ReportIssue")]
 public sealed class ReportIssueTests
 {
     [Fact]
@@ -13,7 +15,7 @@ public sealed class ReportIssueTests
         await session.Dispatch(() =>
         {
             List<string> opened = [];
-            var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true))) { UrlOpener = opened.Add };
+            var shell = new ShellViewModel(new RecordingSetup(), TestShell.Tools(), TestShell.Registries()) { UrlOpener = opened.Add };
 
             shell.ReportIssueCommand.Execute(null);
 

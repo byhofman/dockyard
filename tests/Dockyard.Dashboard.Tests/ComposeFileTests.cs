@@ -4,6 +4,8 @@ using Dockyard.Dashboard.Store;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Compose")]
 public sealed class ComposeFileTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("compose-file-").FullName;

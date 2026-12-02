@@ -1,6 +1,8 @@
 namespace Dockyard.Engine.Tests;
 
 // Values that only work when every app, the agent and setup agree on them are spelled in exactly one file.
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Engine.Client")]
 public sealed class OneDefinitionTests
 {
     [Theory]

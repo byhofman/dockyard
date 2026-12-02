@@ -2,6 +2,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class SetupPlanTests
 {
     static readonly ComponentInfo Tray = new(Component.Tray, "Dockyard tray", Flag: "tray");

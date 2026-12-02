@@ -2,6 +2,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Integration")]
+[Trait("Component", "HostDns")]
 public sealed class LoopbackForwarderTests
 {
     static bool HasIpv6Loopback()

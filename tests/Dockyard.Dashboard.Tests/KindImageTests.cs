@@ -2,6 +2,9 @@ using Dockyard.Kind;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Clusters")]
+[Trait("Component", "Images")]
 public sealed class KindImageTests
 {
     [Fact]

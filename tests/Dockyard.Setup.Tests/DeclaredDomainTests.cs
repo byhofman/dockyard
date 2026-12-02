@@ -4,6 +4,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Https")]
 public sealed class DeclaredDomainTests
 {
     static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;

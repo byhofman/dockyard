@@ -4,6 +4,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "EngineConfig")]
 public sealed class DaemonJsonSchemaTests
 {
     static List<(int Line, DaemonJsonSchema.Severity Severity)> Check(string json, EngineId engine = EngineId.Linux) =>

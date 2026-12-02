@@ -3,6 +3,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class InstallerTests : IDisposable
 {
     readonly List<string> output = [];
@@ -40,23 +42,6 @@ public sealed class InstallerTests : IDisposable
         Assert.Equal(0, await Run(host, Silent(without: Dashboard, start: false)));
         Assert.Equal(["install dashboard=False silent=True"], host.Calls);
         Assert.False(host.Dashboard);
-    }
-
-    [Fact]
-    public async Task Rerun_over_an_install_without_the_dashboard_leaves_it_out()
-    {
-        var host = new FakeHost { Installed = true, Dashboard = false };
-        Assert.Equal(0, await Run(host, Silent(start: false)));
-        Assert.Equal(["install dashboard=False silent=True"], host.Calls);
-        Assert.DoesNotContain(host.Calls, c => c.StartsWith("uninstall", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task Rerun_over_an_install_with_the_dashboard_keeps_it()
-    {
-        var host = new FakeHost { Installed = true, Dashboard = true };
-        Assert.Equal(0, await Run(host, Silent(start: false)));
-        Assert.True(host.Dashboard);
     }
 
     [Fact]

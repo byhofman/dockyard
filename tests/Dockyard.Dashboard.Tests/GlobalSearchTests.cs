@@ -8,6 +8,8 @@ using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "GlobalSearch")]
 public sealed class GlobalSearchTests
 {
     sealed class Fake(params SearchResult[] results) : ISearchable
@@ -45,7 +47,7 @@ public sealed class GlobalSearchTests
     [Fact]
     public Task The_keys_move_over_the_headers_and_wrap() => Ui(() =>
     {
-        var shell = new ShellViewModel();
+        var shell = TestShell.New();
         var section = new Section(SectionId.Images, "Images", new Fake(), null);
         shell.Hits.Add(new SearchHit("Images", "", "", null, null, null, IsHeader: true, Total: 2));
         shell.Hits.Add(new SearchHit("Images", "a", "", section, "a", null));
@@ -64,7 +66,7 @@ public sealed class GlobalSearchTests
     [Fact]
     public Task Opening_a_result_clears_the_search_shows_its_section_and_picks_it() => Ui(() =>
     {
-        var shell = new ShellViewModel();
+        var shell = TestShell.New();
         var images = new Fake(R("nginx"));
         var section = new Section(SectionId.Images, "Images", images, null);
 
@@ -91,7 +93,7 @@ public sealed class GlobalSearchTests
     [Fact]
     public Task A_container_in_a_folded_project_is_found_and_unfolded_when_opened() => Ui(() =>
     {
-        var shell = new ShellViewModel();
+        var shell = TestShell.New();
         var containers = shell.Containers;
         containers.Store.Reset([C("1", "redis"), C("2", "shop-db", "shop"), C("3", "shop-api", "shop")]);
         containers.Store.ToggleProject("shop");
@@ -119,7 +121,7 @@ public sealed class GlobalSearchTests
     [Fact]
     public Task A_kind_cluster_is_found_by_its_name_above_its_containers_and_opens_the_cluster() => HeadlessUi.Run(() =>
     {
-        var shell = new ShellViewModel();
+        var shell = TestShell.New();
         var containers = shell.Containers;
         containers.Store.Reset([C("1", "ckad-notes"), Node("2", "ckad", "control-plane"), Node("3", "ckad", "worker"), Node("4", "prod", "control-plane"), C("5", "redis")]);
 
@@ -148,7 +150,7 @@ public sealed class GlobalSearchTests
     [Fact]
     public Task A_container_in_a_folded_cluster_is_unfolded_when_opened() => HeadlessUi.Run(() =>
     {
-        var shell = new ShellViewModel();
+        var shell = TestShell.New();
         var containers = shell.Containers;
         containers.Store.Reset([Node("2", "ckad", "control-plane"), Node("3", "ckad", "worker")]);
         containers.Store.ToggleProject(ClusterRow.KeyPrefix + "ckad");

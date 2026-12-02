@@ -1,12 +1,15 @@
 using Dockyard.Dashboard.Store;
+using Dockyard.Tests.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
 // A real two-node cluster with shared storage on the engine the environment names, with a throwaway kubeconfig: a claim
 // that pods on both nodes write to at once lands in one folder on the engine.
+[Trait("Kind", "Engine")]
+[Trait("Component", "ClusterStorage")]
 public sealed class SharedStorageEngineTests
 {
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task Pods_on_both_nodes_write_to_one_ReadWriteMany_claim_and_the_files_are_in_the_engines_folder()
     {
         if (Environment.GetEnvironmentVariable("DOCKYARD_TEST_KIND") is not { Length: > 0 } kind) { Assert.Skip("No kind named"); return; }

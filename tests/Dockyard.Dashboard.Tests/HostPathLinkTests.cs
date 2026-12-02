@@ -15,6 +15,9 @@ namespace Dockyard.Dashboard.Tests;
 
 // #421: paths on this computer in a container's details, such as Compose's project folder and files, link to the folder
 // in the file manager and to the real file in the editor, when they are there on this computer.
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "PathLinks")]
 public sealed class HostPathLinkTests
 {
     const string WorkingDir = "com.docker.compose.project.working_dir";
@@ -182,7 +185,7 @@ public sealed class HostPathLinkTests
         try
         {
             var box = Box(new() { [WorkingDir] = project, [ConfigFiles] = $"{compose},{overrides}" }, windows ? [$"SITE={project}"] : []);
-            var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+            var shell = TestShell.New();
             MountLinkTests.Set(shell.Session, "client", new DockerClient(DockerEndpoint.Parse(windows ? "npipe:////./pipe/dockyard_linux" : "unix:///nonexistent.sock"), new MountLinkTests.Engine(box, false)));
             if (windows) MountLinkTests.Set(shell.Session, "contextName", EngineIds.Context(EngineId.Linux));
             var item = new ContainerItem("abc");

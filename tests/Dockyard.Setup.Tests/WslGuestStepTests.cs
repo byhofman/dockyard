@@ -6,6 +6,9 @@ namespace Dockyard.Setup.Tests;
 
 // #404 on Windows: the new copy's guest step on an engine dockyard-host runs, with #402's rule carried out.
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+[Trait("Kind", "Integration")]
+[Trait("Component", "GuestStep")]
+[Trait("Component", "Hosts.Windows")]
 public sealed class WslGuestStepTests
 {
     static async Task<(FakeDistro Distro, FakeHostPipe Host, GuestRestart Restart)> Step(Action<FakeDistro> engine)

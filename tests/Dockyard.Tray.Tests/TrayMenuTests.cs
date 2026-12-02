@@ -3,6 +3,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Tray.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Tray")]
 public sealed class TrayMenuTests
 {
     sealed class Actions : ITrayActions

@@ -4,6 +4,9 @@ using System.Text.RegularExpressions;
 
 namespace Dockyard.InstallTests;
 
+[Collection(MachineCollection.Name)]
+[Trait("Kind", "Install")]
+[Trait("Component", "Hosts.Windows")]
 public sealed class WindowsEngineTests(WindowsInstalled windows) : IClassFixture<WindowsInstalled>
 {
     [InstallFact(InstallOs.Windows)]

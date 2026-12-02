@@ -2,6 +2,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Hosts.Linux")]
 public sealed class LinuxHostTests
 {
     [Fact]

@@ -6,6 +6,8 @@ using Xunit;
 
 namespace Dockyard.Agent.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Agent.Domains")]
 public class ExternalRecordsTests
 {
     static string B64(string text) => Convert.ToBase64String(Encoding.UTF8.GetBytes(text));

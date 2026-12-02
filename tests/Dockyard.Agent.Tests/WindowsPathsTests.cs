@@ -4,6 +4,8 @@ using Dockyard.Agent;
 
 namespace Dockyard.Agent.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Agent.Paths")]
 public sealed class WindowsPathsTests
 {
     [Theory]

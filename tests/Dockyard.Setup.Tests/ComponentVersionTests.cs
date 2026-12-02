@@ -5,6 +5,8 @@ namespace Dockyard.Setup.Tests;
 
 // Each component is released on its own: an asset comes from the release of the component that owns it, at the version of
 // that component on this machine.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Updates")]
 public sealed class ComponentVersionTests
 {
     static readonly Version Installed = new(1, 0, 0);

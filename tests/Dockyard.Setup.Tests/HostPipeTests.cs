@@ -3,6 +3,8 @@ using Dockyard.Shared;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Integration")]
+[Trait("Component", "Pipes")]
 public class HostPipeTests
 {
     [Fact]

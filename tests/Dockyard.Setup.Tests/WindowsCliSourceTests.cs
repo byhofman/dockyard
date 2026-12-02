@@ -3,6 +3,8 @@ using Dockyard.Core;
 namespace Dockyard.Setup.Tests;
 
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+[Trait("Kind", "Unit")]
+[Trait("Component", "Hosts.Windows")]
 public sealed class WindowsCliSourceTests
 {
     [Fact]

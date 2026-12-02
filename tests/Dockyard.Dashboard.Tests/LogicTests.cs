@@ -8,6 +8,8 @@ using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Containers")]
 public sealed class LogicTests
 {
     static DockerEvent E(string type, string action, string id = "c1") => new() { Type = type, Action = action, Actor = new EventActor { ID = id } };

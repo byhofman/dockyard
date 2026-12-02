@@ -17,13 +17,16 @@ using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 using Dockyard.Engine.Transport;
+using Dockyard.Dashboard;
+using Dockyard.Dashboard.Tests;
+using static Dockyard.Dashboard.Tests.Fictive;
 
-namespace Dockyard.Dashboard.Tests;
+namespace Dockyard.Screens;
 
 // The other sections in the real window, over an engine that answers the Docker API from fixtures and never opens a socket:
 // a compose project, a kind cluster, images, volumes, networks, the build history and the disk. Each in light and dark,
 // at the window's default and its minimum size.
-public sealed partial class PrototypeScreens
+static partial class Screens
 {
     sealed class FixtureEngine : HttpMessageHandler
     {
@@ -157,30 +160,24 @@ public sealed partial class PrototypeScreens
         new("p0a1s2", "northwind/db-tools:latest", When.AddDays(-1), When.AddDays(-1).AddMinutes(4), "Completed", 7, 7, 0),
     ];
 
-    public static TheoryData<string> SectionScreens => new()
-    {
+    public static readonly string[] SectionNames =
+    [
         "containers", "containers-cluster", "containers-cluster-create", "containers-cluster-addons", "containers-cluster-logs", "containers-cluster-storage", "containers-compose-logs", "containers-no-kind", "containers-logs", "containers-sorted", "images", "images-sorted", "volumes", "networks", "builds", "disk",
-    };
+    ];
 
-    [Theory]
-    [MemberData(nameof(SectionScreens))]
-    public async Task Section_screen_renders(string screen)
+    public static void RenderSections(string screen, string folder)
     {
-        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PrototypeScreens).Assembly);
-        await session.Dispatch(() =>
+        var app = Application.Current!;
+        try
         {
-            var app = Application.Current!;
-            try
-            {
-                foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
-                    foreach (var size in Sizes)
-                    {
-                        app.RequestedThemeVariant = theme;
-                        RenderSection(screen, $"{screen}-{theme.Key.ToString()!.ToLowerInvariant()}-{size.Name}", size.Width, size.Height);
-                    }
-            }
-            finally { app.RequestedThemeVariant = ThemeVariant.Default; }
-        }, TestContext.Current.CancellationToken);
+            foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+                foreach (var size in Sizes)
+                {
+                    app.RequestedThemeVariant = theme;
+                    RenderSection(screen, $"{screen}-{theme.Key.ToString()!.ToLowerInvariant()}-{size.Name}", size.Width, size.Height, folder);
+                }
+        }
+        finally { app.RequestedThemeVariant = ThemeVariant.Default; }
     }
 
     // Runs the dispatcher until the task is done: the engine's answers come back as dispatcher jobs.
@@ -192,7 +189,7 @@ public sealed partial class PrototypeScreens
             Dispatcher.UIThread.RunJobs();
             Thread.Sleep(5);
         }
-        Assert.True(task.IsCompleted, "A section did not finish loading from the fixtures");
+        if (!task.IsCompleted) throw new TimeoutException("A section did not finish loading from the fixtures");
     }
 
     // Two containers' logs side by side, one writing every 100 ms and the other every 1.3 s, locked by time.
@@ -220,9 +217,9 @@ public sealed partial class PrototypeScreens
         shell.Notices.Activity.IsOpen = true;
     }
 
-    static void RenderSection(string screen, string file, double width, double height)
+    static void RenderSection(string screen, string file, double width, double height, string folder)
     {
-        var shell = new ShellViewModel(new FakeSetup(installed: true), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New(new FakeSetup(installed: true));
         var engine = shell.Session;
         Set(engine, "client", new DockerClient(DockerEndpoint.Parse("unix:///nonexistent.sock"), Engine()));
         // The field, not the property: Builds answers a context change by asking this machine's docker for its history.
@@ -319,11 +316,7 @@ public sealed partial class PrototypeScreens
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Dispatcher.UIThread.RunJobs();
         }
-        if (Environment.GetEnvironmentVariable("DOCKYARD_SCREENSHOTS") is { Length: > 0 } folder)
-        {
-            Directory.CreateDirectory(folder);
-            window.CaptureRenderedFrame()?.Save(Path.Combine(folder, file + ".png"));
-        }
+        window.CaptureRenderedFrame()?.Save(Path.Combine(folder, file + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         window.Close();
         shell.Containers.Shutdown();
         // The order is remembered in the settings every screen shares, so a sorted screen puts the lists' own back.

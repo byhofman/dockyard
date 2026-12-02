@@ -6,6 +6,7 @@ namespace Dockyard.Setup.Tests;
 // #287 for the Mac helper: a Swift file declares one top-level type and is named after it: Name.swift, or
 // Name.Part.swift for a file that only extends Name. Nested types stay inside their type's file; a file of top-level
 // code (main.swift) declares none.
+[Trait("Kind", "Architecture")]
 public sealed partial class SwiftOneTypePerFileTests
 {
     // Written by SwiftContractTests in the shape of the C# contract it mirrors: one file the agent and the helper share.

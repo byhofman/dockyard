@@ -10,6 +10,8 @@ namespace Dockyard.Dashboard.Tests;
 // When each of the cluster screen's commands can run, under each condition that can stop it. One row per command, one
 // column per condition: Ready (Linux engine, kind there, nothing running, a running cluster picked), Busy (a kind run in
 // progress), NoKind, Windows (the Windows engine), Stopped (the picked cluster is stopped), None (nothing picked).
+[Trait("Kind", "Unit")]
+[Trait("Component", "Clusters")]
 public sealed class ClusterCommandRuleTests
 {
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
@@ -35,7 +37,7 @@ public sealed class ClusterCommandRuleTests
 
     static async Task<ClustersViewModel> In(State state)
     {
-        var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+        var shell = TestShell.New();
         var clusters = shell.Clusters;
         UseEngine(shell, windows: false);
         shell.Session.Containers.Reset([Node(state == State.Stopped ? "exited" : "running")]);

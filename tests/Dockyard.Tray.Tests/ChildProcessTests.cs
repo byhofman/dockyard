@@ -2,6 +2,8 @@ using System.Diagnostics;
 
 namespace Dockyard.Tray.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Tray")]
 public class ChildProcessTests
 {
     [Fact]

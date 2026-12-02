@@ -2,6 +2,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Hosts.Mac")]
 public sealed class MacLayoutTests
 {
     [Fact]

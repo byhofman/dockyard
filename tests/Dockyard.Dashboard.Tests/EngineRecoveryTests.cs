@@ -11,6 +11,8 @@ namespace Dockyard.Dashboard.Tests;
 
 // #432: dockyard-host starts a Linux engine that stopped by itself again; the dashboard says so while it does, and logs how
 // it ended.
+[Trait("Kind", "Unit")]
+[Trait("Component", "EngineMenu")]
 public sealed class EngineRecoveryTests
 {
     static readonly EngineStatus Running = new(true, "28.5.1", "linux/amd64", 7, 3);
@@ -36,7 +38,7 @@ public sealed class EngineRecoveryTests
     {
         var setup = new RecordingSetup { Engines = [EngineId.Linux] };
         setup.Statuses[EngineId.Linux] = Running;
-        var shell = new ShellViewModel(setup, host: HostOs.Windows);
+        var shell = TestShell.New(setup, host: HostOs.Windows);
         typeof(EngineSession).GetProperty(nameof(EngineSession.ContextName), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
             .SetValue(shell.Session, EngineIds.Context(EngineId.Linux) ?? "default");
         Become(shell, SessionState.Connected);

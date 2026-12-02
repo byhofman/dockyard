@@ -2,6 +2,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Integration")]
+[Trait("Component", "Hosts.Linux")]
 public sealed class LinuxDashboardStopTests
 {
     [Theory]

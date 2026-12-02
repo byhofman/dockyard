@@ -14,6 +14,10 @@ using Dockyard.Engine.Transport;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "Selection")]
+[Trait("Component", "Dialogs")]
 public sealed class SelectionAndDialogTests
 {
     static Task Ui(Action test) =>
@@ -101,7 +105,7 @@ public sealed class SelectionAndDialogTests
     [Fact]
     public Task Picking_rows_keeps_them_across_a_reload_and_only_one_shows_its_detail() => Ui(() =>
     {
-        var vm = Images(new ShellViewModel(), "contoso/web:2.4", "fabrikam/worker:1.0", "nginx:alpine");
+        var vm = Images(TestShell.New(), "contoso/web:2.4", "fabrikam/worker:1.0", "nginx:alpine");
         vm.SelectedItems.Add(vm.Rows[0]);
         Assert.Same(vm.Rows[0], vm.Selected);
         Assert.False(vm.HasMany);
@@ -127,7 +131,7 @@ public sealed class SelectionAndDialogTests
     [Fact]
     public Task Removing_from_a_row_or_the_selection_asks_in_a_dialog_without_opening_the_detail() => Ui(() =>
     {
-        var shell = new ShellViewModel();
+        var shell = TestShell.New();
         var vm = Images(shell, "contoso/web:2.4", "fabrikam/worker:1.0");
 
         vm.RemoveRowCommand.Execute(vm.Rows[1]);
@@ -146,7 +150,7 @@ public sealed class SelectionAndDialogTests
     [Fact]
     public Task The_selection_bar_shows_for_more_than_one_row_picked_in_the_list() => Ui(() =>
     {
-        var shell = new ShellViewModel();
+        var shell = TestShell.New();
         var vm = Images(shell, "contoso/web:2.4", "fabrikam/worker:1.0", "nginx:alpine");
         var window = new Window { Width = 1000, Height = 600, Content = new ImagesView { DataContext = vm } };
         window.Show();
@@ -170,7 +174,7 @@ public sealed class SelectionAndDialogTests
     [Fact]
     public Task The_dialog_is_drawn_over_the_window_and_escape_cancels_it() => Ui(() =>
     {
-        var vm = new ShellViewModel();
+        var vm = TestShell.New();
         var window = new MainWindow { DataContext = vm };
         window.Show();
         try
@@ -208,7 +212,7 @@ public sealed class SelectionAndDialogTests
         var redis = Item("3", "redis");
         var project = new ProjectRow(ComposeCatalog.Build([api, db, redis], []).Single(), true);
 
-        var vm = TestSections.Containers(new ShellViewModel(), new EngineSession());
+        var vm = TestSections.Containers(TestShell.New(), new EngineSession());
         vm.SelectedItems.Add(project);
         vm.SelectedItems.Add(api);
         vm.SelectedItems.Add(redis);

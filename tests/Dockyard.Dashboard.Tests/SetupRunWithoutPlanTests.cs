@@ -6,6 +6,8 @@ using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class SetupRunWithoutPlanTests
 {
     // A run that names only some steps lists those, in their order, and no row without a name.
@@ -24,7 +26,7 @@ public sealed class SetupRunWithoutPlanTests
     [Fact]
     public Task Every_section_id_opens_its_section_whatever_its_title() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PolishTests).Assembly).Dispatch(() =>
     {
-        var shell = new ShellViewModel(new RecordingSetup());
+        var shell = TestShell.New();
         foreach (var id in Enum.GetValues<SectionId>().Except([SectionId.Setup]))
         {
             shell.ShowSection(id);

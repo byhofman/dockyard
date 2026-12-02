@@ -1,5 +1,8 @@
 namespace Dockyard.InstallTests;
 
+[Collection(MachineCollection.Name)]
+[Trait("Kind", "Install")]
+[Trait("Component", "Hosts.Mac")]
 public sealed class MacUninstallTests(MacInstalled mac) : IClassFixture<MacInstalled>
 {
     [InstallFact(InstallOs.MacOS)]

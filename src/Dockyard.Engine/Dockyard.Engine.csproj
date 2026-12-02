@@ -11,6 +11,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Dockyard.Engine.Tests" />
     <InternalsVisibleTo Include="Dockyard.Dashboard.Tests" />
+    <InternalsVisibleTo Include="Dockyard.Screens" />
     <InternalsVisibleTo Include="Dockyard.Setup.Tests" />
   </ItemGroup>
 

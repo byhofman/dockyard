@@ -4,6 +4,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Integration")]
+[Trait("Component", "HostDns")]
 public sealed class DomainRelayTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dy-domains").FullName;

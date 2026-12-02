@@ -4,6 +4,8 @@ using Dockyard.Engine;
 
 namespace Dockyard.Agent.Tests;
 
+[Trait("Kind", "Integration")]
+[Trait("Component", "Agent.Network")]
 public sealed class NetworkTests
 {
     static byte[] Query(string name, ushort type, byte id = 7)

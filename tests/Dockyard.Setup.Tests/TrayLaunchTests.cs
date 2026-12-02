@@ -1,5 +1,7 @@
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Tray")]
 public class TrayLaunchTests
 {
     [Theory]
