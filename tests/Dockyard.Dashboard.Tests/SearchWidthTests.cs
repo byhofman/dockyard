@@ -3,8 +3,10 @@ using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Shared;
@@ -122,6 +124,57 @@ public sealed class SearchWidthTests
                 Assert.False(search.Intersects(InWindow(other, window)), $"search {search} overlaps {other.Name} {InWindow(other, window)} at {width}");
             }
             Assert.True(InWindow(others[^1], window).Right <= window.Bounds.Width + 0.5, $"the gear runs off the window at {width}");
+        }
+        finally { window.Close(); }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_press_outside_the_search_box_or_Escape_takes_focus_off_it_and_a_pressed_control_gets_focus() => HeadlessUi.Run(() =>
+    {
+        var window = Window(reducedMotion: true);
+        try
+        {
+            var box = Search(window);
+            var shell = (ShellViewModel)window.DataContext!;
+            void Press(Point at)
+            {
+                window.MouseMove(at);
+                window.MouseDown(at, MouseButton.Left);
+                window.MouseUp(at, MouseButton.Left);
+                Settle(window);
+            }
+            void FocusSearch()
+            {
+                box.Focus();
+                Settle(window);
+                Assert.Equal(SearchWidth.Focused, box.Bounds.Width, 0.5);
+            }
+
+            FocusSearch();
+            var activity = window.FindControl<Button>("ActivityButton")!;
+            var gap = activity.TranslatePoint(new Point(activity.Bounds.Width + 40, activity.Bounds.Height / 2), window)!.Value;
+            Assert.DoesNotContain(((Visual)window.InputHitTest(gap)!).GetSelfAndVisualAncestors().TakeWhile(v => v != window), v => v is InputElement { Focusable: true });
+            Press(gap);
+            Assert.False(box.IsFocused);
+            Assert.Equal(SearchWidth.Rest, box.Bounds.Width, 0.5);
+
+            FocusSearch();
+            var entry = window.FindControl<ListBox>("SectionList")!.GetVisualDescendants().OfType<ListBoxItem>().First();
+            Press(entry.TranslatePoint(new Point(entry.Bounds.Width / 2, entry.Bounds.Height / 2), window)!.Value);
+            Assert.True(entry.IsFocused);
+            Assert.Equal(SearchWidth.Rest, box.Bounds.Width, 0.5);
+
+            FocusSearch();
+            box.Text = "web";
+            Settle(window);
+            Assert.True(shell.IsSearchOpen);
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Settle(window);
+            Assert.False(box.IsFocused);
+            Assert.False(shell.IsSearchOpen);
+            Assert.Equal("web", box.Text);
+            Assert.Equal(SearchWidth.Rest, box.Bounds.Width, 0.5);
         }
         finally { window.Close(); }
         return Task.CompletedTask;

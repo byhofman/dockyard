@@ -225,8 +225,8 @@
               <PathIcon Data="{StaticResource IconSearch}" Margin="10,0,0,0" Foreground="{DynamicResource Muted}" />
             </TextBox.InnerLeftContent>
           </TextBox>
-          <Popup Grid.Column="1" PlacementTarget="{Binding #SearchBox}" Placement="BottomEdgeAlignedLeft" VerticalOffset="6"
-                 IsOpen="{Binding IsSearchOpen, Mode=TwoWay}" IsLightDismissEnabled="True" OverlayInputPassThroughElement="{Binding #SearchBox}">
+          <Popup x:Name="SearchPopup" Grid.Column="1" PlacementTarget="{Binding #SearchBox}" Placement="BottomEdgeAlignedLeft" VerticalOffset="6"
+                 IsOpen="{Binding IsSearchOpen, Mode=TwoWay}" IsLightDismissEnabled="True" OverlayDismissEventPassThrough="True" OverlayInputPassThroughElement="{Binding #SearchBox}">
             <Border Classes="searchmenu" Width="{Binding #SearchBox.Bounds.Width}" MinWidth="380">
               <DockPanel>
                 <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="14,8" IsVisible="{Binding !HasNoHits}">
