@@ -294,9 +294,50 @@ public sealed class EngineMenuTests
             await Open(shell);
             var menu = Menu(window);
             Assert.True(bounds[2].Right - menu.Bounds.Width >= 0, $"the {menu.Bounds.Width}-wide menu, right-aligned to the button at {bounds[2].Right}, leaves the window at {width}");
-            foreach (var text in Shown<TextBlock>(menu))
-                Assert.True(text.TextLayout.WidthIncludingTrailingWhitespace <= text.Bounds.Width + 0.5 || text.TextWrapping == Avalonia.Media.TextWrapping.Wrap,
-                    $"'{text.Text}' is cut in the menu at {width}");
+        }
+        finally { window.Close(); }
+    });
+
+    // #437: the longest states, at the window's minimum width, each in full inside its own part of the line, beside the
+    // Start/Stop button and inside the menu.
+    [Theory]
+    [InlineData(RecoveryState.GaveUp)]
+    [InlineData(null)]
+    public Task Every_line_s_text_is_drawn_in_full_inside_its_line_and_the_menu(RecoveryState? windowsRecovery) => HeadlessUi.Run(async () =>
+    {
+        var (shell, setup) = Shell(HostOs.Windows, EngineId.Linux, EngineId.Windows);
+        setup.Statuses[EngineId.Linux] = new(true, "28.5.1", "linux/amd64", 1278, 1046);
+        setup.Statuses[EngineId.Windows] = new(false, null, null, null, null, windowsRecovery is { } state ? new EngineRecovery(state, "stopped by itself") : null);
+        var window = Window(shell, 720);
+        try
+        {
+            await Open(shell);
+            var menu = Menu(window);
+            var lines = Shown<Border>(menu).Where(b => b.Classes.Contains("engineline")).ToList();
+            Assert.Equal(2, lines.Count);
+            Assert.Contains(Texts(menu), t => t.StartsWith("Running · 1278 containers", StringComparison.Ordinal));
+            Assert.Contains(Texts(menu), t => t == (windowsRecovery is null ? "Stopped · starts when you switch to it" : "Stopped by itself · did not start again"));
+
+            Rect In(Visual visual, Visual root, Size size) => new(visual.TranslatePoint(default, root)!.Value, size);
+            foreach (var line in lines)
+            {
+                var action = line.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("engineaction"));
+                var label = line.GetVisualDescendants().OfType<Control>().First(c => c.IsEffectivelyVisible && Grid.GetColumn(c) == 0 && c.GetVisualParent()?.GetVisualParent() == line);
+                foreach (var text in Shown<TextBlock>(line))
+                {
+                    var layout = text.TextLayout;
+                    Assert.DoesNotContain(layout.TextLines, l => l.HasCollapsed);
+                    Assert.True(layout.WidthIncludingTrailingWhitespace <= text.Bounds.Width + 0.5 && layout.Height <= text.Bounds.Height + 0.5, $"'{text.Text}' does not fit its own box");
+                    var drawn = new Size(layout.WidthIncludingTrailingWhitespace, layout.Height);
+                    var own = action.IsVisualAncestorOf(text) ? action : label;
+                    var inOwn = In(text, own, drawn);
+                    Assert.True(inOwn.X >= -0.5 && inOwn.Y >= -0.5 && inOwn.Right <= own.Bounds.Width + 0.5 && inOwn.Bottom <= own.Bounds.Height + 0.5,
+                        $"'{text.Text}' at {inOwn} runs out of its part of the line ({own.Bounds.Size})");
+                    var inMenu = In(text, menu, drawn);
+                    Assert.True(inMenu.X >= 0 && inMenu.Right <= menu.Bounds.Width && inMenu.Bottom <= menu.Bounds.Height, $"'{text.Text}' at {inMenu} runs out of the menu ({menu.Bounds.Size})");
+                    if (own == label) Assert.False(In(text, line, drawn).Intersects(In(action, line, action.Bounds.Size)), $"'{text.Text}' runs under {action.Name ?? "the Start/Stop button"}");
+                }
+            }
         }
         finally { window.Close(); }
     });
