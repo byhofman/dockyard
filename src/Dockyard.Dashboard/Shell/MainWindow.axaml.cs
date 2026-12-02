@@ -20,6 +20,7 @@ public partial class MainWindow : Window
         UseChrome(chrome);
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         Body.SizeChanged += (_, _) => LogDock.MaxHeight = LogPanel.MaxHeightFor(Body.Bounds.Height);
+        EngineMenu.Opened += (_, _) => Dispatcher.UIThread.Post(FocusEngineMenu, DispatcherPriority.Loaded);
         DataContextChanged += (_, _) =>
         {
             if (DataContext is ShellViewModel vm)
@@ -44,8 +45,24 @@ public partial class MainWindow : Window
         ExtendClientAreaToDecorationsHint = true;
         ExtendClientAreaTitleBarHeightHint = WindowChrome.RowHeight;
         WindowDecorationProperties.SetElementRole(TitleRow, WindowDecorationsElementRole.TitleBar);
-        foreach (var own in new Control[] { Logo, SearchBox, Reconnecting, EngineSwitchBar, Gear })
+        foreach (var own in new Control[] { Logo, SearchBox, Reconnecting, Gear })
             WindowDecorationProperties.SetElementRole(own, WindowDecorationsElementRole.User);
+    }
+
+    // The engine shown, or else the first thing that can take focus, so the menu works from the keyboard.
+    void FocusEngineMenu()
+    {
+        var controls = EngineMenuPanel.GetVisualDescendants().OfType<InputElement>().Where(c => c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled).ToList();
+        var target = controls.OfType<Controls.ChoiceRow>().FirstOrDefault(c => c.IsChecked == true) ?? controls.FirstOrDefault();
+        target?.Focus(NavigationMethod.Tab);
+    }
+
+    void EngineMenuKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || DataContext is not ShellViewModel shell) return;
+        shell.Engine.IsMenuOpen = false;
+        EngineButton.Focus(NavigationMethod.Tab);
+        e.Handled = true;
     }
 
     // The activity list is in a tab's template, in one place or side by side, so it is found rather than named.

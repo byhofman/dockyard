@@ -105,8 +105,9 @@ sealed class TrayController : ITrayActions
     {
         List<TrayEngine> engines = [];
         var active = setup.ActiveEngine();
+        var installed = setup.InstalledEngines();
         foreach (var e in setup.Engines)
-            engines.Add(new TrayEngine(e.Id, e.Name, await IsRunning(e.Id), e.Id == active, e.Component is not { } id || setup.IsPresent(id)));
+            engines.Add(new TrayEngine(e.Id, e.Name, await IsRunning(e.Id), e.Id == active, installed.Contains(e)));
         activeRunning = engines.Any(e => e.Active && e.Running);
         if (problemFromDuty && activeRunning)
         {
