@@ -24,6 +24,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
         OpenLocationCommand = new Command(() => { OpenLocation(); return Task.CompletedTask; }, () => Location?.Path is not null);
         session.Connected += () => _ = Reload();
         Usage.Changed += ApplyFilter;
+        Sort.Changed += ApplyFilter;
         session.ResourceChanged += r => { if (r.Kind == RouteKind.Volumes) ScheduleReload(); };
         session.Containers.RowsChanged += Recompute;
     }
@@ -224,6 +225,19 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
 
     public UsageFilter Usage { get; } = new();
     protected override bool Shows(VolumeRow row) => Usage.Shows(row.InUse);
+
+    // By name with anonymous volumes last, unless a column header says otherwise; sizes start from the largest.
+    public ListSort<VolumeColumn> Sort { get; } = new("volumes", VolumeColumn.Name, DashboardSettings.Current, c => c is VolumeColumn.Size);
+
+    protected override IEnumerable<VolumeRow> Ordered(IEnumerable<VolumeRow> rows) => Sort.Order(rows, By, (a, b) =>
+        a.IsAnonymous != b.IsAnonymous ? a.IsAnonymous.CompareTo(b.IsAnonymous) : RowOrder.Text(a.Name, b.Name));
+
+    static Comparison<VolumeRow> By(VolumeColumn column) => column switch
+    {
+        VolumeColumn.Size => (a, b) => (a.Size ?? -1).CompareTo(b.Size ?? -1),
+        _ => (a, b) => a.IsAnonymous || b.IsAnonymous ? 0 : RowOrder.Text(a.Name, b.Name),
+    };
+
     protected override void ShowEverything() => Usage.Current = UsageFilter.Kind.All;
 
     protected override IEnumerable<VolumeRow> All => all;
