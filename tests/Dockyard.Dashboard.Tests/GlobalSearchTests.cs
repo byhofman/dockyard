@@ -1,5 +1,6 @@
 using Avalonia.Headless;
 using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Sections;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
@@ -102,5 +103,62 @@ public sealed class GlobalSearchTests
         searchable.Reveal(found[0].Row);
         Assert.Equal("shop-api", containers.Selected?.Name);
         Assert.Contains(containers.Store.Rows, r => r is ContainerItem { Name: "shop-api" });
+    });
+
+    static ContainerSummary Node(string id, string cluster, string role) => new()
+    {
+        Id = id,
+        Names = [$"/{cluster}-{role}"],
+        Image = "kindest/node:v1.34.0",
+        State = "running",
+        Status = "running",
+        Labels = new() { [KindClusters.ClusterLabel] = cluster, [KindClusters.RoleLabel] = role },
+    };
+
+    // #413: a kind cluster is a result of its own, above its containers, and opening it opens the cluster.
+    [Fact]
+    public Task A_kind_cluster_is_found_by_its_name_above_its_containers_and_opens_the_cluster() => HeadlessUi.Run(() =>
+    {
+        var shell = new ShellViewModel();
+        var containers = shell.Containers;
+        containers.Store.Reset([C("1", "ckad-notes"), Node("2", "ckad", "control-plane"), Node("3", "ckad", "worker"), Node("4", "prod", "control-plane"), C("5", "redis")]);
+
+        shell.Search = "ckad";
+        Assert.Equal(["CLUSTERS", "ckad", "CONTAINERS", "ckad-control-plane", "ckad-worker", "ckad-notes"],
+            shell.Hits.Select(h => h.IsHeader ? h.HeaderText : h.Title));
+        var hit = shell.Hits[1];
+        Assert.Same(shell.Sections.Single(s => s.Id == SectionId.Containers), hit.Section);
+        Assert.Equal(1, shell.HitIndex);
+        Assert.NotNull(hit.Icon);
+
+        shell.CurrentSection = shell.Sections.Single(s => s.Id == SectionId.Images);
+        shell.OpenHit();
+
+        Assert.Equal(SectionId.Containers, shell.CurrentSection.Id);
+        Assert.Equal("ckad", Assert.IsType<ClusterRow>(containers.SelectedRow).Name);
+        Assert.Equal("ckad", Assert.IsAssignableFrom<IClusterDetail>(containers.Detail).Name);
+
+        shell.Search = "prod";
+        Assert.Equal(["CLUSTERS", "prod", "CONTAINERS", "prod-control-plane"], shell.Hits.Select(h => h.IsHeader ? h.HeaderText : h.Title));
+        shell.Search = "worker";
+        Assert.DoesNotContain(shell.Hits, h => h.Kind == "Clusters");
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_container_in_a_folded_cluster_is_unfolded_when_opened() => HeadlessUi.Run(() =>
+    {
+        var shell = new ShellViewModel();
+        var containers = shell.Containers;
+        containers.Store.Reset([Node("2", "ckad", "control-plane"), Node("3", "ckad", "worker")]);
+        containers.Store.ToggleProject(ClusterRow.KeyPrefix + "ckad");
+        Assert.DoesNotContain(containers.Store.Rows, r => r is ContainerItem);
+        ISearchable searchable = containers;
+
+        searchable.Reveal(searchable.Find("worker").Single().Row);
+
+        Assert.Equal("ckad-worker", containers.Selected?.Name);
+        Assert.Contains(containers.Store.Rows, r => r is ContainerItem { Name: "ckad-worker" });
+        return Task.CompletedTask;
     });
 }
