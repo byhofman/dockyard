@@ -20,6 +20,7 @@ static class Program
         await host.Attach();
         if (DomainsSwitch.On(DomainsSwitch.OffMarker)) await host.Handle(HostRequest.DomainsOn);
         _ = host.WatchIdle(stop.Token);
+        _ = host.WatchEngine(stop.Token);
         try { await HostPipe.Serve(host.Handle, stop.Token); }
         catch (OperationCanceledException) { }
         return 0;
