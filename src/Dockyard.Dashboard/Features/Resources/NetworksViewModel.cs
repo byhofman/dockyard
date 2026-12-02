@@ -37,6 +37,7 @@ sealed class NetworksViewModel : SelectableSection<NetworkRow>
             : Task.CompletedTask);
 
         session.Connected += () => _ = Reload();
+        Sort.Changed += ApplyFilter;
         session.ResourceChanged += r => { if (r.Kind == RouteKind.Networks) ScheduleReload(); };
         session.PropertyChanged += (_, e) =>
         {
@@ -83,13 +84,25 @@ sealed class NetworksViewModel : SelectableSection<NetworkRow>
             counts[n.Id] = (n.Containers?.Count ?? 0) > 0 ? n.Containers!.Count : (await c.InspectNetworkAsync(n.Id)).Containers?.Count ?? 0;
         all = networks
             .Select(n => new NetworkRow(n.Id, n.Name, n.Driver, n.IPAM?.Config?.FirstOrDefault()?.Subnet ?? "", counts[n.Id]))
-            .OrderBy(n => n.IsBuiltIn).ThenBy(n => n.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
         ApplyFilter();
         if (Selected is { } network) await LoadMembers(network);
     });
 
     protected override IEnumerable<NetworkRow> All => all;
+
+    // By name with Docker's own networks last, unless a column header says otherwise.
+    public ListSort<NetworkColumn> Sort { get; } = new("networks", NetworkColumn.Name, DashboardSettings.Current);
+
+    protected override IEnumerable<NetworkRow> Ordered(IEnumerable<NetworkRow> rows) => Sort.Order(rows, By, (a, b) =>
+        a.IsBuiltIn != b.IsBuiltIn ? a.IsBuiltIn.CompareTo(b.IsBuiltIn)
+        : RowOrder.Text(a.Name, b.Name) is var c and not 0 ? c : string.CompareOrdinal(a.Id, b.Id));
+
+    static Comparison<NetworkRow> By(NetworkColumn column) => column switch
+    {
+        NetworkColumn.Type => (a, b) => RowOrder.Text(a.Driver, b.Driver),
+        _ => (a, b) => a.IsBuiltIn || b.IsBuiltIn ? 0 : RowOrder.Text(a.Name, b.Name),
+    };
 
     protected override void EngineGone()
     {
