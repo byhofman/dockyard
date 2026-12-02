@@ -31,7 +31,7 @@ static partial class Screens
                     break;
             }
             Dispatcher.UIThread.RunJobs();
-            window.CaptureRenderedFrame()?.Save(Path.Combine(folder, name + ".png"));
+            window.CaptureRenderedFrame()?.Save(Path.Combine(folder, name + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         }
         finally { window.Close(); }
     }
