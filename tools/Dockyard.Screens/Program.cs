@@ -28,11 +28,18 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICult
 Directory.CreateDirectory(folder);
 AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
 
-foreach (var name in Screens.SectionNames.Where(Wanted)) Screens.RenderSections(name, folder);
-foreach (var name in Screens.SetupNames.Where(Wanted)) Screens.RenderSetup(name, folder);
-foreach (var name in Screens.FileNames.Where(Wanted)) Screens.RenderFile(name, folder);
-foreach (var name in Screens.ErrorNames.Where(Wanted)) Wait(Screens.RenderError(name, folder));
-foreach (var name in Screens.EngineNames.Where(Wanted)) Screens.RenderEngine(name, folder);
+var definitions = Directory.CreateTempSubdirectory("dockyard-screens-clusters-");
+ClusterDefinitions.Folder = definitions.FullName;
+ClusterDefinitions.Save("dev", Screens.DevDefinition);
+try
+{
+    foreach (var name in Screens.SectionNames.Where(Wanted)) Screens.RenderSections(name, folder);
+    foreach (var name in Screens.SetupNames.Where(Wanted)) Screens.RenderSetup(name, folder);
+    foreach (var name in Screens.FileNames.Where(Wanted)) Screens.RenderFile(name, folder);
+    foreach (var name in Screens.ErrorNames.Where(Wanted)) Wait(Screens.RenderError(name, folder));
+    foreach (var name in Screens.EngineNames.Where(Wanted)) Screens.RenderEngine(name, folder);
+}
+finally { definitions.Delete(recursive: true); }
 Console.WriteLine($"{Directory.GetFiles(folder, "*.png").Length} screens in {folder}");
 return 0;
 
