@@ -49,7 +49,7 @@ static partial class Screens
         shell.Notices.Activity.Note("Pulled contoso/web:2.4");
 
         var window = new MainWindow(WindowChrome.For(HostOs.Windows)) { DataContext = shell, Width = width, Height = height };
-        window.Show();
+        Show(window);
         Dispatcher.UIThread.RunJobs();
 
         var button = window.FindControl<Button>("EngineButton")!;

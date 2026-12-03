@@ -9,6 +9,7 @@ No account, no licence, free and open source (MIT). The tray and the dashboard a
 **Why Dockyard**
 
 - **It stays out of the way.** Its engine is a small Alpine image of its own with Docker's static binaries. The tray, the dashboard and the agent inside the engine are compiled to native code. An idle engine gives its memory back to your computer, and can stop until the next `docker` command.
+- **Container-native: it hides nothing.** What Dockyard adds runs as ordinary containers from images you know: [CoreDNS](https://coredns.io) answers the names, [Traefik](https://traefik.io) routes HTTP and HTTPS, etcd holds what clusters publish, kind's [cloud-provider-kind](https://github.com/kubernetes-sigs/cloud-provider-kind) gives load balancers their addresses, [external-dns](https://github.com/kubernetes-sigs/external-dns) publishes a cluster's host names, and [Grype](https://github.com/anchore/grype) scans your images. Add-ons are plain Helm releases. `docker ps` shows the containers, as does the dashboard with **Show Dockyard's containers**; `kubectl` and `helm list -A` show what went into a cluster. Dockyard wires it all together, so you don't have to.
 - **Kubernetes is wired up for you.** kind clusters get load balancers on `127.0.0.1`, host names with HTTPS your browser trusts, storage every node shares, add-ons by ticking a box, and the images you just built without a registry.
 - **Containers have names.** Every container answers at `http://<name>.dockyard.internal`, without publishing a port.
 - **One place for updates.** The engine, the Docker CLI, Compose, Buildx, kind, kubectl, Helm and Dockyard itself, each with its version and its newest, updated with one click or one command.
@@ -23,7 +24,7 @@ No account, no licence, free and open source (MIT). The tray and the dashboard a
 - **Dockyard's own engine image** on Windows and macOS: Alpine with Docker's static engine, Compose and Buildx, and Dockyard's agent, every download checked against a SHA-256 kept in the repository. On Windows it is a small WSL distro, on macOS a VM on Apple's Virtualization.framework.
 - **Engines start when they are needed.** The Windows engine is a service started on demand. Switching between the Linux and the Windows engine stops the other one, unless you turn that off.
 - **Memory goes back when the engine is idle.** Once no container of yours has run and no docker command was connected for 5 minutes, the Linux engine drops its page cache, so `vmmemWSL` or the Mac's VM shrinks again. **Stop the engine when idle** (off by default) also stops it after 30 minutes to 4 hours; the next docker command starts it again. Your `.wslconfig` is left alone.
-- **Dockyard's services are ordinary containers.** Names, HTTPS routing and what clusters publish run in `dockyard-dns` ([CoreDNS](https://coredns.io)), `dockyard-proxy` ([Traefik](https://traefik.io)) and `dockyard-etcd`, upstream images pinned by digest. Turn container domains off and the proxy and etcd go.
+- **Only the services you use run.** `dockyard-dns`, `dockyard-proxy` and `dockyard-etcd` use upstream images pinned by digest. Turn container domains off and the proxy and etcd go; the load balancer runs only while a cluster wants one.
 - **The dashboard closes to the background** and opens again at once, and updates from the engine's events.
 
 ### The same on Windows, macOS and Linux
