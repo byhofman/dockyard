@@ -6,7 +6,7 @@ namespace Dockyard.Kind;
 
 static class ClusterDefinitions
 {
-    public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dockyard", "clusters");
+    public static string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dockyard", "clusters");
 
     static string YamlFile(string folder, string name) => Path.Combine(folder, name + ".yaml");
     static string MetaFile(string folder, string name) => Path.Combine(folder, name + ".meta");
