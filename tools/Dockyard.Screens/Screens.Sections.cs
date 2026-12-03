@@ -162,6 +162,8 @@ static partial class Screens
         new("p0a1s2", "northwind/db-tools:latest", When.AddDays(-1), When.AddDays(-1).AddMinutes(4), "Completed", 7, 7, 0),
     ];
 
+    public static readonly ClusterDefinition DevDefinition = new(KindCli.Config(1), ClusterStorage.Nfs, ["metrics-server", "traefik", "headlamp"]);
+
     public static readonly string[] SectionNames =
     [
         "containers", "containers-cluster", "containers-cluster-create", "containers-cluster-addons", "containers-cluster-logs", "containers-cluster-storage", "containers-compose-logs", "containers-no-kind", "containers-logs", "containers-sorted", "images", "images-sorted", "images-scan", "volumes", "networks", "builds", "disk",
@@ -261,8 +263,7 @@ static partial class Screens
                 break;
             case "containers" when screen == "containers-cluster-addons":
                 shell.Containers.SelectedRow = shell.Containers.Store.Rows.OfType<ClusterRow>().First();
-                shell.Clusters.OpenAddons(shell.Clusters.Rows.First(r => r.Name == "dev"),
-                    new ClusterDefinition(KindCli.Config(1), ClusterStorage.Nfs, ["metrics-server", "traefik", "headlamp"]), "/opt/homebrew/bin/helm");
+                shell.Clusters.OpenAddons(shell.Clusters.Rows.First(r => r.Name == "dev"), DevDefinition, "/opt/homebrew/bin/helm");
                 break;
             case "containers" when screen == "containers-logs":
                 SideBySideLogs(shell);
