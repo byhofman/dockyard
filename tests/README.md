@@ -31,7 +31,7 @@ A class can carry more than one kind when it mixes them; the opt-in kinds sit on
 `[OptInFact(OptIn.RealCli)]`, from `tests/Shared/OptIn.cs`), so a plain `dotnet test` never touches this machine's engine,
 images or docker config. The build workflow's Linux job, on a throwaway runner, sets both.
 
-The dashboard's screens are not tests: `dotnet run --project tools/Dockyard.Screens -- [--scale <n>] <folder> [<name prefix>]` draws them, or those whose name starts with the prefix (`engine-menu`), over fictive data, light and dark, at the default and the minimum window size, as PNGs in that folder, for looking at; the README's screenshots in `branding/` come from it; `--scale 2` draws them at twice the pixels, sharp enough for a website.
+The dashboard's screens are not tests: `dotnet run --project tools/Dockyard.Screens -- [--scale <n>] [--os macos|windows] <folder> [<name prefix>]` draws them, or those whose name starts with the prefix (`engine-menu`), over fictive data, light and dark, at the default and the minimum window size, as PNGs in that folder, for looking at; the README's screenshots in `branding/` come from it; `--scale 2` draws them at twice the pixels, sharp enough for a website; `--os windows` draws them on a Windows PC (title row, winget catalog, both engines, Windows paths) instead of a Mac, except the screens whose name names their platform (`setup-*` is a Mac install, `tools-windows`, `volume-*`, `engine-*`). The README, the website and other public shots are drawn with `--os windows`.
 
 ## Components
 
