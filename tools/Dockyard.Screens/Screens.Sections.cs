@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Reflection;
 using System.Text;
@@ -58,13 +59,14 @@ static partial class Screens
 
     const string Sha = "sha256:";
     static string Id(char c) => new(c, 64);
+    static string Hash(string of) => Sha + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(of)));
 
     static ContainerSummary Box(string id, string name, string image, string state, Dictionary<string, string>? labels = null, params (int Private, int Public)[] ports) => new()
     {
         Id = id,
         Names = ["/" + name],
         Image = image,
-        ImageID = Sha + id[..1] + new string('0', 63),
+        ImageID = Hash(image),
         State = state,
         Status = state == "running" ? "Up 3 hours" : "Exited (0) 2 hours ago",
         Labels = labels ?? [],
@@ -91,24 +93,24 @@ static partial class Screens
         Box(Id('5'), "dev-worker", "kindest/node:v1.34.0", "running", Kind("dev", "worker")),
         Box(Id('6'), "elated_hopper", "alpine:3.22", "exited"),
         Box(Id('7'), "redis", "redis:7", "running", null, (6379, 6379)),
-        Box(Id('8'), "northwind-reporting-service-with-a-very-long-container-name", "registry.example.com/northwind/reporting:2026.11.19-build.4711", "running", null, (3000, 3000)),
+        Box(Id('8'), "northwind-reporting", "ghcr.io/northwind/reporting:1.8.2", "running", null, (3000, 3000)),
     ];
 
     static readonly List<ImageSummary> Images =
     [
-        new() { Id = Sha + Id('a'), RepoTags = ["contoso/web:2.4"], Size = 116_000_000, Created = When.ToUnixTimeSeconds() },
-        new() { Id = Sha + Id('b'), RepoTags = ["contoso/worker:2.4"], Size = 98_400_000, Created = When.AddDays(-1).ToUnixTimeSeconds() },
-        new() { Id = Sha + Id('c'), RepoTags = ["postgres:17-alpine"], Size = 278_000_000, Created = When.AddDays(-12).ToUnixTimeSeconds() },
-        new() { Id = Sha + Id('d'), RepoTags = ["kindest/node:v1.34.0"], Size = 1_020_000_000, Created = When.AddDays(-40).ToUnixTimeSeconds() },
-        new() { Id = Sha + Id('e'), RepoTags = ["redis:7"], Size = 137_000_000, Created = When.AddDays(-20).ToUnixTimeSeconds() },
-        new() { Id = Sha + Id('f'), RepoTags = ["<none>:<none>"], Size = 74_500_000, Created = When.AddDays(-9).ToUnixTimeSeconds() },
+        new() { Id = Hash("contoso/web:2.4"), RepoTags = ["contoso/web:2.4"], Size = 116_000_000, Created = When.ToUnixTimeSeconds() },
+        new() { Id = Hash("contoso/worker:2.4"), RepoTags = ["contoso/worker:2.4"], Size = 98_400_000, Created = When.AddDays(-1).ToUnixTimeSeconds() },
+        new() { Id = Hash("postgres:17-alpine"), RepoTags = ["postgres:17-alpine"], Size = 278_000_000, Created = When.AddDays(-12).ToUnixTimeSeconds() },
+        new() { Id = Hash("kindest/node:v1.34.0"), RepoTags = ["kindest/node:v1.34.0"], Size = 1_020_000_000, Created = When.AddDays(-40).ToUnixTimeSeconds() },
+        new() { Id = Hash("redis:7"), RepoTags = ["redis:7"], Size = 137_000_000, Created = When.AddDays(-20).ToUnixTimeSeconds() },
+        new() { Id = Hash("<none>:<none>"), RepoTags = ["<none>:<none>"], Size = 74_500_000, Created = When.AddDays(-9).ToUnixTimeSeconds() },
     ];
 
     static readonly List<Volume> Volumes =
     [
         new() { Name = "contoso_pgdata", Driver = "local", Mountpoint = "/var/lib/docker/volumes/contoso_pgdata/_data", CreatedAt = "2026-11-01T09:30:00Z", Labels = Compose("contoso", "db"), UsageData = new() { Size = 412_000_000, RefCount = 1 } },
         new() { Name = "fabrikam-uploads", Driver = "local", Mountpoint = "/var/lib/docker/volumes/fabrikam-uploads/_data", CreatedAt = "2026-10-20T14:00:00Z", UsageData = new() { Size = 1_800_000_000, RefCount = 0 } },
-        new() { Name = Id('9')[..64], Driver = "local", Mountpoint = "/var/lib/docker/volumes/x/_data", CreatedAt = "2026-09-02T08:00:00Z", UsageData = new() { Size = 12_000, RefCount = 0 } },
+        new() { Name = Hash("anonymous")[Sha.Length..], Driver = "local", Mountpoint = "/var/lib/docker/volumes/x/_data", CreatedAt = "2026-09-02T08:00:00Z", UsageData = new() { Size = 12_000, RefCount = 0 } },
     ];
 
     static readonly List<NetworkSummary> Networks =
@@ -162,7 +164,7 @@ static partial class Screens
 
     public static readonly string[] SectionNames =
     [
-        "containers", "containers-cluster", "containers-cluster-create", "containers-cluster-addons", "containers-cluster-logs", "containers-cluster-storage", "containers-compose-logs", "containers-no-kind", "containers-logs", "containers-sorted", "images", "images-sorted", "volumes", "networks", "builds", "disk",
+        "containers", "containers-cluster", "containers-cluster-create", "containers-cluster-addons", "containers-cluster-logs", "containers-cluster-storage", "containers-compose-logs", "containers-no-kind", "containers-logs", "containers-sorted", "images", "images-sorted", "images-scan", "volumes", "networks", "builds", "disk",
     ];
 
     public static void RenderSections(string screen, string folder)
@@ -205,11 +207,16 @@ static partial class Screens
 
     static void SideBySideLogs(ShellViewModel shell)
     {
-        foreach (var (name, interval, count) in new[] { ("contoso-web-1", 0.1, 400), ("contoso-worker-1", 1.3, 40) })
+        string[] paths = ["/api/orders", "/api/menu", "/health", "/api/orders/{0}", "/api/basket", "/api/orders/{0}/status"];
+        string Web(int i) => $"info: GET {string.Format(CultureInfo.InvariantCulture, paths[i * 7 % paths.Length], 4100 + i / 10)} {(i % 23 == 0 ? 404 : 200)} in {2 + i * 37 % 41 / 10.0:0.0} ms";
+        string Worker(int i) => i % 9 == 4
+            ? $"warn: order {4100 + i} waits for stock of 'Ethiopia Yirgacheffe', retry in 30 s"
+            : $"info: order {4100 + i} sent to the roastery ({1 + i % 4} items) in {120 + i * 53 % 160} ms";
+        foreach (var (name, interval, count, line) in new (string, double, int, Func<int, string>)[] { ("contoso-web-1", 0.1, 400, Web), ("contoso-worker-1", 1.3, 40, Worker) })
         {
             var logs = new LogsViewModel();
             for (var i = 0; i < count; i++)
-                logs.Rows.Add(new LogRow(AnsiLine.From($"{name} handled job {i}"), false, When.AddSeconds(i * interval)));
+                logs.Rows.Add(new LogRow(AnsiLine.From(line(i)), false, When.AddSeconds(i * interval)));
             shell.Logs.Tabs.Add(new LogTab(name, name, logs, null));
         }
         shell.Logs.Tabs[0].IsShown = false;
@@ -283,6 +290,13 @@ static partial class Screens
                 // A project first: its detail reads nothing from the fixtures, where a container's would ask to inspect it.
                 shell.Containers.SelectedItems.Add(shell.Containers.Store.FindProject("contoso")!);
                 shell.Containers.SelectedItems.Add(shell.Containers.Store.Rows.OfType<ContainerItem>().First(c => c.Name == "elated_hopper"));
+                break;
+            case "images" when screen == "images-scan":
+                var scanned = (ImagesViewModel)shell.CurrentSection.Content;
+                scanned.Scans = new ImageScans(Directory.CreateTempSubdirectory("dockyard-screens-scans-").FullName);
+                scanned.Docker = args => Task.FromResult(args.Contains("volume") ? (0, "[]", "") : args[^1] == "update" ? (0, "", "") : (0, ScanJson, ""));
+                scanned.Selected = scanned.Rows.First(r => r.Reference == "contoso/web:2.4");
+                scanned.ScanCommand.Execute(null);
                 break;
             case "images" when screen == "images-sorted":
                 var bySize = (ImagesViewModel)shell.CurrentSection.Content;

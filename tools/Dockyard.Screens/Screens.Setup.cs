@@ -8,6 +8,7 @@ using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Controls;
 using Dockyard.Dashboard.Features.Setup;
 using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Store;
 using Dockyard.Setup;
 using Dockyard.Shared;
 using Dockyard.Dashboard;
@@ -31,7 +32,7 @@ static partial class Screens
         public Task Logout(string server) => Task.CompletedTask;
     }
 
-    sealed class FakeSetup(bool installed) : ISetupSource
+    sealed class FakeSetup(bool installed, bool windows = false) : ISetupSource
     {
         readonly Dictionary<string, string> values = new()
         {
@@ -49,7 +50,7 @@ static partial class Screens
         public string SelfId => "DockyardCli";
         // This computer's: a Mac's on the machine the prototype is made on.
         public IReadOnlyList<SettingDefinition> SettingDefinitions => global::Dockyard.Setup.SettingDefinitions.All;
-        public IReadOnlyList<ComponentRow> Components() => MacRows(installed);
+        public IReadOnlyList<ComponentRow> Components() => windows ? WindowsRows() : MacRows(installed);
         public Task<IReadOnlyList<ComponentRow>> ComponentsAsync(CancellationToken ct) => Task.FromResult(Components());
         public string GetSetting(string key) => key.StartsWith(global::Dockyard.Setup.SettingDefinitions.EngineFilePrefix, StringComparison.Ordinal) ? DaemonJson : values.GetValueOrDefault(key, global::Dockyard.Setup.SettingDefinitions.Off);
 
@@ -71,7 +72,7 @@ static partial class Screens
         public Task Import(IProgress<SetupProgress> progress) => Play(progress);
         public Task StartEngine(EngineId engine) => Task.CompletedTask;
         public Task StopEngine(EngineId engine) => Task.CompletedTask;
-        public IReadOnlyList<EngineId> InstalledEngines() => [EngineId.Linux];
+        public IReadOnlyList<EngineId> InstalledEngines() => windows ? [EngineId.Linux, EngineId.Windows] : [EngineId.Linux];
         public Task<EngineStatus> EngineStatus(EngineId engine) => Task.FromResult(new EngineStatus(true, "28.5.1", "linux/arm64", 7, 3));
         public Task UseEngine(EngineId engine) => Task.CompletedTask;
         public Task<string> ClusterCa(string cluster) => Task.FromResult("");
@@ -148,7 +149,7 @@ static partial class Screens
     static void Render(string screen, string file, double width, double height, string folder)
     {
         var (kind, state) = (screen[..screen.IndexOf('-')], screen[(screen.IndexOf('-') + 1)..]);
-        var fake = new FakeSetup(installed: kind != "setup" || state is "reopened" or "installing" or "error")
+        var fake = new FakeSetup(installed: kind != "setup" || state is "reopened" or "installing" or "error", windows: state == "windows")
         {
             Lines = state switch
             {
@@ -160,7 +161,8 @@ static partial class Screens
             },
             Fails = state == "error",
         };
-        var shell = TestShell.New(fake, registries: new ShotRegistries());
+        var shell = TestShell.New(fake, registries: new ShotRegistries(), host: state == "windows" ? HostOs.Windows : null);
+        SetProperty(shell.Session, nameof(EngineSession.State), SessionState.Connected);
         if (kind == "setup") shell.Setup = new SetupViewModel(fake, shell.Notices);
         else shell.ShowSection(DashboardPipe.Section(kind)!.Value);
 
