@@ -2,6 +2,8 @@
 
 # Dockyard
 
+**Your featherlight container development environment, fully managed and installed with one command.**
+
 Docker without Docker Desktop, on Windows, macOS and Linux. One line installs Docker's own open-source engine, local Kubernetes with its networking, HTTPS and storage wired up, and every tool around them, and keeps all of it up to date from one place.
 
 No account, no licence, free and open source (MIT). The tray and the dashboard are optional: without them Dockyard is the engines and the `dockyard` command, which suits a server or a machine without a desktop.
