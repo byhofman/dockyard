@@ -73,7 +73,7 @@ static partial class Screens
         public Task StartEngine(EngineId engine) => Task.CompletedTask;
         public Task StopEngine(EngineId engine) => Task.CompletedTask;
         public IReadOnlyList<EngineId> InstalledEngines() => windows ? [EngineId.Linux, EngineId.Windows] : [EngineId.Linux];
-        public Task<EngineStatus> EngineStatus(EngineId engine) => Task.FromResult(new EngineStatus(true, "28.5.1", "linux/arm64", 7, 3));
+        public Task<EngineStatus> EngineStatus(EngineId engine) => Task.FromResult(new EngineStatus(true, "28.5.1", windows ? "linux/amd64" : "linux/arm64", 7, 3));
         public Task UseEngine(EngineId engine) => Task.CompletedTask;
         public Task<string> ClusterCa(string cluster) => Task.FromResult("");
         public Task PushClusterWants() => Task.CompletedTask;
@@ -149,26 +149,29 @@ static partial class Screens
     static void Render(string screen, string file, double width, double height, string folder)
     {
         var (kind, state) = (screen[..screen.IndexOf('-')], screen[(screen.IndexOf('-') + 1)..]);
-        var fake = new FakeSetup(installed: kind != "setup" || state is "reopened" or "installing" or "error", windows: state == "windows")
+        var windows = state == "windows" || (kind != "setup" && OnWindows);
+        var fake = new FakeSetup(installed: kind != "setup" || state is "reopened" or "installing" or "error", windows: windows)
         {
             Lines = state switch
             {
                 "first-run" => FirstRun,
                 "installing" => Rerun,
                 "error" => FailedRerun,
+                "updating" when windows => [new("Updating Docker CLI", Step: 1, Steps: 1), Info("Docker CLI: winget install --scope machine Docker.DockerCLI")],
                 "updating" => [new("Updating Docker CLI", Step: 1, Steps: 1), Cmd("brew upgrade docker"), Info("==> Fetching docker 29.0.2"), Info("==> Pouring docker--29.0.2.arm64_tahoe.bottle.tar.gz")],
                 _ => [],
             },
             Fails = state == "error",
         };
-        var shell = TestShell.New(fake, registries: new ShotRegistries(), host: state == "windows" ? HostOs.Windows : null);
+        var shell = TestShell.New(fake, registries: new ShotRegistries(), host: windows ? HostOs.Windows : null);
+        if (windows) Set(shell.Session, "contextName", "linux");
         SetProperty(shell.Session, nameof(EngineSession.State), SessionState.Connected);
         if (kind == "setup") shell.Setup = new SetupViewModel(fake, shell.Notices);
         else shell.ShowSection(DashboardPipe.Section(kind)!.Value);
 
         // The top row as the title bar. Headless draws neither macOS's traffic lights nor Windows' caption buttons, so their
         // place in the row stays empty in the shots.
-        var window = new MainWindow(WindowChrome.For(state == "windows" ? HostOs.Windows : HostOs.MacOS)) { DataContext = shell, Width = width, Height = height };
+        var window = new MainWindow(WindowChrome.For(windows ? HostOs.Windows : HostOs.MacOS)) { DataContext = shell, Width = width, Height = height };
         Show(window);
         Dispatcher.UIThread.RunJobs();
 
