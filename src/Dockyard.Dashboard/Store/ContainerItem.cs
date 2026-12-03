@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Common;
 using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Store;
@@ -9,7 +9,9 @@ sealed partial class ContainerItem(string id) : Observable
 {
     public const string ProjectLabel = "com.docker.compose.project";
     public const string ServiceLabel = "com.docker.compose.service";
-    const int HistoryLength = 60;
+    // Samples kept per chart: docker sends one a second, so this is how many seconds the sparklines show.
+    public const int HistoryLength = 60;
+    public static string HistoryText => $"Last {HistoryLength} seconds. Stats are only collected while this window is open.";
 
     string name = "", image = "", state = "", status = "", project = "", service = "";
     IReadOnlyList<PublishedPort> ports = [];
@@ -40,8 +42,8 @@ sealed partial class ContainerItem(string id) : Observable
     // Shown under a row of its own: a compose project, or a kind cluster with its load balancer proxies.
     public bool IsGrouped => InProject || IsSystem || Labels.ContainsKey(KindLabels.Cluster) || Labels.ContainsKey(KindLabels.LoadBalancerCluster) || Labels.ContainsKey(KindLabels.ForwarderCluster);
 
-    // Dockyard runs it for something of its own, such as kind's cloud provider or the NFS server: shown, not managed here.
-    public bool IsSystem => Labels.ContainsKey(SystemRow.HelperLabel) || Labels.ContainsKey(SystemRow.ServiceLabel);
+    // A service Dockyard runs for itself, such as kind's cloud provider or the NFS server: shown, not managed here.
+    public bool IsSystem => ContainerLabels.IsService(Labels);
     public bool IsManaged => !IsSystem;
     public string PortsText => string.Join("  ", Ports.Select(p => p.Text));
 

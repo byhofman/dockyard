@@ -1,5 +1,7 @@
 namespace Dockyard.Cli.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Cli")]
 public class CliTableTests
 {
     static CliTable Components() => new CliTable("FLAG", "COMPONENT", "INSTALLED", "NOTE")

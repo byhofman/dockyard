@@ -1,7 +1,9 @@
-using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Tools")]
 public sealed class ToolCheckTests
 {
     [Fact]

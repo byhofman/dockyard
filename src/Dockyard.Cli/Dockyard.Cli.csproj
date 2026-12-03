@@ -32,11 +32,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\LocalPipe.cs" LinkBase="Shared" />
-    <Compile Include="..\Shared\AppVersion.cs" LinkBase="Shared" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="Spectre.Console.Cli" Version="0.57.2" />
     <ProjectReference Include="..\Dockyard.Kind\Dockyard.Kind.csproj" />
     <ProjectReference Include="..\Dockyard.Setup\Dockyard.Setup.csproj" />

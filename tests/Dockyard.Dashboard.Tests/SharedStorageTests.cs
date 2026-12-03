@@ -1,9 +1,10 @@
-using Dockyard.Dashboard.Features.Clusters;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "ClusterStorage")]
 public sealed class SharedStorageTests
 {
     [Fact]
@@ -33,7 +34,7 @@ public sealed class SharedStorageTests
     [Fact]
     public void The_manifest_goes_to_the_shell_as_an_argument_never_inside_its_script()
     {
-        var args = ClusterShell.ApplyArgs("linux", "dev-control-plane", "x'; rm -rf / #");
+        var args = new ClusterShell("linux", "dev").ApplyArgs("x'; rm -rf / #");
         Assert.Equal(["--context", "linux", "exec", "dev-control-plane", "sh", "-c"], args[..6]);
         Assert.DoesNotContain("rm -rf", args[6]);
         Assert.Equal(["sh", "x'; rm -rf / #"], args[7..]);

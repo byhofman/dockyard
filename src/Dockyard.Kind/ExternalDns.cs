@@ -1,3 +1,5 @@
+using Dockyard.Engine;
+
 namespace Dockyard.Kind;
 
 // external-dns in a cluster with the load balancer: Ingress hosts and annotated LoadBalancer services under
@@ -7,9 +9,6 @@ static class ExternalDns
 {
     public const string Namespace = "external-dns";
     public const string Image = "registry.k8s.io/external-dns/external-dns:v0.20.0@sha256:ddc7f4212ed09a21024deb1f470a05240837712e74e4b9f6d1f2632ff10672e7";
-    public const string Zone = "dockyard.internal";
-    // dockyard-etcd on the engine's own address, which kind's nodes reach through their gateway.
-    public const string EtcdUrl = "http://198.19.250.1:2379";
 
     public static string Manifest(string cluster, IReadOnlyList<string>? declared = null) => $$"""
         apiVersion: v1
@@ -76,25 +75,25 @@ static class ExternalDns
                 - --source=ingress
                 - --source=service
                 - --provider=coredns
-                - --coredns-prefix=/dockyard/{{cluster}}/
-                {{string.Join("\n        ", new[] { Zone }.Concat(declared ?? []).Select(d => $"- --domain-filter={d}"))}}
+                - --coredns-prefix={{ExternalDnsStore.ClusterPrefix(cluster)}}
+                {{string.Join("\n        ", new[] { DomainNames.Zone }.Concat(declared ?? []).Select(d => $"- --domain-filter={d}"))}}
                 - --registry=noop
                 - --policy=sync
                 - --interval=10s
                 env:
                 - name: ETCD_URLS
-                  value: {{EtcdUrl}}
+                  value: {{ExternalDnsStore.Endpoint}}
         """;
 
     // What a deleted cluster published goes with it; dockyard-etcd may not run, which leaves nothing to clean.
     public static Task Forget(string context, string cluster) =>
-        DockerCommand.Run(["--context", context, "exec", "dockyard-etcd", "etcdctl", "--endpoints", EtcdUrl, "del", "--prefix", $"/dockyard/{cluster}/"]);
+        DockerCommand.Run(["--context", context, "exec", "dockyard-etcd", "etcdctl", "--endpoints", ExternalDnsStore.Endpoint, "del", "--prefix", ExternalDnsStore.ClusterPrefix(cluster)]);
 
-    public static async Task Install(string context, string cluster, Action<string>? onLine, IReadOnlyList<string>? declared = null)
+    public static async Task Install(ClusterShell cluster, Action<string>? onLine, IReadOnlyList<string>? declared = null)
     {
-        onLine?.Invoke($"Adding external-dns: Ingress hosts under {string.Join(", ", new[] { Zone }.Concat(declared ?? []))} resolve everywhere");
-        var (exit, output, error) = await DockerCommand.Run(ClusterShell.ApplyArgs(context, cluster + "-control-plane", Manifest(cluster, declared)));
+        onLine?.Invoke($"Adding external-dns: Ingress hosts under {string.Join(", ", new[] { DomainNames.Zone }.Concat(declared ?? []))} resolve everywhere");
+        var (exit, output, error) = await cluster.Apply(Manifest(cluster.Name, declared));
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) onLine?.Invoke(line);
-        if (exit != 0) throw new InvalidOperationException($"Could not add external-dns to {cluster}: {error.Trim()}");
+        if (exit != 0) throw new InvalidOperationException($"Could not add external-dns to {cluster.Name}: {error.Trim()}");
     }
 }

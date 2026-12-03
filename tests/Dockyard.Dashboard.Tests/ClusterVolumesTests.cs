@@ -1,5 +1,8 @@
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Clusters")]
+[Trait("Component", "ClusterStorage")]
 public sealed class ClusterVolumesTests
 {
     // kubectl get persistentvolumes,persistentvolumeclaims --all-namespaces -o json, cut down to what is read: one volume
@@ -149,7 +152,7 @@ public sealed class ClusterVolumesTests
     public void Kubectl_runs_in_the_control_plane_as_its_admin()
     {
         Assert.Equal(["--context", "linux", "exec", "dev-control-plane", "kubectl", "--kubeconfig", "/etc/kubernetes/admin.conf", "get", "pv"],
-            ClusterKubectl.Args("linux", "dev", ["get", "pv"]));
-        Assert.Equal("default", ClusterKubectl.Args("", "dev", [])[1]);
+            new ClusterShell("linux", "dev").KubectlArgs("get", "pv"));
+        Assert.Equal("default", new ClusterShell("", "dev").KubectlArgs()[1]);
     }
 }

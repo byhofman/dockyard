@@ -2,6 +2,730 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-02: The agent waits for dockerd before it picks who answers for names, and hands its ports to the containers once dockerd answers
+
+#435. dockyard-init (WSL) and the Mac VM's inittab start the agent next to dockerd. The agent tried `Services.Start` once,
+at once; dockerd answered 14 seconds later, so it took its own DNS and domain proxy for good, and dockerd's restart policy
+then brought `dockyard-dns` and `dockyard-proxy` back to loop on "address already in use".
+
+- **Wait first:** `NameServices` asks dockerd (`_ping`) every 2 seconds for up to 60 seconds before it decides. Nothing
+  answers names meanwhile, as before while images were pulled; the engine, the control port and the API answer at once.
+- **Move to the containers, not remove them:** the containers are the design (#249) and the fallback exists for when
+  their images cannot be had. So an agent on the fallback because dockerd did not answer keeps asking, and once dockerd
+  answers it stops its fallback servers, waits until every one of them has closed its ports, and only then runs
+  `Services.Start`. Removing the containers instead would keep the agent on the fallback for the rest of the session for
+  no reason, and the next agent start would bring them back anyway.
+- **Fallback for good** only when dockerd answers and the containers still do not start (their images cannot be had):
+  `Services.Start` has removed them then, so nothing else wants the ports, and the agent does not retry a pull every few
+  seconds. A dockerd that never answers keeps the fallback.
+- dockyard-init is unchanged: the wait is in the agent, so WSL, the Mac VM and a Linux host get it alike.
+
+## 2026-12-02: dockyard-host starts the Linux engine again when its distro stops without being asked
+
+#432. On 2026-12-02 the distro stopped 70 seconds after a wake from Modern Standby and stayed down until the owner
+started it. `EngineWatch` (#419) now tells three ends apart: a stop someone asked for (engine menu, tray, CLI, setup) and
+the idle stop call `Stopped()` and are left alone; an engine that went silent while its distro runs only gets its pipes
+back once it answers; an engine whose distro is gone while it was wanted is started again through dockyard-host's normal
+start, so its containers come back per their restart policy. That counts a crash of the WSL VM and a `wsl --shutdown`
+too: from Windows they look the same as the wake.
+
+- **Limits:** the first start at once, then after 30 seconds, then after 2 minutes (`EngineWatch.Backoff`); after the
+  third failure in a row it stays stopped until it is started. Each start is the normal one, with its 90-second wait.
+- **Where it shows:** dockyard-host answers a `recovery` request off its gate, so the tray and the dashboard can ask while
+  a start holds it (`EngineRecovery`: starting, restarted, gave-up, and a sentence). The tray shows it as its problem line
+  while the engine is down; the dashboard's engine line says "Stopped by itself · starting it again" or "· did not start
+  again", the stopped page leads with the sentence, and the activity log gets the restart (info) or the giving up
+  (error) once. `host.log` has every step.
+- **The cause** is not in Dockyard's settings: `.wslconfig` only sets mirrored networking, `wsl.conf` neither stops nor
+  times out the distro, and the agent's memory freeing (sync, drop_caches, compact) ends no process. The engine's
+  session ends when dockerd ends, and nothing kept dockerd's output, so dockyard-init now writes it to
+  `/var/log/dockerd.log` (kept under 1 MB, like the agent's) to show why next time.
+
+## 2026-12-02: Tests are tagged by kind and component, and the engine and docker command are opt-in
+
+#431, applying byhofman-standards 4.4.1 `tests.md`. Every test class carries `Kind` (Unit, Ui, Integration,
+Architecture, Engine, RealCli, Install) and its `Component`s; `tests/README.md` lists them with the filters. Tests that
+reached a real engine whenever one answered (the engine-gated dashboard tests and `EngineIntegrationTests`, which pulled
+images over the machine's own Linux engine) and the few that need the installed docker command now run only with
+`DOCKYARD_ENGINE_TESTS=1` or `DOCKYARD_CLI_TESTS=1`, set by the build workflow's Linux job on its throwaway runner; a plain
+`dotnet test` on a developer's machine touches neither. The context tests run over recording runners instead
+(`BuildsViewModel.Docker`, the compose runner, `ComposeDetailViewModel.ComposeConfig`), the compose check's debounce and
+the external editor's settle are injectable, and every dashboard test builds its shell through `TestShell`, which starts
+no docker process. The pipe and socket tests of our own protocols (HostPipe, LocalPipe, the agent's proxy, forwarder and
+control channel) stay `Integration` on real local pipes and sockets: the wire is what they test, and what #418 and #420
+broke. The install tests run one at a time in the `Machine` collection instead of a switch that serialised the project.
+
+## 2026-12-02: Day or night is one sun/moon button, and matching the OS is picked again in Settings
+
+#425, after the design review (artifact Txw4pfpXYaz1VwJ6eqnTRi, version 3; the owner's comment replaces the issue's
+three-choice menu). The title row is logo, search, Reconnecting, the sun/moon button, the cog. The icon shows the mode
+the dashboard is in; a click sets the other one. Until the first click the dashboard follows the OS
+(`RequestedThemeVariant` Default, and the icon follows the OS as it changes); **Settings › Appearance** offers "Match
+Windows" (macOS, the system) again beside Day and Night. The choice is `Theme` in dashboard.json, applied at start
+before the window is built. It is the dashboard's own, so it is not one of the facade's settings and the CLI does not
+show it. The tray has no themed UI of its own (its menu is the OS's native menu), so nothing there follows it. The gear
+is now a cog (the design's), as its own `IconCog`; `IconSettings` stays where it means settings of something else.
+
+## 2026-12-02: The gear is the only way into Settings
+
+#424, after the design review (artifact Txw4pfpXYaz1VwJ6eqnTRi, version 3). This replaces the sidebar entry of
+"Settings keep the sidebar, as its last entry" (2026-11-30): Settings showed twice, so the sidebar's foot entry is gone
+and the title row's gear opens them. The rest of that decision holds: the sidebar stays in view with nothing selected
+while Settings are open, choosing a section leaves them, and the gear pressed again goes back to the section you came
+from.
+
+## 2026-12-02: The search box widens on focus, unless the OS asks for reduced motion
+
+#422, #438. The title row's search box is 380 px wide and grows to 460 px over 150 ms (cubic ease-out) while it has focus,
+shrinking back the same way when focus leaves (the owner's comment on the issue, which drops "and it is empty"). Both
+widths are a `MaxWidth` in the row's star column, so a narrow window keeps the box narrower and it never reaches the logo,
+the Reconnecting pill or the gear. Avalonia does not report reduced motion, so `ReducedMotion` asks the OS once per
+window, off the UI thread: Windows' animation effects (`SPI_GETCLIENTAREAANIMATION`), macOS'
+`accessibilityDisplayShouldReduceMotion`, GNOME's `enable-animations`. Until the answer is in, the box changes width
+without animating.
+
+## 2026-12-02: The engine menu sits in the status bar and asks the facade which engines are installed
+
+#426, design approved by the owner (artifact Txw4pfpXYaz1VwJ6eqnTRi, version 3). The title row's Linux | Windows segment
+is gone; the status bar's engine button, left of the version, is always shown, also with one engine.
+
+- **Which engines:** `DockyardSetup.InstalledEngines()` (the host's engine table, a component engine only once installed),
+  the rule the tray already used, now in one place for both. The old switch asked whether both docker contexts existed.
+- **The Windows line** is shown on a Windows host without the Windows engine and nowhere else. "Add them in Settings" opens
+  Settings → Updates & components, where the Windows engine is added; there is no separate Engines tab.
+- **State per engine:** the engine the dashboard shows follows its session (connected or not); every line is asked of the
+  facade (`Status`) when the menu opens and after a start, stop or switch. A start or stop holds "Starting…"/"Stopping…"
+  and disables that line's button until it ends. Stop asks nothing first, as in the tray.
+- **Switching** keeps the existing confirmation dialog. The lines are radio buttons whose check follows the engine shown
+  (`ChoiceRow` does not toggle itself), so a cancelled or failed switch never moves the tick.
+
+## 2026-12-02: Paths on this computer in a container's details link to this computer
+
+#421, after #409/#410. Compose's project labels (`working_dir`, `config_files`, `environment_file`) name where compose ran, so they are looked for on this computer and never in the container: on Windows for any engine, on Linux and macOS when the engine runs here. A Windows drive path in a Linux container's labels or environment can only have come from the host, so with the Linux engine on this computer those are looked for here too. A path is a whole value or a whole entry of a comma or (Windows) semicolon list, with at most a `name=` in front, because paths hold spaces; plain segments only, as `HostFolder` takes them. A folder opens in the file manager; a file opens itself, not a copy, through `SystemApp`. Anything the system would run or install when opened (PATHEXT and other Windows kinds that run, an executable or a bundle on Linux and macOS) only opens the folder it is in.
+
+Bind sources under `/<letter>/` map to `<LETTER>:\` like `/mnt/<letter>/`: the distro keeps WSL's default automount root (`/mnt`), setup links `/<letter>` to each drive (`WslDistro.DriveLinksScript`), and the agent sends `docker -v C:\x` there (`WindowsPaths.ToLinux`), which is how a compose project's binds come back.
+
+## 2026-12-01: After an update of the dockyard command or the dashboard, the new copy puts its engine part in place
+
+#404. Both apps carry the engine part (the WSL guest bundle on Windows, the agent on Linux; on a Mac the dashboard's
+bundle carries the VM image), but only setup's guest step put it in place, so a running engine kept the old agent and
+init after the dashboard's Updates or `dockyard update` until setup ran again. The process that runs an update is the
+old copy and carries the old part, so it starts each new copy it put in place with `--guest-step` (`GuestStep`), a worker
+mode both apps take before anything else, as they do the elevated `--machine-*` steps; the worker runs the host's
+`ApplyGuest` and prints what it did, which the update shows. Not `dockyard setup --silent`, as X7 suggested: setup would
+also ask for administrator rights and redo everything else, and the dashboard has no silent setup of its own to run.
+- **Windows:** the guest step as setup runs it (`UserSetup.ApplyGuest`), then `WslEngine.Apply`: so #402's rule holds —
+  the agent alone restarts, the engine restarts when a start-time file changed, and an engine that does not run is
+  left stopped with the new files in place. Nothing when the Linux engine was removed or its distro is gone.
+- **Linux:** the system's dockerd reads none of Dockyard's files at start, so the only part is the agent. A different
+  agent than the installed one goes in place through a new `setup-linux.sh agent` step (root, one approval), which
+  restarts the agent's service only while docker runs. An install without an agent is left to setup.
+- **Mac:** a CLI update without a dashboard bundle already refreshed the VM files and ran `PrepareForInstall`. A bundle
+  update is swapped in after the app exits, so `SwapScript` runs the new bundle's dashboard with `--guest-step`, which
+  runs `PrepareForInstall` (`EngineRestartRule.ForImage`) before the bundle is opened again.
+- Updated in the order the update ran them, the dockyard command first; the hash check makes the dashboard's step a
+  no-op when both carry the same bundle. A step that fails is said and the update stands: the apps were replaced.
+
+## 2026-12-01: Whether the Linux engine runs, for a Docker update, is asked of the distro
+
+#405. Setup replaces dockyard-host in its administrator step, and the engine keeps running without it, so in the user
+step `WslEngine.IsRunning` (which asks dockyard-host) said "stopped" for a running engine; the Docker update then ran
+`dockyard-update` against a running dockerd, which refuses (exit 3), and setup left the engine as it was. Replacing Docker
+in the distro now asks the distro (`WslDistro.EngineRuns`: `wsl -l --running`, so a stopped distro is not booted to ask,
+then `pidof dockerd` in it), stops the engine through dockyard-host and in the distro as the #402 restart does, and
+starts it again afterwards. Status for the dashboard and the tray still asks dockyard-host: that is the engine they can
+reach, and asking the distro would run wsl.exe at every poll.
+
+## 2026-12-01: An update restarts the Linux engine when it brings a file the engine reads only at start
+
+#402, owner 2026-12-01: "shouldnt we just check if the host is going to be updated and if so restart engine directly?".
+The guest bundle (`image/Dockerfile`, `guest-export`) holds `dockyard-init`, `dockyard-update`, `dockyard-agent`,
+`/etc/wsl.conf` and `/etc/docker/daemon.json`. Only two are read at start alone: `dockyard-init` (when the engine starts)
+and `/etc/wsl.conf` (when the distro boots). `dockyard-update` is read each time setup runs it, with the engine stopped;
+the agent is brought back by dockyard-init's loop; the bundle's `daemon.json` is replaced by the rendered one in the same
+guest step, so it never takes effect.
+
+- **Compared with what the engine started with, not with the files on disk.** dockyard-init writes `sha256sum` of the
+  start-time files to `/run/dockyard-started` as it starts (after the guard for a second start). `ApplyGuest` hashes the
+  incoming bundle's files and reads that record, but only when dockerd runs. A running engine without a record was started
+  by an older dockyard-init, so every start-time file counts as changed. This also catches an engine that missed a restart
+  before (setup stopped halfway, or an older setup unpacked a new dockyard-init and only killed the agent); comparing with
+  the files on disk would not.
+- **The rule** (`EngineRestartRule.For`): engine not running, nothing to restart; a start-time file changed, the engine
+  restarts; only the rest of the bundle changed, the agent alone restarts (`kill -KILL`, as before), so dockerd and the
+  containers keep running. Progress says why: "The Linux engine restarts to load Dockyard's new start script; containers
+  come back per their restart policy" (or "… new WSL settings").
+- **The restart** (`WslEngine.Apply`): dockyard-host's stop, then the stop in the distro as well, since setup replaces
+  dockyard-host before the guest step and a fresh one does not know the engine yet; then `wsl --terminate dockyard`, so a
+  new `wsl.conf` applies too; then the normal start through dockyard-host. It runs in setup, in setup's resume after a
+  reboot, and when the Linux engine is added back to a distro that was kept.
+- **Not in SetupPlan.** The orchestrator asked for the rule in `SetupPlan`. `SetupPlan` is the facade's, and the guest step
+  runs in Core (`UserSetup`, from the host's install, resume and add-engine paths), which may not use the facade
+  (2026-12-01, "Setup's layers depend one way"). The rule is a named Core rule instead, and the hosts carry out its answer.
+- **Mac:** the VM boots one root image that holds everything, the agent too, so a new image is start-time as a whole.
+  Setup already stopped the VM, refreshed the image and started it when the bundled `dockyard-release` differed from the
+  installed one and the VM ran; it now goes through `EngineRestartRule.ForImage` and says why. There is no agent-only
+  restart on the Mac.
+- `PushClusterWants`' message no longer says an update leaves the old agent running: setup replaces it. An agent that
+  does not know clusters means this Dockyard's setup has not run on the engine, as after an update of an app alone.
+
+## 2026-12-01: dockyard-host tells the WSL agent a client is done sending with a frame, not a half-close
+
+#399. `docker run` (with or without `-i`), `attach` and `exec` close their sending side once stdin is done, and
+dockyard-host passed that on as a half-close of its TCP connection to the agent. Windows ends a half-closed TCP
+connection that has received nothing for 120 seconds (FIN_WAIT_2, `TcpFinWait2Delay`, not set on this machine), so any
+command quiet for two minutes lost everything it printed after that and still exited 0. Measured on Dockyard 0.12.0 with
+mirrored networking: quiet for 30, 60, 90, 100 and 110 seconds came through, 120, 150 and 240 did not; `docker logs -f`
+(no half-close) survived 150; the docker CLI against dockerd's socket inside the distro survived 150; a plain TCP
+connection between Windows and the distro survived 231 seconds open, while the same connection half-closed by Windows
+failed with `WSAETIMEDOUT` at exactly 120 seconds, also with TCP keep-alives every 20 seconds from the Linux side. Data
+every 30 seconds kept it alive, but the engine's stream has nothing to fill a gap with.
+
+- **What goes from Windows to the agent is framed** (`UpstreamFrames`: a 4-byte big-endian length, then the bytes; the empty
+  frame is the end). The header is `<token> <service> framed`, which the agent answers with `+`; the connection then stays
+  open both ways until the engine is done, and the agent passes the end on to dockerd as the half-close it always was.
+  Only this hop is framed: the pipe from the docker CLI and the Unix socket to dockerd keep their half-close, which has no
+  timer.
+- **An agent from before frames** closes on the three-part header (an app update keeps a running engine's agent until the
+  engine starts again). dockyard-host then uses the plain header for that engine until it starts again; the bug stays
+  until then.
+- **Rejected:** keep-alives (they did not help, measured); changing `TcpFinWait2Delay` (machine-wide, needs admin, and
+  Dockyard does not change Windows' TCP settings for everyone).
+
+## 2026-12-01: The agent's pipe tests over a Unix socket do not run on Windows
+
+#307. `AgentPartsTests`' two docker-proxy tests hung for two minutes now and then on Windows (the socket's FIN_WAIT_2 timeout), never on Linux. Not the agent: on Windows a Unix socket that receives data and its end while a read is pending hands over the data and never the end. A loop of nothing but a Unix socket pair, send then shut down, lost the end 8 to 10 times in 5000 with 16 at once (151 in 5000 with a close instead of a shutdown), and 0 times when the read started afterwards; on Linux 0 in every variant. The proxy has to have that read pending, so the four tests that pipe through the engine's socket (the two proxy tests, the saver's engine-port test and the WSL engine's half-close test) skip on Windows with that reason and run on Linux and macOS, where the agent runs.
+
+- **Rejected: a fake engine that does not wait for the end.** The proxy itself waits for the engine's end before it ends the client's side, so the hang moves rather than goes.
+
+## 2026-12-01: The Mac helper's Swift files hold one top-level type each too
+
+Audit finding code-93 (#287). The rule for C# files below holds for `macos/DockyardVM`: a Swift file declares one
+top-level type (class, struct, enum, protocol, actor or typealias) and is called `Name.swift`; a file that only extends
+`Name` is `Name.Part.swift`. Free functions and constants stay with the type whose file they sat in (`check` and the
+socket constants in `Sockets.swift`, the test helpers in `SocketTests.swift`), and `main.swift` keeps only the helper's
+top-level code. The one exception is `AgentContract.swift`: `SwiftContractTests` writes it from the C# contract, and it
+keeps that generator's shape of several small enums. `SwiftOneTypePerFileTests` (Setup tests) reads the Swift sources
+with comments and strings blanked out and fails on a second top-level type or a file name that matches none, so the
+check runs with the rest of the suite on every OS rather than only where Swift is.
+
+## 2026-12-01: The dashboard is built in layers, and a test fails on a reference back up
+
+Audit findings code-36, -40, -43, -46, -53 (#299). The shared base classes and services lived in Features/Resources and Shell, the
+Store built its rows from Resources' and Clusters' types while they used the Store, and the shared Controls bound to
+Containers' log view model and Resources' settings. The dashboard's folders are now layers, lowest first; each uses only
+the ones below it, and the folder is the namespace:
+
+- **Common**: what every layer shares and that knows no engine: `Observable`, `Command`, `Dialog`, `Failures`, `Format`,
+  `ActivityLog`, `ToolCheck`, `ISearchable`, `DashboardSettings`, `CliRunner`, the list sort and selection, the usage
+  filter, the ANSI text and log rows.
+- **Store**: the engine as the dashboard reads it: `EngineSession`, `ContainerStore` and its rows, and the grouping the
+  rows are built with: Compose projects (`ComposeCatalog`) and kind clusters (`KindClusters`, `LoadBalancers`).
+- **Controls**: the shared controls. `FollowingLogList` follows any `IFollowedLog`, which `LogsViewModel` implements.
+- **Parts**: panes that several screens show: Files (the file browser), Logs (a log and its pane), Terminals.
+- **Sections**: the section base classes (`ListSection`, `SectionViewModel`, `SelectableSection`) and the ports a
+  section is given instead of the shell: `ILogPanel`, `IClusterSetup` (what Clusters needs of Dockyard's setup) and
+  `IClusterImages` (loading images into a cluster, which Clusters implements for Images). `INotifier` (toasts, the dialog,
+  the activity log) and `INavigator` (another section, a URL) are in Common.
+- **Features**, then **Shell**, then the app itself (`App`, `Program`).
+
+Audit finding code-36: every section was handed the whole `ShellViewModel` and reached other features and the setup
+through it. `ShellViewModel` now builds the sections and keeps navigation and search; the toasts and the dialog are
+`Notices` (the `INotifier`), starting and switching the engine is `EngineControl`. Each section's constructor names what
+it uses: Images gets `IClusterImages`, Disk the Images and Volumes sections it filters, Builds and Containers the
+`ToolCheck`, Clusters `IClusterSetup`. The Images view's Registries button and Clusters' links to Settings and Tools are
+their own commands over `INavigator`, no longer the window's commands found through `$parent[Window]`.
+
+Audit finding code-46: Clusters and Containers held each other's view models, and Containers' view bound to the
+clusters through the window. A feature now uses no other feature: Containers lists clusters through `IClusterRows`
+(its cluster commands and banners, start and stop, and `Detail`, which hands back the picked cluster's `IClusterDetail`),
+`ClusterDetail` opens its nodes' logs through `ILogPanel`, and the template that draws a `ClusterDetail` is the window's.
+The create (and duplicate, make-again) dialog is `ClusterCreateDialog` and the add-ons dialog `ClusterAddonsDialog`,
+each holding its fields and rules and tested without the clusters screen; `ClustersViewModel` opens them and runs kind.
+
+`LayeringTests` reads every type's signatures and method bodies and fails on a reference to a higher layer or from one
+feature to another, and reads each view's `xmlns` namespaces the same way, since compiled bindings run in helpers
+Avalonia generates. Both test projects share the IL reader (`tests/Shared/TypeUses.cs`).
+
+## 2026-12-01: Changing add-ons and upgrading are ClusterLifecycle's, for the CLI and the dashboard alike
+
+Audit finding code-45 (#302). `ClustersViewModel` ran the add-on edit (read what the cluster has, keep it in the
+definition, edit or make it again, save, push the wants), the upgrade (save what runs, make it again, put it back) and the
+put-back after making a lost cluster again, each a copy of what the CLI did in `Clusters`. These are now
+`ClusterLifecycle.Current`, `Change` (with `NeedsRemake` for the host folder), `Upgrade`, `PutBack` and `Lost`; the view
+model opens the dialogs, keeps the busy state and shows the result, and the CLI parses and prints. The agent's
+load-balancer report is `LoadBalancerStatus`. A test fails when the view model calls kind's steps itself again.
+
+Resolved differences: `dockyard cluster edit` now starts from what the cluster has, as the dashboard did, so a chart
+removed by hand is installed again when asked for instead of being taken as there; and its upgrade prints the stages the
+dashboard showed ("Saving what runs in…", "Putting back what ran in…"). The CLI still refuses a change to or from the
+host folder in `edit` (it points at `recreate --file`), where the dashboard makes the cluster again after asking.
+
+## 2026-12-01: The cluster commands run under three named rules, and the add-on boxes come from Kind's list
+
+Audit findings code-48 and code-47 (#302). Each of the cluster commands spelled its own chain of conditions, and some
+differed. They are now three rules in `ClustersViewModel`, pinned per command and condition by `ClusterCommandRuleTests`:
+
+- **`CanRunKind`** (not busy, the Linux engine, kind installed): create, make a lost cluster again, delete, duplicate,
+  recreate, upgrade, and on a running cluster the add-ons and use context. A kind run, a kubeconfig write and a definition
+  write happen one at a time.
+- **`IsIdle`** (not busy, the Linux engine), without kind: start/stop (Docker's own) and the load balancer (a definition
+  and the agent's wants), and forgetting a lost definition.
+- **`CanReadRunning`** (the Linux engine, a running cluster picked), also during a run: open Headlamp (with Headlamp),
+  copy its token (kubectl in the node, no kind), copy the kubeconfig (with kind).
+
+Resolved differences: the row's delete now needs kind (it opened a dialog that then failed with "kind is not
+installed"); the row's start/stop, forgetting a lost definition and the load balancer wait while a run goes on (the load
+balancer's save could be overwritten by a recreate in progress); the load balancer and Headlamp's token no longer need
+kind, which neither uses. A start or stop from Containers' toolbar goes through the same rule and says it waits, because
+its `Run` used to clear the busy state of a kind run still going. Row commands (`Command<T>`) now take a rule too.
+
+The create and add-ons dialogs build their boxes with `AddonChoices` from `ClusterAddons.All` and its `Choice` text, so a
+new add-on appears in both. What one needs is ticked with it and unticked dependents go with it (the dialogs only did the
+first, so Headlamp could be kept while Traefik was unticked); a definition or cluster that has Headlamp alone opens with
+Traefik ticked; Create and Apply also stay off while `ClusterAddons.Problem` has something to say. The storage choices
+are `AddonChoices.StorageField`/`StorageOf` for both.
+
+## 2026-12-01: An add-on says what it needs, and what follows its install is one list with one failure rule
+
+Audit findings code-47 and code-73 (#302). The rule that Headlamp needs Traefik (its Ingress has the class `traefik`)
+lived only in the dashboard's two dialogs, so `dockyard cluster create --addons headlamp` made a Headlamp nobody could
+reach. Each `ClusterAddon` now carries its choice text (`Purpose`, `Aside`, `Choice(cluster)`) and `Requires`;
+`ClusterAddons.Problem`/`Require` is the rule. The CLI refuses such a list as a usage error before it runs anything
+(create and edit alike, `edit` now reads its options before it looks at the engine); `KindActions.Create`,
+`KindActions.EditAddons`, `ClusterLifecycle.Create` and `ClusterLifecycle.Remake` refuse it before anything is saved,
+pushed or deleted, so recreating or upgrading an older definition with Headlamp alone stops with the sentence instead
+of losing the cluster. Chosen over adding Traefik silently: the list a person typed is what the definition says.
+
+What follows the charts (VictoriaMetrics' alias, cert-manager's `dockyard` issuer, the declared domains' issuers,
+Headlamp's address) is `KindActions.FollowUps`, run by `RunFollowUps` for Create and EditAddons alike. The two disagreed:
+in Create a failing issuer or Headlamp address was said and the rest went on; in an edit it threw after the charts were
+already in, so the definition was not saved and the edit was reported failed. Chosen: Create's rule for both. The chart
+runs once Helm is done; only its address or issuer is missing, and the line says which. A bug (anything but
+`InvalidOperationException`) still ends the run. The order is now the edit's: the issuers before Headlamp's Ingress, so
+its certificate is asked for once the issuer is there.
+
+## 2026-12-01: A program that cannot be started is said in words
+
+Follow-up of #286. A process that could not start kept .NET's text in every app, e.g. "An error occurred trying to
+start process 'docker' with working directory '/w/src'. No such file or directory". `KnownFailures.Plain` now says
+"docker could not be started: it is not installed or not on PATH.", or "... <path> does not exist." for a full path;
+`ErrorLog.Explain` still writes .NET's text to the app's log. The file's name is only in .NET's message, so it is read
+from there, and only for error 2 (ERROR_FILE_NOT_FOUND, ENOENT); any other `Win32Exception` keeps its own words. Tests
+start a missing program for real on each OS, so a change in .NET's wording fails them.
+
+## 2026-12-01: Every source file holds one top-level type, named after it
+
+Audit findings code-08, -17, -27 (#287, Setup part). A file declares one top-level type and is called `Name.cs`; a part of
+a `partial` type may be `Name.Part.cs` (`DockyardSetup.Settings.cs`, `View.axaml.cs`). Nested types stay inside their
+type's file. There is no exception for small types: a record, an enum, a delegate, an interface and a `file`-local type
+each get a file of their own, or become nested in the one type that uses them. Test projects follow the same rule, so a
+fake shared by several test classes is a file of its own. Files that declare no type (top-level statements) are left
+alone. `OneTypePerFileTests` parses each file with Roslyn and fails on a second type or a file name that matches none;
+it covers every folder under `src` and `tests`, found on disk, and fails on a C# file anywhere else, so a new project
+is under the rule from its first file. A view's code-behind is `View.axaml.cs`, a part of the view's partial class.
+(#287 closed with the dashboard, the tray and `src/Shared`, findings 31, 42, 60.)
+
+## 2026-12-01: The tray's controller keeps what it starts in the background, and says when it has settled
+
+Follow-up of #296 (#377 gave the tray its log). A refresh starts the container list without awaiting it, and its
+failure is written to `tray-errors.log`; a test that ended meanwhile deleted the log while that write held it, about 1
+run in 50 on Windows. `TrayController` now keeps every task it starts on its own (refreshes, the container list, menu
+actions) and `Settled()` completes once they and what they started have finished. The tests await it before the log
+goes. The tray app does not wait for it at quit: a call stuck on an engine would hold the quit, and the log stays.
+
+## 2026-12-01: LocalPipe always has an instance waiting, as HostPipe does
+
+Follow-up of #296 and #355. `LocalPipe.Serve` (the dashboard's `show`/`quit` pipe) made one instance, read its line,
+disposed it, then made the next. In that gap Windows has no pipe of that name, so `TrySend` reported failure and its
+caller fell back to starting the dashboard again; on Linux .NET's pipe is a unix socket that closes with its last
+instance, so a client that had connected meanwhile sat in the closing socket's backlog: its connect and write succeeded
+and its line was lost. Now the next instance is made before a connected one is read or a failed one let go (at most two:
+the one read and the one waiting), one thread still handles the lines in order, and the test that resent a line until it
+arrived sends it once; a stress test sends 240 lines from six clients at once and needs every one.
+
+## 2026-12-01: Shell blocks, cluster create and add-on edits take named options
+
+Audit findings code-10, -67, -78, -85 (#291). A literal `true`, `false` or `null` decided whether a shell profile got
+Dockyard's block or lost it, whether a cluster got a load balancer, and whether NFS was added to, removed from or left
+on a running cluster. Each is now said by name:
+
+- **Shell profiles:** `ShellProfiles` has `Add` and `Remove`, set by name (required init properties, so a fake cannot
+  swap them by position), over `ShellSetup.Add`/`ShellSetup.Remove`.
+- **Cluster create:** `KindActions.Create` takes the `ClusterDefinition` itself; the load balancer (which publishes the
+  cluster's Ingress names), storage, add-ons, kind config and node image all come from it, so the CLI and the dashboard
+  can no longer pass a definition that disagrees with the other arguments. The CLI builds a `ClusterRequest` by name from
+  its options.
+- **NFS on a running cluster:** `NfsChange` (`Leave`, `Add`, `Remove`), decided once by `NfsStorage.Change(from, to)`
+  for the dashboard and the CLI alike.
+- **The agent's service containers:** `ServiceWant` (`Run`, `Remove`, `Leave`); dockyard-nfs's rule is `NfsWant`.
+
+## 2026-12-01: The CLI's failures are plain words too; the exception goes to cli-errors.log
+
+Follow-up of #286. A command that failed printed the exception's own message, so a bug reached the terminal as "Object
+reference not set to an instance of an object." and left no trace. The CLI's catch-all now goes through the same
+`ErrorLog.Explain` as the dashboard, the tray and setup: `cli-errors.log` next to theirs gets the whole exception under
+the command's words (`dockyard cluster create`, never its arguments, which can hold a path or a value that does not
+belong in a log), and the terminal gets `KnownFailures.Plain`. Exit codes stay: 2 for wrong arguments, which keep their
+own words and write no log, 1 for everything else. `PlainErrorRuleTests` now covers the CLI.
+
+## 2026-12-01: Errors are plain words; the exception goes to the app's log
+
+Audit findings code-06, -38, -57 (#286). The dashboard, the tray and setup showed an exception's own text, so a bug
+reached the screen as "Object reference not set to an instance of an object." and left no trace. Every failure they
+show now goes through `ErrorLog.Explain` (the dashboard's `Failures.Explain`): the whole exception is written to the
+app's log (`dashboard-errors.log`, `tray-errors.log`, `setup-errors.log` in `%LOCALAPPDATA%\Dockyard\logs`), and what is
+shown is `KnownFailures.Plain`: the message of a failure Dockyard expects (the engine's, the agent's, Dockyard's own
+`InvalidOperationException` and `ArgumentException`, files, processes), the transport's in words ("Nothing answered: the
+connection was refused.", "It did not answer in time."), and for anything else "Something went wrong inside Dockyard.
+The details are in <log>." The tray's menu line is shortened as before; its tooltip has the whole text.
+
+- **Left as their own words:** wrong arguments (`ArgumentException` from Dockyard's parsers), an endpoint
+  `DockerEndpoint` cannot use, and a compose file's YAML problem with its line. `PlainErrorRuleTests` fails on any other
+  `e.Message`/`ex.Message` in the dashboard and the tray. daemon.json's JSON check says the line and position instead of
+  System.Text.Json's text.
+- **The guest agent no longer sets `UseSystemResourceKeys`** (owner, 2026-12-01: folded into #286), which the
+  2026-11-30 entry below kept: its log lines are what dockyard-agent.log shows. No project sets it, and a test fails if
+  one does.
+- **The CLI's catch-all was not changed here;** the entry above gives it the same rule.
+
+## 2026-12-01: A loop that retries writes the first failure of a stretch and the recovery to its log
+
+Audit findings code-15, -30, -34, -58, -64, -90, -97 (#296). The background loops kept retrying and said nothing, so a
+lasting failure (an agent too old for a request, a locked keychain, a JSON shape that no longer reads) looked like a
+feature that does nothing. They now go through `FailureStretch` (Dockyard.Engine): the first failure of a stretch, a
+different one within it, and the recovery are each one line; a failure that `KnownFailures` does not expect (not the
+engine's, the agent's, the transport's, the file system's, or Dockyard's own `InvalidOperationException` and
+`ArgumentException`) is written with its trace. They retry as before; failures that used to end a loop (a timeout's
+`OperationCanceledException`, a bug) are written and retried too.
+
+- **Where it goes:** dockyard-host's idle check and port follower to `host.log`; the agent's two watch loops to its
+  output, which dockyard-init in WSL now appends to `/var/log/dockyard-agent.log` (1 MB, then `.1`) with the exit code
+  of every crash, instead of `/dev/null`; the Mac helper's undecodable control lines to its log, once per message type;
+  `LocalPipe.Serve`'s pipe failures and each line its handler failed on, with the handler's exception, to the caller's
+  log (the dashboard's `dashboard-errors.log`).
+- **The tray has a log of its own:** `tray-errors.log` next to `dashboard-errors.log` (`ErrorLog`, shared with the
+  dashboard). Its stderr reached nothing on Windows. A refresh that fails, containers that cannot be listed and the
+  background duties' warnings and errors go there. Containers that cannot be listed are emptied from the menu rather than
+  kept, so Start and Stop never act on a state that is gone.
+- **The HTTPS certificate and domains loop** stays silent while the engine is not there (it waits for it) and reports any
+  other failure through the duties' progress as a warning, once per stretch.
+
+## 2026-12-01: Setup stops a Linux tray by its whole path, as it does the dashboard
+
+Follow-up of #295 and #358. `StopTray` matched `/dockyard-tray$`: any process whose command line ended in that name,
+such as a copy elsewhere, and not the installed tray when it was started with arguments. `LinuxLayout.TrayProcesses`
+matches `/usr/lib/dockyard-tray/dockyard-tray` or the tarball's `~/.local/lib/dockyard-tray/dockyard-tray`, then a space
+or the end, through `ProcessPatterns.Executable`; `EmbeddedTrays` (the trays the apps carried before) uses it too
+instead of .NET's `Regex.Escape`, which pgrep's POSIX expressions do not read the same way. A test fails when a file
+under src passes `StopMatching` a pattern written by hand.
+
+## 2026-12-01: MacLayout holds only paths; the Mac's other jobs have a class each
+
+Audit finding code-20 (#289). `MacLayout` held paths, release pins, launchd plists, administrator scripts, bundle
+discovery, plugin moves and release-file parsing. Now: `MacLayout` paths, names and labels only (a test fails on any
+field that is not a constant, a property that is not a path, or a method other than `PluginDirIn`); `MacReleases` the
+arm64 pins, the release asset names and the VM release file's Docker version, next to `MacDockyardSource`; `MacBundles`
+where the app bundles are and what runs from them; `MacLaunchd` the plists and launchctl commands; `MacScripts` the
+administrator scripts (resolvers, PATH wrappers, the CLI link, the uninstall steps) and the bundle swap; `MacPlugins`
+setting another app's linked plugin aside and putting it back. The plugin moves are not in `MacComponents` as the
+audit suggested: that class is macOS-only, and the moves are tested on every system. `ContextToRestore` went to
+`MacSetup`, which uses it.
+
+## 2026-12-01: The VM's agent is wiring over parts that each do one job
+
+Audit finding code-63 (#307). `Agent` proxied docker, forwarded ports, ran the Mac's control channel, watched containers,
+reported memory, trimmed the disk, set the clock, powered off and was every caller's process runner. It now only listens
+on the vsock ports and starts its parts: `DockerProxy` (also used by the Windows endpoint), `Forwarder`,
+`ControlChannel` (given what the clock, saver and stop messages do), `PortWatcher`, `MemoryReport`, `DiskTrim`,
+`GuestSystem` (clock and power-off) and `Processes` (the process runner for NetworkRules, the API server and the saver).
+Behaviour is unchanged: the code moved as it was, catches and log lines included; `AgentPartsTests` test each part.
+
+## 2026-12-01: The dashboard tests share one headless app, started before the first test
+
+A full run failed now and then in Avalonia's headless set-up with "a different thread owns it". Avalonia's UI thread is
+whichever thread first asks `Dispatcher.UIThread`, and the default per-test isolation set that back to nobody between
+tests. Dashboard code posts to the UI thread from background threads (`ActivityLog.Note`, `Dialog.Report`, `CliRunner`,
+the log readers), so a test's background work or a test running beside it that asked in that gap became the UI thread,
+and the next test's set-up failed. The tests now run with `AvaloniaTestIsolationLevel.PerAssembly`, as the app itself
+runs: one UI thread for the whole run, claimed by an assembly fixture (`TestApp.Started`) before any test starts.
+`HeadlessUiTests` asks for the UI thread from another thread while tests start and fails if it ever gets another one.
+
+## 2026-12-01: Async dashboard tests run their whole body on the headless UI thread through HeadlessUi
+
+Found while running S14's compose tests for real. `HeadlessUnitTestSession` has no `Dispatch` for a `Func<Task>`; such a
+body binds to `Dispatch<Task>(Func<Task>)`, which returns the body's task unawaited, so every `Ui(async () => …)` test
+ended at its first await and its later asserts never counted. `HeadlessUi.Run` awaits the body inside the dispatch;
+every async test goes through it, and a test fails when a test file hands an async body to the session itself. Making
+them count showed one test that never checked anything: S11's compose-file check, which set the file it already had (so
+nothing loaded) and expected `docker compose config` to fail on a missing context, which it does not (config reads only
+the files); it now loads the file and checks the context in the arguments.
+
+## 2026-12-01: A setup run's decisions are a SetupPlan, and Apply only carries it out
+
+Audit finding code-09 (#289). `DockyardSetup.Apply` decided and acted in one 100-line method, with the dashboard choice
+and the new install's leave-outs as unnamed compound conditions. `SetupPlan.For` now decides, before anything changes,
+from the catalog, the request's flags, headless, what the host has and what settings.json removed: the problems, the
+dashboard, what stays removed and what the request adds or removes. Each rule has a name: `DashboardAsked`,
+`LeftOutOfNewInstall`, `Changed`, `RemovedSetting`, `NeedsAdding`/`NeedsRemoving` (asked of the host when the run gets
+there, as before), `Steps` and `Unfinished`. `SetupSteps` numbers the steps and reads the host's phase markers. Apply
+saves the choices, runs the install, the adds and removes and the shell, then checks the outcome. `SetupApplyTests`
+pinned the old Apply from outside before the split and still pass; `SetupPlanTests` test the rules on their own.
+
+## 2026-12-01: Updates is split by job, and pinned downloads use the client of the host that owns them
+
+Audit finding code-11 (#289) and the rest of #290. `Updates` held titles, Windows' version probes, release pins, a shared
+settable `HttpClient`, the component index, downloads and version parsing. It is gone:
+- `ComponentTitles.Of` (the names people read), `WindowsVersions` (what is installed on Windows, and its latest),
+  `DockerReleases` (the x86_64 Docker pins for Windows and Linux), `ComponentIndex` (components.json, the component and
+  asset names, requirements, tags), `Downloads` (an HTTP fetch with retry and atomic replace, given the caller's client)
+  and `SemVer.Find`/`SemVer.FindPlain` (version parsing).
+- `PinnedDownloads` is an instance holding an `HttpClient`, as `ComponentReleases` is; `Pinned` keeps only the table of
+  pinned versions and hashes. Each host makes one client (`Downloads.NewClient()`) for both: `WindowsHost` and the
+  elevated worker pass them down to the machine steps, `LinuxComponents` and `MacComponents` hold them for their host.
+  Nothing in Dockyard.Setup has a static `HttpClient`; a test checks the whole assembly, and that neither class's
+  constructor has a default. `PinnedTests` no longer run alone.
+
+## 2026-12-01: Charts, disk categories, folder listings and imports keep to their own data
+
+Audit findings code-41, -52, -54 and -70 (#317, #318, #319).
+
+- **Sparklines** take how many samples a full chart holds from `ContainerItem.HistoryLength` (their `Slots`), and with
+  more samples than slots they fill the width instead of drawing left of it. The "Last 60 seconds" line reads the same
+  constant, as docker sends one sample a second.
+- **Disk categories** carry a `DiskKind`; the label is shown, never matched. Prune and Clean everything go by kind, Clean
+  everything over every kind in the enum's order (stopped containers first), and an unknown kind throws instead of
+  reclaiming 0 B in silence.
+- **A whole-tree read** (a stopped container, a volume, an image) belongs to its source (`ArchiveTree`), not to the
+  click that started it: a click on another folder while it runs stops the first listing waiting, and the new one gets
+  the same read. Before, the cancelled click also cancelled the read, and the new listing swallowed that as its own
+  cancellation and showed nothing. A listing now ignores only its own cancellation; a timeout shows as an error.
+- **Import from Docker Desktop** removes the source's empty image from the source and the target's from the target. An
+  image already gone is fine; one that stays is named in the import's log with its engine. Checked against two fake
+  engines only: this machine has no Docker Desktop.
+
+## 2026-12-01: Containers and Images sort by a column; Containers are kind, Compose, the rest by default
+
+Owner request (#339). Each list has a header row of column names; a click sorts by that column, the next click reverses
+it, and the arrow beside the name says which way (up is ascending). The choice is kept per list in dashboard.json
+(`Sorts`); a saved column that no longer exists falls back to the list's own order.
+
+- **Containers:** Type (the default: kind clusters, then Compose projects, then containers of their own, each by name),
+  Name, Image and State (running first). A column orders the top level (a cluster or project by its name, its first
+  image, whether any of it runs) and the rows inside each group alike; Dockyard's own row stays last whatever the order.
+  The names, images and the running state shown are what the columns sort by; usage is left out, as it changes every few
+  seconds and rows would keep moving.
+- **Images:** Name (the default, A to Z), Usage, Created and Size. Usage, Created and Size start from the most, newest and
+  largest, as people mostly want them; untagged images stay after the tagged ones when sorted by name, either way.
+- **Volumes, Networks, Builds (#411):** Volumes by Name (the default; anonymous volumes stay last either way) and Size
+  (largest first). Networks by Name (the default; Docker's own networks stay last either way) and Type, the driver.
+  Builds by Started (the default, newest first), Name and Took (longest first, running builds before the finished ones).
+- Rows a column does not tell apart keep the list's own order after it (`RowOrder`), so equal rows never swap between
+  reloads. Sorting rebuilds the rows through the same code as a reload, so picks stay picked by key and a search still
+  reveals its row (unfolding its project) under any order. Before this, Compose projects, clusters and single containers
+  were one alphabetical list.
+
+## 2026-12-01: Containers picks and works with the lists' own code, and compose runs one way
+
+Audit findings code-49 and code-50 (#303). `Selection<TRow>` is the Explorer-style pick of 2026-11-23 once: picking,
+the header box (every row that can be picked: in Containers not Dockyard's own rows, which the other lists' copy counted
+too), and picks kept by key while the rows are made again. `SelectableSection` and `ContainersViewModel` both hold one.
+`ListSection` is the base of every list screen, Containers included: its busy bar, `Run` and `Each` (one action on
+several rows, going on past failures that come together in one toast). A container's own start, stop or restart now
+goes through `Each` too, so it shows in the busy bar and Activity like a bulk one, and waits while other work runs.
+`ComposeProjects` holds every compose action, from a project's row and from its detail, and the remembered compose
+files: compose runs on the session's context, its command and output go to Activity (or to the dialog for Remove
+containers, which the shell logs), and a failure is a `ComposeFailedException` with compose's last line. Remove
+containers used to log nothing in Activity and named the exit code with the dialog's whole progress. Tests fail when
+another dashboard file builds compose arguments, or Containers keeps picks or busy state of its own.
+
+## 2026-12-01: docker, kind and kubectl get one context: the one the dashboard shows, or default
+
+Audit findings code-51 and code-74 (#304). `DockerContext.ForCli` is the rule: the context named, or `default` while
+none is. The dashboard asks `EngineSession.CliContext` (its resolved context through that rule); Kind applies it in
+`KindActions`, `ClusterLifecycle`, `ClusterShell` and `KindCli.Environment`. The copies disagreed: seven sent `default`
+when the session had no context yet, while the container and image terminals, the image scan and kind's
+`DOCKER_CONTEXT` passed the empty string, which docker reads as "the current context" at the moment it starts. Chosen:
+`default` everywhere. It is what `DockerContext.Resolve` itself falls back to, and an explicit name means kind and the
+docker execs that follow it reach the same engine even when the current context changes between them; an empty value
+let them differ. In practice the session has a context before any of these run, so nothing visible changes.
+`ClusterShell` is the only way to a cluster's kubectl: the control plane's name (`<cluster>-control-plane`), the admin
+config and `apply` through an argument are spelled there alone, and the add-ons, storage, backup and the CLI take a
+`ClusterShell`. Tests fail when another file reads `EngineSession.ContextName` for a command, falls back to `default`
+by hand, or names the control plane or admin.conf.
+
+## 2026-12-01: Setup's layers depend one way: Core, then Hosts, then the facade
+
+Audit finding code-12 (#288). `Dockyard.Core` named hosts (`MacLayout`, `WindowsHost`, `WslDistro`, `Winget`) and the
+facade (`SetupArguments`, `PublicDomainCheck`), while every host used Core. Now `Dockyard.Core` uses neither,
+`Dockyard.Hosts` uses Core only, and the facade (`Dockyard.Setup`) uses both:
+- **Down to Core**, as the vocabulary and building blocks the hosts share: `EngineId`/`EngineIds`, `EngineInfo`,
+  `ComponentInfo`, `Release`, `InstallPhases`, `ICommandRunner`/`ProcessRunner`, `OsInfo`, `WslDistro`, the package
+  managers, `ToolComponents` and `ToolLedger`, `PublicDomainCheck`. Each system's engine table (context and endpoint per
+  engine) is `EngineTables`, so `EngineIds.ForContext` needs no host; the Windows contexts' names are in `Paths`.
+- **Up to Hosts**, what works on a host: `Https`, `DomainDeclaration` (declaring and removing a domain; the name rules
+  stay in `DeclaredDomains`), `ElevatedWorker` (the elevated copy's dispatch; `Elevation` keeps starting it and its log)
+  and `WindowsDockyardSource`.
+- `--source` and `--assets` are read by `SourceAndAssets` in Core, for setup's arguments and the elevated worker's.
+- `Paths.DockyardCliExe` is the Windows path only; the facade asks the host (`IEngineHost.CliExe`).
+- The dashboard and its tests import `Dockyard.Core` project-wide, as they do `Dockyard.Kind`.
+- `LayeringTests` reads every type's signatures and IL in Dockyard.Setup and fails on a reference to a higher layer, and
+  on a file whose namespace is not its folder's.
+
+## 2026-12-01: Each host has its own ComponentReleases; nothing about update checks is process-wide
+
+Audit finding code-19 (#290). Updates held settable statics (`InstalledComponent`, `IncludePrereleases`, `LocalAssets`)
+that every facade constructor and the elevated worker overwrote, and whose defaults said nothing was installed, so an
+update whose `requires` was not met was offered. The index, requirement and download logic is now `ComponentReleases`,
+an instance made with what is installed, whether prereleases count and the `--assets` folder, none of them optional:
+- **Owned by the host**, because the hosts are what download: Windows from `Updates.Installed`, the Linux and Mac
+  components from their own `Installed`. The facade no longer touches it; the elevated worker makes its own from
+  `--assets`, as before.
+- **`--assets` is given when the setup is made**: `DockyardSetup.ForThisMachine(assets)`/`ForCommandLine(assets)`,
+  `HostFactory.Create(assets)`, and the CLI's and the dashboard's factories take it, instead of a static the app set
+  first. `Elevation.Run` passes it on explicitly; the steps that download nothing pass none.
+- **Prereleases** are read from settings.json at each check, as the hosts read the download source.
+- `Updates` keeps what is stateless: titles, Windows' version probes, the index parser, `RequirementsMet`, `ReleaseTag`.
+  `Updates.Http` stays the one shared `HttpClient` for pinned tool downloads (no setup writes it; only `PinnedTests`
+  swap it, alone in their collection); `ComponentReleases` takes its own client, so its tests run in parallel.
+- A test reflects over `Updates`, `ComponentReleases` and `DockyardSetup` for any settable static, and checks that
+  `ComponentReleases`' inputs have no default.
+
+## 2026-12-01: Setup stops a Linux dashboard by its whole path, in either install folder
+
+Follow-up of #295 (the Mac rule of #353) and #294. `LinuxLayout.DashboardProcesses` matches the command line of
+`/usr/lib/dockyard-dashboard/dockyard-dashboard` or the tarball's `~/.local/lib/dockyard-dashboard/dockyard-dashboard`,
+then a space or the end, as `MacLayout.ProcessPattern` does; both share `ProcessPatterns`, which escapes for pgrep's
+POSIX regular expressions. `/dockyard-dashboard$` missed a dashboard started with `--section <name>`, which is how the
+CLI, the tray and setup start it, so an update or removal left it running. Both folders count because a package and a
+tarball can change places in one setup run. On macOS docker's CLI plugins go to `DockerContext.ConfigDir`'s
+`cli-plugins` (`$DOCKER_CONFIG/cli-plugins`, by default `~/.docker/cli-plugins`), the folder docker looks in; a test
+fails when another file than DockerContext.cs builds `.docker/config.json` or `.docker/cli-plugins`.
+
+## 2026-12-01: Clearing Activity keeps only the steps of work that still runs
+
+#349. Clear empties the Activity log and sets the status bar to **Ready**; finished work and errors leave both. Work that
+still runs (an `ActivityLog.Working` scope: a dialog's action, an engine start) keeps its step line in the log and in the
+status bar until it ends. Only the step line stays, not the lines noted under it before the clear: log lines are not tied
+to the work that wrote them, and what such work notes after the clear is logged as usual.
+
+## 2026-12-01: The dashboard's container list ignores a container once docker removed it
+
+#347. Docker marks a container `dead` while it removes it, so a refresh that read the container in that window returned
+it as dead after its `destroy` event had already removed the row, and no later event removed it again: the row stayed
+for the session and opening it found nothing. `ContainerStore` remembers the ids it removed (docker never reuses a
+container id) and drops later reads of them, single or in a full list; the memory goes with an engine switch or loss.
+A container docker itself reports dead (a removal that failed) still shows as dead. The tray reads the whole list on each
+refresh and keeps no rows between reads, so it has no such state.
+
+## 2026-12-01: Whether the dashboard is there is one rule, ComponentRules.PresentByFiles
+
+Audit finding code-05 (#285). The dashboard is there when its files are, and is never written to or read from
+settings.json's `RemovedComponents`: a stale entry there would otherwise make the rows, the Remove guard and setup
+disagree. `ComponentRules.PresentByFiles` names such components; the facade's `PresentByFiles` is the one place that
+asks the host (`HasDashboard`), and `IsPresent`, the update check's rows, `Change`, `Apply`'s new-install leave-outs and
+`ComponentRules.Removed` all go through them. What a setup request does with the dashboard (`--with`/`--without`
+dashboard, `DashboardChoice`) stays its own decision: that is the request, not whether it is there.
+
+## 2026-12-01: A setting is one entry with what reading and changing it does; Reload copies the serializer's list
+
+Audit findings code-04 and code-13 (#284). `SettingDefinitions.Entries` lists each setting once as a `Setting`: its
+`SettingDefinition` (the words front ends show, unchanged), a `Get` and a `Set`, and for an engine's daemon.json the
+`EngineId` it belongs to. `GetSetting`, `SetSetting`, `CheckSetting` and `Overridden` look the key up there and call
+the entry, so there is no switch and no default arm: a key that is no entry on this machine (`engine-file:mac`, a typo)
+throws `ArgumentException` and never reaches an engine's file. A setting that is only a value in settings.json is one
+`Toggle(...)` or `Minutes(...)` line; one with side effects calls the facade's `Set…` method for it. Adding a setting is
+now its key, its entry and its `Settings` property. `SettingDefinition` stays a plain record, so the dashboard and the
+CLI compare and show it as before. `Settings.Reload` copies every property through `SettingsJson`'s own property list,
+the list `Save` compares, so a new property can no longer be left out of it; a test changes every property in another
+copy and fails when a reload and save would write any back. settings.json's format is pinned by a test.
+
+## 2026-12-01: The tray, the dashboard and dockyard-host talk in typed messages; sections are opened by id
+
+Audit findings code-32 and code-59 (#305). dockyard-host's requests are `HostRequest` (Shared/HostPipe.cs) on both sides,
+with `HostPipe.Error`/`Failure` for the `error ` answer; dockyard-host itself answers a line it does not know. What the
+tray, the CLI and a second dashboard ask the running dashboard is a `DashboardCommand` (`Show(SectionId?)`, `Quit`), and
+a section is a `SectionId`: each sidebar section carries its id, and `ShowSection` matches on it, so renaming a title
+changes nothing the tray or a command asks for. The wire lines are unchanged (`show tools`, `quit`, `domains on`, ...)
+and pinned by tests. `--section` now refuses a name that is no section, listing the ones there are; before it opened the
+dashboard wherever it was. A line from an older or newer sender naming an unknown section still just shows the window.
+The CLI now takes Shared's types from Dockyard.Setup, as the tray does, instead of compiling its own copies.
+
+## 2026-12-01: dockyard-host's pipe always has instances waiting, and an ask waits for one as long as it may
+
+From the flaky HostPipe tests (NEEDS-OWNER X1-2). `HostPipe.Serve` made the next instance only after handing a
+connected one off, so when the answer was quick the pipe name vanished for a moment and `Ask` took that for no
+dockyard-host. Now four accept loops each keep an instance waiting, making the next before letting one go, and `Ask`
+waits for a free instance until the request's own timeout instead of a fixed 2 seconds, after which a burst of asks under
+load timed out queued behind the one instance.
+
+## 2026-12-01: A Linux host's package manager is the first os-release id that names one
+
+#293 (audit finding code-21). `OsRelease.Family` is the one mapping: `ID`, then each `ID_LIKE` in order, and the first
+that names a family wins: `ubuntu`/`debian` apt, `fedora`/`rhel`/`centos` dnf, `arch` pacman, `suse`/`sles`/`opensuse*`
+zypper. setup-linux.sh does the same as a case statement, because it runs as root before Dockyard's own code can be asked;
+a test runs both over os-release files copied from fifteen distributions' own images and fails when they disagree. Before,
+the C# copies tried apt and dnf over every id before pacman and zypper, so an `ID=arch ID_LIKE=debian` system was apt to
+setup and pacman to the script. `HasPackages`/`PackageManager` stay apt and dnf only: Dockyard's own packages and the
+kubectl and helm repositories exist for those two, so pacman and zypper hosts get Docker from their distribution and
+Dockyard from the tarball, as before. Amazon Linux 2 and CentOS 7 (yum only, both past end of life) still read as dnf.
+
+## 2026-12-01: One label rule decides which of Dockyard's own containers are shown
+
+Audit findings code-44, -62 and -69 (#301). `ContainerLabels` in Dockyard.Engine holds `dockyard.helper`,
+`dockyard.service` and kind's node label, with the rule: a **helper** (a volume or image holder, a scan) is hidden
+everywhere, from the dashboard, the tray's list and an import, and gets no domain; a **service** (dockyard-dns, -proxy,
+-etcd, kind's cloud provider, dockyard-nfs) is shown under Dockyard's own row, is not managed by the user, gets no domain
+and does not count as use of the engine. The dashboard's `IsSystem` treated helpers as system containers too, which
+could never matter because the store had already dropped them; that branch is gone. Helpers getting no domain is new:
+before, a scan that was running got one for its few seconds. The empty image's name and the alpine pin are
+`HelperImages`. `OneDefinitionTests` fails when any source file other than the one that defines it spells one of these
+labels, images, sockets, pipes or addresses again.
+
+## 2026-12-01: The agent's API, endpoints and ports are defined once in Dockyard.Engine, and the Mac's copy is generated
+
+Audit findings code-61, -68, -75 and -88 (#306). The request and reply types, the op names (`AgentOps`), where the agent
+and engine listen (`EngineEndpoints`), the vsock ports (`VsockPorts`), the guest's addresses (`GuestAddresses`), the zone
+(`DomainNames`) and dockyard-etcd's endpoint and prefix (`ExternalDnsStore`) live in Dockyard.Engine, which the agent, the
+apps, Kind, setup and dockyard-host on Windows all reference. `WslPaths` no longer names the pipes.
+
+The Mac's dockyard-host is Swift and cannot reference C#, so `macos/DockyardVM/Sources/DockyardVMCore/AgentContract.swift`
+is generated from those definitions by `SwiftContractTests` (tests/Dockyard.Agent.Tests), which fails while the file
+differs and also fails when another Swift source spells one of its values itself. Generated by a test rather than by the
+Swift build, because the Mac build has no .NET and the tests run on every OS. The control message's JSON keys and a UDP
+frame and forward header of the agent's are in the contract too, and the Swift tests check its own encoders against them.
+So are the lines on the Mac's `run/vm.sock` (`VmControl`: `status`, `start`, `stop` from setup's `MacVm`, and the
+helper's replies), since 2026-12-01.
+
+**What the Mac refuses for host.docker.internal** is now the agent's list plus its own DNS relay (15353): before, the Swift
+copy lacked 2384, where dockyard-proxy sends what it cannot route. A container on the Mac could reach that port on the
+Mac's loopback, where nothing of Dockyard's listens today, but the list is meant to be the same everywhere.
+
+## 2026-12-01: Components and engines are enums inside Dockyard; their names stay at the edges
+
+Audit findings code-28 and code-39 (#292).
+- **Components** are `Component` members everywhere in `Dockyard.Setup`: the catalogs, `IEngineHost`, the rules, the
+  install request and the elevated step. The Linux host's own Docker packages got a member of their own,
+  `SystemDocker`, so Windows' `Engine` (Dockyard's Windows engine) and the system's Docker are no longer one id with two
+  meanings. A name is still what is stored or sent: settings.json's removed components, updates.json, the rows the apps
+  show (`ComponentRow.Id`), the arguments of the elevated step and of a handed-over step, and the tool ledger. Those
+  names did not change: `ComponentIds.Name` gives every member its enum name, and `SystemDocker` "Engine", what earlier
+  Linux installs stored. A name is read back only against the host's catalog (`ComponentIds.Find`/`Parse`), so another
+  system's component or a misspelt one is not found rather than misread; a stored name no catalog holds is left alone.
+- **Engines** are `EngineId.Linux` and `EngineId.Windows`, named "linux" and "win" on the command line, in setting keys
+  (`engine-file:linux`) and in the user's daemon.json files. The facade still takes the CLI's and the tray's names and
+  refuses an unknown one; the dashboard passes the enum.
+- **The Linux engine, one definition.** The dashboard had two: `IsLinuxActive` and the cluster and volume checks
+  compared the docker context with "linux", while `EngineSession.EngineId` also took `dockyard` and `default` off
+  Windows. Now it is the one Dockyard engine the current context reaches, by `EngineIds.ForContext`: the context in the
+  host's engine table (Windows `linux`/`win`, macOS `dockyard`, Linux `default`), or off Windows also `default`, which
+  setup points at Dockyard's engine (the system's dockerd; the linked socket on macOS). Every caller asks
+  `EngineSession.Engine`: the engine switch, Start engine, the clusters' WSL folder and the volumes' WSL folder. On
+  Windows nothing changes. Off Windows the switch is never shown, and `linux`, `win` and Linux's `dockyard` contexts,
+  which Dockyard never makes there, no longer count as its engine. Where images and containers live is
+  `ComponentRow.HoldsContainers`, from the engine table's components, instead of the dashboard naming "Engine" and
+  "LinuxEngine".
+
 ## 2026-12-01: install.sh is the only shell one-liner; install-mac.sh is gone
 
 The owner, 2026-12-01: "dont want duplicate scripts". This supersedes the bullet below that kept `install-mac.sh` as a
@@ -459,6 +1183,10 @@ DOK-35, owner 2026-11-24 ("storage enablement should be per kind cluster"). The 
 
 Owner feedback (2026-11-24). Search filtered only the section on screen; it now also lists what matches in every section in a dropdown under the box (a few of each, grouped by kind in the sidebar's order), and opening one shows its section with that row picked, unfolding its Compose project. Each section offers its rows through `ISearchable.Find` and `Reveal`, with the same words its own filter matches.
 
+Since clusters became rows in Containers (#103) they have no section of their own, so the Clusters list's `Find` is never
+asked; Containers offers a kind cluster as a result of its own (#413), under Clusters before its containers, and opening
+it picks the cluster's row. Opening a container in a folded cluster unfolds the cluster, as for a Compose project.
+
 Closing the dashboard's window hides it; it stays connected, so opening it from the tray is instant. Quit in the tray's menu ends it too.
 
 ## 2026-11-24: Setup only installs or updates; the installed app's window manages, and the tray finds updates itself
@@ -562,7 +1290,7 @@ Tested by killing the terminal's process while the shell runs and waiting for th
 
 ## 2026-11-17: The dashboard's prototype is its real views drawn headless over fictive data
 
-The dashboard is Avalonia and has no `yarn design` mode (2026-11-06). New screens are prototyped as `PrototypeScreens`: the real views and view models over fake file sources and fictive images and volumes, drawn by Avalonia's headless platform with Skia. Every test run draws them; with `DOCKYARD_SCREENSHOTS=<folder>` they are saved as PNGs to look at. The dashboard tests now render with Skia instead of headless drawing for that.
+The dashboard is Avalonia and has no `yarn design` mode (2026-11-06). New screens are prototyped in `tools/Dockyard.Screens`: the real views and view models over fake file sources and fictive images and volumes, drawn by Avalonia's headless platform with Skia. `dotnet run --project tools/Dockyard.Screens -- <folder>` saves every screen as PNGs to look at, in light and dark, at the window's default and its minimum size. Changed 2026-12-02 (owner, #431): they were tests (`PrototypeScreens`, saved with `DOCKYARD_SCREENSHOTS`) and drew 136 whole windows in every run; screens are not tests, so they left the test project for this tool, which shares its fictive data with the tests (`tests/Dockyard.Dashboard.Tests/Fixtures/Fictive.cs`). The dashboard tests still render with Skia instead of headless drawing.
 
 ## 2026-11-15: Downloads are watched from the cluster, and the app stays silent
 

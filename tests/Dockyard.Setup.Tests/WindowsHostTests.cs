@@ -1,37 +1,12 @@
-using System.Diagnostics;
 using Dockyard.Core;
 using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
-sealed class FakeRunner : ICommandRunner
-{
-    readonly Queue<ShellResult> results = new();
-
-    public List<string> Commands { get; } = [];
-
-    public FakeRunner Returns(string output, int exitCode = 0)
-    {
-        results.Enqueue(new ShellResult(exitCode, output, ""));
-        return this;
-    }
-
-    public Task<ShellResult> Run(string file, params string[] args)
-    {
-        Commands.Add(Describe(file, args));
-        return Task.FromResult(results.Count > 0 ? results.Dequeue() : new ShellResult(0, "", ""));
-    }
-
-    public Process Spawn(string file, params string[] args)
-    {
-        Commands.Add(Describe(file, args));
-        throw new NotSupportedException("Spawn is not faked");
-    }
-
-    static string Describe(string file, string[] args) => string.Join(' ', [file, .. args]);
-}
-
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Hosts.Windows")]
 public sealed class WindowsHostTests
 {
     [Theory]
@@ -87,17 +62,23 @@ public sealed class WindowsHostTests
     {
         var runner = new FakeRunner();
         await new WslDistro(runner).StopEngine();
-        Assert.StartsWith("wsl.exe -d dockyard -u root -e sh -c pid=$(pidof dockerd) || exit 0; kill -TERM $pid;", runner.Commands[0]);
+        Assert.Equal("wsl.exe -d dockyard -u root -e sh -c " + Shared.WslPaths.StopEngineScript, runner.Commands[0]);
+        Assert.StartsWith("pid=$(pidof dockerd) || exit 0; kill -TERM $pid;", Shared.WslPaths.StopEngineScript);
     }
 
+    // Uninstall and dockyard-host's Stop and idle stop give the containers the same time to stop.
     [Fact]
-    public async Task A_new_guest_bundle_restarts_the_running_agent()
+    public void Only_WslPaths_says_how_dockerd_in_the_distro_is_stopped()
     {
-        var runner = new FakeRunner();
-        await new WslDistro(runner).ApplyGuest(new MemoryStream([1, 2, 3]), _ => { });
-        var extract = Assert.Single(runner.Commands, c => c.Contains("tar -xzf"));
-        Assert.StartsWith("wsl.exe -d dockyard -u root -e sh -c ", extract);
-        Assert.EndsWith("{ pid=$(pidof dockyard-agent) && kill -KILL $pid; true; }", extract);
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "Dockyard.slnx"))) root = Path.GetDirectoryName(root)!;
+        var src = Path.Combine(root, "src");
+        var copies = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+            .Where(f => File.ReadAllText(f).Contains("pidof dockerd", StringComparison.Ordinal))
+            .Select(f => Path.GetRelativePath(src, f).Replace('\\', '/'));
+        Assert.Equal(["Shared/WslPaths.cs"], copies);
+        Assert.Contains("WslPaths.StopEngineScript", File.ReadAllText(Path.Combine(src, "Dockyard.Host", "WslEngineHost.cs")));
     }
 
     [Fact]
@@ -151,15 +132,15 @@ public sealed class WindowsHostTests
     [Fact]
     public void A_CLI_only_install_asks_for_no_dashboard_and_installs_the_running_CLI_itself()
     {
-        var args = WindowsSetup.MachineInstallArgs(dashboard: false, without: [nameof(Component.Dashboard)], "dockyard", runningCli: @"C:\Downloads\dockyard.exe");
+        var args = WindowsSetup.MachineInstallArgs(dashboard: false, without: [Component.Dashboard], "dockyard", runningCli: @"C:\Downloads\dockyard.exe");
         Assert.Equal(["--engine-only", "--without", "Dashboard", "--source", "dockyard", "--cli-file", @"C:\Downloads\dockyard.exe"], args);
-        Assert.True(MachineSetup.InstallsCli([nameof(Component.Dashboard)]));
+        Assert.True(MachineSetup.InstallsCli([Component.Dashboard]));
     }
 
     [Fact]
     public void A_dashboard_only_install_leaves_the_CLI_out_whichever_app_runs_it()
     {
-        string[] without = [nameof(Component.DockyardCli)];
+        Component[] without = [Component.DockyardCli];
         var fromCli = WindowsSetup.MachineInstallArgs(dashboard: true, without, "winget", runningCli: @"C:\Downloads\dockyard.exe");
         var fromDashboard = WindowsSetup.MachineInstallArgs(dashboard: true, without, "winget", runningCli: null);
         Assert.Equal(["--without", "DockyardCli", "--source", "winget"], fromCli);
@@ -233,9 +214,9 @@ public sealed class WindowsHostTests
 
         Assert.Equal(files[..8], MachineSetup.DockerFilesToRemove(docker, files, []));
         Assert.Equal([At("dockerd.exe"), At("helm.exe"), At("cli-plugins", "docker-buildx.exe")],
-            MachineSetup.DockerFilesToRemove(docker, files, ["DockerCli", "Kind", "Kubectl", "Compose"]));
+            MachineSetup.DockerFilesToRemove(docker, files, [Component.DockerCli, Component.Kind, Component.Kubectl, Component.Compose]));
         Assert.Equal([At("docker.exe"), At("docker-credential-wincred.exe"), At("kind.exe"), At("kubectl.exe"), At("helm.exe"), At("cli-plugins", "docker-compose.exe"), At("cli-plugins", "docker-buildx.exe")],
-            MachineSetup.DockerFilesToRemove(docker, files, ["Engine"]));
+            MachineSetup.DockerFilesToRemove(docker, files, [Component.Engine]));
     }
 
     [Fact]

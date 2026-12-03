@@ -2,6 +2,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "ShellProfiles")]
 public sealed class ShellTerminalTests
 {
     static Func<string, bool> On(params string[] present) => present.Contains;

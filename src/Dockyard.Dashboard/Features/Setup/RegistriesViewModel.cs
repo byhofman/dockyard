@@ -1,4 +1,4 @@
-using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Features.Setup;
 
@@ -9,15 +9,15 @@ sealed class RegistriesViewModel : Observable
     public const string Text = "docker login and docker logout with the same credential store as the command line, so a login here works there too, and the other way round.";
 
     readonly IRegistries registries;
-    readonly ShellViewModel? shell;
+    readonly INotifier? notices;
     IReadOnlyList<RegistryItem> items = [];
     string? error;
     bool loading;
 
-    public RegistriesViewModel(IRegistries registries, ShellViewModel? shell = null)
+    public RegistriesViewModel(IRegistries registries, INotifier? notices = null)
     {
         this.registries = registries;
-        this.shell = shell;
+        this.notices = notices;
         LoginCommand = new Command(() => { AskLogin(null); return Task.CompletedTask; });
     }
 
@@ -39,7 +39,7 @@ sealed class RegistriesViewModel : Observable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
-            Error = $"docker's config.json could not be read: {ex.Message}";
+            Error = $"docker's config.json could not be read: {Failures.Explain(ex, "registries")}";
         }
         finally { IsLoading = false; }
     }
@@ -56,9 +56,9 @@ sealed class RegistriesViewModel : Observable
             try { await registries.Login(server.Value, user.Value, password.Text); }
             finally { password.Text = ""; }
             await Load();
-            shell?.ShowInfo($"Logged in to {target}");
+            notices?.ShowInfo($"Logged in to {target}");
         }, fields: [server, user, password], canConfirm: _ => user.Value.Length > 0 && password.Text.Length > 0);
-        shell?.Open(dialog);
+        notices?.Open(dialog);
     }
 
     void AskLogout(RegistryLogin login)
@@ -70,15 +70,6 @@ sealed class RegistriesViewModel : Observable
                 await registries.Logout(login.Server);
                 await Load();
             }, danger: true);
-        shell?.Open(dialog);
+        notices?.Open(dialog);
     }
-}
-
-sealed class RegistryItem(RegistryLogin login, Action<RegistryLogin> loginAgain, Action<RegistryLogin> logout)
-{
-    public RegistryLogin Login => login;
-    public string Title => login.Title;
-    public string Detail => login.Username is { } user ? $"as {user}" : "user name not known";
-    public Command LoginAgainCommand { get; } = new(() => { loginAgain(login); return Task.CompletedTask; });
-    public Command LogoutCommand { get; } = new(() => { logout(login); return Task.CompletedTask; });
 }

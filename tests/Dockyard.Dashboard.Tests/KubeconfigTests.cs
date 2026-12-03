@@ -1,8 +1,9 @@
-using Dockyard.Dashboard.Features.Clusters;
 
 namespace Dockyard.Dashboard.Tests;
 
 // Every test works on files in its own temporary folder, never on the kubeconfig of whoever runs it.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Kubeconfig")]
 public sealed class KubeconfigTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-kubeconfig-test-").FullName;

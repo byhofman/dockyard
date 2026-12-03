@@ -1,9 +1,16 @@
+using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Features.Containers;
 using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Sections;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Images")]
+[Trait("Component", "Volumes")]
+[Trait("Component", "Networks")]
 public sealed class ResourceLogicTests
 {
     static ContainerItem Item(string id, string name, string state = "running", string? project = null, string? service = null,
@@ -196,8 +203,8 @@ public sealed class ResourceLogicTests
     [Fact]
     public void Every_remove_unused_confirm_says_what_goes_and_whether_it_comes_back()
     {
-        var images = new DiskCategory("Images", 300, 150, 3, ["contoso/web:2.4", "fabrikam/api:1.0"]);
-        var volumes = new DiskCategory("Volumes", 400, 400, 1, ["db"]);
+        var images = new DiskCategory(DiskKind.Images, 300, 150, 3, ["contoso/web:2.4", "fabrikam/api:1.0"]);
+        var volumes = new DiskCategory(DiskKind.Volumes, 400, 400, 1, ["db"]);
         var (imagesTitle, imagesText) = DiskViewModel.Confirm(images);
         var (_, volumesText) = DiskViewModel.Confirm(volumes);
 

@@ -1,7 +1,10 @@
+using Dockyard.Shared;
 using Dockyard.Core;
 
 namespace Dockyard.Tray.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Tray")]
 public sealed class TrayMenuTests
 {
     sealed class Actions : ITrayActions
@@ -12,7 +15,7 @@ public sealed class TrayMenuTests
         public void UseEngine(string id) => Calls.Add($"use {id}");
         public void Container(TrayContainer container, ContainerCommand command) => Calls.Add($"{command} {container.Name}");
         public void OpenWeb(int port) => Calls.Add($"web {port}");
-        public void OpenDashboard(string? section) => Calls.Add($"dashboard {section}");
+        public void OpenDashboard(SectionId? section) => Calls.Add($"dashboard {(section is { } s ? DashboardPipe.Wire(s) : "")}");
         public void UseKubeContext(string name) => Calls.Add($"kube {name}");
         public void OpenShell(string context) => Calls.Add($"shell {context}");
         public void Update() => Calls.Add("update");

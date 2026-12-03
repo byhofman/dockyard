@@ -8,8 +8,7 @@ namespace Dockyard.Core;
 // and only the keys below change. Without a store, docker login writes the password there as base64.
 static class CredentialStore
 {
-    public static string ConfigFile => Path.Combine(
-        Environment.GetEnvironmentVariable("DOCKER_CONFIG") is { Length: > 0 } dir ? dir : Path.Combine(Paths.UserProfile, ".docker"), "config.json");
+    static string ConfigFile => Dockyard.Engine.DockerContext.ConfigFile();
 
     static JsonObject Parse(string? json)
     {

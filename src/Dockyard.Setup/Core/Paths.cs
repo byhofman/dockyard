@@ -1,3 +1,5 @@
+using Dockyard.Engine;
+
 namespace Dockyard.Core;
 
 static class Paths
@@ -5,7 +7,7 @@ static class Paths
     public static readonly string DockerDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Docker");
     public static readonly string DockerExe = Path.Combine(DockerDir, "docker.exe");
     // The Dockyard source's copy where there is one, which a choice against winget or a winget copy Windows will not run leaves.
-    public static string DockerCli => File.Exists(DockerExe) ? DockerExe : (OperatingSystem.IsWindows() ? Hosts.Winget.Command(Tools.Docker) : null) ?? DockerExe;
+    public static string DockerCli => File.Exists(DockerExe) ? DockerExe : (OperatingSystem.IsWindows() ? Winget.Command(Tools.Docker) : null) ?? DockerExe;
     public static readonly string CredentialHelper = Path.Combine(DockerDir, "docker-credential-wincred.exe");
     public static readonly string DockerdExe = Path.Combine(DockerDir, "dockerd.exe");
     public static readonly string PluginDir = Path.Combine(DockerDir, "cli-plugins");
@@ -17,10 +19,8 @@ static class Paths
     public static readonly string HostExe = Path.Combine(AppDir, HostProcess + ".exe");
     public static readonly string AppExe = Path.Combine(AppDir, AppProcess + ".exe");
     public static readonly string CommandDir = Path.Combine(AppDir, "bin");
-    // The dockyard command, one of the two apps, either of which installs and updates the rest.
-    public static string DockyardCliExe => OperatingSystem.IsWindows() ? Path.Combine(CommandDir, "dockyard.exe")
-        : OperatingSystem.IsMacOS() ? Hosts.MacLayout.CliExe
-        : Hosts.LinuxLayout.CliExe;
+    // The dockyard command on Windows, one of the two apps, either of which installs and updates the rest.
+    public static readonly string DockyardCliExe = Path.Combine(CommandDir, "dockyard.exe");
     // Written when an install has finished, by whichever app ran it, and not when the app is put in place first: an install
     // that stopped after that is still a first install on the next run.
     public static readonly string InstalledMarker = Path.Combine(AppDir, "installed");
@@ -35,12 +35,15 @@ static class Paths
     public static readonly string SettingsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dockyard");
     public static readonly string SettingsFile = Path.Combine(SettingsDir, "settings.json");
 
+    // The docker contexts that reach the Linux and the Windows engine.
+    public const string LinuxContext = "linux";
+    public const string WindowsContext = "win";
     public const string WindowsPipeName = "docker_windows";
     public const string WindowsHost = "npipe:////./pipe/" + WindowsPipeName;
-    public const int LinuxPort = Shared.WslPaths.LinuxPort;
-    public const string LinuxPipeName = Shared.WslPaths.LinuxPipeName;
-    public const string LinuxAgentPipeName = Shared.WslPaths.LinuxAgentPipeName;
-    public const string LinuxHost = Shared.WslPaths.LinuxHost;
+    public const int LinuxPort = EngineEndpoints.WslEnginePort;
+    public const string LinuxPipeName = EngineEndpoints.WslEnginePipe;
+    public const string LinuxAgentPipeName = EngineEndpoints.WslAgentPipe;
+    public const string LinuxHost = EngineEndpoints.WslEngineHost;
     public static string EngineTokenFile => Shared.WslPaths.EngineTokenFile;
     public const string ServiceName = "docker";
     public const string Repo = "byhofman/dockyard";

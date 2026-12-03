@@ -1,3 +1,6 @@
+using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Parts.Files;
+using Dockyard.Dashboard.Sections;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
@@ -9,10 +12,10 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
     List<Volume> volumes = [];
     Dictionary<string, long>? sizes;
     List<VolumeRow> all = [];
-    Features.Files.FileBrowserViewModel? files;
+    FileBrowserViewModel? files;
     int selectedTab;
 
-    public VolumesViewModel(ShellViewModel shell, EngineSession session) : base(shell, session)
+    public VolumesViewModel(INotifier notices, EngineSession session) : base(notices, session)
     {
         RemoveCommand = new Command(() => { AskRemove(Picked); return Task.CompletedTask; }, () => Picked.Any(v => v.CanRemove));
         RemoveRowCommand = new Command<VolumeRow>(v => { AskRemove([v]); return Task.CompletedTask; });
@@ -21,6 +24,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
         OpenLocationCommand = new Command(() => { OpenLocation(); return Task.CompletedTask; }, () => Location?.Path is not null);
         session.Connected += () => _ = Reload();
         Usage.Changed += ApplyFilter;
+        Sort.Changed += ApplyFilter;
         session.ResourceChanged += r => { if (r.Kind == RouteKind.Volumes) ScheduleReload(); };
         session.Containers.RowsChanged += Recompute;
     }
@@ -30,7 +34,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
     public Command RemoveUnusedCommand { get; }
     public Command OpenFilesCommand { get; }
     public Command OpenLocationCommand { get; }
-    public Features.Files.FileBrowserViewModel? Files { get => files; private set { if (Set(ref files, value)) Raise(nameof(HasFiles)); } }
+    public FileBrowserViewModel? Files { get => files; private set { if (Set(ref files, value)) Raise(nameof(HasFiles)); } }
     public bool HasFiles => files is not null;
 
     public const int FilesTab = 1;
@@ -47,7 +51,7 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
     }
     public HostOs Host { get; init; } = VolumeLocation.CurrentHost;
     public VolumeLocation? Location => Selected is { } v && Session.Client is { } c
-        ? VolumeLocation.For(Host, Session.ContextName, c.Endpoint.Kind, c.IsWindows, v.Name, v.Driver, v.Mountpoint)
+        ? VolumeLocation.For(Host, Session.Engine, c.Endpoint.Kind, c.IsWindows, v.Name, v.Driver, v.Mountpoint)
         : null;
     public bool CanOpenLocation => Location?.Path is not null;
     public string OpenLocationText => Host switch { HostOs.Windows => "Open in Explorer", HostOs.MacOS => "Show in Finder", _ => "Open folder" };
@@ -66,12 +70,22 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
         SelectedTab = 0;
     }
 
+    // Reads the volumes again first when it is not among them yet, as one just made by a container.
+    public async Task<bool> ShowFiles(string name)
+    {
+        if (all.All(v => v.Name != name)) await Reload();
+        if (all.FirstOrDefault(v => v.Name == name) is not { } row) return false;
+        Reveal(row);
+        SelectedTab = FilesTab;
+        return true;
+    }
+
     void AskRemove(IReadOnlyList<VolumeRow> rows)
     {
         var removable = rows.Where(v => v.CanRemove).ToList();
         if (removable.Count == 0)
         {
-            if (rows.Count > 0) Shell.ShowError(rows.Count == 1 ? $"{rows[0].DisplayName} is in use by {rows[0].UsageText}." : "All of them are in use by a container.");
+            if (rows.Count > 0) Notices.ShowError(rows.Count == 1 ? $"{rows[0].DisplayName} is in use by {rows[0].UsageText}." : "All of them are in use by a container.");
             return;
         }
         var kept = rows.Count - removable.Count;
@@ -86,14 +100,14 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
         var unused = all.Where(v => !v.InUse).ToList();
         if (unused.Count == 0)
         {
-            Shell.ShowInfo("No unused volumes to remove: every volume is used by a container.");
+            Notices.ShowInfo("No unused volumes to remove: every volume is used by a container.");
             return;
         }
         Ask("Remove unused volumes?", UnusedMessage(unused), "Remove", async d =>
         {
             d.Report("Removing unused volumes…");
             var r = await Client.PruneVolumesAsync();
-            Shell.ShowInfo($"Freed {Format.Bytes(r.SpaceReclaimed)}");
+            Notices.ShowInfo($"Freed {Format.Bytes(r.SpaceReclaimed)}");
         });
     }
 
@@ -117,10 +131,10 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
                 return;
             }
             CloseFiles();
-            var source = new Features.Files.ContainerFileSource(client, holder, Mount, writable, release);
-            Files = new Features.Files.FileBrowserViewModel(source, Shell.ShowError, () => OpenFiles(writable: true));
+            var source = new ContainerFileSource(client, holder, Mount, writable, release);
+            Files = new FileBrowserViewModel(source, Notices.ShowError, () => OpenFiles(writable: true));
         }
-        catch (Exception e) when (e is DockerException or EngineUnavailableException) { Shell.ShowError($"{volume.DisplayName}: {e.Message}"); }
+        catch (Exception e) when (e is DockerException or EngineUnavailableException) { Notices.ShowError($"{volume.DisplayName}: {Failures.Explain(e, "volume")}"); }
     }
 
     static async Task<(string Holder, Func<Task> Release)> Hold(DockerClient client, string volume, bool writable)
@@ -143,16 +157,16 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
     {
         if (Location?.Path is not { } root || Selected is not { } volume) return;
         var path = FolderFor(root, SelectedTab == FilesTab ? Files?.Directory : null);
-        if (!Features.Files.FileManager.CanOpen(path)) path = root;
-        if (!Features.Files.FileManager.CanOpen(path))
+        if (!FileManager.CanOpen(path)) path = root;
+        if (!FileManager.CanOpen(path))
         {
-            Shell.ShowError(Host == HostOs.Linux
+            Notices.ShowError(Host == HostOs.Linux
                 ? $"{path} belongs to root, so it cannot be opened as you. Export a copy instead."
                 : $"{path} cannot be opened as you: it is the engine's own folder. Export a copy instead.");
             return;
         }
-        try { Features.Files.FileManager.Open(path); }
-        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { Shell.ShowError($"{volume.DisplayName}: {e.Message}"); }
+        try { FileManager.Open(path); }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { Notices.ShowError($"{volume.DisplayName}: {Failures.Explain(e, "volume")}"); }
     }
 
     // The folder the files viewer is in, under the volume's own folder on this computer.
@@ -180,10 +194,10 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
                 await using var tar = await response.Content.ReadAsStreamAsync();
                 var result = await FileExport.ExtractAsync(tar, target);
                 var skipped = result.Skipped > 0 ? $"; {result.Skipped} links or special files left out" : "";
-                Shell.ShowInfo($"Exported {result.Files} files ({Format.Bytes(result.Bytes)}) to {target}{skipped}");
+                Notices.ShowInfo($"Exported {result.Files} files ({Format.Bytes(result.Bytes)}) to {target}{skipped}");
             }
             finally { await release(); }
-            Features.Files.FileManager.Open(target);
+            FileManager.Open(target);
         });
     }
 
@@ -211,6 +225,19 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
 
     public UsageFilter Usage { get; } = new();
     protected override bool Shows(VolumeRow row) => Usage.Shows(row.InUse);
+
+    // By name with anonymous volumes last, unless a column header says otherwise; sizes start from the largest.
+    public ListSort<VolumeColumn> Sort { get; } = new("volumes", VolumeColumn.Name, DashboardSettings.Current, c => c is VolumeColumn.Size);
+
+    protected override IEnumerable<VolumeRow> Ordered(IEnumerable<VolumeRow> rows) => Sort.Order(rows, By, (a, b) =>
+        a.IsAnonymous != b.IsAnonymous ? a.IsAnonymous.CompareTo(b.IsAnonymous) : RowOrder.Text(a.Name, b.Name));
+
+    static Comparison<VolumeRow> By(VolumeColumn column) => column switch
+    {
+        VolumeColumn.Size => (a, b) => (a.Size ?? -1).CompareTo(b.Size ?? -1),
+        _ => (a, b) => a.IsAnonymous || b.IsAnonymous ? 0 : RowOrder.Text(a.Name, b.Name),
+    };
+
     protected override void ShowEverything() => Usage.Current = UsageFilter.Kind.All;
 
     protected override IEnumerable<VolumeRow> All => all;

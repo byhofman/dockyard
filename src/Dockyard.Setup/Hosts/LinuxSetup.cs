@@ -21,7 +21,7 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
     {
         log(InstallPhases.Start(InstallPhases.Dockyard));
         if (LinuxComponents.HasDashboard && !request.Dashboard) await components.StopDashboard();
-        await components.InstallApps(log, cli: !request.Without.Contains(nameof(Component.DockyardCli)), request.Dashboard, request.Tray);
+        await components.InstallApps(log, cli: !request.Without.Contains(Component.DockyardCli), request.Dashboard, request.Tray);
         log(InstallPhases.Start(InstallPhases.DockerEngine));
         await InstallWithAgent(log);
         if (Environment.UserName == "root")
@@ -76,13 +76,13 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
         }
     }
 
-    public async Task Uninstall(Action<string> log, bool removeData, bool silent, IEngineHost host, IReadOnlyCollection<string> keep)
+    public async Task Uninstall(Action<string> log, bool removeData, bool silent, IEngineHost host, IReadOnlyCollection<Component> keep)
     {
         if (File.Exists(AutostartFile)) File.Delete(AutostartFile);
         await components.StopTray();
         await CredentialStore.Forget(Paths.CredentialStoreMarker, LinuxLayout.CredentialHelper, log);
         await Https.Disable(host, Settings.Load(), log, silent);
-        await DeclaredDomains.RemoveCas(host, (domain, _) => new LinuxTrust(root).UntrustDomainForUser(domain));
+        await DomainDeclaration.RemoveCas(host, (domain, _) => new LinuxTrust(root).UntrustDomainForUser(domain));
         if (Directory.Exists(Paths.SettingsDir)) Directory.Delete(Paths.SettingsDir, recursive: true);
         if (removeData) log("Images and containers belong to the system's Docker and were kept; docker system prune removes them");
         // The apps' packages in the script, then the tarballs' folders, the running app's last: it is what finishes an
@@ -129,7 +129,7 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
         }
     }
 
-    async Task UninstallWithConfig(Action<string> log, IReadOnlyCollection<string> keep)
+    async Task UninstallWithConfig(Action<string> log, IReadOnlyCollection<Component> keep)
     {
         var config = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}.json");
         try
@@ -160,7 +160,7 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
             {
                 Directory.CreateDirectory(dir);
                 var download = Path.Combine(dir, "helper");
-                await Pinned.Download(Pinned.CredentialHelper("secretservice", "linux-amd64"), download);
+                await components.Downloader.Download(Pinned.CredentialHelper("secretservice", "linux-amd64"), download);
                 await root.RunElevated(["install", "-m", "0755", download, LinuxLayout.CredentialHelper]);
             }
             if ((await root.TryRun(LinuxLayout.CredentialHelper, "list")) is { ExitCode: 0 })

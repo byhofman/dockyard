@@ -1,5 +1,7 @@
 namespace Dockyard.Tray.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Tray")]
 public sealed class DisplayGateTests
 {
     [Fact]

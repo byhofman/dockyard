@@ -7,27 +7,6 @@ import Darwin
 import Glibc
 #endif
 
-/// A guest stand-in: every connector call gets one end of a socketpair; `guest` handles the other end.
-final class FakeGuest {
-    let guest: (UInt32, Int32) -> Void
-    init(_ guest: @escaping (UInt32, Int32) -> Void) { self.guest = guest }
-
-    var connector: GuestConnector {
-        { port, completion in
-            var fds: [Int32] = [0, 0]
-            #if canImport(Darwin)
-            let type = SOCK_STREAM
-            #else
-            let type = Int32(SOCK_STREAM.rawValue)
-            #endif
-            guard socketpair(AF_UNIX, type, 0, &fds) == 0 else { completion(nil); return }
-            let other = fds[1]
-            Thread.detachNewThread { self.guest(port, other) }
-            completion(fds[0])
-        }
-    }
-}
-
 func readAll(_ fd: Int32) -> Data {
     var data = Data()
     var buffer = [UInt8](repeating: 0, count: 4096)
@@ -107,6 +86,27 @@ final class SocketTests: XCTestCase {
         XCTAssertTrue(reply.hasPrefix("HTTP/1.1 503 "))
         XCTAssertTrue(reply.contains("stopped after being idle"))
         XCTAssertTrue(gate.asleep)
+    }
+
+    func testTheControlSocketAnswersEachWordOfTheContract() throws {
+        let path = NSTemporaryDirectory() + "dy-\(UUID().uuidString.prefix(8)).sock"
+        let stopped = expectation(description: "stop")
+        let started = expectation(description: "start")
+        let server = try ControlServer(path: path, status: { "{\"state\":\"running\"}" },
+                                       stop: { stopped.fulfill() }, start: { started.fulfill() })
+        defer { server.stop(); unlink(path) }
+
+        func send(_ line: String) throws -> String {
+            let client = try Sockets.connectUnix(path: path)
+            defer { close(client) }
+            XCTAssertTrue(Sockets.writeAll(client, Data((line + "\n").utf8)))
+            return readLine(client)
+        }
+        XCTAssertEqual(try send(VmControl.status), "{\"state\":\"running\"}")
+        XCTAssertEqual(try send(VmControl.stop), VmControl.stopping)
+        XCTAssertEqual(try send(VmControl.start), VmControl.starting)
+        XCTAssertEqual(try send("reboot"), VmControl.unknown)
+        wait(for: [stopped, started], timeout: 5)
     }
 
     func testTcpPortIsForwardedWithHeader() throws {
@@ -191,7 +191,7 @@ final class SocketTests: XCTestCase {
             _ = Sockets.writeAll(fd, Data("{\"type\":\"ports\",\"ports\":[{\"protocol\":\"tcp\",\"hostIp\":\"0.0.0.0\",\"port\":8080}]}\n".utf8))
             if readLine(fd) == "{\"type\":\"stop\"}" { stopped.fulfill() }
             close(fd)
-        }.connector) { message in
+        }.connector, log: { _ in }) { message in
             if message.type == "ports", message.ports?.first?.port == 8080 { received.fulfill() }
         }
         client.start()
@@ -200,69 +200,30 @@ final class SocketTests: XCTestCase {
         wait(for: [stopped], timeout: 5)
         client.stop()
     }
-}
 
-final class Headers {
-    let lock = NSLock()
-    var values: [String] = []
-    func append(_ value: String) { lock.lock(); values.append(value); lock.unlock() }
-}
+    func testAControlLineThatCannotBeReadIsLoggedOnceAndTheNextOneArrives() throws {
+        let received = expectation(description: "memory")
+        let logged = Headers()
+        let client = ControlClient(connector: FakeGuest { _, fd in
+            let lines = [
+                "{\"type\":\"ports\",\"ports\":\"not a list\"}",
+                "{\"type\":\"ports\",\"ports\":42}",
+                "not json",
+                "{\"type\":\"memory\",\"totalKb\":1024}",
+            ]
+            _ = Sockets.writeAll(fd, Data((lines.joined(separator: "\n") + "\n").utf8))
+            _ = readLine(fd)
+            close(fd)
+        }.connector, log: logged.append) { message in
+            if message.type == ControlType.memory { received.fulfill() }
+        }
+        client.start()
+        wait(for: [received], timeout: 5)
+        client.stop()
 
-final class HostDialTests: XCTestCase {
-    func testHostDialConnectsThePortTheGuestAsksFor() throws {
-        var guest: [Int32] = [0, 0]
-        var service: [Int32] = [0, 0]
-        XCTAssertEqual(socketpair(AF_UNIX, streamType, 0, &guest), 0)
-        XCTAssertEqual(socketpair(AF_UNIX, streamType, 0, &service), 0)
-        let asked = expectation(description: "dialed")
-        HostDial.serve(guest[1]) { port in
-            XCTAssertEqual(port, 5173)
-            asked.fulfill()
-            return service[1]
-        }
-        XCTAssertTrue(Sockets.writeAll(guest[0], Data("tcp 5173\nhello".utf8)))
-        wait(for: [asked], timeout: 5)
-        var bytes = [UInt8](repeating: 0, count: 5)
-        var total = 0
-        while total < 5 {
-            let n = bytes.withUnsafeMutableBytes { read(service[0], $0.baseAddress! + total, 5 - total) }
-            if n <= 0 { break }
-            total += n
-        }
-        XCTAssertEqual(String(decoding: bytes, as: UTF8.self), "hello")
-        close(guest[0])
-        close(service[0])
-    }
-
-    func testHostDialClosesOnANonsenseHeaderOrARefusedPortWithoutDialing() throws {
-        for header in ["udp 53\n", "tcp 0\n", "tcp 99999\n", "tcp 80 extra\n", "/etc/passwd\n", "tcp 2375\n", "tcp 15353\n"] {
-            var guest: [Int32] = [0, 0]
-            XCTAssertEqual(socketpair(AF_UNIX, streamType, 0, &guest), 0)
-            HostDial.serve(guest[1]) { _ in
-                XCTFail("dialed for \(header)")
-                return nil
-            }
-            XCTAssertTrue(Sockets.writeAll(guest[0], Data(header.utf8)))
-            var byte: UInt8 = 0
-            XCTAssertEqual(read(guest[0], &byte, 1), 0)
-            close(guest[0])
-        }
+        XCTAssertEqual(logged.values.count, 2, "\(logged.values)")
+        XCTAssertTrue(logged.values[0].hasPrefix("control: cannot read a ports message from the agent, dropped: "), logged.values[0])
+        XCTAssertTrue(logged.values[1].hasPrefix("control: cannot read a malformed message from the agent, dropped: "), logged.values[1])
     }
 }
 
-final class UdpSessionTests: XCTestCase {
-    func testAQuietSenderOrElseTheQuietestMakesWayForANewOne() {
-        let sessions = UdpSessions(listener: -1, port: PublishedPort(protocol: "udp", hostIp: "0.0.0.0", port: 5353),
-                                   connector: { _, _ in }, limit: 2, idle: 60)
-        let now = Date()
-        sessions.streams = [Data([1]): 11, Data([2]): 12]
-        sessions.lastSeen = [Data([1]): now.addingTimeInterval(-10), Data([2]): now.addingTimeInterval(-5)]
-        XCTAssertEqual(sessions.makeRoom(now: now), [11])
-        XCTAssertEqual(sessions.makeRoom(now: now), [])
-
-        sessions.streams[Data([3])] = 13
-        sessions.lastSeen[Data([3])] = now.addingTimeInterval(-120)
-        XCTAssertEqual(sessions.makeRoom(now: now), [13])
-        XCTAssertEqual(Array(sessions.streams.keys), [Data([2])])
-    }
-}

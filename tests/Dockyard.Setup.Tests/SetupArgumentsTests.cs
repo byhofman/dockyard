@@ -2,6 +2,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class SetupArgumentsTests
 {
     static SetupRequest Ok(params string[] args)
@@ -118,19 +120,6 @@ public sealed class SetupArgumentsTests
         {
             Assert.Equal(folder, Ok("--assets", folder).Assets);
             Assert.Equal(["--assets needs a folder that exists"], Problems("--assets", Path.Combine(folder, "missing")));
-        }
-        finally { Directory.Delete(folder); }
-    }
-
-    [Fact]
-    public void Parsing_does_not_touch_the_global_assets_folder()
-    {
-        var folder = Directory.CreateTempSubdirectory().FullName;
-        try
-        {
-            var before = DockyardSetup.LocalAssets;
-            Ok("--assets", folder);
-            Assert.Equal(before, DockyardSetup.LocalAssets);
         }
         finally { Directory.Delete(folder); }
     }

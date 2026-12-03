@@ -11,6 +11,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <ProjectReference Include="..\..\src\Dockyard.Agent\Dockyard.Agent.csproj" />
+    <Compile Include="..\..\src\Shared\IdleSettings.cs" LinkBase="Shared" />
   </ItemGroup>
 
   <ItemGroup>

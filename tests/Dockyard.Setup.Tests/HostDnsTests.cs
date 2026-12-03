@@ -7,6 +7,8 @@ using Dockyard.Engine;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Integration")]
+[Trait("Component", "HostDns")]
 public sealed class HostDnsTests
 {
     static readonly IPAddress Proxy = IPAddress.Parse("127.77.0.1");

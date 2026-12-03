@@ -3,6 +3,8 @@ using Dockyard.Shared;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class AppVersionTests
 {
     [Theory]
@@ -19,7 +21,7 @@ public sealed class AppVersionTests
     public void What_an_app_prints_for_version_is_what_setup_reads_back(string informational)
     {
         var printed = AppVersion.From(informational) + Environment.NewLine;
-        Assert.Equal(AppVersion.From(informational), Updates.ParseOwnVersion(printed)?.ToString());
+        Assert.Equal(AppVersion.From(informational), SemVer.Find(printed)?.ToString());
     }
 
     [Fact]

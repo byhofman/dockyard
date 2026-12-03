@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using Dockyard.Engine;
 
 namespace Dockyard.Core;
 
@@ -19,9 +20,10 @@ static class TcpRelay
         }
     }
 
-    // A client done sending is passed on as a half-close, and what the engine still sends reaches it until the engine
-    // ends. Disposing both afterwards is the caller's, which also ends the client's direction.
-    public static async Task Carry(Stream client, Socket engine, CancellationToken ct)
+    // A client done sending is passed on as the empty frame when framed, otherwise as a half-close, and what the engine
+    // still sends reaches it until the engine ends. Disposing both afterwards is the caller's, which also ends the
+    // client's direction.
+    public static async Task Carry(Stream client, Socket engine, bool framed, CancellationToken ct)
     {
         var sending = Send();
         var buffer = new byte[16 * 1024];
@@ -35,14 +37,34 @@ static class TcpRelay
 
         async Task Send()
         {
-            var up = new byte[16 * 1024];
+            var up = new byte[UpstreamFrames.HeaderSize + 16 * 1024];
+            var payload = framed ? up.AsMemory(UpstreamFrames.HeaderSize) : up.AsMemory();
             try
             {
                 int read;
-                while ((read = await client.ReadAsync(up, ct)) > 0) await engine.SendAsync(up.AsMemory(0, read), ct);
-                engine.Shutdown(SocketShutdown.Send);
+                while ((read = await client.ReadAsync(payload, ct)) > 0)
+                    await engine.SendAsync(framed ? UpstreamFrames.Seal(up, read) : up.AsMemory(0, read), ct);
+                if (framed) await engine.SendAsync(UpstreamFrames.End, ct);
+                else engine.Shutdown(SocketShutdown.Send);
             }
             catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException or OperationCanceledException) { }
+        }
+    }
+
+    // What was read of the client before Carry, sent as Carry sends.
+    public static async Task Send(Socket engine, byte[] data, bool framed, CancellationToken ct)
+    {
+        if (!framed)
+        {
+            await engine.SendAsync(data, ct);
+            return;
+        }
+        var frame = new byte[UpstreamFrames.HeaderSize + UpstreamFrames.MaxPayload];
+        for (var at = 0; at < data.Length; at += UpstreamFrames.MaxPayload)
+        {
+            var length = Math.Min(UpstreamFrames.MaxPayload, data.Length - at);
+            data.AsSpan(at, length).CopyTo(frame.AsSpan(UpstreamFrames.HeaderSize));
+            await engine.SendAsync(UpstreamFrames.Seal(frame, length), ct);
         }
     }
 

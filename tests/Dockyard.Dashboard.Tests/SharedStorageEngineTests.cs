@@ -1,12 +1,15 @@
-using Dockyard.Dashboard.Features.Clusters;
+using Dockyard.Dashboard.Store;
+using Dockyard.Tests.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
 // A real two-node cluster with shared storage on the engine the environment names, with a throwaway kubeconfig: a claim
 // that pods on both nodes write to at once lands in one folder on the engine.
+[Trait("Kind", "Engine")]
+[Trait("Component", "ClusterStorage")]
 public sealed class SharedStorageEngineTests
 {
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task Pods_on_both_nodes_write_to_one_ReadWriteMany_claim_and_the_files_are_in_the_engines_folder()
     {
         if (Environment.GetEnvironmentVariable("DOCKYARD_TEST_KIND") is not { Length: > 0 } kind) { Assert.Skip("No kind named"); return; }
@@ -18,17 +21,17 @@ public sealed class SharedStorageEngineTests
         var ns = "dockyard-e2e-" + Guid.NewGuid().ToString("N")[..8];
         try
         {
-            await actions.Create(name, workers: 1, storage: ClusterStorage.HostFolder);
-            var helper = SharedStorage.Images((await DockerCommand.Run(SharedStorage.ImagesArgs(context, controlPlane))).Output)!.Value.Helper;
+            await actions.Create(name, new ClusterDefinition(KindCli.Config(1, sharedStorage: true), ClusterStorage.HostFolder, [], LoadBalancer: false), helm: null, clusterCa: null, onLine: null);
+            var helper = SharedStorage.Images((await new ClusterShell(context, name).Kubectl(SharedStorage.ImagesQuery)).Output)!.Value.Helper;
             var manifest = string.Join("\n---\n",
                 $"apiVersion: v1\nkind: Namespace\nmetadata:\n  name: {ns}",
                 $"apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: data\n  namespace: {ns}\nspec:\n  accessModes: [ReadWriteMany]\n  storageClassName: shared\n  resources:\n    requests:\n      storage: 1Gi",
                 Pod("on-control-plane", controlPlane, ns, helper),
                 Pod("on-worker", name + "-worker", ns, helper));
-            var applied = await DockerCommand.Run(ClusterShell.ApplyArgs(context, controlPlane, manifest));
+            var applied = await new ClusterShell(context, name).Apply(manifest);
             Assert.True(applied.ExitCode == 0, applied.Error);
-            var wait = await DockerCommand.Run(["--context", context, "exec", controlPlane, "kubectl", "--kubeconfig", "/etc/kubernetes/admin.conf",
-                "-n", ns, "wait", "--for=condition=Ready", "pod/on-control-plane", "pod/on-worker", "--timeout=180s"]);
+            var wait = await new ClusterShell(context, name).Kubectl(
+                "-n", ns, "wait", "--for=condition=Ready", "pod/on-control-plane", "pod/on-worker", "--timeout=180s");
             Assert.True(wait.ExitCode == 0, wait.Error);
             await Task.Delay(2000);
             var files = await DockerCommand.Run(["--context", context, "run", "--rm", "-v", SharedStorage.HostPath + ":/s", "alpine", "ls", $"/s/{ns}/data/files"]);

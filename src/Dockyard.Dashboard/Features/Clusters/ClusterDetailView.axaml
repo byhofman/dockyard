@@ -5,7 +5,7 @@
              xmlns:kind="using:Dockyard.Kind"
              xmlns:store="using:Dockyard.Dashboard.Store"
              xmlns:sh="using:Dockyard.Shared"
-             xmlns:cont="using:Dockyard.Dashboard.Features.Containers"
+             xmlns:logs="using:Dockyard.Dashboard.Parts.Logs"
              x:Class="Dockyard.Dashboard.Features.Clusters.ClusterDetailView"
              x:DataType="clu:ClusterDetail">
   <DockPanel DataContext="{Binding Clusters}" x:DataType="clu:ClustersViewModel">
@@ -75,7 +75,7 @@
             <SelectableTextBlock Classes="mono" Text="{Binding ForwardsText}" TextWrapping="Wrap" IsVisible="{Binding HasForwards}" />
             <ItemsControl ItemsSource="{Binding LoadBalancerRows}" IsVisible="{Binding HasLoadBalancers}">
               <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="clu:LoadBalancer">
+                <DataTemplate DataType="store:LoadBalancer">
                   <StackPanel Margin="0,2">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                       <TextBlock Text="{Binding Service}" TextTrimming="CharacterEllipsis" />
@@ -143,7 +143,7 @@
       </TabItem>
 
       <TabItem Header="Logs" DataContext="{Binding $parent[UserControl].((clu:ClusterDetail)DataContext)}" x:DataType="clu:ClusterDetail">
-        <cont:LogsPane DataContext="{Binding Logs}" OpenCommand="{Binding $parent[UserControl].((clu:ClusterDetail)DataContext).OpenLogsCommand}"
+        <logs:LogsPane DataContext="{Binding Logs}" OpenCommand="{Binding $parent[UserControl].((clu:ClusterDetail)DataContext).OpenLogsCommand}"
                        OpenText="Side by side in log panel" OpenTip="Each node's logs in the log panel at the bottom, side by side" />
       </TabItem>
     </TabControl>

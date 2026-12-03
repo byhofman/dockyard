@@ -1,4 +1,4 @@
-using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Common;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Features.Setup;
@@ -7,17 +7,19 @@ namespace Dockyard.Dashboard.Features.Setup;
 sealed class ToolsViewModel : Observable
 {
     readonly ISetupSource source;
-    readonly ShellViewModel? shell;
+    readonly INotifier? notices;
+    readonly ToolCheck? tools;
     IReadOnlyList<ComponentGroup> groups = [];
     SetupRun? run;
     bool isLoading;
     // By component: the rows are made anew on every load, also while a run goes on.
     readonly Dictionary<string, string> busy = [];
 
-    public ToolsViewModel(ISetupSource source, ShellViewModel? shell = null)
+    public ToolsViewModel(ISetupSource source, INotifier? notices = null, ToolCheck? tools = null)
     {
         this.source = source;
-        this.shell = shell;
+        this.notices = notices;
+        this.tools = tools;
         var definition = source.SettingDefinitions.First(d => d.Key == SettingDefinitions.Source);
         SourceSetting = new SettingItem(definition, source.GetSetting(definition.Key), ChangeSource);
         var prereleases = source.SettingDefinitions.First(d => d.Key == SettingDefinitions.IncludePrereleases);
@@ -87,7 +89,7 @@ sealed class ToolsViewModel : Observable
         catch (Exception ex) when (ex is InvalidOperationException or IOException or HttpRequestException)
         {
             loadFailed = true;
-            shell?.ShowError(ex.Message);
+            notices?.ShowError(Failures.Explain(ex, "tools"));
         }
         finally { IsLoading = false; }
     }
@@ -138,7 +140,7 @@ sealed class ToolsViewModel : Observable
         try { await source.SetSetting(item.Definition.Key, value, new Progress<SetupProgress>()); }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
         {
-            item.Error = ex.Message;
+            item.Error = Failures.Explain(ex, "tools");
             ShowSource();
             return;
         }
@@ -150,7 +152,7 @@ sealed class ToolsViewModel : Observable
 
     Task AskRemove(ComponentItem item)
     {
-        shell?.Open(new Dialog($"Remove {item.Row.Title}?", RemoveText(item.Row), "Remove",
+        notices?.Open(new Dialog($"Remove {item.Row.Title}?", RemoveText(item.Row), "Remove",
             d => Act(item, $"Removing {item.Row.Title}", "Removing…", p => source.Remove(item.Row.Id, item.Row.HasData && d.Option, p)), danger: true,
             optionText: item.Row.HasData ? "Also remove its images and containers" : null));
         return Task.CompletedTask;
@@ -177,14 +179,14 @@ sealed class ToolsViewModel : Observable
                 return Act(Items.Where(i => i.IsSelf).ToList(), "Uninstalling Dockyard", "Uninstalling…", p => source.Uninstall(d.Option, keep, p));
             }, danger: true, fields: fields, optionText: DeleteDataText([]));
         foreach (var field in fields) field.Changed += () => dialog.OptionText = DeleteDataText(Kept(dialog));
-        shell?.Open(dialog);
+        notices?.Open(dialog);
         return Task.CompletedTask;
     }
 
     // What deleting images and containers can still take: those of the engines that go, none when every engine stays.
     internal string? DeleteDataText(IReadOnlyCollection<string> kept)
     {
-        var engines = Items.Where(i => i.Row.Installed is not null && i.Row.Id is "Engine" or "LinuxEngine").ToList();
+        var engines = Items.Where(i => i.Row.Installed is not null && i.Row.HoldsContainers).ToList();
         var going = engines.Where(e => !kept.Contains(e.Row.Id)).ToList();
         if (going.Count == engines.Count) return "Also delete my images and containers";
         return going.Count == 0 ? null : $"Also delete the images and containers of {string.Join(" and ", going.Select(e => e.Row.Title))}";
@@ -198,7 +200,7 @@ sealed class ToolsViewModel : Observable
 
     Task AskImport()
     {
-        shell?.Open(new Dialog("Import from Docker Desktop?", ImportText, "Import", _ => Act([], "Importing from Docker Desktop", "", source.Import)));
+        notices?.Open(new Dialog("Import from Docker Desktop?", ImportText, "Import", _ => Act([], "Importing from Docker Desktop", "", source.Import)));
         return Task.CompletedTask;
     }
 
@@ -218,13 +220,13 @@ sealed class ToolsViewModel : Observable
             busy[i.Row.Id] = busyText;
             i.BusyText = busyText;
         }
-        using var working = shell?.Activity.Working(heading);
+        using var working = notices?.Activity.Working(heading);
         try
         {
             await act(now);
             now.Finish();
         }
-        catch (Exception ex) { now.Finish(ex.Message); }
+        catch (Exception ex) { now.Finish(Failures.Explain(ex, "tools")); }
         finally
         {
             foreach (var i in items) busy.Remove(i.Row.Id);
@@ -232,7 +234,7 @@ sealed class ToolsViewModel : Observable
             Raise(nameof(IsBusy));
             Refresh();
         }
-        if (shell is not null) _ = shell.Tools.Refresh();
+        if (tools is not null) _ = tools.Refresh();
         // Also after a failure: part of it may have happened, as one update of several.
         await Load();
     }

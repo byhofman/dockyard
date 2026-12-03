@@ -9,6 +9,8 @@ using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Ui")]
+[Trait("Component", "Settings")]
 public sealed class SettingsScreenTests
 {
     [Fact]
@@ -18,7 +20,7 @@ public sealed class SettingsScreenTests
         await session.Dispatch(() =>
         {
             var setup = new RecordingSetup();
-            var shell = new ShellViewModel(setup);
+            var shell = TestShell.New(setup);
             shell.SettingsCommand.Execute(null);
             Assert.Equal("Settings", shell.CurrentSection.Title);
             var window = new MainWindow { DataContext = shell, Width = 1240, Height = 760 };
@@ -33,7 +35,7 @@ public sealed class SettingsScreenTests
                 titles.AddRange(window.GetVisualDescendants().OfType<SettingRow>().Select(r => r.Title!));
             }
             var shown = setup.SettingDefinitions.Where(d => d.Key is not (SettingDefinitions.Source or SettingDefinitions.IncludePrereleases)).Select(d => d.Title).ToList();
-            Assert.Equal(shown, titles);
+            Assert.Equal([.. shown, "Day or night"], titles);
 
             shell.SettingsPage.SelectedTab = shell.SettingsPage.Tabs[0];
             Dispatcher.UIThread.RunJobs();

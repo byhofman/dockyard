@@ -1,12 +1,16 @@
 using Avalonia.Headless;
-using Dockyard.Dashboard.Features.Clusters;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Features.Resources;
 using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 using Dockyard.Kind;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Clusters")]
+[Trait("Component", "Images")]
 public sealed class KindLoadTests
 {
     [Fact]
@@ -45,7 +49,7 @@ public sealed class KindLoadTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(KindLoadTests).Assembly);
         await session.Dispatch(() =>
         {
-            var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+            var shell = TestShell.New();
             var images = (ImagesViewModel)shell.Sections.Single(s => s.Title == "Images").Content;
             shell.Session.Containers.Reset([Node("stopped", "control-plane", "exited")]);
             Assert.False(images.CanLoadIntoCluster);

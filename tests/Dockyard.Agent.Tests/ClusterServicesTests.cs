@@ -5,6 +5,8 @@ namespace Dockyard.Agent.Tests;
 
 // The agent keeps kind's cloud provider, each cluster's forwarder and dockyard-nfs running from what the host wants,
 // on an engine faked in memory.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Agent.ClusterServices")]
 public sealed class ClusterServicesTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dy-cs").FullName;
@@ -207,6 +209,20 @@ public sealed class ClusterServicesTests : IDisposable
         services.SetWants([]);
         await services.Reconcile(Ct);
         Assert.Null(engine.Find(KindNfsServer.ContainerName));
+    }
+
+    [Fact]
+    public void NFS_runs_for_a_running_cluster_on_it_is_left_until_the_host_says_and_goes_once_no_cluster_wants_it()
+    {
+        ClusterWant Dev(bool nfs) => new("dev", true, [], nfs);
+        ClusterWant other = new("other", true, [], true);
+
+        Assert.Equal(ServiceWant.Run, ClusterServices.NfsWant(running: [Dev(true)], wanted: null));
+        Assert.Equal(ServiceWant.Run, ClusterServices.NfsWant(running: [Dev(true)], wanted: [Dev(true)]));
+        Assert.Equal(ServiceWant.Leave, ClusterServices.NfsWant(running: [], wanted: null));
+        Assert.Equal(ServiceWant.Leave, ClusterServices.NfsWant(running: [Dev(false)], wanted: [Dev(false), other]));
+        Assert.Equal(ServiceWant.Remove, ClusterServices.NfsWant(running: [Dev(false)], wanted: [Dev(false)]));
+        Assert.Equal(ServiceWant.Remove, ClusterServices.NfsWant(running: [], wanted: []));
     }
 
     [Fact]

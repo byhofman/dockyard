@@ -1,10 +1,12 @@
+using Dockyard.Dashboard.Sections;
+using Dockyard.Hosts;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Features.Setup;
 
 // The part of DockyardSetup the Setup, Tools and Settings screens use, with its own names and types, so the screens can
 // be drawn over fictive rows and settings.
-interface ISetupSource
+interface ISetupSource : IClusterSetup
 {
     bool IsInstalled { get; }
     string SelfId { get; }
@@ -23,10 +25,12 @@ interface ISetupSource
     IReadOnlyList<string> KeepableOnUninstall => [];
     HandedOverResult? TakeHandedOver() => null;
     Task Import(IProgress<SetupProgress> progress);
-    Task StartEngine(string id);
-    Task UseEngine(string id);
-    Task<string> ClusterCa(string cluster);
-    Task PushClusterWants();
+    Task StartEngine(EngineId engine);
+    Task StopEngine(EngineId engine);
+    // The engines this computer has; one that is not installed is left out.
+    IReadOnlyList<EngineId> InstalledEngines();
+    Task<EngineStatus> EngineStatus(EngineId engine);
+    Task UseEngine(EngineId engine);
 
     // Declared domains: none where there is no Dockyard setup to declare them with.
     IReadOnlyList<string> ListDomains() => [];
@@ -34,5 +38,4 @@ interface ISetupSource
     Task<PublicDomainCheck> CheckPublic(string domain) => Task.FromResult(new PublicDomainCheck(false, null));
     Task DeclareDomain(string domain, IProgress<SetupProgress> progress) => throw new InvalidOperationException("There is no Dockyard setup here to do this with.");
     Task RemoveDomain(string domain, IProgress<SetupProgress> progress) => throw new InvalidOperationException("There is no Dockyard setup here to do this with.");
-    Task<IReadOnlyList<Kind.DomainIssuer>> DomainIssuers(string cluster) => Task.FromResult<IReadOnlyList<Kind.DomainIssuer>>([]);
 }

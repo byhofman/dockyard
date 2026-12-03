@@ -3,6 +3,8 @@ using Dockyard.Kind;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "ClusterWants")]
 public sealed class ClusterWantsTests : IDisposable
 {
     readonly TempSettings settings = new();
@@ -16,7 +18,7 @@ public sealed class ClusterWantsTests : IDisposable
     }
 
     DockyardSetup For(FakeHost host, IClusterAgent? clusterAgent) =>
-        new(host, settings.Settings, new ShellProfiles(() => [], (_, _, _, _) => { }, (_, _) => [])) { ClusterAgent = () => clusterAgent, ClusterFolder = folder };
+        new(host, settings.Settings, ShellProfilesFor.Nothing) { ClusterAgent = () => clusterAgent, ClusterFolder = folder };
 
     const string Yaml = "kind: Cluster\napiVersion: kind.x-k8s.io/v1alpha4\nnodes:\n- role: control-plane\n";
 
@@ -59,15 +61,15 @@ public sealed class ClusterWantsTests : IDisposable
     }
 
     [Fact]
-    public async Task An_agent_older_than_clusters_says_to_restart_the_engine()
+    public async Task An_agent_older_than_clusters_says_to_run_setup()
     {
         ClusterDefinitions.Save("dev", new ClusterDefinition(Yaml, ClusterStorage.None, []), folder);
 
         var e = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             For(new FakeHost(), new RecordingAgent { Failure = new InvalidOperationException("unknown request") }).PushClusterWants());
 
-        Assert.Equal("The Linux engine still runs the agent of an earlier Dockyard, which knows nothing of clusters. "
-            + "Stop and start it (dockyard engine stop linux, then dockyard engine start linux) and try again.", e.Message);
+        Assert.Equal("The Linux engine still runs the agent of an earlier Dockyard, which knows nothing of clusters: this Dockyard's setup has not run on it yet. "
+            + "Run dockyard setup, which brings the engine's part up to date, and try again.", e.Message);
     }
 
     sealed class RecordingAgent : IClusterAgent

@@ -1,12 +1,14 @@
+using Dockyard.Hosts;
+
 namespace Dockyard.Dashboard.Shell;
 
 static class EngineSwitch
 {
-    public static string Name(string engine) => engine == "win" ? "Windows" : "Linux";
+    public static string Name(EngineId engine) => engine == EngineId.Windows ? "Windows" : "Linux";
 
-    public static string Other(string engine) => engine == "win" ? "linux" : "win";
+    public static EngineId Other(EngineId engine) => engine == EngineId.Windows ? EngineId.Linux : EngineId.Windows;
 
-    public static string Message(string engine, bool stopsOther)
+    public static string Message(EngineId engine, bool stopsOther)
     {
         var other = Name(Other(engine));
         return $"The dashboard, the docker CLI and tools that follow the docker context then use the {Name(engine)} engine. "

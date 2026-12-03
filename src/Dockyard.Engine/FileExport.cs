@@ -2,8 +2,6 @@ using System.Formats.Tar;
 
 namespace Dockyard.Engine;
 
-public sealed record ExportResult(int Files, long Bytes, int Skipped);
-
 // A folder from the archive API written out as plain files and folders under a new folder on the host. Only those two
 // kinds are written, and only inside the destination: links, devices and any name that would climb out are counted as
 // skipped, so nothing in a volume can make the host write elsewhere or point at its files.

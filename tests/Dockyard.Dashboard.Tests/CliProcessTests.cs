@@ -1,35 +1,41 @@
+using Dockyard.Tests.Shared;
+
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Integration")]
+[Trait("Kind", "Architecture")]
+[Trait("Component", "CliContext")]
 public sealed class CliProcessTests
 {
-    static string? Docker() => CliLocator.Locate("docker");
+    // The system shell, so the runner is checked on a process every machine has.
+    static (string Exe, string[] Args) Shell(string windows, string unix) =>
+        OperatingSystem.IsWindows() ? ("cmd.exe", ["/c", windows]) : ("/bin/sh", ["-c", unix]);
 
     [Fact]
     public async Task A_command_s_output_comes_back_whole_and_line_by_line()
     {
-        if (Docker() is not { } docker) { Assert.Skip("No docker CLI"); return; }
+        var (exe, args) = Shell("echo one& echo two", "echo one; echo two");
         List<string> lines = [];
-        var (exit, output, _) = await CliProcess.Run(docker, ["--version"], onOutputLine: lines.Add);
+        var (exit, output, _) = await CliProcess.Run(exe, args, onOutputLine: lines.Add);
         Assert.Equal(0, exit);
-        Assert.StartsWith("Docker version", output);
-        Assert.Equal(output.TrimEnd('\n'), string.Join('\n', lines));
+        Assert.Equal(["one", "two"], lines.Select(l => l.TrimEnd()));
+        Assert.Equal(["one", "two"], output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd()));
     }
 
     [Fact]
     public async Task A_failed_command_gives_its_exit_code_and_its_error_line_by_line()
     {
-        if (Docker() is not { } docker) { Assert.Skip("No docker CLI"); return; }
+        var (exe, args) = Shell("echo no such context 1>&2& exit /b 3", "echo no such context >&2; exit 3");
         List<string> lines = [];
-        var (exit, _, error) = await CliProcess.Run(docker, ["--context", "dockyard-test-no-such-context", "ps"], onErrorLine: lines.Add);
-        Assert.NotEqual(0, exit);
-        Assert.Contains("dockyard-test-no-such-context", error);
-        Assert.Contains(lines, l => l.Contains("dockyard-test-no-such-context"));
+        var (exit, _, error) = await CliProcess.Run(exe, args, onErrorLine: lines.Add);
+        Assert.Equal(3, exit);
+        Assert.Contains("no such context", error);
+        Assert.Contains(lines, l => l.Contains("no such context"));
     }
 
-    [Fact]
+    [OptInFact(OptIn.RealCli)]
     public async Task The_docker_runner_fails_with_what_it_was_doing_and_dockers_error()
     {
-        if (Docker() is null) { Assert.Skip("No docker CLI"); return; }
         var e = await Assert.ThrowsAsync<InvalidOperationException>(() => DockerCommand.Output("list the nodes of dev", ["--context", "dockyard-test-no-such-context", "ps"]));
         Assert.StartsWith("Could not list the nodes of dev: ", e.Message);
     }

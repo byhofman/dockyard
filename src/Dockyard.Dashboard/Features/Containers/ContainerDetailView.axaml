@@ -3,7 +3,9 @@
              xmlns:ctl="using:Dockyard.Dashboard.Controls"
              xmlns:cont="using:Dockyard.Dashboard.Features.Containers"
              xmlns:controls="using:Dockyard.Dashboard.Controls"
-             xmlns:files="using:Dockyard.Dashboard.Features.Files"
+             xmlns:files="using:Dockyard.Dashboard.Parts.Files"
+             xmlns:store="using:Dockyard.Dashboard.Store"
+             xmlns:logs="using:Dockyard.Dashboard.Parts.Logs"
              x:Class="Dockyard.Dashboard.Features.Containers.ContainerDetailView"
              x:DataType="cont:ContainerDetailViewModel">
 
@@ -55,7 +57,7 @@
 
     <TabControl SelectedIndex="{Binding SelectedTab}" Margin="4,0,4,0">
       <TabItem Header="Logs">
-        <cont:LogsPane DataContext="{Binding Logs}" OpenCommand="{Binding $parent[UserControl].((cont:ContainerDetailViewModel)DataContext).OpenLogsCommand}"
+        <logs:LogsPane DataContext="{Binding Logs}" OpenCommand="{Binding $parent[UserControl].((cont:ContainerDetailViewModel)DataContext).OpenLogsCommand}"
                        OpenTip="Open in the log panel at the bottom, where logs can go side by side" />
       </TabItem>
 
@@ -79,8 +81,10 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="cont:KeyValue">
                         <Grid ColumnDefinitions="130,*" Margin="0,2">
-                          <TextBlock Classes="muted small" Text="{Binding Key}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Key}" />
-                          <SelectableTextBlock Grid.Column="1" Classes="mono" Text="{Binding Value}" TextWrapping="Wrap" />
+                          <ctl:LinkedText Classes="muted small" Parts="{Binding KeyParts}" TextTrimming="CharacterEllipsis" PlainTip="{Binding Key}"
+                                          LinkCommand="{Binding $parent[UserControl].((cont:ContainerDetailViewModel)DataContext).OpenLinkCommand}" />
+                          <ctl:LinkedText Grid.Column="1" Classes="mono" Parts="{Binding Parts}" TextWrapping="Wrap"
+                                          LinkCommand="{Binding $parent[UserControl].((cont:ContainerDetailViewModel)DataContext).OpenLinkCommand}" />
                         </Grid>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -102,7 +106,7 @@
               <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding Item.CpuScaleText}" Margin="6,0,0,0" VerticalAlignment="Center"
                          ToolTip.Tip="The top of the chart. 100 % is one core in full use" />
             </Grid>
-            <controls:Sparkline Height="70" Values="{Binding Item.CpuHistory}" Maximum="{Binding Item.CpuScale}"
+            <controls:Sparkline Height="70" Values="{Binding Item.CpuHistory}" Maximum="{Binding Item.CpuScale}" Slots="{x:Static store:ContainerItem.HistoryLength}"
                                 Stroke="{DynamicResource Brand}" Gridlines="{DynamicResource Line}" />
           </StackPanel>
           <StackPanel Spacing="6" IsVisible="{Binding Item.IsRunning}">
@@ -112,11 +116,11 @@
               <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding Item.MemoryScaleText}" Margin="6,0,0,0" VerticalAlignment="Center"
                          ToolTip.Tip="The top of the chart: the container's memory limit, or a little above its highest use when it has none" />
             </Grid>
-            <controls:Sparkline Height="70" Values="{Binding Item.MemoryHistory}" Maximum="{Binding Item.MemoryScale}"
+            <controls:Sparkline Height="70" Values="{Binding Item.MemoryHistory}" Maximum="{Binding Item.MemoryScale}" Slots="{x:Static store:ContainerItem.HistoryLength}"
                                 Stroke="{DynamicResource Series2}" Gridlines="{DynamicResource Line}" />
           </StackPanel>
           <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding Item.IsRunning}"
-                     Text="Last 60 seconds. Stats are only collected while this window is open." />
+                     Text="{x:Static store:ContainerItem.HistoryText}" />
         </StackPanel>
       </TabItem>
     </TabControl>

@@ -1,11 +1,13 @@
 using System.Formats.Tar;
 using System.Net;
-using Dockyard.Dashboard.Features.Files;
+using Dockyard.Dashboard.Parts.Files;
 using Dockyard.Engine;
 using Dockyard.Engine.Transport;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "FileBrowser")]
 public sealed class FileListingTests
 {
     [Fact]

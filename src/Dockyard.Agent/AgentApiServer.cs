@@ -13,7 +13,7 @@ static class AgentApiServer
         listener.Listen(16);
         // The same people who may use the engine, whose socket gives them far more than this one does.
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.GroupWrite);
-        await Agent.Exit("chgrp", ["docker", path]);
+        await Processes.Exit("chgrp", ["docker", path]);
         await Accept(listener, api, ct);
     }
 

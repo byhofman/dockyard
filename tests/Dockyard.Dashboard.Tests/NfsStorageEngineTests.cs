@@ -1,12 +1,15 @@
-using Dockyard.Dashboard.Features.Clusters;
+using Dockyard.Dashboard.Store;
+using Dockyard.Tests.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
 // A real two-node cluster with NFS storage on the engine the environment names: pods on both nodes write to one claim
 // of the class "nfs", and the files are in the dockyard-nfs volume, which the engine's agent runs from the definition.
+[Trait("Kind", "Engine")]
+[Trait("Component", "ClusterStorage")]
 public sealed class NfsStorageEngineTests
 {
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task Pods_on_both_nodes_write_to_one_nfs_claim_and_the_files_are_in_the_servers_volume()
     {
         if (Environment.GetEnvironmentVariable("DOCKYARD_TEST_KIND") is not { Length: > 0 } kind) { Assert.Skip("No kind named"); return; }
@@ -19,19 +22,20 @@ public sealed class NfsStorageEngineTests
         var ns = "dockyard-e2e-" + Guid.NewGuid().ToString("N")[..8];
         try
         {
-            ClusterDefinitions.Save(name, new ClusterDefinition(KindCli.Config(1), ClusterStorage.Nfs, []));
+            var definition = new ClusterDefinition(KindCli.Config(1), ClusterStorage.Nfs, []);
+            ClusterDefinitions.Save(name, definition);
             await PushWants();
-            await actions.Create(name, workers: 1, storage: ClusterStorage.Nfs, helm: helm);
-            var helper = SharedStorage.Images((await DockerCommand.Run(SharedStorage.ImagesArgs(context, controlPlane))).Output)!.Value.Helper;
+            await actions.Create(name, definition with { LoadBalancer = false }, helm, clusterCa: null, onLine: null);
+            var helper = SharedStorage.Images((await new ClusterShell(context, name).Kubectl(SharedStorage.ImagesQuery)).Output)!.Value.Helper;
             var manifest = string.Join("\n---\n",
                 $"apiVersion: v1\nkind: Namespace\nmetadata:\n  name: {ns}",
                 $"apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: data\n  namespace: {ns}\nspec:\n  accessModes: [ReadWriteMany]\n  storageClassName: {NfsStorage.ClassName}\n  resources:\n    requests:\n      storage: 1Gi",
                 Pod("on-control-plane", controlPlane, ns, helper),
                 Pod("on-worker", name + "-worker", ns, helper));
-            var applied = await DockerCommand.Run(ClusterShell.ApplyArgs(context, controlPlane, manifest));
+            var applied = await new ClusterShell(context, name).Apply(manifest);
             Assert.True(applied.ExitCode == 0, applied.Error);
-            var wait = await DockerCommand.Run(["--context", context, "exec", controlPlane, "kubectl", "--kubeconfig", "/etc/kubernetes/admin.conf",
-                "-n", ns, "wait", "--for=condition=Ready", "pod/on-control-plane", "pod/on-worker", "--timeout=300s"]);
+            var wait = await new ClusterShell(context, name).Kubectl(
+                "-n", ns, "wait", "--for=condition=Ready", "pod/on-control-plane", "pod/on-worker", "--timeout=300s");
             Assert.True(wait.ExitCode == 0, wait.Error + wait.Output);
             var files = (ExitCode: 1, Output: "", Error: "");
             for (var i = 0; i < 30 && files.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length < 2; i++)

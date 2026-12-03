@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="using:Dockyard.Dashboard.Shell"
+        xmlns:common="using:Dockyard.Dashboard.Common"
         xmlns:cont="using:Dockyard.Dashboard.Features.Containers"
         xmlns:res="using:Dockyard.Dashboard.Features.Resources"
         xmlns:clu="using:Dockyard.Dashboard.Features.Clusters"
@@ -19,6 +20,9 @@
     <DataTemplate DataType="cont:ContainersViewModel">
       <cont:ContainersView />
     </DataTemplate>
+    <DataTemplate DataType="clu:ClusterDetail">
+      <clu:ClusterDetailView />
+    </DataTemplate>
     <DataTemplate DataType="res:ImagesViewModel">
       <res:ImagesView />
     </DataTemplate>
@@ -32,7 +36,7 @@
                      Text="Nothing yet. What the dashboard does, such as starting containers or making clusters, shows up here." />
           <ListBox Classes="log activitylist" ItemsSource="{Binding Activity.Lines, FallbackValue={x:Null}}" Background="{DynamicResource Bg}" Padding="0,2,0,8">
             <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="shell:ActivityEntry">
+              <DataTemplate x:DataType="common:ActivityEntry">
                 <Grid ColumnDefinitions="70,14,*" Margin="6,0,6,0" Classes.activitystep="{Binding IsStep}">
                   <TextBlock Classes="muted mono small" Text="{Binding TimeText}" VerticalAlignment="Top" Margin="0,1,0,0" />
                   <Ellipse Grid.Column="1" Classes="activitydot" Classes.step="{Binding IsStep}" Classes.info="{Binding IsInfo}" Classes.error="{Binding IsError}"
@@ -59,7 +63,7 @@
             <dctl:FollowingLogList Classes="log" Logs="{Binding Logs}" Background="{DynamicResource Bg}"
                                   ScrollViewer.HorizontalScrollBarVisibility="Auto">
               <dctl:FollowingLogList.ItemTemplate>
-                <DataTemplate DataType="cont:LogRow">
+                <DataTemplate DataType="common:LogRow">
                   <dctl:AnsiTextBlock Classes="mono" Classes.stderr="{Binding IsError}" Line="{Binding Line}" />
                 </DataTemplate>
               </dctl:FollowingLogList.ItemTemplate>
@@ -146,7 +150,63 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Bad}" />
       <Setter Property="AutomationProperties.LiveSetting" Value="Assertive" />
     </Style>
+    <Style Selector="Border.engineline">
+      <Setter Property="Padding" Value="0,0,6,0" />
+    </Style>
+    <Style Selector="dctl|ChoiceRow">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{StaticResource RadiusS}" Padding="8,7">
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="dctl|ChoiceRow:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
+    </Style>
+    <Style Selector="dctl|ChoiceRow:checked">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="dctl|ChoiceRow.picked">
+      <Setter Property="Background" Value="{DynamicResource AccentBg}" />
+    </Style>
+    <Style Selector="dctl|ChoiceRow:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="Button.engineaction.go">
+      <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+    </Style>
+    <Style Selector="TextBox#SearchBox">
+      <Setter Property="MaxWidth" Value="{x:Static shell:SearchWidth.Rest}" />
+    </Style>
+    <Style Selector="TextBox#SearchBox:focus-within">
+      <Setter Property="MaxWidth" Value="{x:Static shell:SearchWidth.Focused}" />
+    </Style>
   </Window.Styles>
+
+  <Window.Resources>
+    <DataTemplate x:Key="EngineLineLabel" x:DataType="shell:EngineLine">
+      <Grid ColumnDefinitions="16,Auto,*">
+        <PathIcon Data="{StaticResource IconCheck}" Foreground="{DynamicResource AccentText}" Width="12" Height="12" IsVisible="{Binding IsPicked}" />
+        <PathIcon Grid.Column="1" Data="{Binding Icon}" Width="16" Height="16" Margin="4,0,10,0" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="2" Spacing="1">
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <Grid ColumnDefinitions="Auto,*">
+            <dctl:StatusDot IsOn="{Binding IsRunning}" IsBusy="{Binding IsBusy}" Width="7" Height="7" VerticalAlignment="Top" Margin="0,5,6,0" />
+            <TextBlock Grid.Column="1" Classes="muted small" Text="{Binding StateText}" TextWrapping="Wrap" />
+          </Grid>
+        </StackPanel>
+      </Grid>
+    </DataTemplate>
+  </Window.Resources>
 
   <Panel>
     <DockPanel>
@@ -158,15 +218,15 @@
             <TextBlock Classes="h1" Text="Dockyard" VerticalAlignment="Center" />
           </StackPanel>
 
-          <TextBox x:Name="SearchBox" Grid.Column="1" Margin="40,0,16,0" MaxWidth="380" HorizontalAlignment="Stretch"
+          <TextBox x:Name="SearchBox" Grid.Column="1" Margin="40,0,16,0" HorizontalAlignment="Stretch"
                    PlaceholderText="{Binding SearchHint}" Text="{Binding Search}" VerticalAlignment="Center" IsVisible="{Binding ShowsSearch}"
                    AutomationProperties.Name="{x:Static shell:ShellViewModel.SearchName}">
             <TextBox.InnerLeftContent>
               <PathIcon Data="{StaticResource IconSearch}" Margin="10,0,0,0" Foreground="{DynamicResource Muted}" />
             </TextBox.InnerLeftContent>
           </TextBox>
-          <Popup Grid.Column="1" PlacementTarget="{Binding #SearchBox}" Placement="BottomEdgeAlignedLeft" VerticalOffset="6"
-                 IsOpen="{Binding IsSearchOpen, Mode=TwoWay}" IsLightDismissEnabled="True" OverlayInputPassThroughElement="{Binding #SearchBox}">
+          <Popup x:Name="SearchPopup" Grid.Column="1" PlacementTarget="{Binding #SearchBox}" Placement="BottomEdgeAlignedLeft" VerticalOffset="6"
+                 IsOpen="{Binding IsSearchOpen, Mode=TwoWay}" IsLightDismissEnabled="True" OverlayDismissEventPassThrough="True" OverlayInputPassThroughElement="{Binding #SearchBox}">
             <Border Classes="searchmenu" Width="{Binding #SearchBox.Bounds.Width}" MinWidth="380">
               <DockPanel>
                 <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="14,8" IsVisible="{Binding !HasNoHits}">
@@ -208,37 +268,98 @@
             <TextBlock Text="Reconnecting…" />
           </Border>
 
-          <Border x:Name="EngineSwitchBar" Grid.Column="3" IsVisible="{Binding ShowsEngineSwitch}" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}"
-                  BorderThickness="1" CornerRadius="{StaticResource RadiusM}" Padding="3" VerticalAlignment="Center" Margin="0,0,8,0">
-            <StackPanel Orientation="Horizontal" Spacing="2">
-              <Button Classes="segment" Classes.selected="{Binding IsLinuxActive}" Content="Linux" Command="{Binding SwitchLinuxCommand}"
-                      ToolTip.Tip="Switch to Linux containers" />
-              <Button Classes="segment" Classes.selected="{Binding IsWindowsActive}" Content="Windows" Command="{Binding SwitchWindowsCommand}"
-                      ToolTip.Tip="Switch to Windows containers" />
-            </StackPanel>
-          </Border>
+          <Button x:Name="ThemeToggle" Grid.Column="3" Classes="iconbtn" Command="{Binding Theme.ToggleCommand}" ToolTip.Tip="{Binding Theme.ToggleTip}"
+                  AutomationProperties.Name="{Binding Theme.ToggleName}" Margin="0,0,4,0" IsVisible="{Binding !ShowsSetup}">
+            <Viewbox Width="19" Height="19">
+              <Panel Width="24" Height="24">
+                <Path x:Name="Sun" IsVisible="{Binding !Theme.IsNight}" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.8" StrokeLineCap="Round"
+                      Data="M16.2 12A4.2 4.2 0 1 1 7.8 12A4.2 4.2 0 1 1 16.2 12Z M12 2.5V4.8 M12 19.2V21.5 M2.5 12H4.8 M19.2 12H21.5 M5.3 5.3L6.9 6.9 M17.1 17.1L18.7 18.7 M5.3 18.7L6.9 17.1 M17.1 6.9L18.7 5.3" />
+                <Path x:Name="Moon" IsVisible="{Binding Theme.IsNight}" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                      Data="M20 14.5A8 8 0 0 1 9.5 4A8 8 0 1 0 20 14.5Z M17 3V6 M15.5 4.5H18.5" />
+              </Panel>
+            </Viewbox>
+          </Button>
 
           <Button x:Name="Gear" Grid.Column="4" Classes="iconbtn" Classes.selected="{Binding IsSettingsOpen}" Command="{Binding SettingsCommand}" ToolTip.Tip="Settings: engines, updates and more"
                   AutomationProperties.Name="Settings" IsVisible="{Binding !ShowsSetup}">
-            <PathIcon Data="{StaticResource IconSettings}" Width="18" Height="18" />
+            <PathIcon Data="{StaticResource IconCog}" Width="19" Height="19" />
           </Button>
         </Grid>
       </Border>
 
       <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="14,4">
         <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-          <Button Classes="iconbtn" Command="{Binding Activity.ToggleCommand}" Margin="-6,0,6,0" ToolTip.Tip="The activity log" AutomationProperties.Name="Activity log">
+          <Button Classes="iconbtn" Command="{Binding Notices.Activity.ToggleCommand}" Margin="-6,0,6,0" ToolTip.Tip="The activity log" AutomationProperties.Name="Activity log">
             <PathIcon Data="{StaticResource IconLogs}" Width="14" Height="14" />
           </Button>
-          <ProgressBar Grid.Column="1" IsIndeterminate="True" IsVisible="{Binding Activity.IsWorking}" Width="60" MinWidth="60" Margin="0,0,10,0" VerticalAlignment="Center" />
+          <ProgressBar Grid.Column="1" IsIndeterminate="True" IsVisible="{Binding Notices.Activity.IsWorking}" Width="60" MinWidth="60" Margin="0,0,10,0" VerticalAlignment="Center" />
           <Button x:Name="ActivityButton" Grid.Column="2" Classes="bare" HorizontalAlignment="Left"
-                  Command="{Binding Activity.ToggleCommand}" ToolTip.Tip="Show or hide what the dashboard did" AutomationProperties.Name="Activity">
-            <TextBlock Classes="muted small" Classes.activityerror="{Binding Activity.CurrentIsError}" Text="{Binding Activity.Current}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                  Command="{Binding Notices.Activity.ToggleCommand}" ToolTip.Tip="Show or hide what the dashboard did" AutomationProperties.Name="Activity">
+            <TextBlock Classes="muted small" Classes.activityerror="{Binding Notices.Activity.CurrentIsError}" Text="{Binding Notices.Activity.Current}" TextTrimming="CharacterEllipsis" MaxLines="1" />
           </Button>
 
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
             <Button x:Name="ReportIssue" Classes="link" Content="Report an issue" Command="{Binding ReportIssueCommand}" VerticalAlignment="Center"
                     ToolTip.Tip="Opens a new issue on GitHub with this version and your OS filled in" />
+            <Button x:Name="EngineButton" Classes="bare" Command="{Binding Engine.ToggleMenuCommand}" IsVisible="{Binding ShowsEngineMenu}" VerticalAlignment="Center"
+                    AutomationProperties.Name="{Binding Engine.ButtonName}" ToolTip.Tip="{Binding Engine.ButtonTip}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <PathIcon Data="{Binding Engine.ButtonIcon}" Width="14" Height="14" IsVisible="{Binding Engine.ButtonIcon, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock x:Name="EngineButtonText" Classes="small" FontWeight="Medium" Text="{Binding Engine.ButtonText}" VerticalAlignment="Center" />
+                <dctl:StatusDot IsOn="{Binding Engine.IsActiveRunning}" IsBusy="{Binding Engine.IsActiveBusy}" Width="7" Height="7" />
+                <PathIcon Data="{StaticResource IconChevronUp}" Width="11" Height="11" Foreground="{DynamicResource Muted}" />
+              </StackPanel>
+            </Button>
+            <Popup x:Name="EngineMenu" PlacementTarget="{Binding #EngineButton}" Placement="TopEdgeAlignedRight" VerticalOffset="-6"
+                   IsOpen="{Binding Engine.IsMenuOpen, Mode=TwoWay}" IsLightDismissEnabled="True">
+              <Border x:Name="EngineMenuPanel" Classes="searchmenu" Width="380" Padding="6" KeyDown="EngineMenuKey"
+                      AutomationProperties.Name="{Binding Engine.MenuTitle}">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="muted small" FontWeight="SemiBold" Text="{Binding Engine.MenuTitle}" Margin="8,4,8,4" />
+                  <ItemsControl ItemsSource="{Binding Engine.Lines}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="2" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="shell:EngineLine">
+                        <Border Classes="engineline">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <dctl:ChoiceRow GroupName="engines" Classes.picked="{Binding IsPicked}" IsVisible="{Binding IsChoice}" IsChecked="{Binding IsActive, Mode=OneWay}"
+                                            Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding AutomationName}"
+                                            ToolTip.Tip="{Binding Title, StringFormat='Switch to {0}'}"
+                                            Content="{Binding}" ContentTemplate="{StaticResource EngineLineLabel}" />
+                            <Border IsVisible="{Binding !IsChoice}" Padding="9,8" AutomationProperties.Name="{Binding AutomationName}">
+                              <ContentControl Content="{Binding}" ContentTemplate="{StaticResource EngineLineLabel}" />
+                            </Border>
+                            <Button Grid.Column="1" Classes="compact engineaction" Classes.danger="{Binding IsRunning}" Classes.go="{Binding CanStart}"
+                                    Command="{Binding ToggleCommand}" AutomationProperties.Name="{Binding ActionName}" VerticalAlignment="Center" Margin="8,0,0,0">
+                              <StackPanel Classes="label">
+                                <PathIcon Data="{StaticResource IconStop}" IsVisible="{Binding IsRunning}" />
+                                <PathIcon Data="{StaticResource IconPlay}" IsVisible="{Binding CanStart}" />
+                                <TextBlock Text="{Binding ActionText}" />
+                              </StackPanel>
+                            </Button>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <StackPanel IsVisible="{Binding Engine.ShowsAddWindows}">
+                    <Border Height="1" Background="{DynamicResource Line}" Margin="2,4" />
+                    <Grid ColumnDefinitions="Auto,*" Margin="8,4,8,4">
+                      <PathIcon Data="{StaticResource IconWindows}" Width="14" Height="14" Foreground="{DynamicResource Muted}" VerticalAlignment="Top" Margin="0,2,8,0" />
+                      <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Classes="muted small" Text="Windows containers are not installed." TextWrapping="Wrap" />
+                        <Button x:Name="AddWindowsEngine" Classes="link" Content="Add them in Settings" Command="{Binding Engine.AddWindowsCommand}"
+                                HorizontalAlignment="Left" Margin="-4,0,0,0" ToolTip.Tip="Settings, Updates &amp; components: add the Windows engine there" />
+                      </StackPanel>
+                    </Grid>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </Popup>
             <TextBlock Classes="muted small" Text="{x:Static shell:ShellViewModel.Version}" VerticalAlignment="Center" ToolTip.Tip="Dockyard's version" />
           </StackPanel>
         </Grid>
@@ -248,7 +369,7 @@
 
       <DockPanel x:Name="Body">
         <!-- Docked before the sidebar, so the log panel spans the whole window. -->
-        <Border x:Name="LogDock" DockPanel.Dock="Bottom" Height="{Binding Logs.Height}" IsVisible="{Binding Activity.IsOpen}" Background="{DynamicResource Bg}"
+        <Border x:Name="LogDock" DockPanel.Dock="Bottom" Height="{Binding Logs.Height}" IsVisible="{Binding Notices.Activity.IsOpen}" Background="{DynamicResource Bg}"
                 BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
           <DockPanel>
             <Thumb DockPanel.Dock="Top" Classes="resizer" DragDelta="ResizeLogs" KeyDown="ResizeLogsByKey"
@@ -295,9 +416,9 @@
               <ToggleButton Grid.Column="3" Classes="small" Content="Timestamps" IsChecked="{Binding Logs.ShowTimestamps}" IsVisible="{Binding Logs.HasLogTabs}"
                             ToolTip.Tip="The time each line was logged at, in every log here" AutomationProperties.Name="Timestamps" Margin="0,0,6,0" />
               <Button Grid.Column="4" Classes="link" Content="Copy" Click="CopyActivity" ToolTip.Tip="Copy what this tab shows" IsVisible="{Binding Logs.ShowsOne}" />
-              <Button Grid.Column="5" Classes="link" Content="Clear" Command="{Binding Activity.ClearCommand}" IsVisible="{Binding Logs.SelectedIsActivity}"
-                      IsEnabled="{Binding Activity.HasLines}" Margin="10,0,6,0" />
-              <Button Grid.Column="6" Classes="iconbtn" Command="{Binding Activity.ToggleCommand}" ToolTip.Tip="Close" AutomationProperties.Name="Close the log panel" Margin="6,0,0,0">
+              <Button Grid.Column="5" Classes="link" Content="Clear" Command="{Binding Notices.Activity.ClearCommand}" IsVisible="{Binding Logs.SelectedIsActivity}"
+                      IsEnabled="{Binding Notices.Activity.HasLines}" Margin="10,0,6,0" />
+              <Button Grid.Column="6" Classes="iconbtn" Command="{Binding Notices.Activity.ToggleCommand}" ToolTip.Tip="Close" AutomationProperties.Name="Close the log panel" Margin="6,0,0,0">
                 <PathIcon Data="{StaticResource IconClose}" Width="12" Height="12" />
               </Button>
             </Grid>
@@ -344,12 +465,7 @@
                 </StackPanel>
               </DataTemplate>
             </Border.DataTemplates>
-            <DockPanel>
-              <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
-                <ListBox x:Name="SettingsEntry" Classes="sidebar" Margin="0,8" ItemsSource="{Binding SettingsEntries}" SelectedItem="{Binding SettingsEntry}" />
-              </Border>
-              <ListBox x:Name="SectionList" Classes="sidebar" Margin="0,10" ItemsSource="{Binding Sections}" SelectedItem="{Binding SidebarSection}" />
-            </DockPanel>
+            <ListBox x:Name="SectionList" Classes="sidebar" Margin="0,10" ItemsSource="{Binding Sections}" SelectedItem="{Binding SidebarSection}" />
           </Border>
         </Panel>
 
@@ -357,14 +473,14 @@
           <ContentControl Content="{Binding Setup}" IsVisible="{Binding ShowsSetup}" />
           <ContentControl Content="{Binding CurrentSection.Content}" IsVisible="{Binding !ShowsSetup}" />
           <Border Background="{DynamicResource Bg}" IsVisible="{Binding ShowsEngineDown}">
-            <dctl:EmptyState Icon="IconContainers" Title="The Docker engine is not running" Text="{Binding Session.Error}"
-                             ActionText="Start engine" Command="{Binding StartEngineCommand}" CanAct="{Binding CanStartEngine}" />
+            <dctl:EmptyState Icon="IconContainers" Title="{Binding Engine.DownTitle}" Text="{Binding Engine.DownText}"
+                             ActionText="Start engine" Command="{Binding Engine.StartEngineCommand}" CanAct="{Binding Engine.CanStartEngine}" />
           </Border>
         </Panel>
       </DockPanel>
     </DockPanel>
 
-    <ItemsControl ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16" MaxWidth="420">
+    <ItemsControl ItemsSource="{Binding Notices.Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16" MaxWidth="420">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
           <StackPanel Spacing="8" />
@@ -389,9 +505,9 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
-    <Panel x:Name="DialogLayer" IsVisible="{Binding HasDialog}">
+    <Panel x:Name="DialogLayer" IsVisible="{Binding Notices.HasDialog}">
       <Border Background="{DynamicResource Scrim}" Opacity="0.55" />
-      <Border Classes="dialog" DataContext="{Binding Dialog}" x:DataType="shell:Dialog"
+      <Border Classes="dialog" DataContext="{Binding Notices.Dialog}" x:DataType="common:Dialog"
               HorizontalAlignment="Center" VerticalAlignment="Center" Width="{Binding Width}" Margin="16"
               Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="20,18">
         <!-- The title and the buttons stay in view; what lies between scrolls when the window is shorter than the dialog. -->
@@ -423,7 +539,7 @@
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="shell:DialogField">
+              <DataTemplate DataType="common:DialogField">
                 <StackPanel Spacing="4" IsVisible="{Binding IsShown}">
                   <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasLabel}">
                     <TextBlock Classes="muted small" Text="{Binding Label}" VerticalAlignment="Bottom" />

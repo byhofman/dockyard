@@ -1,6 +1,5 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using Avalonia.Threading;
+using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Features.Setup;
 
@@ -9,8 +8,7 @@ namespace Dockyard.Dashboard.Features.Setup;
 // administrator's or root's, or rendered by Dockyard before each engine start.
 sealed class ExternalEdit : IDisposable
 {
-    static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(250);
-
+    readonly TimeSpan settle;
     readonly Action<string> open;
     readonly Action<string> saved;
     readonly object gate = new();
@@ -19,12 +17,13 @@ sealed class ExternalEdit : IDisposable
     string? last;
     bool disposed;
 
-    public ExternalEdit(string folder, string fileName, Action<string> saved, Action<string>? open = null)
+    public ExternalEdit(string folder, string fileName, Action<string> saved, Action<string>? open = null, TimeSpan? settle = null)
     {
         Folder = folder;
         File = Path.Combine(folder, fileName);
         this.saved = saved;
-        this.open = open ?? OpenWithSystem;
+        this.open = open ?? SystemApp.Open;
+        this.settle = settle ?? TimeSpan.FromMilliseconds(250);
     }
 
     public string Folder { get; }
@@ -81,7 +80,7 @@ sealed class ExternalEdit : IDisposable
     {
         try
         {
-            await Task.Delay(Settle, ct);
+            await Task.Delay(settle, ct);
             if (await Read(ct) is not { } text) return;
             lock (gate)
             {
@@ -99,47 +98,10 @@ sealed class ExternalEdit : IDisposable
         {
             try { return await System.IO.File.ReadAllTextAsync(File, ct); }
             catch (FileNotFoundException) { return null; }
-            catch (IOException) { await Task.Delay(Settle, ct); }
+            catch (IOException) { await Task.Delay(settle, ct); }
         }
         return null;
     }
-
-    // The app the system opens .json files with; where none is set, Windows asks which one.
-    static void OpenWithSystem(string file)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            try { Process.Start(new ProcessStartInfo(file) { UseShellExecute = true })?.Dispose(); }
-            catch (Win32Exception e) when (e.NativeErrorCode == NoAssociation)
-            {
-                Process.Start(new ProcessStartInfo(file) { UseShellExecute = true, Verb = "openas" })?.Dispose();
-            }
-            return;
-        }
-        if (OperatingSystem.IsMacOS())
-        {
-            // The default text editor where nothing is set for .json.
-            if (Run("open", file) is not null) Fail(file, Run("open", "-t", file));
-        }
-        else Fail(file, Run("xdg-open", file));
-    }
-
-    static void Fail(string file, string? error)
-    {
-        if (error is not null) throw new InvalidOperationException($"No app opened {Path.GetFileName(file)}: {error}");
-    }
-
-    // Null when it worked, otherwise what it said.
-    static string? Run(string exe, params string[] args)
-    {
-        var info = new ProcessStartInfo(exe, args) { UseShellExecute = false, RedirectStandardError = true };
-        using var process = Process.Start(info) ?? throw new InvalidOperationException($"Could not start {exe}");
-        var error = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(TimeSpan.FromSeconds(10)) || process.ExitCode == 0) return null;
-        return error.Result.Trim() is { Length: > 0 } text ? text : $"{exe} ended with {process.ExitCode}";
-    }
-
-    const int NoAssociation = 1155;
 
     public void Dispose()
     {

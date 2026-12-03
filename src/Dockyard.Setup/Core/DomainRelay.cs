@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using Dockyard.Engine;
 
 namespace Dockyard.Core;
 
@@ -9,8 +10,8 @@ namespace Dockyard.Core;
 // it, such as another Docker app's published port. Names are DomainResolver's.
 sealed class DomainRelay(Action<string> log) : IDisposable
 {
-    public static readonly IPAddress Address = IPAddress.Parse("127.77.0.1");
-    public static readonly IReadOnlyList<(int Port, int Target)> Ports = [(80, 2382), (443, 2383)];
+    public static readonly IPAddress Address = GuestAddresses.HostLoopback;
+    public static readonly IReadOnlyList<(int Port, int Target)> Ports = GuestAddresses.HostLoopbackRelays;
 
     readonly List<Socket> sockets = [];
     readonly CancellationTokenSource lifetime = new();

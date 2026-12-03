@@ -1,9 +1,11 @@
 using System.Text;
-using Dockyard.Dashboard.Features.Files;
+using Dockyard.Dashboard.Parts.Files;
 using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "FileBrowser")]
 public sealed class FileBrowserTests
 {
     static FileEntry File(string name) => new(name, false, 4, null, DateTimeOffset.UnixEpoch, default, 0, 0);

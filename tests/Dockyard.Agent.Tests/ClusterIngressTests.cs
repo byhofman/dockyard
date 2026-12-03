@@ -2,9 +2,13 @@ using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using Dockyard.Agent;
+using Dockyard.Engine;
 
 namespace Dockyard.Agent.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Integration")]
+[Trait("Component", "Agent.Domains")]
 public sealed class ClusterIngressTests
 {
     [Theory]

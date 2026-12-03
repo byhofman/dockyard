@@ -1,16 +1,19 @@
 using System.Text.Json.Nodes;
+using Dockyard.Core;
 using Dockyard.Hosts;
 using Dockyard.Setup;
 
 namespace Dockyard.Cli.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Cli")]
 public sealed class CliOutputTests
 {
     static readonly IReadOnlyList<ComponentInfo> Catalog =
     [
-        new("DockyardCli", "Dockyard CLI"),
-        new("Kind", "kind", Flag: "kind", Note: "Local Kubernetes clusters."),
-        new(Dockyard.Core.ComponentRules.DashboardId, "Dashboard", Flag: "dashboard"),
+        new(Component.DockyardCli, "Dockyard CLI"),
+        new(Component.Kind, "kind", Flag: "kind", Note: "Local Kubernetes clusters."),
+        new(Component.Dashboard, "Dashboard", Flag: "dashboard"),
     ];
 
     static string[] Lines(string output) => output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);

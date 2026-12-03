@@ -3,12 +3,13 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Dockyard.Dashboard.Features.Clusters;
-using Dockyard.Dashboard.Features.Containers;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Kind;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Ui")]
+[Trait("Component", "Clusters")]
 public sealed class ClusterDetailViewTests
 {
     [Fact]
@@ -17,10 +18,9 @@ public sealed class ClusterDetailViewTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ClusterDetailViewTests).Assembly);
         var (tab, context, own) = await session.Dispatch(() =>
         {
-            var shell = new ShellViewModel();
-            var containers = shell.Containers;
+            var shell = TestShell.New();
             var cluster = new KindCluster("dev", [new KindNode("dev-control-plane", "control-plane", "running")], "v1.33.1", 6443);
-            using var detail = new ClusterDetail(shell.Clusters, cluster, containers, () => { });
+            using var detail = new ClusterDetail(shell.Clusters, cluster, shell.Session, shell.Logs, () => { });
             var window = new Window { Content = new ClusterDetailView { DataContext = detail } };
             window.Show();
             try
@@ -44,16 +44,16 @@ public sealed class ClusterDetailViewTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ClusterDetailViewTests).Assembly);
         var (rows, note, stoppedNote, reads) = await session.Dispatch(() =>
         {
-            var shell = new ShellViewModel();
+            var shell = TestShell.New();
             var reads = 0;
             var running = new KindCluster("dev", [new KindNode("dev-control-plane", "control-plane", "running")], "v1.33.1", 6443);
-            using var detail = new ClusterDetail(shell.Clusters, running, shell.Containers, () => { })
+            using var detail = new ClusterDetail(shell.Clusters, running, shell.Session, shell.Logs, () => { })
             {
                 ReadVolumes = () => { reads++; return Task.FromResult(ClusterVolumes.Parse(ClusterVolumesTests.Fixture)); },
             };
             detail.SelectedTab = ClusterDetail.StorageTab;
             var stopped = new KindCluster("old", [new KindNode("old-control-plane", "control-plane", "exited")], "v1.33.1", null);
-            using var idle = new ClusterDetail(shell.Clusters, stopped, shell.Containers, () => { })
+            using var idle = new ClusterDetail(shell.Clusters, stopped, shell.Session, shell.Logs, () => { })
             {
                 ReadVolumes = () => { reads++; return Task.FromResult<IReadOnlyList<ClusterVolume>>([]); },
             };
@@ -73,9 +73,9 @@ public sealed class ClusterDetailViewTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ClusterDetailViewTests).Assembly);
         var copy = await session.Dispatch(() =>
         {
-            var shell = new ShellViewModel();
+            var shell = TestShell.New();
             var cluster = new KindCluster("dev", [new KindNode("dev-control-plane", "control-plane", "running")], "v1.33.1", 6443);
-            using var detail = new ClusterDetail(shell.Clusters, cluster, shell.Containers, () => { });
+            using var detail = new ClusterDetail(shell.Clusters, cluster, shell.Session, shell.Logs, () => { });
             _ = new ClusterDetailView { DataContext = detail };
             return shell.Clusters.CopyText;
         }, CancellationToken.None);

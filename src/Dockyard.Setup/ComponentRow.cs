@@ -6,10 +6,10 @@ public sealed record ComponentRow(string Id, string Title, string Group, string?
 {
     // Removing it can take images and containers along, as for an engine.
     public bool HasData { get; init; }
+    // It is one of Dockyard's engines, whose images and containers uninstalling can delete.
+    public bool HoldsContainers { get; init; }
     // Picked when a setup screen opens: what a new install has without being asked, or on an existing install what is there.
     public bool Default { get; init; }
     // What the command line calls it: its flag, or a name of its own when it has none.
     public string Name { get; init; } = "";
 }
-
-public sealed record KubeContexts(IReadOnlyList<string> Names, string? Current);

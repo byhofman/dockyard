@@ -1,4 +1,3 @@
-using Dockyard.Hosts;
 
 namespace Dockyard.Core;
 
@@ -7,15 +6,15 @@ namespace Dockyard.Core;
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 static class MachineTools
 {
-    sealed class DockyardSource : WindowsDockyardTools
+    sealed class DockyardSource(PinnedDownloads pinned) : WindowsDockyardTools
     {
         public override async Task Install(Action<string> log, CliTool tool)
         {
             switch (tool.Id)
             {
-                case nameof(Component.DockerCli): await MachineEngine.UpdateCli(log, onlyIfNewer: false); break;
-                case nameof(Component.Compose) or nameof(Component.Buildx): await MachineApps.UpdatePlugin(log, Enum.Parse<Component>(tool.Id)); break;
-                default: await MachineApps.InstallTool(log, tool); break;
+                case Component.DockerCli: await MachineEngine.UpdateCli(pinned, log, onlyIfNewer: false); break;
+                case Component.Compose or Component.Buildx: await MachineApps.UpdatePlugin(pinned, log, tool.Id); break;
+                default: await MachineApps.InstallTool(pinned, log, tool); break;
             }
         }
 
@@ -23,16 +22,16 @@ static class MachineTools
         {
             switch (tool.Id)
             {
-                case nameof(Component.DockerCli): MachineEngine.RemoveCli(log); break;
-                case nameof(Component.Compose) or nameof(Component.Buildx): MachineApps.RemovePlugin(log, Enum.Parse<Component>(tool.Id)); break;
+                case Component.DockerCli: MachineEngine.RemoveCli(log); break;
+                case Component.Compose or Component.Buildx: MachineApps.RemovePlugin(log, tool.Id); break;
                 default: MachineApps.RemoveTool(log, tool); break;
             }
             return Task.CompletedTask;
         }
     }
 
-    public static ToolComponents For(ToolSource source) =>
-        new(new Winget(ProcessRunner.Instance, MachineApps.ExcludeFromAsr), new DockyardSource(), () => source, Ledger);
+    public static ToolComponents For(ToolSource source, PinnedDownloads pinned) =>
+        new(new Winget(ProcessRunner.Instance, MachineApps.ExcludeFromAsr), new DockyardSource(pinned), () => source, Ledger);
 
     // In Program Files, next to the tools: winget runs in the administrator step, which may be another account.
     public static ToolLedger Ledger => new(Path.Combine(Paths.AppDir, "package-tools.json"));

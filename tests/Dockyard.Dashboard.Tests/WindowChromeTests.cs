@@ -1,9 +1,11 @@
 using Avalonia;
-using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Shell;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Shell")]
 public sealed class WindowChromeTests
 {
     [Fact]

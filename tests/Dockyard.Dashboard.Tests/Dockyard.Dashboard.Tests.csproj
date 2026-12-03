@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+    <Using Include="Dockyard.Core" />
     <Using Include="Dockyard.Kind" />
     <ProjectReference Include="..\..\src\Dockyard.Dashboard\Dockyard.Dashboard.csproj" />
     <ProjectReference Include="..\..\src\Dockyard.Kind\Dockyard.Kind.csproj" />

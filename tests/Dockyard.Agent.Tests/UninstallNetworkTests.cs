@@ -1,9 +1,12 @@
 using System.Diagnostics;
+using Dockyard.Engine;
 
 namespace Dockyard.Agent.Tests;
 
 /// <summary>#163: uninstall on a Linux host takes away every rule and address the agent added, without a reboot. The
 /// setup script matches them by what is Dockyard's own, so this runs it against the agent's own list.</summary>
+[Trait("Kind", "Integration")]
+[Trait("Component", "Agent.Network")]
 public sealed class UninstallNetworkTests : IDisposable
 {
     readonly string dir = Path.Combine(Path.GetTempPath(), "dockyard-uninstall-" + Guid.NewGuid().ToString("N"));

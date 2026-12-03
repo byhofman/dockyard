@@ -8,14 +8,14 @@ namespace Dockyard.Hosts;
 [SupportedOSPlatform("macos")]
 sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm, ToolComponents tools)
 {
-    public static bool RunsFromBundle => Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory) == Path.TrimEndingDirectorySeparator(MacLayout.AppBase);
-    static bool RunsFromTrayBundle => Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory) == MacLayout.TrayBase;
+    public static bool RunsFromBundle => Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory) == Path.TrimEndingDirectorySeparator(MacBundles.AppBase);
+    static bool RunsFromTrayBundle => Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory) == MacBundles.TrayBase;
     public static bool RunsFromInstallLocation => RunsFromBundle || RunsFromTrayBundle || Paths.Self == MacLayout.CliExe;
 
     public async Task Install(Action<string> log, InstallRequest request, IEngineHost host)
     {
         log(InstallPhases.Start(InstallPhases.Dockyard));
-        var cli = !request.Without.Contains(nameof(Component.DockyardCli));
+        var cli = !request.Without.Contains(Component.DockyardCli);
         var helperMoved = await PlaceApps(log, request.Dashboard, request.Tray, cli);
 
         log(InstallPhases.Start(InstallPhases.MacTools));
@@ -61,7 +61,7 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
     public static async Task AddLoginItem(Action<string> log)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(MacLayout.LaunchAgent)!);
-        await File.WriteAllTextAsync(MacLayout.LaunchAgent, MacLayout.LaunchAgentPlist(MacLayout.InstalledExe));
+        await File.WriteAllTextAsync(MacLayout.LaunchAgent, MacLaunchd.LaunchAgentPlist(MacBundles.InstalledExe));
         log($"{Paths.AppName} starts at login ({MacLayout.LaunchAgent})");
     }
 
@@ -88,44 +88,47 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
         await app(log, removeData);
     }
 
+    // The docker context an uninstall switches back to: the one before Dockyard's, or default.
+    public static string ContextToRestore(string? saved) => string.IsNullOrWhiteSpace(saved) ? "default" : saved.Trim();
+
     Func<Action<string>, Task> RemoveUserParts(bool silent, IEngineHost host, IReadOnlyList<string> bundles) => async log =>
     {
         await vm.Stop();
-        await runner.Run("/bin/sh", "-c", MacLayout.RemoveHost);
-        var own = MacLayout.Bundle(AppContext.BaseDirectory);
+        await runner.Run("/bin/sh", "-c", MacLaunchd.RemoveHost);
+        var own = MacBundles.Bundle(AppContext.BaseDirectory);
         foreach (var bundle in bundles.Where(b => b != own))
             await runner.Run("/usr/bin/pkill", "-f", Path.Combine(bundle, "Contents", "MacOS") + "/");
         if (File.Exists(MacLayout.LaunchAgent)) File.Delete(MacLayout.LaunchAgent);
         if (File.Exists(MacLayout.Docker))
         {
             var previous = File.Exists(MacLayout.PreviousContextFile) ? await File.ReadAllTextAsync(MacLayout.PreviousContextFile) : null;
-            await runner.Run(MacLayout.Docker, "context", "use", MacLayout.ContextToRestore(previous));
+            await runner.Run(MacLayout.Docker, "context", "use", ContextToRestore(previous));
             await runner.Run(MacLayout.Docker, "context", "rm", "-f", MacLayout.Context);
         }
         await Https.Disable(host, Settings.Load(), log, silent);
-        await DeclaredDomains.RemoveCas(host, (domain, file) => new MacTrust(runner).UntrustCa(log, file, silent, domain));
+        await DomainDeclaration.RemoveCas(host, (domain, file) => new MacTrust(runner).UntrustCa(log, file, silent, domain));
         await CredentialStore.Forget(MacLayout.CredentialStoreMarker, MacLayout.CredentialHelper, log);
         await EngineConfig.ApplyClientProxy("unix://" + MacLayout.DockerSocket, null);
         UnlinkUserSocket();
     };
 
     static IReadOnlyList<string> InstalledBundles() =>
-        MacLayout.InstalledBundles(File.Exists(MacLayout.LaunchAgent) ? File.ReadAllText(MacLayout.LaunchAgent) : null, MacLayout.UserApplications);
+        MacBundles.InstalledBundles(File.Exists(MacLayout.LaunchAgent) ? File.ReadAllText(MacLayout.LaunchAgent) : null, MacLayout.UserApplications);
 
     async Task RemoveSystemParts(Action<string> log)
     {
-        var steps = MacLayout.AdministratorUninstall(
+        var steps = MacScripts.AdministratorUninstall(
             pathEntry: await PathEntryIs(MacLayout.SharedBinDir),
             resolver: File.Exists(MacLayout.DomainResolver),
-            socketDaemon: File.Exists(MacLayout.SocketDaemon) || SystemSocketUse() == MacLayout.SocketUse.Ours,
+            socketDaemon: File.Exists(MacLayout.SocketDaemon) || SystemSocketUse() == MacLaunchd.SocketUse.Ours,
             cliLink: new FileInfo(MacLayout.CliLink).LinkTarget is not null,
             MacLayout.DockerSocket,
             loopbackDaemon: File.Exists(MacLayout.LoopbackDaemon),
-            declaredResolvers: Settings.Load().DeclaredDomains.Select(MacLayout.DeclaredResolver).Where(File.Exists));
+            declaredResolvers: Settings.Load().DeclaredDomains.Select(MacScripts.DeclaredResolver).Where(File.Exists));
         if (steps.Count == 0) return;
         var script = string.Join(" ; ", steps);
         if ((await runner.Run("sudo", "-n", "/bin/sh", "-c", script)).ExitCode != 0
-            && (await runner.Run("/usr/bin/osascript", MacLayout.AdminShell(script))).ExitCode != 0)
+            && (await runner.Run("/usr/bin/osascript", MacScripts.AdminShell(script))).ExitCode != 0)
             throw new InvalidOperationException("The administrator step was declined or failed, so Dockyard is still installed. Run the uninstall again with an administrator's approval.");
     }
 
@@ -133,7 +136,7 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
     {
         foreach (var plugin in new[] { "docker-compose", "docker-buildx" })
             MacComponents.RemovePlugin(plugin);
-        foreach (var path in MacLayout.AppFilesToRemove(bundles, Paths.Self))
+        foreach (var path in MacBundles.AppFilesToRemove(bundles, Paths.Self))
         {
             try { if (Directory.Exists(path)) Directory.Delete(path, recursive: true); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"{path} could not be removed ({e.Message}); move it to the Trash"); }
@@ -151,10 +154,10 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
     // takes it back.
     public async Task LinkCli(Action<string> log, bool linked)
     {
-        var script = linked ? MacLayout.InstallCliLink(MacLayout.CliExe) : MacLayout.RemoveCliLink;
+        var script = linked ? MacScripts.InstallCliLink(MacLayout.CliExe) : MacScripts.RemoveCliLink;
         if (!linked && new FileInfo(MacLayout.CliLink).LinkTarget != MacLayout.CliExe) return;
         if ((await runner.Run("sudo", "-n", "/bin/sh", "-c", script)).ExitCode == 0
-            || linked && (await runner.Run("/usr/bin/osascript", MacLayout.AdminShell(script))).ExitCode == 0) return;
+            || linked && (await runner.Run("/usr/bin/osascript", MacScripts.AdminShell(script))).ExitCode == 0) return;
         log(linked
             ? $"The dockyard command is in {MacLayout.CliExe}; running dockyard setup with an administrator's approval adds it to {MacLayout.CliLink}"
             : $"{MacLayout.CliLink} still points at the removed command; the next setup or the uninstall takes it back");
@@ -166,8 +169,8 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
     // dashboard the engine's parts go in ~/.dockyard too. Returns whether the engine's helper moved.
     async Task<bool> PlaceApps(Action<string> log, bool dashboard, bool tray, bool cli)
     {
-        var helper = MacLayout.Helper;
-        var running = MacLayout.Bundle(AppContext.BaseDirectory);
+        var helper = MacBundles.Helper;
+        var running = MacBundles.Bundle(AppContext.BaseDirectory);
         if (dashboard)
         {
             if (running is not null && Path.GetFileName(running) == MacLayout.BundleName && !RunsFromBundle) await components.PlaceBundle(log, running);
@@ -181,15 +184,15 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
         if (cli) await components.PlaceCli(log);
         else MacComponents.RemoveCli(log);
 
-        if (MacLayout.HasBundleHelper) MacComponents.RemoveEngineParts(log);
+        if (MacBundles.HasBundleHelper) MacComponents.RemoveEngineParts(log);
         else await components.PlaceEngineParts(log);
-        return MacLayout.Helper != helper;
+        return MacBundles.Helper != helper;
     }
 
-    static MacLayout.SocketUse SystemSocketUse()
+    static MacLaunchd.SocketUse SystemSocketUse()
     {
         var info = new FileInfo(MacLayout.SystemSocket);
-        return MacLayout.SystemSocketUse(info.LinkTarget, info.Exists, MacLayout.DockerSocket);
+        return MacLaunchd.SystemSocketUse(info.LinkTarget, info.Exists, MacLayout.DockerSocket);
     }
 
     // Rosetta, the PATH entry and /var/run/docker.sock need an administrator. A silent setup shows no dialog: then it needs
@@ -206,40 +209,40 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
         }
         var uid = (await runner.Check("/usr/bin/id", "-u")).Trim();
         var brewBin = Homebrew.FindPrefix() is { } prefix ? Path.Combine(prefix, "bin") : null;
-        if (!File.Exists("/etc/paths.d/dockyard") || !MacLayout.WrappersAreCurrent(uid, MacLayout.BinDir, brewBin))
+        if (!File.Exists("/etc/paths.d/dockyard") || !MacScripts.WrappersAreCurrent(uid, MacLayout.BinDir, brewBin))
         {
-            steps.Add(MacLayout.PathsEntry(uid, MacLayout.BinDir, brewBin));
+            steps.Add(MacScripts.PathsEntry(uid, MacLayout.BinDir, brewBin));
             what.Add($"adding docker, kind, kubectl and helm to the PATH through {MacLayout.SharedBinDir}");
         }
 
         var socketUse = SystemSocketUse();
-        var plist = MacLayout.SocketDaemonPlist(MacLayout.DockerSocket);
-        if (socketUse == MacLayout.SocketUse.SomeoneElse)
+        var plist = MacLaunchd.SocketDaemonPlist(MacLayout.DockerSocket);
+        if (socketUse == MacLaunchd.SocketUse.SomeoneElse)
             log($"{MacLayout.SystemSocket} belongs to another Docker app and stays as it is: tools that ignore docker contexts keep using that app");
         else if (!File.Exists(MacLayout.SocketDaemon) || await File.ReadAllTextAsync(MacLayout.SocketDaemon) != plist)
         {
-            steps.Add(MacLayout.InstallSocketDaemon(plist));
+            steps.Add(MacLaunchd.InstallSocketDaemon(plist));
             what.Add($"making {MacLayout.SystemSocket} point at Dockyard");
         }
         var cliLink = new FileInfo(MacLayout.CliLink).LinkTarget;
         if (cli && cliLink != MacLayout.CliExe)
         {
-            steps.Add(MacLayout.InstallCliLink(MacLayout.CliExe));
+            steps.Add(MacScripts.InstallCliLink(MacLayout.CliExe));
             what.Add($"adding the dockyard command to {MacLayout.CliLink}");
         }
         else if (!cli && cliLink == MacLayout.CliExe)
         {
-            steps.Add(MacLayout.RemoveCliLink);
+            steps.Add(MacScripts.RemoveCliLink);
             what.Add($"taking the dockyard command out of {MacLayout.CliLink}");
         }
         if (!File.Exists(MacLayout.DomainResolver))
         {
-            steps.Add(MacLayout.InstallDomainResolver);
+            steps.Add(MacScripts.InstallDomainResolver);
             what.Add("letting this Mac look up container domains");
         }
-        if (!File.Exists(MacLayout.LoopbackDaemon) || await File.ReadAllTextAsync(MacLayout.LoopbackDaemon) != MacLayout.LoopbackDaemonPlist)
+        if (!File.Exists(MacLayout.LoopbackDaemon) || await File.ReadAllTextAsync(MacLayout.LoopbackDaemon) != MacLaunchd.LoopbackDaemonPlist)
         {
-            steps.Add(MacLayout.InstallLoopbackDaemon);
+            steps.Add(MacLaunchd.InstallLoopbackDaemon);
             what.Add($"giving container domains {MacLayout.DomainAddress} on this Mac");
         }
         if (steps.Count == 0) return;
@@ -248,20 +251,20 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
         log("Administrator step: " + string.Join(", ", what));
         var r = silent
             ? await runner.Run("sudo", "-n", "/bin/sh", "-c", script)
-            : await runner.Run("/usr/bin/osascript", MacLayout.AdminShell(script));
+            : await runner.Run("/usr/bin/osascript", MacScripts.AdminShell(script));
         if (r.ExitCode != 0)
             log($"Skipped ({(silent ? "no passwordless sudo" : "approval declined")}): {string.Join(", ", what)}. Running dockyard setup with an administrator's approval adds them; everything else works without them.");
     }
 
     // dockyard-host runs the VM on Apple's NAT without it, which keeps Cloudflare WARP and other DNS proxies from starting.
-    static async Task InstallGvproxy(Action<string> log)
+    async Task InstallGvproxy(Action<string> log)
     {
         try
         {
-            if (IsPinnedCopy(MacLayout.Gvproxy, Pinned.Sha256Of(MacLayout.GvproxyRelease.DownloadUrl!))) return;
+            if (IsPinnedCopy(MacLayout.Gvproxy, Pinned.Sha256Of(MacReleases.Gvproxy.DownloadUrl!))) return;
             Directory.CreateDirectory(MacLayout.BinDir);
-            await Pinned.Download(MacLayout.GvproxyRelease, MacLayout.Gvproxy);
-            log($"The VM's network, gvproxy {MacLayout.GvproxyRelease.Tag}");
+            await components.Downloader.Download(MacReleases.Gvproxy, MacLayout.Gvproxy);
+            log($"The VM's network, gvproxy {MacReleases.Gvproxy.Tag}");
         }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException or IOException)
         {
@@ -277,14 +280,14 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
         catch (InvalidOperationException) { return false; }
     }
 
-    static async Task InstallCredentialHelper(Action<string> log)
+    async Task InstallCredentialHelper(Action<string> log)
     {
         try
         {
             if (!File.Exists(MacLayout.CredentialHelper))
             {
                 Directory.CreateDirectory(MacLayout.BinDir);
-                await Pinned.Download(MacLayout.CredentialHelperRelease, MacLayout.CredentialHelper);
+                await components.Downloader.Download(MacReleases.CredentialHelper, MacLayout.CredentialHelper);
             }
             // docker finds the helper through the PATH: a store it cannot find would break every docker login, also from other Docker apps.
             if (File.Exists("/etc/paths.d/dockyard"))
@@ -308,7 +311,7 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
             File.CreateSymbolicLink(MacLayout.UserSocketLink, MacLayout.DockerSocket);
         }
         // Testcontainers would otherwise stop using the other app that owns /var/run/docker.sock.
-        if (SystemSocketUse() != MacLayout.SocketUse.SomeoneElse && !File.Exists(MacLayout.TestcontainersFile))
+        if (SystemSocketUse() != MacLaunchd.SocketUse.SomeoneElse && !File.Exists(MacLayout.TestcontainersFile))
         {
             File.WriteAllText(MacLayout.TestcontainersFile, MacLayout.TestcontainersLine + "\n");
             log("Testcontainers uses Dockyard");

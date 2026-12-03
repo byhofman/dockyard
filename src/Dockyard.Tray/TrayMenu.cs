@@ -1,48 +1,7 @@
 using Dockyard.Core;
+using Dockyard.Shared;
 
 namespace Dockyard.Tray;
-
-enum ContainerCommand { Start, Stop, Restart }
-enum TrayLevel { Stopped, Running, Busy }
-
-// What the tray does when an item is chosen; the menu only says which.
-interface ITrayActions
-{
-    void StartEngine(string id);
-    void StopEngine(string id);
-    void UseEngine(string id);
-    void Container(TrayContainer container, ContainerCommand command);
-    void OpenWeb(int port);
-    // The dashboard at a section, or where it was left when null.
-    void OpenDashboard(string? section);
-    void UseKubeContext(string name);
-    void OpenShell(string context);
-    void Update();
-    // Runs what failed last again.
-    void TryAgain();
-    void Quit();
-}
-
-sealed record TrayEngine(string Id, string Name, bool Running, bool Active, bool Available);
-
-// What the menu shows, all of it: Busy is what is running at the moment, Problem what failed last, CanRetry whether that
-// can be run again, and UpdateVersion Dockyard's newest version when the last check said.
-sealed record TrayState(IReadOnlyList<TrayEngine> Engines, bool HasDashboard, IReadOnlyList<TrayContainer> Containers, string? Busy, bool UpdateAvailable, string? Problem, IReadOnlyList<string>? KubeContexts = null, string? KubeContext = null, string? UpdateVersion = null, bool CanRetry = false);
-
-// The icon: the engine's state as a colour, the active engine's initial when there is a choice of engines, and a dot for an update.
-sealed record TrayImage(TrayLevel Level, string? Badge, bool Update);
-
-sealed class TrayMenuItem
-{
-    public string Header { get; set; } = "";
-    public bool IsVisible { get; set; } = true;
-    public bool IsEnabled { get; set; } = true;
-    public bool IsSeparator { get; init; }
-    public bool IsRadio { get; init; }
-    public bool? IsChecked { get; set; }
-    public Action? Click { get; init; }
-    public List<TrayMenuItem> Items { get; } = [];
-}
 
 // The tray's menu without a window or an icon of the system's: the items, whether each shows and is enabled, and what each does.
 // The system's menu is a thin copy of this.
@@ -77,12 +36,12 @@ sealed class TrayMenu
         dashboardItems =
         [
             new TrayMenuItem { Header = "Open dashboard", Click = () => actions.OpenDashboard(null) },
-            new TrayMenuItem { Header = "Updates & components…", Click = () => actions.OpenDashboard("tools") },
-            new TrayMenuItem { Header = "Settings…", Click = () => actions.OpenDashboard("settings") },
+            new TrayMenuItem { Header = "Updates & components…", Click = () => actions.OpenDashboard(SectionId.Tools) },
+            new TrayMenuItem { Header = "Settings…", Click = () => actions.OpenDashboard(SectionId.Settings) },
         ];
         update = new TrayMenuItem { IsVisible = false, Click = actions.Update };
         tryAgain = new TrayMenuItem { Header = "Try again", IsVisible = false, Click = actions.TryAgain };
-        allContainers = new TrayMenuItem { Header = "All containers…", Click = () => actions.OpenDashboard("containers") };
+        allContainers = new TrayMenuItem { Header = "All containers…", Click = () => actions.OpenDashboard(SectionId.Containers) };
         toggle = new TrayMenuItem { Click = Toggle };
         Quit = new TrayMenuItem { Header = "Quit", Click = actions.Quit };
     }

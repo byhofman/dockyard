@@ -1,3 +1,5 @@
+using Dockyard.Engine;
+
 namespace Dockyard.Kind;
 
 // Headlamp, the Kubernetes UI of SIG UI, as an add-on: one plain-HTTP service behind an Ingress for
@@ -10,9 +12,14 @@ static class Headlamp
     public const string Account = "dockyard-dashboard";
 
     public static readonly ClusterAddon Addon =
-        new("Headlamp", "headlamp", "headlamp", "https://kubernetes-sigs.github.io/headlamp/", "0.46.0", Namespace, []);
+        new("Headlamp", "headlamp", "headlamp", "https://kubernetes-sigs.github.io/headlamp/", "0.46.0", Namespace, [])
+        {
+            Purpose = cluster => $"A web UI for the cluster at {Host(cluster)}, with Traefik",
+            // Its Ingress has the class traefik: without Traefik nothing serves its address.
+            Requires = ["traefik"],
+        };
 
-    public static string Host(string cluster) => $"dashboard.{cluster}.{ExternalDns.Zone}";
+    public static string Host(string cluster) => $"dashboard.{cluster}.{DomainNames.Zone}";
 
     public static string Manifest(string cluster, bool tls) => $$"""
         apiVersion: v1
@@ -54,20 +61,19 @@ static class Headlamp
                       number: 80
         """;
 
-    public static async Task Expose(string context, string cluster, bool tls, Action<string>? onLine)
+    public static async Task Expose(ClusterShell cluster, bool tls, Action<string>? onLine)
     {
-        onLine?.Invoke($"Headlamp at http{(tls ? "s" : "")}://{Host(cluster)}");
-        var (exit, output, error) = await DockerCommand.Run(ClusterShell.ApplyArgs(context, cluster + "-control-plane", Manifest(cluster, tls)));
+        onLine?.Invoke($"Headlamp at http{(tls ? "s" : "")}://{Host(cluster.Name)}");
+        var (exit, output, error) = await cluster.Apply(Manifest(cluster.Name, tls));
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) onLine?.Invoke(line);
         if (exit != 0) throw new InvalidOperationException($"Headlamp runs, but its address was not set up: {error.Trim()}");
     }
 
     // A token for signing in, valid for a day.
-    public static async Task<string> Token(string context, string cluster)
+    public static async Task<string> Token(ClusterShell cluster)
     {
-        var (exit, output, error) = await DockerCommand.Run(["--context", context, "exec", cluster + "-control-plane",
-            "kubectl", "--kubeconfig", ClusterShell.AdminConfig, "-n", Namespace, "create", "token", Account, "--duration", "24h"]);
-        if (exit != 0) throw new InvalidOperationException($"No Headlamp token for {cluster}: {error.Trim()}. Is Headlamp installed in it?");
+        var (exit, output, error) = await cluster.Kubectl("-n", Namespace, "create", "token", Account, "--duration", "24h");
+        if (exit != 0) throw new InvalidOperationException($"No Headlamp token for {cluster.Name}: {error.Trim()}. Is Headlamp installed in it?");
         return output.Trim();
     }
 }

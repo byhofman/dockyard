@@ -1,9 +1,10 @@
-using Dockyard.Dashboard.Features.Clusters;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Clusters")]
 public sealed class ClusterLogicTests
 {
     static ContainerItem Node(string cluster, string role, string state = "running", string image = "kindest/node:v1.37.0@sha256:a1ed56", int? apiPort = null)
@@ -24,6 +25,27 @@ public sealed class ClusterLogicTests
         var item = new ContainerItem(name);
         item.Update(new ContainerSummary { Id = name, Names = ["/" + name], State = "running", Image = "nginx:alpine" });
         return item;
+    }
+
+    [Fact]
+    public void Only_a_change_of_storage_adds_or_removes_NFS_on_a_running_cluster()
+    {
+        Assert.Equal(NfsChange.Leave, NfsStorage.Change(ClusterStorage.None, ClusterStorage.None));
+        Assert.Equal(NfsChange.Leave, NfsStorage.Change(ClusterStorage.Nfs, ClusterStorage.Nfs));
+        Assert.Equal(NfsChange.Leave, NfsStorage.Change(ClusterStorage.HostFolder, ClusterStorage.HostFolder));
+        Assert.Equal(NfsChange.Add, NfsStorage.Change(ClusterStorage.None, ClusterStorage.Nfs));
+        Assert.Equal(NfsChange.Remove, NfsStorage.Change(ClusterStorage.Nfs, ClusterStorage.None));
+    }
+
+    [Fact]
+    public void Creating_a_cluster_and_editing_its_add_ons_take_named_options_and_never_a_bare_flag()
+    {
+        var create = typeof(KindActions).GetMethod(nameof(KindActions.Create))!.GetParameters();
+        Assert.Contains(create, p => p.ParameterType == typeof(ClusterDefinition));
+        var edit = typeof(KindActions).GetMethod(nameof(KindActions.EditAddons))!.GetParameters();
+        Assert.Contains(edit, p => p.ParameterType == typeof(NfsChange));
+        Assert.DoesNotContain(create.Concat(edit), p => p.ParameterType == typeof(bool) || p.ParameterType == typeof(bool?));
+        Assert.True(create.Length <= 5);
     }
 
     [Fact]

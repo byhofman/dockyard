@@ -2,21 +2,20 @@
              xmlns:ctl="using:Dockyard.Dashboard.Controls"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:res="using:Dockyard.Dashboard.Features.Resources"
-             xmlns:files="using:Dockyard.Dashboard.Features.Files"
-             xmlns:shell="using:Dockyard.Dashboard.Shell"
+             xmlns:files="using:Dockyard.Dashboard.Parts.Files"
              x:Class="Dockyard.Dashboard.Features.Resources.ImagesView"
              x:DataType="res:ImagesViewModel">
   <Grid x:Name="Layout" ColumnDefinitions="*,8,420">
-    <DockPanel>
+    <DockPanel Grid.IsSharedSizeScope="True">
       <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="16,14,16,6">
         <ctl:HeaderRow>
-          <StackPanel Orientation="Horizontal">
+          <DockPanel>
             <CheckBox Classes="pick" IsChecked="{Binding AllSelected}" ToolTip.Tip="Select all" AutomationProperties.Name="Select all images" />
             <StackPanel Classes="pagehead"><TextBlock Classes="title" Text="Images" /><TextBlock Classes="muted small" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" /></StackPanel>
-          </StackPanel>
+          </DockPanel>
           <ctl:UsageFilterBar DataContext="{Binding Usage}" Margin="0,0,8,0" />
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button x:Name="Registries" Content="Registries…" Command="{Binding $parent[Window].((shell:ShellViewModel)DataContext).OpenRegistriesCommand, FallbackValue={x:Null}}"
+            <Button x:Name="Registries" Content="Registries…" Command="{Binding OpenRegistriesCommand}"
                     ToolTip.Tip="Sign in to a registry to pull its private images, in Settings" />
             <Button Classes="primary" Command="{Binding PullCommand}">
               <StackPanel Classes="label"><PathIcon Data="{StaticResource IconPull}" /><TextBlock Text="Pull image…" /></StackPanel>
@@ -44,18 +43,32 @@
           <TextBlock Classes="muted small" Text="{Binding Busy}" />
         </StackPanel>
       </StackPanel>
+      <Grid DockPanel.Dock="Top" Margin="16,0,16,2" IsVisible="{Binding !IsEmpty}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" SharedSizeGroup="Pick" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="Usage" />
+          <ColumnDefinition Width="Auto" MinWidth="100" SharedSizeGroup="Created" />
+          <ColumnDefinition Width="Auto" MinWidth="90" SharedSizeGroup="Size" />
+          <ColumnDefinition Width="Auto" SharedSizeGroup="Actions" />
+        </Grid.ColumnDefinitions>
+        <ctl:SortHeader Grid.Column="1" Text="Name" Column="{x:Static res:ImageColumn.Name}" Sort="{Binding Sort}" Margin="-2,0,0,0" />
+        <ctl:SortHeader Grid.Column="2" Text="Usage" Column="{x:Static res:ImageColumn.Usage}" Sort="{Binding Sort}" Margin="6,0,0,0" />
+        <ctl:SortHeader Grid.Column="3" Text="Created" Column="{x:Static res:ImageColumn.Created}" Sort="{Binding Sort}" Margin="6,0,0,0" />
+        <ctl:SortHeader Grid.Column="4" Text="Size" Column="{x:Static res:ImageColumn.Size}" Sort="{Binding Sort}" HorizontalAlignment="Right" Margin="0,0,-2,0" />
+      </Grid>
       <Panel>
-      <ListBox x:Name="List" Classes="rows" Grid.IsSharedSizeScope="True" ItemsSource="{Binding Rows}" SelectionMode="Multiple" SelectedItems="{Binding SelectedItems}" Padding="0,4">
+      <ListBox x:Name="List" Classes="rows" ItemsSource="{Binding Rows}" SelectionMode="Multiple" SelectedItems="{Binding SelectedItems}" Padding="0,4">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="res:ImageRow">
             <Grid>
               <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="Pick" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="Usage" />
                 <ColumnDefinition Width="Auto" MinWidth="100" SharedSizeGroup="Created" />
                 <ColumnDefinition Width="Auto" MinWidth="90" SharedSizeGroup="Size" />
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="Actions" />
               </Grid.ColumnDefinitions>
               <CheckBox Classes="pick" IsChecked="{Binding $parent[ListBoxItem].IsSelected}" AutomationProperties.Name="{Binding Reference}" />
               <ctl:RowLabel Grid.Column="1" Title="{Binding Reference}" Detail="{Binding ShortId}" IsDetailMono="True" />

@@ -2,6 +2,8 @@ using Dockyard.Setup;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Kubeconfig")]
 public sealed class KubeContextTests : IDisposable
 {
     readonly TempSettings settings = new();

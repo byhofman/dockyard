@@ -4,6 +4,8 @@ using Dockyard.Hosts;
 namespace Dockyard.Setup.Tests;
 
 // What the dashboard's Setup, Tools and Settings screens show, decided by the facade rather than by the screens.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class FacadePolishTests : IDisposable
 {
     readonly TempSettings settings = new();
@@ -13,8 +15,8 @@ public sealed class FacadePolishTests : IDisposable
 
     DockyardSetup For(IEngineHost host) => Facade.For(host, settings);
 
-    static readonly EngineInfo Linux = new("linux", "Linux", "Linux containers", "", "ctx", "unix:///x");
-    static readonly EngineInfo Windows = new(EngineSettings.Windows, "Windows", "Windows containers", "", "win", "npipe:////./pipe/x");
+    static readonly EngineInfo Linux = new(EngineId.Linux, "Linux", "Linux containers", "", "ctx", "unix:///x");
+    static readonly EngineInfo Windows = new(EngineId.Windows, "Windows", "Windows containers", "", "win", "npipe:////./pipe/x");
 
     [Fact]
     public void Every_setting_belongs_to_a_group_and_the_groups_come_in_order()
@@ -27,7 +29,7 @@ public sealed class FacadePolishTests : IDisposable
         Assert.Equal(SettingDefinitions.EngineGroup, GroupOf(SettingDefinitions.StartEngineAtLogon));
         Assert.Equal(SettingDefinitions.EngineGroup, GroupOf(SettingDefinitions.StopOtherEngineOnSwitch));
         Assert.Equal(SettingDefinitions.EngineGroup, GroupOf(SettingDefinitions.EngineFilePrefix + "linux"));
-        Assert.Equal(SettingDefinitions.EngineGroup, GroupOf(SettingDefinitions.EngineFilePrefix + EngineSettings.Windows));
+        Assert.Equal(SettingDefinitions.EngineGroup, GroupOf(SettingDefinitions.EngineFilePrefix + "win"));
         Assert.Equal(SettingDefinitions.ShellGroup, GroupOf(SettingDefinitions.KubectlShell));
         // A group's settings sit together, so a front end can group them in the order they come.
         var groups = all.Select(d => d.Group).ToList();
@@ -70,9 +72,9 @@ public sealed class FacadePolishTests : IDisposable
         var host = new FakeHost
         {
             Installed = true,
-            Components = [new("DockyardCli", "Dockyard CLI"), new(ComponentRules.DashboardId, "Dashboard", Flag: "dashboard"), new("Compose", "Docker Compose", Flag: "compose"), new("Buildx", "Docker Buildx", Flag: "buildx")],
+            Components = [new(Component.DockyardCli, "Dockyard CLI"), new(Component.Dashboard, "Dashboard", Flag: "dashboard"), new(Component.Compose, "Docker Compose", Flag: "compose"), new(Component.Buildx, "Docker Buildx", Flag: "buildx")],
         };
-        host.Missing.Add("Compose");
+        host.Missing.Add(Component.Compose);
         settings.Settings.RemovedComponents = ["Compose"];
 
         await For(host).Setup(new SetupRequest(["compose"], ["buildx"], null, false, false, Silent: true, Resume: false) { Start = false }, progress, CancellationToken.None);
@@ -86,7 +88,7 @@ public sealed class FacadePolishTests : IDisposable
     [Fact]
     public void Dockyard_itself_cannot_be_removed_only_uninstalled()
     {
-        var host = new FakeHost { Installed = true, Components = [new("DockyardCli", "Dockyard CLI", Flag: "cli"), new("Tray", "Dockyard tray", Flag: "tray")] };
+        var host = new FakeHost { Installed = true, Components = [new(Component.DockyardCli, "Dockyard CLI", Flag: "cli"), new(Component.Tray, "Dockyard tray", Flag: "tray")] };
         var rows = For(host).Components();
         Assert.False(rows.Single(r => r.Id == "DockyardCli").CanRemove);
         Assert.True(rows.Single(r => r.Id == "Tray").CanRemove);
@@ -98,10 +100,10 @@ public sealed class FacadePolishTests : IDisposable
         var host = new FakeHost
         {
             Installed = true,
-            Components = [new("DockyardCli", "Dockyard CLI"), new("WindowsEngine", "Windows engine", Flag: "windows", IsEngine: true), new("Kind", "kind", Flag: "kind")],
+            Components = [new(Component.DockyardCli, "Dockyard CLI"), new(Component.Engine, "Windows engine", Flag: "windows", IsEngine: true), new(Component.Kind, "kind", Flag: "kind")],
         };
         var rows = For(host).Components();
-        Assert.True(rows.Single(r => r.Id == "WindowsEngine").HasData);
+        Assert.True(rows.Single(r => r.Id == "Engine").HasData);
         Assert.False(rows.Single(r => r.Id == "Kind").HasData);
     }
 

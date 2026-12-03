@@ -1,0 +1,147 @@
+using Dockyard.Core;
+using static Dockyard.Core.ShellSetup;
+
+namespace Dockyard.Setup.Tests;
+
+[Trait("Kind", "Unit")]
+[Trait("Component", "ShellProfiles")]
+public sealed class ShellSettingTests : IDisposable
+{
+    readonly TempSettings settings = new();
+    enum Edit { Added, Removed }
+    const Edit Added = Edit.Added;
+    const Edit Removed = Edit.Removed;
+
+    readonly List<(Part Part, Edit Edit, string Shells)> applied = [];
+    readonly List<Target> available = [new("bash", "bash", true), new("zsh", "zsh", false), new("wsl:Ubuntu", "WSL: Ubuntu", false)];
+
+    public void Dispose() => settings.Dispose();
+
+    DockyardSetup Setup(FakeHost host, Func<Part, IReadOnlyList<string>, IReadOnlyList<string>>? missing = null) => new(host, settings.Settings, new ShellProfiles
+    {
+        Available = () => available,
+        Add = (part, ids, _) => applied.Add((part, Added, string.Join(",", ids))),
+        Remove = (part, ids, _) => applied.Add((part, Removed, string.Join(",", ids))),
+        Missing = missing ?? ((_, _) => []),
+    });
+
+    [Fact]
+    public void Dockctx_is_written_with_the_dockyard_command_without_being_asked_for()
+    {
+        Setup(new FakeHost()).ApplyShell(_ => { });
+
+        Assert.Contains((Part.Dockctx, Added, "bash"), applied);
+        Assert.Contains((Part.Kubectl, Removed, "bash,zsh"), applied);
+    }
+
+    [Fact]
+    public void Dockctx_goes_when_it_is_turned_off_or_the_dockyard_command_is_removed()
+    {
+        settings.Settings.Dockctx = false;
+        Setup(new FakeHost()).ApplyShell(_ => { });
+        settings.Settings.Dockctx = true;
+        settings.Settings.RemovedComponents.Add(nameof(Component.DockyardCli));
+        Setup(new FakeHost()).ApplyShell(_ => { });
+
+        Assert.Equal([(Part.Dockctx, Removed, "bash,zsh"), (Part.Dockctx, Removed, "bash,zsh")], applied.Where(a => a.Part == Part.Dockctx));
+    }
+
+    [Fact]
+    public void A_profile_that_did_not_get_dockctx_turns_its_setting_off()
+    {
+        var setup = Setup(new FakeHost(), (part, _) => part == Part.Dockctx ? ["/home/me/.zshrc"] : []);
+        List<string> log = [];
+
+        setup.ApplyShell(log.Add);
+
+        Assert.False(Settings.Load(settings.File).Dockctx);
+        Assert.Contains("dockctx could not be set up in /home/me/.zshrc, so the setting is off again", log);
+    }
+
+    [Fact]
+    public void An_existing_settings_file_without_the_setting_has_dockctx_on()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(settings.File)!);
+        File.WriteAllText(settings.File, """{ "KubectlShell": false }""");
+
+        Assert.True(Settings.Load(settings.File).Dockctx);
+    }
+
+    [Fact]
+    public void The_shells_are_the_default_ones_until_chosen_and_offered_as_a_setting()
+    {
+        var setup = Setup(new FakeHost());
+
+        var definition = setup.SettingDefinitions.Single(d => d.Key == SettingDefinitions.Shells);
+        Assert.Equal(SettingKind.Many, definition.Kind);
+        Assert.Equal(["bash", "zsh", "wsl:Ubuntu"], definition.Choices);
+        Assert.Equal(["bash", "zsh", "WSL: Ubuntu"], definition.ChoiceTitles);
+        Assert.Equal("bash", setup.GetSetting(SettingDefinitions.Shells));
+    }
+
+    [Fact]
+    public async Task Choosing_other_shells_takes_both_blocks_out_of_the_ones_left_and_writes_the_new_ones()
+    {
+        settings.Settings.KubectlShell = true;
+        settings.Settings.Save();
+        var setup = Setup(new FakeHost { Installed = true });
+
+        await setup.SetSetting(SettingDefinitions.Shells, "ZSH, wsl:Ubuntu", new Progress<SetupProgress>());
+
+        Assert.Equal("zsh,wsl:Ubuntu", setup.GetSetting(SettingDefinitions.Shells));
+        Assert.Equal(["zsh", "wsl:Ubuntu"], Settings.Load(settings.File).Shells);
+        Assert.Contains((Part.Kubectl, Removed, "bash"), applied);
+        Assert.Contains((Part.Dockctx, Removed, "bash"), applied);
+        Assert.Contains((Part.Kubectl, Added, "zsh,wsl:Ubuntu"), applied);
+        Assert.Contains((Part.Dockctx, Added, "zsh"), applied);
+    }
+
+    [Fact]
+    public async Task A_shell_that_is_not_here_or_none_at_all_is_refused()
+    {
+        var setup = Setup(new FakeHost { Installed = true });
+
+        await Assert.ThrowsAsync<ArgumentException>(() => setup.SetSetting(SettingDefinitions.Shells, "bash,tcsh", new Progress<SetupProgress>()));
+        await Assert.ThrowsAsync<ArgumentException>(() => setup.SetSetting(SettingDefinitions.Shells, " , ", new Progress<SetupProgress>()));
+        Assert.Null(Settings.Load(settings.File).Shells);
+    }
+
+    [Fact]
+    public async Task Setup_takes_the_shells_and_refuses_one_that_is_not_here()
+    {
+        var setup = Setup(new FakeHost { Installed = true });
+        SetupRequest Asking(params string[] shells) => new([], [], null, false, false, Silent: true, Resume: false) { Start = false, Shells = shells };
+
+        Assert.Equal(DockyardSetup.WrongArguments, await setup.Setup(Asking("tcsh"), new Progress<SetupProgress>(), CancellationToken.None));
+        Assert.Null(Settings.Load(settings.File).Shells);
+        Assert.Equal(DockyardSetup.Ok, await setup.Setup(Asking("zsh"), new Progress<SetupProgress>(), CancellationToken.None));
+        Assert.Equal(["zsh"], Settings.Load(settings.File).Shells);
+        Assert.Contains((Part.Dockctx, Removed, "bash"), applied);
+    }
+
+    [Fact]
+    public void The_pass_at_logon_leaves_WSL_alone_and_off_takes_the_block_out_of_a_chosen_distro_too()
+    {
+        settings.Settings.KubectlShell = true;
+        settings.Settings.Shells = ["bash", "wsl:Ubuntu"];
+        Setup(new FakeHost()).ApplyShell(_ => { }, wsl: false);
+        Assert.Contains((Part.Kubectl, Added, "bash"), applied);
+        Assert.DoesNotContain(applied, a => a.Shells.Contains("wsl:"));
+
+        applied.Clear();
+        settings.Settings.KubectlShell = false;
+        Setup(new FakeHost()).ApplyShell(_ => { });
+        Assert.Contains((Part.Kubectl, Removed, "bash,zsh,wsl:Ubuntu"), applied);
+    }
+
+    [Fact]
+    public async Task Uninstall_takes_the_blocks_out_of_every_shell_here_and_the_chosen_distros()
+    {
+        settings.Settings.Shells = ["wsl:Ubuntu"];
+
+        await Setup(new FakeHost { Installed = true }).Uninstall(false, new Progress<SetupProgress>());
+
+        Assert.Contains((Part.Kubectl, Removed, "bash,zsh,wsl:Ubuntu"), applied);
+        Assert.Contains((Part.Dockctx, Removed, "bash,zsh,wsl:Ubuntu"), applied);
+    }
+}

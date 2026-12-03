@@ -7,8 +7,16 @@ namespace Dockyard.Engine;
 
 public static class DockerContext
 {
+    public const string Default = "default";
+
+    // The context every docker, kind and kubectl call is run with: the one named, or default while none is. An empty
+    // --context or DOCKER_CONTEXT would leave docker to read the current context again at each call.
+    public static string ForCli(string? name) => string.IsNullOrEmpty(name) ? Default : name;
+
     public static string DefaultHost =>
-        OperatingSystem.IsWindows() ? "npipe:////./pipe/docker_engine" : "unix:///var/run/docker.sock";
+        OperatingSystem.IsWindows() ? "npipe:////./pipe/docker_engine" : EngineEndpoints.EngineSocketUri;
+
+    public static string ConfigFile(Func<string, string?>? env = null) => Path.Combine(ConfigDir(env ?? Environment.GetEnvironmentVariable), "config.json");
 
     public static string ConfigDir(Func<string, string?> env) =>
         env("DOCKER_CONFIG") is { Length: > 0 } dir

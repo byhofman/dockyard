@@ -3,6 +3,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class InstallerTests : IDisposable
 {
     readonly List<string> output = [];
@@ -43,23 +45,6 @@ public sealed class InstallerTests : IDisposable
     }
 
     [Fact]
-    public async Task Rerun_over_an_install_without_the_dashboard_leaves_it_out()
-    {
-        var host = new FakeHost { Installed = true, Dashboard = false };
-        Assert.Equal(0, await Run(host, Silent(start: false)));
-        Assert.Equal(["install dashboard=False silent=True"], host.Calls);
-        Assert.DoesNotContain(host.Calls, c => c.StartsWith("uninstall", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task Rerun_over_an_install_with_the_dashboard_keeps_it()
-    {
-        var host = new FakeHost { Installed = true, Dashboard = true };
-        Assert.Equal(0, await Run(host, Silent(start: false)));
-        Assert.True(host.Dashboard);
-    }
-
-    [Fact]
     public async Task A_skipped_dashboard_can_be_added_and_removed_again_silently()
     {
         var host = new FakeHost { Installed = true, Dashboard = false };
@@ -76,6 +61,32 @@ public sealed class InstallerTests : IDisposable
         Assert.Equal(DockyardSetup.Failed, await Run(host, Silent()));
         Assert.Equal(["Administrator approval was declined"], errors);
         Assert.DoesNotContain("start", host.Calls);
+    }
+
+    [Fact]
+    public async Task A_failure_nobody_expected_says_where_its_trace_is_and_never_its_own_text()
+    {
+        var host = new FakeHost { Failure = new NullReferenceException("Object reference not set to an instance of an object.") };
+
+        Assert.Equal(DockyardSetup.Failed, await Run(host, Silent()));
+
+        var log = Path.Combine(Path.GetDirectoryName(settings.File)!, "setup-errors.log");
+        Assert.Equal([$"Something went wrong inside Dockyard. The details are in {log}."], errors);
+        var text = File.ReadAllText(log);
+        Assert.Contains("setup (", text);
+        Assert.Contains("System.NullReferenceException", text);
+        Assert.Contains("   at ", text);
+    }
+
+    [Fact]
+    public async Task A_check_that_fails_shows_words_and_keeps_the_trace()
+    {
+        var host = new FakeHost { Installed = true, LatestFailure = new HttpRequestException("An error occurred while sending the request.", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound)) };
+
+        var checks = await Facade.For(host, settings).CheckUpdates(null, CancellationToken.None);
+
+        Assert.All(checks, c => Assert.Equal("The name could not be found. Check the network connection.", c.Error));
+        Assert.Contains("System.Net.Http.HttpRequestException", File.ReadAllText(Path.Combine(Path.GetDirectoryName(settings.File)!, "setup-errors.log")));
     }
 
     [Fact]
@@ -118,11 +129,11 @@ public sealed class InstallerTests : IDisposable
         Assert.Null(setup.KnownUpdates());
 
         await setup.ComponentsAsync(TestContext.Current.CancellationToken);
-        Assert.Equal([ComponentRules.DashboardId, "DockyardCli", "Tray"], setup.KnownUpdates()!.Order());
+        Assert.Equal(["Dashboard", "DockyardCli", "Tray"], setup.KnownUpdates()!.Order());
         Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(settings.File)!, "updates.json")));
 
         await setup.Update(["Tray"], new ProgressLines());
-        Assert.Equal([ComponentRules.DashboardId, "DockyardCli"], setup.KnownUpdates()!.Order());
+        Assert.Equal(["Dashboard", "DockyardCli"], setup.KnownUpdates()!.Order());
 
         host.Newest = new Version(1, 0, 0);
         await setup.ComponentsAsync(TestContext.Current.CancellationToken);
@@ -135,9 +146,9 @@ public sealed class InstallerTests : IDisposable
         var host = new FakeHost
         {
             Installed = true,
-            Components = [new("DockyardCli", "Dockyard CLI"), new("DockerCli", "Docker CLI", RequiredFlag: "docker-cli"), new("LinuxEngine", "Linux engine", Flag: "linux-engine"),
-                new("Kind", "kind", Flag: "kind"), new("Tray", "Dockyard tray", Flag: "tray")],
-            KeepableOnUninstall = ["DockerCli", "LinuxEngine", "Kind"],
+            Components = [new(Component.DockyardCli, "Dockyard CLI"), new(Component.DockerCli, "Docker CLI", RequiredFlag: "docker-cli"), new(Component.LinuxEngine, "Linux engine", Flag: "linux-engine"),
+                new(Component.Kind, "kind", Flag: "kind"), new(Component.Tray, "Dockyard tray", Flag: "tray")],
+            KeepableOnUninstall = [Component.DockerCli, Component.LinuxEngine, Component.Kind],
         };
         var setup = Facade.For(host, settings);
 

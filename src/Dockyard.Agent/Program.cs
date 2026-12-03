@@ -12,19 +12,19 @@ using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 AppDomain.CurrentDomain.ProcessExit += (_, _) => cts.Cancel();
 
-await NetworkRules.Apply(Agent.Exit, log, vm: options.Mode == AgentMode.Vm, linuxHost: options.Mode == AgentMode.Host,
+await NetworkRules.Apply(Processes.Exit, log, vm: options.Mode == AgentMode.Vm, linuxHost: options.Mode == AgentMode.Host,
     mirroredWsl: options.Mode == AgentMode.Wsl && Directory.Exists("/sys/class/net/loopback0"));
 
-var table = new DomainTable(() => new DockerClient(DockerEndpoint.Parse("unix:///var/run/docker.sock")), "/var/lib/docker/dockyard/domain-ports.json", log);
+var table = new DomainTable(() => new DockerClient(DockerEndpoint.Parse(EngineEndpoints.EngineSocketUri)), "/var/lib/docker/dockyard/domain-ports.json", log);
 var proxy = new DomainProxy(table, log);
-var services = new Services(() => new DockerClient(DockerEndpoint.Parse("unix:///var/run/docker.sock")), table, "/var/lib/docker/dockyard/services",
+var services = new Services(() => new DockerClient(DockerEndpoint.Parse(EngineEndpoints.EngineSocketUri)), table, "/var/lib/docker/dockyard/services",
     () => Services.Views(options.Mode, ResolvConf.Upstreams(ContainerResolvConf(), GuestAddresses.Dns)),
     Services.EntryPoints(options.Mode), log);
-var clusters = new ClusterServices(new DockerClusterEngine(() => new DockerClient(DockerEndpoint.Parse("unix:///var/run/docker.sock")), log), "/var/lib/docker/dockyard/cluster-wants.json", log);
+var clusters = new ClusterServices(new DockerClusterEngine(() => new DockerClient(DockerEndpoint.Parse(EngineEndpoints.EngineSocketUri)), log), "/var/lib/docker/dockyard/cluster-wants.json", log);
 table.ContainersChanged += clusters.ContainersChanged;
 // Only where the engine has a VM of its own to give memory back from; on a Linux host the caches are the machine's.
 var saver = options.Mode is AgentMode.Vm or AgentMode.Wsl
-    ? ResourceSaver.ForEngine(() => new DockerClient(DockerEndpoint.Parse("unix:///var/run/docker.sock")), log)
+    ? ResourceSaver.ForEngine(() => new DockerClient(DockerEndpoint.Parse(EngineEndpoints.EngineSocketUri)), log)
     : null;
 var api = new AgentApi(table, proxy, services, clusters, saver);
 
@@ -37,19 +37,18 @@ Func<string, IPAddress?> HostView(Func<IPAddress?> address) => name => table.Con
 
 // dockyard-dns and dockyard-proxy answer for names when they can run; the agent's own servers are the fallback. Starting
 // them can mean pulling their images, so the engine, the control port and the API answer meanwhile.
-var starting = services.Start(cts.Token);
 List<Task> tasks = [table.Run(cts.Token), clusters.Run(cts.Token)];
-List<Func<Task>> contained =
+List<Func<CancellationToken, Task>> contained =
 [
-    () => services.Run(cts.Token),
-    () => Optional("explaining unanswered names", () => proxy.Serve(DomainProxy.Listen(GuestAddresses.Dns, GuestAddresses.ExplainPort), tls: false, guarded: false, cts.Token)),
+    services.Run,
+    ct => Optional("explaining unanswered names", () => proxy.Serve(DomainProxy.Listen(GuestAddresses.Dns, GuestAddresses.ExplainPort), tls: false, guarded: false, ct), ct),
 ];
-List<Func<Task>> fallback =
+List<Func<CancellationToken, Task>> fallback =
 [
     // On a Linux host port 53 may belong to dnsmasq or the like, so a rule brings containers' queries to a port of its own.
-    () => new DnsServer(GuestAddresses.Dns, ContainerView, ContainerResolvConf, log, options.Mode == AgentMode.Host ? GuestAddresses.ContainerDnsPort : 53, DomainNames.InZone).Run(cts.Token),
-    () => Optional("HTTP on domains", () => proxy.Serve(DomainProxy.Listen(IPAddress.Any, GuestAddresses.DomainHttpPort), tls: false, guarded: true, cts.Token)),
-    () => Optional("HTTPS on domains", () => proxy.Serve(DomainProxy.Listen(IPAddress.Any, GuestAddresses.DomainHttpsPort), tls: true, guarded: true, cts.Token)),
+    ct => new DnsServer(GuestAddresses.Dns, ContainerView, ContainerResolvConf, log, options.Mode == AgentMode.Host ? GuestAddresses.ContainerDnsPort : 53, DomainNames.InZone).Run(ct),
+    ct => Optional("HTTP on domains", () => proxy.Serve(DomainProxy.Listen(IPAddress.Any, GuestAddresses.DomainHttpPort), tls: false, guarded: true, ct), ct),
+    ct => Optional("HTTPS on domains", () => proxy.Serve(DomainProxy.Listen(IPAddress.Any, GuestAddresses.DomainHttpsPort), tls: true, guarded: true, ct), ct),
 ];
 
 IHostDialer dialer;
@@ -61,28 +60,28 @@ switch (options.Mode)
         dialer = options.Mode == AgentMode.Vm ? new VsockHostDialer() : new TcpHostDialer(IPAddress.Parse("10.0.2.2"));
         ITransport transport = options.Mode == AgentMode.Vm ? new VsockTransport() : new TcpTransport();
         // dockyard-host relays the Mac's 127.0.0.1:15353 and 127.77.0.1 to these.
-        fallback.Add(() => Optional("domains on the Mac", () => new DnsServer(IPAddress.Loopback, HostView(() => GuestAddresses.HostLoopback), ReadResolvConf, log, ownedZone: DomainNames.InZone).Run(cts.Token)));
-        fallback.Add(() => Optional("HTTP on domains from the Mac", () => proxy.Serve(DomainProxy.Listen(IPAddress.Loopback, GuestAddresses.RelayHttpPort), tls: false, guarded: false, cts.Token)));
-        fallback.Add(() => Optional("HTTPS on domains from the Mac", () => proxy.Serve(DomainProxy.Listen(IPAddress.Loopback, GuestAddresses.RelayHttpsPort), tls: true, guarded: false, cts.Token)));
+        fallback.Add(ct => Optional("domains on the Mac", () => new DnsServer(IPAddress.Loopback, HostView(() => GuestAddresses.HostLoopback), ReadResolvConf, log, ownedZone: DomainNames.InZone).Run(ct), ct));
+        fallback.Add(ct => Optional("HTTP on domains from the Mac", () => proxy.Serve(DomainProxy.Listen(IPAddress.Loopback, GuestAddresses.RelayHttpPort), tls: false, guarded: false, ct), ct));
+        fallback.Add(ct => Optional("HTTPS on domains from the Mac", () => proxy.Serve(DomainProxy.Listen(IPAddress.Loopback, GuestAddresses.RelayHttpsPort), tls: true, guarded: false, ct), ct));
         tasks.Add(new Agent(transport, log, api, saver).Run(cts.Token));
         break;
     case AgentMode.Wsl:
         dialer = new TcpHostDialer(WslHost.Address(Directory.Exists("/sys/class/net/loopback0"), File.ReadAllText("/proc/net/route")), GuestAddresses.RefusedOnHost);
         // dockyard-host on Windows relays to these: only loopback is shared with it, also in mirrored networking.
-        fallback.Add(() => Optional("HTTP on domains from Windows", () => proxy.Serve(DomainProxy.Listen(IPAddress.Loopback, GuestAddresses.RelayHttpPort), tls: false, guarded: false, cts.Token)));
-        fallback.Add(() => Optional("HTTPS on domains from Windows", () => proxy.Serve(DomainProxy.Listen(IPAddress.Loopback, GuestAddresses.RelayHttpsPort), tls: true, guarded: false, cts.Token)));
+        fallback.Add(ct => Optional("HTTP on domains from Windows", () => proxy.Serve(DomainProxy.Listen(IPAddress.Loopback, GuestAddresses.RelayHttpPort), tls: false, guarded: false, ct), ct));
+        fallback.Add(ct => Optional("HTTPS on domains from Windows", () => proxy.Serve(DomainProxy.Listen(IPAddress.Loopback, GuestAddresses.RelayHttpsPort), tls: true, guarded: false, ct), ct));
         tasks.Add(ServeWindows());
         tasks.Add(ExitWithEngine());
         break;
     default:
         dialer = new TcpHostDialer(IPAddress.Loopback, GuestAddresses.RefusedOnHost);
         // systemd-resolved takes a port: 53 on any loopback address could clash with a DNS server already on this machine.
-        fallback.Add(() => Optional("domains on this machine", () => new DnsServer(IPAddress.Loopback, HostView(() => GuestAddresses.HostLoopback), ReadResolvConf, log, GuestAddresses.RelayDnsPort, DomainNames.InZone).Run(cts.Token)));
-        tasks.Add(AgentApiServer.Unix(api, "/run/dockyard/agent.sock", cts.Token));
+        fallback.Add(ct => Optional("domains on this machine", () => new DnsServer(IPAddress.Loopback, HostView(() => GuestAddresses.HostLoopback), ReadResolvConf, log, GuestAddresses.RelayDnsPort, DomainNames.InZone).Run(ct), ct));
+        tasks.Add(AgentApiServer.Unix(api, EngineEndpoints.AgentSocket, cts.Token));
         break;
 }
 if (saver is not null) tasks.Add(saver.Run(cts.Token));
-tasks.Add(NameServices());
+tasks.Add(new NameServices(EngineAnswers, services.Start, contained, fallback, log).Run(cts.Token));
 tasks.Add(new HostProxy(dialer, HostProxy.OriginalDestination, log).Run(cts.Token));
 
 // One service failing must end the process, so that init or the loop around it brings all of them back and the reason
@@ -101,14 +100,19 @@ catch (Exception e)
 }
 return 0;
 
-async Task NameServices()
+async Task<bool> EngineAnswers(CancellationToken ct)
 {
-    var running = (await starting ? contained : fallback).Select(start => start()).ToList();
-    await await Task.WhenAny(running);
+    try
+    {
+        using var docker = new DockerClient(DockerEndpoint.Parse(EngineEndpoints.EngineSocketUri));
+        await docker.PingAsync(ct);
+        return true;
+    }
+    catch (Exception e) when (e is not OperationCanceledException) { return false; }
 }
 
 // Domains are an extra: a port someone else holds turns that feature off, and containers, DNS and the engine keep working.
-async Task Optional(string what, Func<Task> service)
+async Task Optional(string what, Func<Task> service, CancellationToken ct)
 {
     try
     {
@@ -117,7 +121,7 @@ async Task Optional(string what, Func<Task> service)
     catch (SocketException e)
     {
         log($"{what} is off: {e.Message}");
-        await Task.Delay(Timeout.Infinite, cts.Token);
+        await Task.Delay(Timeout.Infinite, ct);
     }
 }
 
@@ -127,14 +131,14 @@ async Task ServeWindows()
 {
     if (Directory.Exists("/sys/class/net/loopback0"))
     {
-        log($"the engine for Windows on 127.0.0.1:{Ports.Docker}");
-        await WindowsEngine.Serve(WindowsEngine.Listen(IPAddress.Loopback), IPAddress.IsLoopback, WindowsEngine.ReadToken, Agent.DockerSocket, api, cts.Token, saver);
+        log($"the engine for Windows on 127.0.0.1:{VsockPorts.Docker}");
+        await WindowsEngine.Serve(WindowsEngine.Listen(IPAddress.Loopback), IPAddress.IsLoopback, WindowsEngine.ReadToken, EngineEndpoints.EngineSocket, api, cts.Token, saver);
         return;
     }
     var address = InterfaceAddress.Of("eth0") ?? throw new InvalidOperationException("eth0 has no IPv4 address");
     var windows = WslHost.DefaultGateway(File.ReadAllText("/proc/net/route")) ?? throw new InvalidOperationException("no default gateway");
-    log($"the engine for Windows on {address}:{Ports.Docker}, for {windows} only");
-    await WindowsEngine.Serve(WindowsEngine.Listen(address), windows.Equals, WindowsEngine.ReadToken, Agent.DockerSocket, api, cts.Token, saver);
+    log($"the engine for Windows on {address}:{VsockPorts.Docker}, for {windows} only");
+    await WindowsEngine.Serve(WindowsEngine.Listen(address), windows.Equals, WindowsEngine.ReadToken, EngineEndpoints.EngineSocket, api, cts.Token, saver);
 }
 
 async Task ExitWithEngine()

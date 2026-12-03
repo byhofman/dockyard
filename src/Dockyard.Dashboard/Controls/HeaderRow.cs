@@ -5,14 +5,14 @@ using Avalonia.LogicalTree;
 
 namespace Dockyard.Dashboard.Controls;
 
-// A list screen's top row, always one line: the first child (select-all and the title) on the left, the others
-// right-aligned after it. When they do not fit beside the title, buttons with an icon show only the icon, and then the
-// title gives way.
+// A list screen's top row: the first child (select-all and the title) on the left, the others right-aligned after it.
+// When they do not fit beside the title, buttons with an icon show only the icon; when even those do not fit, the others
+// move to a line of their own below the title.
 sealed class HeaderRow : Panel
 {
     public static readonly StyledProperty<double> SpacingProperty = AvaloniaProperty.Register<HeaderRow, double>(nameof(Spacing), 8);
 
-    // What the title keeps before the buttons lose their labels.
+    // What the title keeps before the buttons lose their labels, and then before they move below it.
     public const double TitleRoom = 180;
 
     static HeaderRow() => AffectsMeasure<HeaderRow>(SpacingProperty);
@@ -20,6 +20,8 @@ sealed class HeaderRow : Panel
     public double Spacing { get => GetValue(SpacingProperty); set => SetValue(SpacingProperty, value); }
 
     public bool IsCompact { get; private set; }
+
+    public bool IsWrapped { get; private set; }
 
     // The actions' width with their labels, from the last measure that showed them.
     double fullWidth;
@@ -38,10 +40,16 @@ sealed class HeaderRow : Panel
             foreach (var child in actions) child.Measure(Size.Infinity);
         }
         var actionsWidth = LineWidth(actions);
-        var room = Math.Max(0, availableSize.Width - (actions.Count > 0 ? actionsWidth + Spacing : 0));
+        IsWrapped = actions.Count > 0 && actionsWidth + Spacing + TitleRoom > availableSize.Width;
+        var room = IsWrapped || actions.Count == 0 ? availableSize.Width : Math.Max(0, availableSize.Width - actionsWidth - Spacing);
         visible[0].Measure(new Size(room, double.PositiveInfinity));
-        var width = visible[0].DesiredSize.Width + (actions.Count > 0 ? Spacing + actionsWidth : 0);
-        var height = visible.Max(c => c.DesiredSize.Height);
+        var actionsHeight = actions.Count == 0 ? 0 : actions.Max(c => c.DesiredSize.Height);
+        var width = IsWrapped
+            ? Math.Max(visible[0].DesiredSize.Width, actionsWidth)
+            : visible[0].DesiredSize.Width + (actions.Count > 0 ? Spacing + actionsWidth : 0);
+        var height = IsWrapped
+            ? visible[0].DesiredSize.Height + Spacing + actionsHeight
+            : Math.Max(visible[0].DesiredSize.Height, actionsHeight);
         return new Size(double.IsInfinity(availableSize.Width) ? width : Math.Min(width, availableSize.Width), height);
     }
 
@@ -52,15 +60,27 @@ sealed class HeaderRow : Panel
         var actions = visible.Skip(1).ToList();
         var actionsWidth = LineWidth(actions);
         var lead = visible[0];
+        if (IsWrapped)
+        {
+            lead.Arrange(new Rect(0, 0, Math.Min(lead.DesiredSize.Width, finalSize.Width), lead.DesiredSize.Height));
+            var top = lead.DesiredSize.Height + Spacing;
+            var line = actions.Max(c => c.DesiredSize.Height);
+            ArrangeActions(actions, Math.Max(0, finalSize.Width - actionsWidth), top, line);
+            return finalSize;
+        }
         var leadWidth = Math.Min(lead.DesiredSize.Width, Math.Max(0, finalSize.Width - (actions.Count > 0 ? actionsWidth + Spacing : 0)));
         lead.Arrange(new Rect(0, (finalSize.Height - lead.DesiredSize.Height) / 2, leadWidth, lead.DesiredSize.Height));
-        var x = finalSize.Width - actionsWidth;
+        ArrangeActions(actions, finalSize.Width - actionsWidth, 0, finalSize.Height);
+        return finalSize;
+    }
+
+    void ArrangeActions(List<Control> actions, double x, double top, double height)
+    {
         foreach (var child in actions)
         {
-            child.Arrange(new Rect(x, (finalSize.Height - child.DesiredSize.Height) / 2, child.DesiredSize.Width, child.DesiredSize.Height));
+            child.Arrange(new Rect(x, top + (height - child.DesiredSize.Height) / 2, child.DesiredSize.Width, child.DesiredSize.Height));
             x += child.DesiredSize.Width + Spacing;
         }
-        return finalSize;
     }
 
     double LineWidth(List<Control> line) =>

@@ -14,7 +14,7 @@ public sealed class EngineImporter(DockerClient source, DockerClient target, Act
         List<string> skipped = [];
         var networks = await ImportNetworks(ct);
         var containers = await source.ListContainersAsync(all: true, ct);
-        containers = containers.Where(c => c.Labels?.ContainsKey("dockyard.helper") != true).ToList();
+        containers = containers.Where(c => !ContainerLabels.IsHidden(c.Labels)).ToList();
 
         var existing = (await target.ListContainersAsync(all: true, ct)).Select(c => c.Name).ToHashSet();
         var toCopy = containers.Where(c =>
@@ -82,7 +82,7 @@ public sealed class EngineImporter(DockerClient source, DockerClient target, Act
     {
         var tags = (await source.ListImagesAsync(ct))
             .SelectMany(i => i.RepoTags ?? [])
-            .Where(t => t != "<none>:<none>" && !t.StartsWith("dockyard-empty:", StringComparison.Ordinal))
+            .Where(t => t != "<none>:<none>" && !t.StartsWith(HelperImages.EmptyRepository + ":", StringComparison.Ordinal))
             .Concat(extra).Distinct().ToList();
         if (tags.Count == 0) return 0;
         log($"Copying {tags.Count} images");
@@ -131,11 +131,12 @@ public sealed class EngineImporter(DockerClient source, DockerClient target, Act
         }
         finally
         {
-            // What was copied must not turn into a failure over a helper image that is already gone.
-            foreach (var engine in new[] { source, target })
+            // Each engine has its own empty image. What was copied must not turn into a failure over one that is already gone.
+            foreach (var (engine, image, which) in new[] { (source, sourceImage, "source"), (target, targetImage, "target") })
             {
-                try { await engine.RemoveImageAsync(sourceImage, force: true, CancellationToken.None); }
-                catch (DockerException e) { log($"The temporary image {sourceImage} stays behind: {e.Message}"); }
+                try { await engine.RemoveImageAsync(image, force: true, CancellationToken.None); }
+                catch (NotFoundException) { }
+                catch (DockerException e) { log($"The temporary image {image} stays behind on the {which}: {e.Message}"); }
             }
         }
         return count;

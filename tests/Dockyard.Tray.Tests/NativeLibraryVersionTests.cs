@@ -5,6 +5,8 @@ namespace Dockyard.Tray.Tests;
 
 // The macOS bundle and the dockyard Linux package ship only the tray's native libraries, and the dashboard loads those, so
 // both have to be built against the same Avalonia, SkiaSharp and HarfBuzzSharp.
+[Trait("Kind", "Architecture")]
+[Trait("Component", "Tray")]
 public sealed partial class NativeLibraryVersionTests
 {
     static string Root([System.Runtime.CompilerServices.CallerFilePath] string here = "")
