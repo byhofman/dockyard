@@ -6,6 +6,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Shell;
 
@@ -13,23 +14,28 @@ public partial class MainWindow : Window
 {
     public MainWindow() : this(WindowChrome.ForThisMachine) { }
 
-    internal MainWindow(WindowChrome chrome)
+    internal MainWindow(WindowChrome chrome) : this(chrome, () => Task.Run(ReducedMotion.Asked)) { }
+
+    internal MainWindow(WindowChrome chrome, Func<Task<bool>> reducedMotion)
     {
         InitializeComponent();
         UseChrome(chrome);
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, LeaveSearchOnPressElsewhere, RoutingStrategies.Tunnel, handledEventsToo: true);
+        _ = reducedMotion().ContinueWith(asked => SearchWidth.Animate(SearchBox, asked.Result), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.FromCurrentSynchronizationContext());
         Body.SizeChanged += (_, _) => LogDock.MaxHeight = LogPanel.MaxHeightFor(Body.Bounds.Height);
+        EngineMenu.Opened += (_, _) => Dispatcher.UIThread.Post(FocusEngineMenu, DispatcherPriority.Loaded);
         DataContextChanged += (_, _) =>
         {
             if (DataContext is ShellViewModel vm)
-                vm.PropertyChanged += (_, e) =>
+                vm.Notices.PropertyChanged += (_, e) =>
                 {
-                    if (e.PropertyName == nameof(ShellViewModel.HasDialog) && vm.HasDialog) Dispatcher.UIThread.Post(FocusDialog, DispatcherPriority.Loaded);
+                    if (e.PropertyName == nameof(Notices.HasDialog) && vm.Notices.HasDialog) Dispatcher.UIThread.Post(FocusDialog, DispatcherPriority.Loaded);
                 };
             if (DataContext is ShellViewModel shell)
             {
-                shell.Activity.Lines.CollectionChanged += (_, _) => ScrollActivityToEnd();
-                shell.Activity.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ActivityLog.IsOpen) && shell.Activity.IsOpen) ScrollActivityToEnd(); };
+                shell.Notices.Activity.Lines.CollectionChanged += (_, _) => ScrollActivityToEnd();
+                shell.Notices.Activity.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ActivityLog.IsOpen) && shell.Notices.Activity.IsOpen) ScrollActivityToEnd(); };
             }
         };
     }
@@ -43,8 +49,25 @@ public partial class MainWindow : Window
         ExtendClientAreaToDecorationsHint = true;
         ExtendClientAreaTitleBarHeightHint = WindowChrome.RowHeight;
         WindowDecorationProperties.SetElementRole(TitleRow, WindowDecorationsElementRole.TitleBar);
-        foreach (var own in new Control[] { Logo, SearchBox, Reconnecting, EngineSwitchBar, Gear })
+        foreach (var own in new Control[] { Logo, SearchBox, Reconnecting, ThemeToggle, Gear })
             WindowDecorationProperties.SetElementRole(own, WindowDecorationsElementRole.User);
+    }
+
+    // The engine shown, or else the first thing that can take focus, so the menu works from the keyboard. Its focus shows
+    // only when the menu was opened from the keyboard.
+    void FocusEngineMenu()
+    {
+        var controls = EngineMenuPanel.GetVisualDescendants().OfType<InputElement>().Where(c => c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled).ToList();
+        var target = controls.OfType<Controls.ChoiceRow>().FirstOrDefault(c => c.IsChecked == true) ?? controls.FirstOrDefault();
+        target?.Focus(EngineButton.Classes.Contains(":focus-visible") ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+    }
+
+    void EngineMenuKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || DataContext is not ShellViewModel shell) return;
+        shell.Engine.IsMenuOpen = false;
+        EngineButton.Focus(NavigationMethod.Tab);
+        e.Handled = true;
     }
 
     // The activity list is in a tab's template, in one place or side by side, so it is found rather than named.
@@ -104,7 +127,7 @@ public partial class MainWindow : Window
 
     void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
-        if (DataContext is ShellViewModel { Dialog: { } dialog })
+        if (DataContext is ShellViewModel { Notices.Dialog: { } dialog })
         {
             if (e.Key == Key.Escape)
             {
@@ -126,7 +149,7 @@ public partial class MainWindow : Window
         }
         else if (SearchBox.IsFocused && DataContext is ShellViewModel shell && shell.IsSearchOpen && e.Key is Key.Down or Key.Up or Key.Enter or Key.Escape)
         {
-            if (e.Key == Key.Escape) shell.IsSearchOpen = false;
+            if (e.Key == Key.Escape) LeaveSearch();
             else if (e.Key == Key.Enter) shell.OpenHit();
             else shell.MoveHit(e.Key == Key.Down ? 1 : -1);
             SearchResults.ScrollIntoView(shell.HitIndex);
@@ -134,10 +157,26 @@ public partial class MainWindow : Window
         }
         else if (e.Key == Key.Escape && SearchBox.IsFocused)
         {
-            SearchBox.Text = "";
-            Focus();
+            LeaveSearch();
             e.Handled = true;
         }
+    }
+
+    // Avalonia moves focus only to a focusable control that was pressed, so a press on a list's empty space, the sidebar
+    // or the status bar would leave the search box focused, wide and with its caret.
+    void LeaveSearchOnPressElsewhere(object? sender, PointerPressedEventArgs e)
+    {
+        if (!SearchBox.IsFocused || e.Source is not Visual pressed) return;
+        if (pressed == SearchBox || SearchBox.IsVisualAncestorOf(pressed)) return;
+        if (SearchPopup.Child is { } results && (pressed == results || results.IsVisualAncestorOf(pressed))) return;
+        if (pressed.GetSelfAndVisualAncestors().TakeWhile(v => v != this).OfType<InputElement>().Any(c => c.Focusable && c.IsEffectivelyEnabled)) return;
+        LeaveSearch();
+    }
+
+    void LeaveSearch()
+    {
+        if (DataContext is ShellViewModel shell) shell.IsSearchOpen = false;
+        FocusManager?.Focus(null);
     }
 
     void OpenSearchResult(object? sender, TappedEventArgs e)
@@ -148,6 +187,6 @@ public partial class MainWindow : Window
 
     void DismissToast(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: Toast toast } && DataContext is ShellViewModel vm) vm.DismissToast(toast);
+        if (sender is Control { DataContext: Toast toast } && DataContext is ShellViewModel vm) vm.Notices.DismissToast(toast);
     }
 }

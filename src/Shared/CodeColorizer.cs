@@ -5,8 +5,6 @@ using AvaloniaEdit.Rendering;
 
 namespace Dockyard.Shared;
 
-enum CodeLanguage { Json, Yaml }
-
 // Line by line, with the dashboard's own theme colours: daemon.json and kind's cluster files are short and need no more
 // than keys, strings, numbers, keywords and comments told apart.
 sealed partial class CodeColorizer(CodeLanguage language, Func<string, IBrush?> brush) : DocumentColorizingTransformer

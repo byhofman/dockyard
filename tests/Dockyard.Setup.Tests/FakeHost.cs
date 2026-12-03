@@ -11,23 +11,40 @@ sealed class FakeHost : IEngineHost
     public Exception? Failure { get; set; }
     public Exception? FailureOnSetComponent { get; set; }
     public bool IgnoresDashboard { get; set; }
-    public string SelfComponent { get; set; } = "DockyardCli";
+    public Component SelfComponent { get; set; } = Component.DockyardCli;
     public bool SelfUpdateStopsApps { get; set; } = true;
-    public bool SelfUpdateStops(string app) => SelfUpdateStopsApps;
+    public bool SelfUpdateStops(Component app) => SelfUpdateStopsApps;
     public Version Newest { get; set; } = new(1, 0, 0);
     public List<string> Calls { get; } = [];
     public List<InstallRequest> Requests { get; } = [];
 
-    public IReadOnlyList<EngineInfo> Engines { get; } = [new("linux", "Linux", "Linux containers", "", "ctx", "unix:///x")];
-    public IReadOnlyList<ComponentInfo> Components { get; init; } = [new("DockyardCli", "Dockyard CLI"), new("Tray", "Dockyard tray", Flag: "tray"), new(ComponentRules.DashboardId, "Dashboard", Flag: "dashboard")];
-    public HashSet<string> Missing { get; } = [];
+    public IReadOnlyList<EngineInfo> EngineTable { get; init; } = [new(EngineId.Linux, "Linux", "Linux containers", "", "ctx", "unix:///x")];
+    public IReadOnlyList<EngineInfo> Engines => EngineTable;
+    public IReadOnlyList<ComponentInfo> Components { get; init; } = [new(Component.DockyardCli, "Dockyard CLI"), new(Component.Tray, "Dockyard tray", Flag: "tray"), new(Component.Dashboard, "Dashboard", Flag: "dashboard")];
+    public HashSet<Component> Missing { get; } = [];
+    public Dictionary<EngineId, string> EngineFiles { get; } = [];
+    public List<EngineId> EngineReads { get; } = [];
+    public List<(EngineId Engine, string Json)> EngineWrites { get; } = [];
+    public Task<string?> ReadEngineSettings(EngineId engine)
+    {
+        EngineReads.Add(engine);
+        return Task.FromResult(EngineFiles.GetValueOrDefault(engine));
+    }
+    public Task ApplyEngineSettings(Action<string> log, EngineId engine, string json)
+    {
+        EngineWrites.Add((engine, json));
+        return Task.CompletedTask;
+    }
     public bool IsInstalled => Installed;
     public bool RunsFromInstallLocation => false;
     public bool HasDashboard => Dashboard;
     public bool? UninstalledSilently { get; private set; }
     public string? DashboardExe { get; set; }
+    public string CliExe { get; set; } = Paths.DockyardCliExe;
     // The certificate authority goes in a folder of the test's own, never the user's.
     public string CaDirectory { get; } = Path.Combine(Path.GetTempPath(), "dockyard-tests-ca-" + Guid.NewGuid().ToString("N"));
+    public ICaKeyStore? Keys { get; set; }
+    public ICaKeyStore CaKeys => Keys ?? new FileCaKey(CaDirectory);
     public Exception? TrustFailure { get; set; }
     public Task<bool> TrustCa(Action<string> log, string certificateFile, bool silent) => TrustFailure is { } failure ? Task.FromException<bool>(failure) : Task.FromResult(true);
     public string DomainCaRoot => CaDirectory + "-domains";
@@ -43,32 +60,35 @@ sealed class FakeHost : IEngineHost
         return Task.CompletedTask;
     }
 
-    public Func<string, Task<bool>>? Running { get; set; }
-    public Task<bool> IsRunning(string engine) => Running?.Invoke(engine) ?? Task.FromResult(false);
-    public Action<string>? StartedEngine { get; set; }
-    public Task Start(string engine)
+    public Func<EngineId, Task<bool>>? Running { get; set; }
+    public Task<bool> IsRunning(EngineId engine) => Running?.Invoke(engine) ?? Task.FromResult(false);
+    public EngineRecovery? Recovered { get; set; }
+    public Task<EngineRecovery?> Recovery(EngineId engine) => Task.FromResult(Recovered);
+    public Action<EngineId>? StartedEngine { get; set; }
+    public Task Start(EngineId engine)
     {
         StartedEngine?.Invoke(engine);
         return Task.CompletedTask;
     }
-    public Task Stop(string engine) => Task.CompletedTask;
-    public string ActiveEngine() => "linux";
-    public Task UseContext(string engine) => Task.CompletedTask;
-    Task<SemVer?> IEngineHost.Installed(string component) => Task.FromResult<SemVer?>(Installed && !Missing.Contains(component) ? new Version(1, 0, 0) : null);
+    public Task Stop(EngineId engine) => Task.CompletedTask;
+    public EngineId ActiveEngine() => EngineId.Linux;
+    public Task UseContext(EngineId engine) => Task.CompletedTask;
+    Task<SemVer?> IEngineHost.Installed(Component component) => Task.FromResult<SemVer?>(Installed && !Missing.Contains(component) ? new Version(1, 0, 0) : null);
 
-    public Task<bool> SetComponent(Action<string> log, string component, bool installed, bool removeData = false)
+    public Task<bool> SetComponent(Action<string> log, Component component, bool installed, bool removeData = false)
     {
-        if (component == ComponentRules.DashboardId) return SetDashboard(log, installed);
+        if (component == Component.Dashboard) return SetDashboard(log, installed);
         if (FailureOnSetComponent is not null) throw FailureOnSetComponent;
-        Calls.Add($"{(installed ? "add" : "remove")} {component}");
+        Calls.Add($"{(installed ? "add" : "remove")} {ComponentIds.Name(component)}");
         if (installed) Missing.Remove(component); else Missing.Add(component);
         return Task.FromResult(false);
     }
     public Exception? LatestFailure { get; set; }
-    public Task<Release?> Latest(string component) => LatestFailure is { } failure ? Task.FromException<Release?>(failure) : Task.FromResult<Release?>(new Release(Newest, $"v{Newest}", null));
-    public Task<bool> Update(Action<string> log, IReadOnlyList<(string Component, Release? Release)> components)
+    public Task<Release?> Latest(Component component) => LatestFailure is { } failure ? Task.FromException<Release?>(failure) : Task.FromResult<Release?>(new Release(Newest, $"v{Newest}", null));
+    public Task<bool> Update(Action<string> log, IReadOnlyList<(Component Component, Release? Release)> components)
     {
-        Calls.Add("update " + string.Join(",", components.Select(c => c.Component)));
+        Calls.Add("update " + string.Join(",", components.Select(c => ComponentIds.Name(c.Component))));
+        Replacing?.Invoke();
         return Task.FromResult(false);
     }
 
@@ -87,6 +107,7 @@ sealed class FakeHost : IEngineHost
             log($"doing {phase}");
         }
         Calls.Add($"install dashboard={request.Dashboard} silent={request.Silent}");
+        Replacing?.Invoke();
         Requests.Add(request);
         if (Failure is not null) throw Failure;
         Installed = true;
@@ -100,6 +121,16 @@ sealed class FakeHost : IEngineHost
         return Task.CompletedTask;
     }
 
+    public Exception? GuestFailure { get; set; }
+
+    public Task ApplyGuest(Action<string> log)
+    {
+        Calls.Add("guest");
+        if (GuestFailure is not null) throw GuestFailure;
+        log("Linux engine: Dockyard's part is up to date");
+        return Task.CompletedTask;
+    }
+
     public int TrayServicesStarted;
     public string? TrayServicesWarning;
     public void StartTrayServices(Action<string> warn)
@@ -109,6 +140,10 @@ sealed class FakeHost : IEngineHost
     }
 
     public void StartApp() => Calls.Add("start");
+    public int DashboardStarts { get; private set; }
+    public void StartDashboard() => DashboardStarts++;
+    // What the host does to a running dashboard while it installs or updates, as replacing its files closes it.
+    public Action? Replacing { get; set; }
     public string DoneMessage(bool reboot) => reboot ? "reboot" : "done";
 
     public Task<bool> SetDashboard(Action<string> log, bool installed)
@@ -118,11 +153,11 @@ sealed class FakeHost : IEngineHost
         return Task.FromResult(false);
     }
 
-    public IReadOnlyList<string> KeepableOnUninstall { get; set; } = [];
+    public IReadOnlyList<Component> KeepableOnUninstall { get; set; } = [];
 
-    public Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<string> keep)
+    public Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<Component> keep)
     {
-        Calls.Add(keep.Count == 0 ? $"uninstall data={removeData}" : $"uninstall data={removeData} keep={string.Join(',', keep)}");
+        Calls.Add(keep.Count == 0 ? $"uninstall data={removeData}" : $"uninstall data={removeData} keep={string.Join(',', keep.Select(ComponentIds.Name))}");
         UninstalledSilently = silent;
         Installed = false;
         Dashboard = false;
@@ -130,14 +165,4 @@ sealed class FakeHost : IEngineHost
     }
 
     public void ReleaseResources() { }
-}
-
-static class Facade
-{
-    // Over the test's own settings, and with the shell's profiles left alone.
-    public static DockyardSetup For(IEngineHost host, TempSettings settings, IReadOnlyList<string>? kubeconfigs = null) =>
-        new(host, settings.Settings, new ShellProfiles(() => [], (_, _, _, _) => { }, (_, _) => []))
-        {
-            Kubeconfig = () => new Dockyard.Kind.HostKubeconfig(kubeconfigs ?? []),
-        };
 }

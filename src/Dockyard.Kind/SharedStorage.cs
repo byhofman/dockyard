@@ -26,13 +26,13 @@ static partial class SharedStorage
     // A folder of the WSL engine's own Linux as Windows reaches it.
     public static string WslFolder(string linuxPath) => $@"\\wsl.localhost\{WslDistro}" + linuxPath.Replace('/', '\\');
 
-    public static string[] ImagesArgs(string context, string node) =>
+    public static readonly string[] ImagesQuery =
     [
-        "--context", context, "exec", node, "kubectl", "--kubeconfig", ClusterShell.AdminConfig, "-n", "local-path-storage",
+        "-n", "local-path-storage",
         "get", "deployment", "local-path-provisioner", "-o", "jsonpath={.spec.template.spec.containers[0].image} {.spec.template.spec.containers[0].command}",
     ];
 
-    // kind's provisioner and the helper image it names, from the output of ImagesArgs.
+    // kind's provisioner and the helper image it names, from the output of ImagesQuery.
     public static (string Provisioner, string Helper)? Images(string output)
     {
         var provisioner = output.Trim().Split(' ', 2)[0];
@@ -42,25 +42,24 @@ static partial class SharedStorage
 
     // The storage chosen for the cluster is its default, so a claim without a class and every chart lands there; kind's own
     // node-local class steps back, and takes over again when the chosen one goes.
-    public static async Task KindDefault(string context, string cluster, bool isDefault)
+    public static async Task KindDefault(ClusterShell cluster, bool isDefault)
     {
-        var (exit, _, error) = await DockerCommand.Run(["--context", context, "exec", cluster + "-control-plane", "kubectl", "--kubeconfig", ClusterShell.AdminConfig, "annotate", "storageclass", "standard",
-            $"storageclass.kubernetes.io/is-default-class={(isDefault ? "true" : "false")}", "--overwrite"]);
+        var (exit, _, error) = await cluster.Kubectl("annotate", "storageclass", "standard",
+            $"storageclass.kubernetes.io/is-default-class={(isDefault ? "true" : "false")}", "--overwrite");
         if (exit != 0)
-            throw new InvalidOperationException($"Could not make kind's storage class {(isDefault ? "the default" : "step back as the default")} in {cluster}: {error.Trim()}");
+            throw new InvalidOperationException($"Could not make kind's storage class {(isDefault ? "the default" : "step back as the default")} in {cluster.Name}: {error.Trim()}");
     }
 
-    public static async Task Install(string context, string cluster, Action<string>? onLine = null)
+    public static async Task Install(ClusterShell cluster, Action<string>? onLine = null)
     {
-        var node = cluster + "-control-plane";
         onLine?.Invoke("Adding the shared storage class");
-        var (exit, output, error) = await DockerCommand.Run(ImagesArgs(context, node));
+        var (exit, output, error) = await cluster.Kubectl(ImagesQuery);
         if (exit != 0 || Images(output) is not { } images)
-            throw new InvalidOperationException($"Could not find kind's storage provisioner in {cluster}: {error.Trim()}");
-        (exit, output, error) = await DockerCommand.Run(ClusterShell.ApplyArgs(context, node, Manifest(images.Provisioner, images.Helper)));
+            throw new InvalidOperationException($"Could not find kind's storage provisioner in {cluster.Name}: {error.Trim()}");
+        (exit, output, error) = await cluster.Apply(Manifest(images.Provisioner, images.Helper));
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) onLine?.Invoke(line);
-        if (exit != 0) throw new InvalidOperationException($"Could not add the shared storage class to {cluster}: {error.Trim()}");
-        await KindDefault(context, cluster, isDefault: false);
+        if (exit != 0) throw new InvalidOperationException($"Could not add the shared storage class to {cluster.Name}: {error.Trim()}");
+        await KindDefault(cluster, isDefault: false);
     }
 
     // Retain: a claim deleted in one cluster leaves the files the others may still use. The provisioner wants a folder

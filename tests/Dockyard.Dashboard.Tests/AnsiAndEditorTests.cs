@@ -1,9 +1,12 @@
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Controls;
 using Dockyard.Shared;
-using Dockyard.Dashboard.Features.Containers;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Logs")]
+[Trait("Component", "CodeEditor")]
 public sealed class AnsiAndEditorTests
 {
     [Fact]

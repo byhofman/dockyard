@@ -1,11 +1,15 @@
 using System.Reflection;
 using Avalonia.Headless;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Features.Resources;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Dashboard.Store;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Shell")]
+[Trait("Component", "EngineMenu")]
 public sealed class EngineGoneTests
 {
     [Fact]
@@ -14,7 +18,7 @@ public sealed class EngineGoneTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EngineGoneTests).Assembly);
         await session.Dispatch(() =>
         {
-            var shell = new ShellViewModel(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+            var shell = TestShell.New();
             var images = (ImagesViewModel)shell.Sections.Single(s => s.Title == "Images").Content;
             void Show()
             {

@@ -1,9 +1,11 @@
-using Dockyard.Dashboard.Features.Clusters;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Clusters")]
+[Trait("Component", "LoadBalancer")]
 public sealed class LoadBalancerTests
 {
     static ContainerItem Proxy(string id, string cluster, string service, params (int Host, int Private)[] ports)

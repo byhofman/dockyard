@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Dockyard.Dashboard.Common;
 using Dockyard.Shared;
 
 namespace Dockyard.Dashboard;
@@ -28,7 +29,7 @@ static class Program
             return 0;
         }
         var command = global::Dockyard.Setup.SetupArguments.ParseCommand(args, out var problems);
-        if (command is { Action: global::Dockyard.Setup.AppAction.Setup, Silent: false } && problems.Count == 0) return launch.Window("setup");
+        if (command is { Action: global::Dockyard.Setup.AppAction.Setup, Silent: false } && problems.Count == 0) return launch.Window(SectionId.Setup);
         if (command is not null)
         {
             launch.AttachConsole();
@@ -41,7 +42,7 @@ static class Program
         return Headless.Wrong(problems, launch);
     }
 
-    static int OpenWindow(string? section)
+    static int OpenWindow(SectionId? section)
     {
         Shell.StartupTrace.Mark("main");
         WatchFailures();
@@ -49,7 +50,7 @@ static class Program
         // could not find the Keychain helper Dockyard set it up to use.
         if (OperatingSystem.IsMacOS())
             Environment.SetEnvironmentVariable("PATH", CliLocator.WithKnownDirs(Environment.GetEnvironmentVariable("PATH"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
-        if (LocalPipe.TrySend(LocalPipe.DashboardName, section is null ? "show" : $"show {section}")) return 0;
+        if (DashboardPipe.TrySend(new DashboardCommand.Show(section))) return 0;
         Shell.ShellViewModel.InitialSection = section;
         if (!DisplayGate.WaitUntilUsable(TimeSpan.FromMinutes(10))) return 0;
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime([], ShutdownMode.OnMainWindowClose);
@@ -60,11 +61,11 @@ static class Program
     // at least logged.
     static void WatchFailures()
     {
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception ex) Shell.Failures.Write(ex, "crash"); };
-        TaskScheduler.UnobservedTaskException += (_, e) => { Shell.Failures.Write(e.Exception, "background task"); e.SetObserved(); };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception ex) Failures.Write(ex, "crash"); };
+        TaskScheduler.UnobservedTaskException += (_, e) => { Failures.Write(e.Exception, "background task"); e.SetObserved(); };
         Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
         {
-            Shell.Failures.Report(e.Exception, "ui thread");
+            Failures.Report(e.Exception, "ui thread");
             e.Handled = true;
         };
     }

@@ -2,6 +2,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Pipes")]
 public sealed class AcceptLoopTests
 {
     sealed class Instance(int id) : IDisposable

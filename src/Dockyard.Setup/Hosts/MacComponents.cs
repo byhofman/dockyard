@@ -8,41 +8,45 @@ namespace Dockyard.Hosts;
 // Dockyard.app with the dashboard and the engine's parts, Dockyard Tray.app with the tray), the engine's parts for a CLI
 // without the dashboard, and the docker CLI and its plugins where no Homebrew brings them.
 [SupportedOSPlatform("macos")]
-sealed class MacComponents(ICommandRunner runner)
+sealed class MacComponents(ICommandRunner runner, HttpClient http, string? localAssets = null)
 {
-    public static bool HasDashboard => MacLayout.HasDashboardIn(MacLayout.AppBase);
-    public static bool HasTray => File.Exists(MacLayout.InstalledExe);
-    public static bool EmbedsTray => MacLayout.EmbedsTray(File.Exists, MacLayout.AppBase);
+    ComponentReleases? releases;
+    ComponentReleases Releases => releases ??= ComponentReleases.For(Installed, localAssets, http);
+    public PinnedDownloads Downloader { get; } = new(http);
 
-    public async Task<SemVer?> Installed(string component) => component switch
+    public static bool HasDashboard => MacBundles.HasDashboardIn(MacBundles.AppBase);
+    public static bool HasTray => File.Exists(MacBundles.InstalledExe);
+    public static bool EmbedsTray => MacBundles.EmbedsTray(File.Exists, MacBundles.AppBase);
+
+    public async Task<SemVer?> Installed(Component component) => component switch
     {
-        "LinuxEngine" => File.Exists(MacLayout.RootRelease) ? MacLayout.DockerVersion(await File.ReadAllTextAsync(MacLayout.RootRelease)) : null,
-        nameof(Component.DockyardCli) => File.Exists(MacLayout.CliExe) ? Updates.ParseOwnVersion((await runner.Run(MacLayout.CliExe, "--version")).Output) : null,
-        ComponentRules.TrayId => HasTray ? InstalledBundleVersion(MacLayout.TrayBase) : null,
-        ComponentRules.DashboardId => await InstalledDashboardVersion(),
+        Component.LinuxEngine => File.Exists(MacLayout.RootRelease) ? MacReleases.DockerVersion(await File.ReadAllTextAsync(MacLayout.RootRelease)) : null,
+        Component.DockyardCli => File.Exists(MacLayout.CliExe) ? SemVer.Find((await runner.Run(MacLayout.CliExe, "--version")).Output) : null,
+        Component.Tray => HasTray ? InstalledBundleVersion(MacBundles.TrayBase) : null,
+        Component.Dashboard => await InstalledDashboardVersion(),
         _ => null,
     };
 
     async Task<SemVer?> InstalledDashboardVersion() =>
-        HasDashboard ? Updates.ParseOwnVersion((await runner.Run(Path.Combine(MacLayout.AppBase, MacLayout.DashboardName), "--version")).Output) : null;
+        HasDashboard ? SemVer.Find((await runner.Run(Path.Combine(MacBundles.AppBase, MacLayout.DashboardName), "--version")).Output) : null;
 
     // Setup runs from a download and can be newer than what is installed.
     static SemVer? InstalledBundleVersion(string macosDir)
     {
         var plist = Path.Combine(macosDir, "..", "Info.plist");
-        return File.Exists(plist) ? MacLayout.BundleVersion(File.ReadAllText(plist)) : null;
+        return File.Exists(plist) ? MacBundles.BundleVersion(File.ReadAllText(plist)) : null;
     }
 
-    public static bool HasBundle => MacLayout.Bundle(MacLayout.AppBase + Path.DirectorySeparatorChar) is { } bundle && Directory.Exists(bundle);
+    public static bool HasBundle => MacBundles.Bundle(MacBundles.AppBase + Path.DirectorySeparatorChar) is { } bundle && Directory.Exists(bundle);
 
-    public static async Task<Release?> Latest(string component) => component switch
+    public async Task<Release?> Latest(Component component) => component switch
     {
-        "LinuxEngine" => File.Exists(Path.Combine(MacLayout.Assets, "dockyard-release")) && MacLayout.DockerVersion(
-            await File.ReadAllTextAsync(Path.Combine(MacLayout.Assets, "dockyard-release"))) is { } bundled
+        Component.LinuxEngine => File.Exists(Path.Combine(MacBundles.Assets, "dockyard-release")) && MacReleases.DockerVersion(
+            await File.ReadAllTextAsync(Path.Combine(MacBundles.Assets, "dockyard-release"))) is { } bundled
             ? new Release(bundled, bundled.ToString(), null) : null,
-        nameof(Component.DockyardCli) => await Updates.LatestComponentAsset(Updates.CliComponent, MacLayout.CliAsset),
-        ComponentRules.DashboardId => await Updates.LatestComponentAsset(Updates.DashboardComponent, MacLayout.BundleZip),
-        ComponentRules.TrayId => await Updates.LatestComponentAsset(Updates.TrayComponent, MacLayout.TrayZip),
+        Component.DockyardCli => await Releases.LatestComponentAsset(ComponentIndex.CliComponent, MacReleases.CliAsset),
+        Component.Dashboard => await Releases.LatestComponentAsset(ComponentIndex.DashboardComponent, MacReleases.BundleZip),
+        Component.Tray => await Releases.LatestComponentAsset(ComponentIndex.TrayComponent, MacReleases.TrayZip),
         _ => null,
     };
 
@@ -51,15 +55,15 @@ sealed class MacComponents(ICommandRunner runner)
     // touched. Only that bundle's apps stop (in one from before the tray had its own, that tray too): its VM keeps running,
     // and a Dockyard somewhere else is none of this setup's business.
     public Task PlaceBundle(Action<string> log, string? fromBundle, string? tag = null) =>
-        Place(log, MacLayout.BundleLocation, Updates.DashboardComponent, MacLayout.BundleZip, MacLayout.BundleName, fromBundle, tag,
-            target => Path.Combine(target, "Contents", "MacOS", "Dockyard"));
+        Place(log, MacBundles.BundleLocation, ComponentIndex.DashboardComponent, MacReleases.BundleZip, MacLayout.BundleName, fromBundle, tag,
+            target => MacBundles.BundleAppsPattern(target, File.Exists));
 
     // Dockyard Tray.app from the tray's release; the login item points at it.
     public Task PlaceTray(Action<string> log, string? tag = null) =>
-        Place(log, MacLayout.TrayBundle, Updates.TrayComponent, MacLayout.TrayZip, MacLayout.TrayBundleName, fromBundle: null, tag,
-            target => Path.Combine(target, "Contents", "MacOS", MacLayout.TrayExeName));
+        Place(log, MacBundles.TrayBundle, ComponentIndex.TrayComponent, MacReleases.TrayZip, MacLayout.TrayBundleName, fromBundle: null, tag,
+            target => MacBundles.ProcessPattern(target + "/Contents/MacOS/" + MacLayout.TrayExeName));
 
-    async Task Place(Action<string> log, string target, string component, string zipPattern, string bundleName, string? fromBundle, string? tag, Func<string, string> running)
+    async Task Place(Action<string> log, string target, string component, string zipPattern, string bundleName, string? fromBundle, string? tag, Func<string, string> runningPattern)
     {
         if (fromBundle == target) return;
         string? downloaded = null;
@@ -70,7 +74,7 @@ sealed class MacComponents(ICommandRunner runner)
             {
                 log($"Downloading {bundleName}");
                 downloaded = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}");
-                var zip = await Updates.DownloadComponentAsset(component, zipPattern, downloaded, tag);
+                var zip = await Releases.DownloadComponentAsset(component, zipPattern, downloaded, tag);
                 await runner.Check("/usr/bin/ditto", "-x", "-k", zip, downloaded);
                 source = Path.Combine(downloaded, bundleName);
             }
@@ -79,7 +83,7 @@ sealed class MacComponents(ICommandRunner runner)
             if (Directory.Exists(incoming)) Directory.Delete(incoming, recursive: true);
             await runner.Check("/usr/bin/ditto", source, incoming);
             await runner.Run("/usr/bin/xattr", "-dr", "com.apple.quarantine", incoming);
-            await runner.Run("/usr/bin/pkill", "-f", running(target));
+            await runner.Run("/usr/bin/pkill", "-f", runningPattern(target));
             if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
             Directory.Move(incoming, target);
             log($"Installed {target}");
@@ -100,16 +104,16 @@ sealed class MacComponents(ICommandRunner runner)
     // The whole bundle goes; the caller puts the engine's parts in ~/.dockyard first.
     public async Task RemoveDashboard(Action<string> log)
     {
-        if (MacLayout.Bundle(MacLayout.AppBase + Path.DirectorySeparatorChar) is not { } bundle || !Directory.Exists(bundle)) return;
-        await runner.StopMatching(Path.Combine(bundle, "Contents", "MacOS", "Dockyard"));
+        if (MacBundles.Bundle(MacBundles.AppBase + Path.DirectorySeparatorChar) is not { } bundle || !Directory.Exists(bundle)) return;
+        await runner.StopMatching(MacBundles.BundleAppsPattern(bundle, File.Exists));
         Directory.Delete(bundle, recursive: true);
         log($"Removed the dashboard ({bundle})");
     }
 
     public async Task RemoveTray(Action<string> log)
     {
-        var bundle = MacLayout.TrayBundle;
-        await runner.StopMatching(Path.Combine(bundle, "Contents", "MacOS", MacLayout.TrayExeName));
+        var bundle = MacBundles.TrayBundle;
+        await runner.StopMatching(MacBundles.ProcessPattern(bundle + "/Contents/MacOS/" + MacLayout.TrayExeName));
         if (!Directory.Exists(bundle)) return;
         Directory.Delete(bundle, recursive: true);
         log($"Removed the tray ({bundle})");
@@ -119,13 +123,13 @@ sealed class MacComponents(ICommandRunner runner)
     // app bundle once this process has exited.
     public async Task UpdateBundle(Action<string> log, string? tag)
     {
-        var bundle = MacLayout.Bundle(MacLayout.AppBase + Path.DirectorySeparatorChar) is { } b && Directory.Exists(b) ? b
+        var bundle = MacBundles.Bundle(MacBundles.AppBase + Path.DirectorySeparatorChar) is { } b && Directory.Exists(b) ? b
             : throw new InvalidOperationException("Dockyard.app is not installed; run dockyard setup again");
         var dir = Path.Combine(Path.GetTempPath(), $"dockyard-update-{Guid.NewGuid():N}");
-        var zip = await Updates.DownloadComponentAsset(Updates.DashboardComponent, MacLayout.BundleZip, dir, tag);
+        var zip = await Releases.DownloadComponentAsset(ComponentIndex.DashboardComponent, MacReleases.BundleZip, dir, tag);
         await runner.Check("/usr/bin/ditto", "-x", "-k", zip, dir);
         var script = Path.Combine(dir, "swap.sh");
-        await File.WriteAllTextAsync(script, MacLayout.SwapScript(Environment.ProcessId, Path.Combine(dir, "Dockyard.app"), bundle));
+        await File.WriteAllTextAsync(script, MacScripts.SwapScript(Environment.ProcessId, Path.Combine(dir, "Dockyard.app"), bundle, File.Exists));
         Process.Start(new ProcessStartInfo("/bin/sh", [script]) { UseShellExecute = false })?.Dispose();
         log($"Replacing {bundle} and restarting");
     }
@@ -139,7 +143,7 @@ sealed class MacComponents(ICommandRunner runner)
         var dir = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}");
         try
         {
-            var file = self ?? await Updates.DownloadComponentAsset(Updates.CliComponent, MacLayout.CliAsset, dir, tag);
+            var file = self ?? await Releases.DownloadComponentAsset(ComponentIndex.CliComponent, MacReleases.CliAsset, dir, tag);
             Directory.CreateDirectory(MacLayout.CliDir);
             PlaceExecutable(file, MacLayout.CliExe);
             log($"Installed {MacLayout.CliExe}");
@@ -165,12 +169,12 @@ sealed class MacComponents(ICommandRunner runner)
         try
         {
             log("Downloading the engine's parts for the dockyard command");
-            var host = await Updates.DownloadComponentAsset(Updates.CliComponent, MacLayout.HostAsset, dir, cliTag);
+            var host = await Releases.DownloadComponentAsset(ComponentIndex.CliComponent, MacReleases.HostAsset, dir, cliTag);
             Directory.CreateDirectory(MacLayout.OwnHostDir);
             PlaceExecutable(host, MacLayout.OwnHelper);
             log($"Installed {MacLayout.OwnHelper}");
             if (!refreshVm && File.Exists(Path.Combine(MacLayout.OwnAssets, "dockyard-release"))) return;
-            var tarball = await Updates.DownloadComponentAsset(Updates.EngineComponent, Updates.VmAsset, dir);
+            var tarball = await Releases.DownloadComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.VmAsset, dir);
             var incoming = MacLayout.OwnAssets + ".new";
             if (Directory.Exists(incoming)) Directory.Delete(incoming, recursive: true);
             Directory.CreateDirectory(incoming);
@@ -188,7 +192,7 @@ sealed class MacComponents(ICommandRunner runner)
     // A bundle brings its own; the engine runs from it from the next start.
     public static void RemoveEngineParts(Action<string> log)
     {
-        if (!MacLayout.HasBundleHelper || !Directory.Exists(MacLayout.OwnHostDir) && !Directory.Exists(MacLayout.OwnAssets)) return;
+        if (!MacBundles.HasBundleHelper || !Directory.Exists(MacLayout.OwnHostDir) && !Directory.Exists(MacLayout.OwnAssets)) return;
         foreach (var dir in new[] { MacLayout.OwnHostDir, MacLayout.OwnAssets })
             if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
         log("The engine runs from Dockyard.app from its next start");
@@ -209,7 +213,7 @@ sealed class MacComponents(ICommandRunner runner)
         try
         {
             var tgz = Path.Combine(dir, "docker.tgz");
-            await Pinned.Download(release, tgz);
+            await Downloader.Download(release, tgz);
             await runner.Check("/usr/bin/tar", "-xzf", tgz, "-C", dir, "docker/docker");
             Directory.CreateDirectory(MacLayout.BinDir);
             File.Copy(Path.Combine(dir, "docker", "docker"), MacLayout.DockerCli, overwrite: true);
@@ -222,14 +226,14 @@ sealed class MacComponents(ICommandRunner runner)
         }
     }
 
-    public static async Task InstallPlugin(Action<string> log, string name, Release release)
+    public async Task InstallPlugin(Action<string> log, string name, Release release)
     {
         Directory.CreateDirectory(MacLayout.PluginDir);
         var target = Path.Combine(MacLayout.PluginDir, name);
-        MacLayout.SetAsideLinkedPlugin(target, MacLayout.PluginLinksDir);
-        await Pinned.Download(release, target);
+        MacPlugins.SetAsideLinkedPlugin(target, MacLayout.PluginLinksDir);
+        await Downloader.Download(release, target);
         log($"{name} {release.Tag}");
     }
 
-    public static void RemovePlugin(string name) => MacLayout.RemovePlugin(Path.Combine(MacLayout.PluginDir, name), MacLayout.PluginLinksDir);
+    public static void RemovePlugin(string name) => MacPlugins.RemovePlugin(Path.Combine(MacLayout.PluginDir, name), MacLayout.PluginLinksDir);
 }

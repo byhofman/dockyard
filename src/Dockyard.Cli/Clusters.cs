@@ -48,7 +48,9 @@ sealed class Clusters(Action<string> log)
         var wanted = (names ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var unknown = wanted.Where(w => ClusterAddons.All.All(a => a.Release != w)).ToList();
         if (unknown.Count > 0) throw new UsageException($"Unknown add-on: {string.Join(", ", unknown)}. Add-ons: {string.Join(", ", ClusterAddons.All.Select(a => a.Release))}");
-        return ClusterAddons.All.Where(a => wanted.Contains(a.Release)).ToList();
+        var addons = ClusterAddons.All.Where(a => wanted.Contains(a.Release)).ToList();
+        if (ClusterAddons.Problem(addons) is { } problem) throw new UsageException(problem);
+        return addons;
     }
 
     public async Task<IReadOnlyList<ClusterInfo>> List()
@@ -91,19 +93,21 @@ sealed class Clusters(Action<string> log)
         ? $"There is no cluster {name}, nor any other: dockyard cluster create {name} makes it"
         : $"There is no cluster {name}. Clusters: {string.Join(", ", names)}";
 
-    public async Task Create(string name, int workers, IReadOnlyList<ClusterAddon> addons, ClusterStorage storage, bool loadBalancer, IReadOnlyList<int> ports, string? definition, string? kubernetes = null)
+    public async Task Create(string name, ClusterRequest request)
     {
         await RequireLinuxEngine();
-        if (workers is < 0 or > 10) throw new UsageException("--workers takes 0 to 10");
-        definition ??= KindCli.Config(workers, storage == ClusterStorage.HostFolder);
-        if (ClusterDefinitions.Problem(definition) is { } problem) throw new InvalidOperationException(problem);
-        var helm = addons.Count > 0 || storage == ClusterStorage.Nfs
+        if (request.Workers is < 0 or > 10) throw new UsageException("--workers takes 0 to 10");
+        var yaml = request.Definition ?? KindCli.Config(request.Workers, request.Storage == ClusterStorage.HostFolder);
+        if (ClusterDefinitions.Problem(yaml) is { } problem) throw new InvalidOperationException(problem);
+        var helm = request.Addons.Count > 0 || request.Storage == ClusterStorage.Nfs
             ? CliLocator.Locate("helm") ?? throw new InvalidOperationException("The add-ons and NFS storage go in with Helm, which is not installed: dockyard component add helm")
             : null;
-        var image = KindImages.Choose(kubernetes);
-        var file = await Lifecycle().Create(name, new ClusterDefinition(definition, storage, addons.Select(a => a.Release).ToList(), loadBalancer, ports, image.Version), helm, log);
+        var file = await Lifecycle().Create(name, Definition(request, yaml), helm, log);
         log($"kubectl now uses {KindKubeconfig.Key(name)}, from {file}");
     }
+
+    internal static ClusterDefinition Definition(ClusterRequest request, string yaml) => new(yaml, request.Storage, request.Addons.Select(a => a.Release).ToList(),
+        LoadBalancer: request.LoadBalancer, Ports: request.Ports, KubernetesVersion: KindImages.Choose(request.Kubernetes).Version);
 
     // The engine's agent keeps the cloud provider, the forwarder and dockyard-nfs running from the definitions.
     static async Task PushWants()
@@ -142,11 +146,10 @@ sealed class Clusters(Action<string> log)
     {
         await RequireLinuxEngine();
         var saved = ClusterDefinitions.Load(name) ?? throw new InvalidOperationException($"Dockyard has no definition of {name}: the dashboard puts one together from its nodes, under Definition");
-        var running = await DockerCommand.Run(["--context", Context, "inspect", "-f", "{{.Config.Image}}", name + "-control-plane"]);
+        var running = await DockerCommand.Run(["--context", Context, "inspect", "-f", "{{.Config.Image}}", ClusterShell.ControlPlaneOf(name)]);
         if (running.ExitCode != 0 && !DockerCommand.NoSuchObject(running.Error))
             throw new InvalidOperationException($"Could not read the Kubernetes version {name} runs: {running.Error.Trim()}");
         var current = running.ExitCode == 0 ? KindImages.VersionOf(running.Output.Trim()) : null;
-        var backup = new ClusterBackup(Context, name, log);
         var pending = ClusterBackup.Pending(name);
         string target;
         if (pending is null)
@@ -161,37 +164,35 @@ sealed class Clusters(Action<string> log)
                 throw new UsageException($"An upgrade of {name} to {target} did not finish: upgrade it to {target} first. What was saved is in {pending.Folder}");
             log($"An upgrade of {name} to {target} did not finish; it goes on from what was saved in {pending.Folder}");
         }
-        if (current != target) await Remake(name, saved with { KubernetesVersion = target }, pending is null ? () => backup.Save(current!, target) : null);
-        var result = await backup.Restore();
+        var result = await Lifecycle().Upgrade(name, saved, current, target, HelmFor(saved), log);
         foreach (var line in result.Lines(name)) log(line);
         log($"{name} runs Kubernetes {target}");
         return result.NotApplied.Count == 0;
     }
 
-    Task Remake(string name, ClusterDefinition wanted, Func<Task>? save = null) =>
-        Lifecycle().Remake(name, wanted, wanted.Addons.Count > 0 || wanted.Storage == ClusterStorage.Nfs ? CliLocator.Locate("helm") : null, log, save);
+    static string? HelmFor(ClusterDefinition wanted) => wanted.Addons.Count > 0 || wanted.Storage == ClusterStorage.Nfs ? CliLocator.Locate("helm") : null;
+
+    Task Remake(string name, ClusterDefinition wanted) =>
+        Lifecycle().Remake(name, wanted, HelmFor(wanted), log);
 
     // A running cluster's add-ons and NFS storage, as the dashboard's Add-ons does; the rest is its nodes' and needs recreate.
-    public async Task Edit(string name, string? addons, string? storage)
+    public async Task Edit(string name, IReadOnlyList<ClusterAddon>? addons, ClusterStorage? storage)
     {
         await RequireCluster(name);
         var saved = ClusterDefinitions.Load(name) ?? throw new InvalidOperationException($"Dockyard has no definition of {name}: the dashboard puts one together from its nodes, under Definition");
         var helm = CliLocator.Locate("helm") ?? throw new InvalidOperationException("The add-ons go in with Helm, which is not installed: dockyard component add helm");
-        var wanted = addons is null ? saved.AddonList : Addons(addons);
-        var wantedStorage = storage is null ? saved.Storage : Storage(storage);
-        if (wantedStorage != saved.Storage && (wantedStorage == ClusterStorage.HostFolder || saved.Storage == ClusterStorage.HostFolder))
+        if (storage is { } chosen && ClusterLifecycle.NeedsRemake(saved, chosen))
             throw new InvalidOperationException("The shared host folder is mounted on each node when kind makes it: change it with dockyard cluster recreate and --file");
-        bool? nfs = wantedStorage == saved.Storage ? null : wantedStorage == ClusterStorage.Nfs;
-        await Actions().EditAddons(name, saved.AddonList, wanted, helm, ClusterCa, log, nfs);
-        ClusterDefinitions.Save(name, saved with { Addons = wanted.Select(a => a.Release).ToList(), Storage = wantedStorage });
-        await PushWants();
+        var lifecycle = Lifecycle();
+        var current = await lifecycle.Current(name, saved, helm);
+        await lifecycle.Change(name, current, addons ?? current.AddonList, storage ?? current.Storage, helm, log);
         log($"{name} is changed");
     }
 
     public async Task DashboardToken(string name)
     {
         await RequireCluster(name);
-        log(await Headlamp.Token(Context, name));
+        log(await Headlamp.Token(new ClusterShell(Context, name)));
     }
 
     public async Task Delete(string name)
@@ -212,7 +213,7 @@ sealed class Clusters(Action<string> log)
     public async Task<IReadOnlyList<ClusterVolume>> Volumes(string name)
     {
         await RequireCluster(name);
-        if ((await DockerCommand.Output($"check whether {name} runs", ["--context", Context, "inspect", "-f", "{{.State.Running}}", name + "-control-plane"])).Trim() != "true")
+        if ((await DockerCommand.Output($"check whether {name} runs", ["--context", Context, "inspect", "-f", "{{.State.Running}}", ClusterShell.ControlPlaneOf(name)])).Trim() != "true")
             throw new InvalidOperationException($"{name} is stopped: its storage is read from the cluster, so start it first");
         return await ClusterVolumes.Read(Context, name);
     }
@@ -242,28 +243,3 @@ sealed class Clusters(Action<string> log)
             d.LoadBalancer ? $"ports {string.Join(',', d.LoadBalancerPorts)}" : null,
         }.Concat(d.AddonList.Select(a => a.Title)).OfType<string>()) is { Length: > 0 } extras ? extras : "-";
 }
-
-// One row of dockyard cluster ls. The node containers say whether it runs and, for a cluster made elsewhere, its version.
-sealed record ClusterLine(string Name, string Kubernetes, string Nodes, string Details)
-{
-    public static ClusterLine From(string name, string? kubernetes, string? details, string nodeStates)
-    {
-        var nodes = nodeStates.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(l => l.Split('\t')).ToList();
-        var running = nodes.Count(n => n[0] == "running");
-        var version = kubernetes ?? nodes.Select(n => n.Length > 1 ? KindImages.VersionOf(n[1]) : null).FirstOrDefault(v => v is not null);
-        var state = nodes.Count == 0 ? "no nodes" : running == nodes.Count ? $"{running} running" : $"{running} of {nodes.Count} running";
-        return new(name, version ?? "-", state, details ?? "made elsewhere");
-    }
-}
-
-sealed record ClusterNode(string Name, string Role, string State, string Image)
-{
-    // docker ps lines of State, Image, Names and the kind role label, tab separated.
-    public static IReadOnlyList<ClusterNode> Parse(string lines) => lines.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-        .Select(l => l.Split('\t'))
-        .Select(p => new ClusterNode(p.ElementAtOrDefault(2) ?? "", p.ElementAtOrDefault(3) is { Length: > 0 } role ? role : "-", p[0], p.ElementAtOrDefault(1) ?? ""))
-        .OrderBy(n => n.Role != "control-plane").ThenBy(n => n.Name).ToList();
-}
-
-sealed record ClusterInfo(ClusterLine Line, ClusterDefinition? Definition, IReadOnlyList<ClusterNode> Nodes, string Context);

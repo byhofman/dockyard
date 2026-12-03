@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
-using Dockyard.Dashboard.Features.Resources;
-using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Parts.Logs;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 
@@ -11,7 +11,6 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
     readonly ContainersViewModel owner;
     readonly EngineSession session;
     readonly Action<string> showError;
-    readonly ActivityLog activity;
     readonly ToolCheck tools;
     ComposeProject project;
     string? busy;
@@ -25,22 +24,24 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
     IReadOnlyList<int> problemLines = [];
     CancellationTokenSource? check;
 
-    public ComposeDetailViewModel(ContainersViewModel owner, EngineSession session, ComposeProject project, Action<string> showError, ActivityLog activity, ToolCheck? tools = null)
+    internal TimeSpan CheckDelay { get; set; } = TimeSpan.FromMilliseconds(800);
+    internal Func<IReadOnlyList<string>, string, CancellationToken, bool, Task<(int Exit, string Output)>> ComposeConfig { get; set; } = CliRunner.Capture;
+
+    public ComposeDetailViewModel(ContainersViewModel owner, EngineSession session, ComposeProject project, Action<string> showError, ToolCheck? tools = null)
     {
         this.owner = owner;
         this.session = session;
         this.project = project;
         this.showError = showError;
-        this.activity = activity;
         this.tools = tools ?? new ToolCheck();
         this.tools.PropertyChanged += (_, _) => RefreshCommands();
 
         UpCommand = new Command(Up, () => !IsBusy && this.tools.HasCompose && Project.CanUp);
         StopCommand = new Command(() => Cli("Stopping", "stop"), () => !IsBusy && this.tools.HasCompose && Project.Total > 0);
-        RestartCommand = new Command(() => Cli("Restarting", "restart"), () => !IsBusy && this.tools.HasCompose && Project.Total > 0);
+        RestartCommand = new Command(Restart, () => !IsBusy && this.tools.HasCompose && Project.Total > 0);
         PullCommand = new Command(() => Cli("Pulling", "pull"), () => !IsBusy && this.tools.HasCompose && Project.CanUp);
         DownCommand = new Command(() => { AskDown(); return Task.CompletedTask; }, () => !IsBusy && this.tools.HasCompose && Project.Total > 0);
-        ForgetCommand = new Command(() => { owner.ForgetRecent(Project.Name); return Task.CompletedTask; });
+        ForgetCommand = new Command(() => { owner.Compose.Forget(Project.Name); return Task.CompletedTask; });
         CloseCommand = new Command(() => { owner.CloseDetail(); return Task.CompletedTask; });
         OpenLogsCommand = new Command(OpenLogs);
         OpenServiceCommand = new Command<ComposeService>(s =>
@@ -50,7 +51,7 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
         });
         ChooseFileCommand = new Command(async () =>
         {
-            if (PickFile is { } pick && await pick() is { } path) owner.UseComposeFile(Project.Name, path);
+            if (PickFile is { } pick && await pick() is { } path) owner.Compose.Remember(path, Project.Name);
         });
         ServiceStartCommand = new Command<ComposeService>(s => ForService(s, (c, id) => c.StartContainerAsync(id)));
         ServiceStopCommand = new Command<ComposeService>(s => ForService(s, (c, id) => c.StopContainerAsync(id)));
@@ -75,7 +76,7 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
     // The view's file picker: the path picked, or null when the person cancelled.
     public Func<Task<string?>>? PickFile { get; set; }
 
-    public bool IsRecentOnly => Project.Total == 0 && owner.IsRecent(Project.Name);
+    public bool IsRecentOnly => Project.Total == 0 && owner.Compose.IsRecent(Project.Name);
     public LogsViewModel Logs { get; } = new();
 
     public Command UpCommand { get; }
@@ -192,7 +193,9 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
 
     public Task StartOrStop() => Project.IsRunning ? Cli("Stopping", "stop") : Project.CanUp ? Up() : Cli("Starting", "start");
 
-    public void AskDown() => owner.AskDown(Project);
+    public void AskDown() => owner.Compose.AskDown(Project);
+
+    public Task Restart() => Cli("Restarting", "restart");
 
     void RefreshCommands()
     {
@@ -222,7 +225,7 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
         {
             file = null;
             FileMissing = Path.IsPathFullyQualified(path) && !path.StartsWith('/')
-                ? $"Could not read {path}: {ex.Message}"
+                ? $"Could not read {path}: {Failures.Explain(ex, "compose file")}"
                 : $"{path} is not a path on this computer; the project was started from somewhere else, inside WSL for example.";
         }
         Raise(nameof(IsFileLoaded), nameof(FileMissing), nameof(HasFileMissing));
@@ -242,7 +245,7 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            showError($"Could not save {file.Path}: {ex.Message}");
+            showError($"Could not save {file.Path}: {Failures.Explain(ex, "compose file")}");
             return false;
         }
         Raise(nameof(IsDirty), nameof(CanPickFile));
@@ -267,10 +270,10 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
         var cancel = (check = new CancellationTokenSource()).Token;
         try
         {
-            await Task.Delay(800, cancel);
+            await Task.Delay(CheckDelay, cancel);
             FileStatus = "Checking with docker compose…";
-            var context = session.ContextName.Length > 0 ? session.ContextName : "default";
-            var (exit, output) = await CliRunner.Capture(ComposeFile.ConfigArgs(context, Project, path), text, cancel, session.IsWindowsEngine);
+            var context = session.CliContext;
+            var (exit, output) = await ComposeConfig(ComposeFile.ConfigArgs(context, Project, path), text, cancel, session.IsWindowsEngine);
             if (cancel.IsCancellationRequested) return;
             FileOk = exit == 0;
             FileStatus = exit == 0 ? "docker compose accepts this file" : output.Length > 0 ? output : $"docker compose config failed (exit code {exit})";
@@ -286,24 +289,14 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
     async Task Cli(string what, params string[] verb)
     {
         if (IsBusy) return;
-        var context = session.ContextName.Length > 0 ? session.ContextName : "default";
-        var args = ComposeCli.Args(context, Project, verb);
         Busy = $"{what} {Project.Name}…";
-        using var working = activity.Working(Busy);
-        activity.Note($"docker {string.Join(' ', args)}", ActivityKind.Command);
-        var last = "";
         try
         {
-            var exit = await CliRunner.Run(args, line =>
-            {
-                activity.Note(line);
-                if (line.Trim().Length > 0) last = line.Trim();
-            }, session.IsWindowsEngine);
-            if (exit != 0) showError($"docker compose {verb[0]} failed for {Project.Name}: {(last.Length > 0 ? last : $"exit code {exit}")}");
+            await owner.Compose.Run(Project, what, verb);
         }
-        catch (Exception ex)
+        catch (ComposeFailedException ex)
         {
-            showError($"Could not run docker compose: {ex.Message}");
+            showError(Failures.Explain(ex, "compose"));
         }
         finally
         {
@@ -320,7 +313,7 @@ sealed class ComposeDetailViewModel : Observable, IDisposable
         }
         catch (Exception ex)
         {
-            showError($"{service.Name}: {ex.Message}");
+            showError($"{service.Name}: {Failures.Explain(ex, "compose service")}");
         }
     }
 

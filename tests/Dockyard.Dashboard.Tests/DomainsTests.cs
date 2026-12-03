@@ -5,6 +5,9 @@ using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Settings")]
+[Trait("Component", "Domains")]
 public sealed class DomainsTests
 {
     static Task Ui(Action test) =>
@@ -14,13 +17,13 @@ public sealed class DomainsTests
     public Task A_domain_nobody_has_is_declared_at_once_and_listed() => Ui(() =>
     {
         var setup = new RecordingSetup();
-        var shell = new ShellViewModel(setup);
-        var page = new DomainsViewModel(setup, shell);
+        var shell = TestShell.New(setup);
+        var page = new DomainsViewModel(setup, shell.Notices);
         page.Load();
         Assert.True(page.IsEmpty);
 
         page.DeclareCommand.Execute(null);
-        var dialog = shell.Dialog!;
+        var dialog = shell.Notices.Dialog!;
         dialog.Field("Domain").Text = "example";
         Assert.False(dialog.ConfirmCommand.CanExecute(null));
         dialog.Field("Domain").Text = "dev.example.com";
@@ -36,8 +39,8 @@ public sealed class DomainsTests
     public Task A_domain_that_exists_publicly_is_declared_only_when_confirmed_again() => Ui(() =>
     {
         var setup = new RecordingSetup { Public = new PublicDomainCheck(true, "example.com exists in public DNS.") };
-        var shell = new ShellViewModel(setup);
-        var page = new DomainsViewModel(setup, shell);
+        var shell = TestShell.New(setup);
+        var page = new DomainsViewModel(setup, shell.Notices);
         var dialog = page.AskDeclare();
         dialog.Field("Domain").Text = "example.com";
 
@@ -56,8 +59,8 @@ public sealed class DomainsTests
     public Task Another_name_after_the_warning_is_checked_again() => Ui(() =>
     {
         var setup = new RecordingSetup { Public = new PublicDomainCheck(true, "exists") };
-        var shell = new ShellViewModel(setup);
-        var dialog = new DomainsViewModel(setup, shell).AskDeclare();
+        var shell = TestShell.New(setup);
+        var dialog = new DomainsViewModel(setup, shell.Notices).AskDeclare();
         dialog.Field("Domain").Text = "example.com";
         _ = dialog.Confirm();
 
@@ -73,12 +76,12 @@ public sealed class DomainsTests
     {
         var setup = new RecordingSetup();
         setup.Domains.Add("dev.example.com");
-        var shell = new ShellViewModel(setup);
-        var page = new DomainsViewModel(setup, shell);
+        var shell = TestShell.New(setup);
+        var page = new DomainsViewModel(setup, shell.Notices);
         page.Load();
 
         page.Items[0].RemoveCommand.Execute(null);
-        var dialog = shell.Dialog!;
+        var dialog = shell.Notices.Dialog!;
         Assert.True(dialog.IsDanger);
         _ = dialog.Confirm();
 

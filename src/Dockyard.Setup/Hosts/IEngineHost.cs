@@ -8,17 +8,20 @@ interface IEngineHost
     IReadOnlyList<ComponentInfo> Components { get; }
     bool IsInstalled { get; }
 
-    Task<bool> IsRunning(string engine);
-    Task Start(string engine);
-    Task Stop(string engine);
-    string ActiveEngine();
-    Task UseContext(string engine);
+    Task<bool> IsRunning(EngineId engine);
 
-    Task<SemVer?> Installed(string component);
-    Task<Release?> Latest(string component);
+    // Only Windows' Linux engine is started again by Dockyard when it stops by itself.
+    Task<EngineRecovery?> Recovery(EngineId engine) => Task.FromResult<EngineRecovery?>(null);
+    Task Start(EngineId engine);
+    Task Stop(EngineId engine);
+    EngineId ActiveEngine();
+    Task UseContext(EngineId engine);
+
+    Task<SemVer?> Installed(Component component);
+    Task<Release?> Latest(Component component);
 
     // Returns true when Dockyard itself is being replaced and should exit.
-    Task<bool> Update(Action<string> log, IReadOnlyList<(string Component, Release? Release)> components);
+    Task<bool> Update(Action<string> log, IReadOnlyList<(Component Component, Release? Release)> components);
 
     // Installs, or brings an existing install up to date and in line with the request, keeping images and containers.
     // Returns true when a reboot is needed to finish.
@@ -30,18 +33,22 @@ interface IEngineHost
     // Finishes an install that had to wait for a reboot.
     Task Resume(Action<string> log) => Task.CompletedTask;
 
+    // This copy's engine part, put in place on an engine that is already set up, with the restart EngineRestartRule gives
+    // (GuestStep).
+    Task ApplyGuest(Action<string> log) => Task.CompletedTask;
+
     // Puts the settings in place, restarting the engine if it runs: it reads them only when it starts.
     Task ApplyEngineConfiguration(Action<string> log) => Task.CompletedTask;
 
     // Where an installed component came from, as people know it: winget, Homebrew, apt, dnf, or Dockyard for the Dockyard source.
-    Task<string?> Source(string component) => Task.FromResult<string?>(null);
+    Task<string?> Source(Component component) => Task.FromResult<string?>(null);
 
     // An engine's daemon.json as the user edits it, without what Dockyard adds; null where it cannot be edited here.
-    Task<string?> ReadEngineSettings(string engine) => Task.FromResult<string?>(null);
+    Task<string?> ReadEngineSettings(EngineId engine) => Task.FromResult<string?>(null);
     // Null when the engine accepts them, otherwise why not.
-    Task<string?> ValidateEngineSettings(string engine, string json) => Task.FromResult(Core.EngineSettings.Problem(json));
+    Task<string?> ValidateEngineSettings(EngineId engine, string json) => Task.FromResult(Core.EngineSettings.Problem(json));
     // Puts them in place, restarting the engine if it runs. Settings it does not start with are taken back.
-    Task ApplyEngineSettings(Action<string> log, string engine, string json) =>
+    Task ApplyEngineSettings(Action<string> log, EngineId engine, string json) =>
         throw new InvalidOperationException($"The {engine} engine's settings cannot be changed here");
 
     // Where Linux containers imported from another engine go, started if need be; and the socket Dockyard itself links, if any.
@@ -68,27 +75,31 @@ interface IEngineHost
     void StartTrayServices(Action<string> warn) { }
 
     void StartApp();
+    // As the user who runs setup, never elevated, with its window shown.
+    void StartDashboard();
     string DoneMessage(bool reboot);
 
     // True for the installed copy; false for dockyard setup run from a download.
     bool RunsFromInstallLocation { get; }
 
     // The component that is Dockyard itself for updates and for the installed version: the app that runs.
-    string SelfComponent => Core.ThisApp.SelfComponent(Core.ThisApp.Current, HasDashboard);
+    Component SelfComponent => Core.ThisApp.SelfComponent(Core.ThisApp.Current, HasDashboard);
     // Whether updating Dockyard itself stops the tray or the dashboard, as where one bundle or package holds them all.
-    bool SelfUpdateStops(string app) => true;
+    bool SelfUpdateStops(Component app) => true;
 
     bool HasDashboard { get; }
     // Where the dashboard is, or would be; null when this host has no fixed place for it.
     string? DashboardExe => null;
+    // Where the dockyard command is, or would be.
+    string CliExe { get; }
     // Returns true when Dockyard itself is being replaced and should exit.
     Task<bool> SetDashboard(Action<string> log, bool installed);
     // Adds or removes any component with a flag. Returns true when Dockyard itself is being replaced and should exit.
     // Removing an engine keeps its images unless removeData says otherwise.
-    Task<bool> SetComponent(Action<string> log, string component, bool installed, bool removeData = false) =>
-        component == Core.ComponentRules.DashboardId ? SetDashboard(log, installed) : throw new InvalidOperationException($"{component} cannot be changed here");
-    Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<string> keep);
-    IReadOnlyList<string> KeepableOnUninstall => [];
+    Task<bool> SetComponent(Action<string> log, Component component, bool installed, bool removeData = false) =>
+        component == Component.Dashboard ? SetDashboard(log, installed) : throw new InvalidOperationException($"{component} cannot be changed here");
+    Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<Component> keep);
+    IReadOnlyList<Component> KeepableOnUninstall => [];
 
     void ReleaseResources();
 }

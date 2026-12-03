@@ -1,16 +1,14 @@
 using Avalonia.Headless;
-using Dockyard.Dashboard.Features.Containers;
-using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Parts.Logs;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Tests;
 
-// They change the remembered setting every log starts from, so nothing else runs meanwhile.
-[CollectionDefinition(nameof(LogTimestampTests), DisableParallelization = true)]
-public sealed class LogTimestampCollection;
-
 [Collection(nameof(LogTimestampTests))]
+[Trait("Kind", "Unit")]
+[Trait("Component", "Logs")]
 public sealed class LogTimestampTests : IDisposable
 {
     public void Dispose() => DashboardSettings.KeepInMemory();

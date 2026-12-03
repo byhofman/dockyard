@@ -24,7 +24,7 @@ sealed class ResourceSaver(Func<DateTime> now, Func<CancellationToken, Task<bool
         new(() => DateTime.UtcNow, async ct =>
         {
             using var docker = connect();
-            return (await docker.ListContainersAsync(all: false, ct)).Any(c => c.Labels?.ContainsKey(Services.ServiceLabel) != true);
+            return (await docker.ListContainersAsync(all: false, ct)).Any(c => !ContainerLabels.IsService(c.Labels));
         }, FreeMemory, log);
 
     public TimeSpan? Idle
@@ -96,7 +96,7 @@ sealed class ResourceSaver(Func<DateTime> now, Func<CancellationToken, Task<bool
     {
         try
         {
-            await Agent.Exit("sync", []);
+            await Processes.Exit("sync", []);
             File.WriteAllText("/proc/sys/vm/drop_caches", "3");
             File.WriteAllText("/proc/sys/vm/compact_memory", "1");
         }

@@ -2,11 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace Dockyard.Engine;
 
-// A load balancer of a cluster as kind's cloud provider runs it: the Envoy container of one service, and its TCP ports.
-public sealed record ClusterBalancer(string Service, string Container, IReadOnlyList<int> TcpPorts);
-
-public sealed record PlannedForward(int Port, string Proxy, string Service);
-
 // Per cluster, a container that publishes its fixed ports on the host's 127.0.0.1 and passes them on to the Envoy
 // container of the service that has them.
 public static partial class KindForwarder
@@ -14,7 +9,7 @@ public static partial class KindForwarder
     public const string Prefix = "dockyard-lb-";
     public const string ClusterLabel = "dockyard.lb.cluster";
     public const string ForwardsLabel = "dockyard.lb.forwards";
-    const string Image = "alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f";
+    const string Image = HelperImages.Alpine;
 
     // Which of a cluster's ports goes to which service: the first, by name, whose load balancer has that port. A port another
     // cluster took first goes in taken, and one no service has yet waits.

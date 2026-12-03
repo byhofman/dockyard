@@ -9,7 +9,7 @@ static class Commands
 
     public static int Main(string[] args)
     {
-        if (DockyardSetup.IsElevatedWorker(args)) return DockyardSetup.RunElevatedWorker(args);
+        if (DockyardSetup.IsWorker(args)) return DockyardSetup.RunWorker(args);
         var code = Execute(args, CliEnvironment.ForThisMachine(), out var error);
         return Dockyard.Setup.HandedOver.Finish(code, error);
     }
@@ -30,21 +30,23 @@ static class Commands
             env.Error.WriteLine($"{HelpFor(args)} shows how it is used.");
             return DockyardSetup.WrongArguments;
         }
-        // Whatever else went wrong, as a network, a process or a file can: its message, never a stack trace.
         catch (Exception e)
         {
-            error = e.Message;
-            env.Error.WriteLine(e.Message);
+            error = env.Errors.Explain(e, string.Join(" ", ["dockyard", .. CommandPath(args)]));
+            env.Error.WriteLine(error);
             return DockyardSetup.Failed;
         }
     }
 
-    internal static string HelpFor(IReadOnlyList<string> args)
+    internal static string HelpFor(IReadOnlyList<string> args) => string.Join(" ", ["dockyard", .. CommandPath(args), "--help"]);
+
+    // Only the command's own words: its arguments can hold what does not belong in a log.
+    static List<string> CommandPath(IReadOnlyList<string> args)
     {
         var words = args.TakeWhile(a => !a.StartsWith('-')).Take(2).ToList();
         var path = words.Count > 0 && CliApp.Branches.ContainsKey(words[0]) ? words
             : words.Count > 0 && CliApp.TopCommands.Contains(words[0]) ? words.Take(1).ToList() : [];
         if (path.Count == 2 && !CliApp.Branches[path[0]].Contains(path[1])) path.RemoveAt(1);
-        return string.Join(" ", ["dockyard", .. path, "--help"]);
+        return path;
     }
 }

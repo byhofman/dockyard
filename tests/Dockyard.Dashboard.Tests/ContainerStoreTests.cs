@@ -1,8 +1,11 @@
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Containers")]
 public sealed class ContainerStoreTests
 {
     static ContainerSummary C(string id, string name, string state = "running", string? project = null, params int[] ports) => new()
@@ -25,15 +28,15 @@ public sealed class ContainerStoreTests
     }).ToList();
 
     [Fact]
-    public void Compose_projects_are_expandable_rows_sorted_with_containers()
+    public void Compose_projects_are_expandable_rows_before_containers_of_their_own()
     {
         var store = new ContainerStore();
         store.Reset([C("1", "redis"), C("2", "shop-db", project: "shop"), C("3", "shop-api", "exited", "shop"), C("4", "alpha-web", project: "alpha")]);
 
-        Assert.Equal(["#alpha 1/1 running", "alpha-web", "redis", "#shop 1/2 running", "shop-api", "shop-db"], Describe(store.Rows));
+        Assert.Equal(["#alpha 1/1 running", "alpha-web", "#shop 1/2 running", "shop-api", "shop-db", "redis"], Describe(store.Rows));
 
         store.ToggleProject("shop");
-        Assert.Equal(["#alpha 1/1 running", "alpha-web", "redis", "#shop 1/2 running"], Describe(store.Rows));
+        Assert.Equal(["#alpha 1/1 running", "alpha-web", "#shop 1/2 running", "redis"], Describe(store.Rows));
         Assert.False(store.FindProject("shop")!.IsExpanded);
     }
 
@@ -50,7 +53,7 @@ public sealed class ContainerStoreTests
     {
         var store = new ContainerStore();
         store.Reset([C("1", "redis")]);
-        store.SetRecents([new Dockyard.Dashboard.Features.Resources.RecentCompose { Path = Path.Combine("src", "blog", "compose.yaml"), Project = "blog" }]);
+        store.SetRecents([new RecentCompose { Path = Path.Combine("src", "blog", "compose.yaml"), Project = "blog" }]);
         Assert.Equal(["#blog not running", "redis"], Describe(store.Rows));
     }
 
@@ -111,5 +114,42 @@ public sealed class ContainerStoreTests
         store.Upsert(C("1", "web", "exited"));
         Assert.False(item.HasUsage);
         Assert.Empty(item.CpuHistory);
+    }
+
+    // Docker marks a container dead while it removes it, so a read that raced the destroy event returns it as dead.
+    [Fact]
+    public void A_removed_container_read_back_as_dead_does_not_return()
+    {
+        var store = new ContainerStore();
+        store.Reset([C("1", "web"), C("2", "db")]);
+
+        store.Remove("1");
+        store.Upsert(C("1", "web", "dead"));
+        store.Reset([C("1", "web", "dead"), C("2", "db")]);
+
+        Assert.Null(store.Get("1"));
+        Assert.Equal(["db"], Describe(store.Rows));
+    }
+
+    [Fact]
+    public void A_container_docker_reports_dead_shows_as_dead()
+    {
+        var store = new ContainerStore();
+        store.Reset([C("1", "web", "dead")]);
+        store.Upsert(C("2", "db", "dead"));
+
+        Assert.Equal(["db", "web"], Describe(store.Rows));
+    }
+
+    [Fact]
+    public void After_an_engine_switch_the_new_engine_lists_what_it_has()
+    {
+        var store = new ContainerStore();
+        store.Reset([C("1", "web")]);
+        store.Remove("1");
+        store.Clear();
+
+        store.Reset([C("1", "web")]);
+        Assert.NotNull(store.Get("1"));
     }
 }

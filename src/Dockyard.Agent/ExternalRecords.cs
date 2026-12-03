@@ -1,19 +1,17 @@
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using Dockyard.Engine;
 
 namespace Dockyard.Agent;
-
-// A name a kind cluster's external-dns published: an Ingress host or an annotated LoadBalancer service.
-sealed record ExternalRecord(string Cluster, string Name, IPAddress Address);
 
 // What external-dns in each cluster writes to dockyard-etcd, for dockyard.internal and the declared domains, in the
 // CoreDNS provider's layout under a prefix per cluster:
 // /dockyard/<cluster>/internal/dockyard/<host>/<id> holding {"host": "<address>", ...}.
 static class ExternalRecords
 {
-    public const string Prefix = "/dockyard/";
-    public static string Endpoint => $"http://{GuestAddresses.Dns}:{GuestAddresses.EtcdPort}";
+    public const string Prefix = ExternalDnsStore.Prefix;
+    public static string Endpoint => ExternalDnsStore.Endpoint;
 
     public static string RangeRequest() => new JsonObject
     {

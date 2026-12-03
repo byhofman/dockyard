@@ -1,3 +1,5 @@
+using Dockyard.Core;
+using Dockyard.Hosts;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Features.Setup;
@@ -8,7 +10,7 @@ sealed class StubSetupSource : ISetupSource
     const string NotYet = "There is no Dockyard setup here to do this with.";
 
     public bool IsInstalled => true;
-    public string SelfId => "DockyardCli";
+    public string SelfId => ComponentIds.Name(Component.DockyardCli);
     public IReadOnlyList<SettingDefinition> SettingDefinitions => global::Dockyard.Setup.SettingDefinitions.All;
 
     public IReadOnlyList<ComponentRow> Components() => [];
@@ -26,8 +28,11 @@ sealed class StubSetupSource : ISetupSource
     public Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress) => throw new InvalidOperationException(NotYet);
     public Task Uninstall(bool removeData, IReadOnlyCollection<string> keep, IProgress<SetupProgress> progress) => throw new InvalidOperationException(NotYet);
     public Task Import(IProgress<SetupProgress> progress) => throw new InvalidOperationException(NotYet);
-    public Task StartEngine(string id) => throw new InvalidOperationException(NotYet);
-    public Task UseEngine(string id) => throw new InvalidOperationException(NotYet);
+    public Task StartEngine(EngineId engine) => throw new InvalidOperationException(NotYet);
+    public Task StopEngine(EngineId engine) => throw new InvalidOperationException(NotYet);
+    public IReadOnlyList<EngineId> InstalledEngines() => [];
+    public Task<EngineStatus> EngineStatus(EngineId engine) => Task.FromResult(new EngineStatus(false, null, null, null, null));
+    public Task UseEngine(EngineId engine) => throw new InvalidOperationException(NotYet);
     public Task<string> ClusterCa(string cluster) => throw new InvalidOperationException(NotYet);
     public Task PushClusterWants() => Task.CompletedTask;
 }

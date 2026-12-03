@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Runtime.Versioning;
 using System.Text;
 using Dockyard.Core;
+using Dockyard.Engine;
 
 namespace Dockyard.Hosts;
 
@@ -26,7 +27,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
             // A helper that answers while its engine does not is starting or stopping, and holds the disk images either way.
             var until = DateTime.UtcNow + HelperPatience;
             // One that stopped its VM for being idle boots it again.
-            if (await Task.Run(helperAnswers)) await SendControl("start");
+            if (await Task.Run(helperAnswers)) await SendControl(VmControl.Start);
             while (await Task.Run(helperAnswers) && DateTime.UtcNow < until)
             {
                 if (await Task.Run(ping)) return;
@@ -39,7 +40,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
                 // Keeps vm.json on this app's kernel after the app moved, and the root image's modules matching that kernel after an update.
                 await Prepare(_ => { });
                 await WriteEngineConfig();
-                if (!await StartHost()) vm = runner.Spawn(MacLayout.Helper, "run", "--config", MacLayout.VmConfig);
+                if (!await StartHost()) vm = runner.Spawn(MacBundles.Helper, "run", "--config", MacLayout.VmConfig);
             }
             var process = vm;
             try
@@ -54,7 +55,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
 
     public async Task Stop()
     {
-        var asked = File.Exists(MacLayout.ControlSocket) && await SendControl("stop");
+        var asked = File.Exists(MacLayout.ControlSocket) && await SendControl(VmControl.Stop);
         // A helper this process did not start still holds the disk images until it exits, and a new VM cannot attach them before that.
         if (asked && vm is null)
         {
@@ -88,10 +89,15 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
     // A VM running on the previous image has to stop for the new one; with the same image it can keep running.
     public async Task PrepareForInstall(Action<string> log)
     {
-        var bundled = Path.Combine(MacLayout.Assets, "dockyard-release");
-        var changed = File.Exists(MacLayout.RootRelease) && File.Exists(bundled) && await File.ReadAllTextAsync(MacLayout.RootRelease) != await File.ReadAllTextAsync(bundled);
-        var restart = changed && ping();
-        if (restart) await Stop();
+        var bundled = Path.Combine(MacBundles.Assets, "dockyard-release");
+        var installed = File.Exists(MacLayout.RootRelease) ? await File.ReadAllTextAsync(MacLayout.RootRelease) : null;
+        var incoming = File.Exists(bundled) ? await File.ReadAllTextAsync(bundled) : null;
+        var restart = EngineRestartRule.ForImage(installed, incoming, ping()) == GuestRestart.Engine;
+        if (restart)
+        {
+            log(EngineRestartRule.ImageReason);
+            await Stop();
+        }
         await Prepare(log);
         if (restart) await Start();
     }
@@ -102,7 +108,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
     {
         if (vm is { HasExited: false })
         {
-            SendControl("stop").Wait(TimeSpan.FromSeconds(2));
+            SendControl(VmControl.Stop).Wait(TimeSpan.FromSeconds(2));
             if (!vm.WaitForExit(TimeSpan.FromSeconds(25))) vm.Kill();
         }
         vm?.Dispose();
@@ -121,14 +127,14 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
     {
         var proxy = await HostProxy();
         Directory.CreateDirectory(Path.GetDirectoryName(MacLayout.EngineConfigFile)!);
-        await File.WriteAllTextAsync(MacLayout.EngineConfigFile, EngineConfig.WithDockyard(EngineSettings.Load(EngineSettings.Linux), proxy));
+        await File.WriteAllTextAsync(MacLayout.EngineConfigFile, EngineConfig.WithDockyard(EngineSettings.Load(EngineId.Linux), proxy));
         await EngineConfig.ApplyClientProxy("unix://" + MacLayout.DockerSocket, proxy);
         if (proxy is { IsEmpty: false }) log?.Invoke("The engine and containers use this Mac's proxy");
     }
 
     async Task<bool> StartHost()
     {
-        var plist = MacLayout.HostAgentPlist(MacLayout.Helper, MacLayout.VmConfig, Settings.Load().StartActiveAtLogon);
+        var plist = MacLaunchd.HostAgentPlist(MacBundles.Helper, MacLayout.VmConfig, Settings.Load().StartActiveAtLogon);
         var changed = !File.Exists(MacLayout.HostAgent) || await File.ReadAllTextAsync(MacLayout.HostAgent) != plist;
         if (changed)
         {
@@ -136,12 +142,12 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
             Directory.CreateDirectory(Path.GetDirectoryName(MacLayout.HostLog)!);
             await File.WriteAllTextAsync(MacLayout.HostAgent, plist);
         }
-        return (await runner.Run("/bin/sh", "-c", MacLayout.StartHost(changed))).ExitCode == 0;
+        return (await runner.Run("/bin/sh", "-c", MacLaunchd.StartHost(changed))).ExitCode == 0;
     }
 
     async Task Prepare(Action<string> log)
     {
-        var r = await runner.Run(MacLayout.Helper, "prepare", "--assets", MacLayout.Assets, "--config", MacLayout.VmConfig);
+        var r = await runner.Run(MacBundles.Helper, "prepare", "--assets", MacBundles.Assets, "--config", MacLayout.VmConfig);
         foreach (var line in (r.Output + r.Error).Split('\n', StringSplitOptions.RemoveEmptyEntries)) log("  " + line.Trim());
         if (r.ExitCode != 0) throw new InvalidOperationException($"Preparing the VM failed ({r.ExitCode})");
     }

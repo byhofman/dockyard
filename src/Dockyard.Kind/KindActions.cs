@@ -1,8 +1,14 @@
+using Dockyard.Engine;
+
 namespace Dockyard.Kind;
 
 // What the dashboard does with kind, with the host's kubeconfig following along.
 sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
 {
+    readonly string context = DockerContext.ForCli(dockerContext);
+
+    ClusterShell Cluster(string name) => new(context, name);
+
     // The declared domains, for external-dns and cert-manager in the clusters this makes.
     public Func<string, Task<IReadOnlyList<DomainIssuer>>>? Declared { get; init; }
 
@@ -17,61 +23,48 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
         }
     }
 
-    async Task AddDomainIssuers(string context, string name, IReadOnlyList<DomainIssuer> declared, Action<string>? onLine)
+    async Task AddDomainIssuers(ClusterShell cluster, IReadOnlyList<DomainIssuer> declared, Action<string>? onLine)
     {
         foreach (var issuer in declared.Where(d => d.Pem is not null))
         {
-            try { await CertManager.AddIssuer(context, name, issuer.Pem!, onLine, issuer.Domain); }
+            try { await CertManager.AddIssuer(cluster, issuer.Pem!, onLine, issuer.Domain); }
             catch (InvalidOperationException e) { onLine?.Invoke($"No ClusterIssuer for {issuer.Domain}: {e.Message}"); }
         }
     }
 
     // Returns the kubeconfig file the cluster's context went into.
     // Storage and add-ons go in once the cluster is in the kubeconfig, so one that fails leaves a cluster kubectl can reach.
-    public async Task<string> Create(string name, Action<string>? onLine = null, int workers = 0, ClusterStorage storage = ClusterStorage.None,
-        IReadOnlyList<ClusterAddon>? addons = null, string? helm = null, string? definition = null, bool publishNames = false,
-        Func<string, Task<string>>? clusterCa = null, NodeImage? image = null)
+    // A cluster with the load balancer publishes its Ingress names; its node image is its Kubernetes version's.
+    public async Task<string> Create(string name, ClusterDefinition definition, string? helm, Func<string, Task<string>>? clusterCa, Action<string>? onLine)
     {
+        var storage = definition.Storage;
+        var addons = definition.AddonList;
+        ClusterAddons.Require(addons);
+        var publishNames = definition.LoadBalancer;
         var scratch = Directory.CreateTempSubdirectory("dockyard-kind-");
         try
         {
             var own = Path.Combine(scratch.FullName, "config");
             // The charts download while kind makes the nodes, which takes a minute or more anyway.
-            var charts = (addons ?? []).Concat(storage == ClusterStorage.Nfs ? [NfsStorage.Driver] : []).ToList();
+            var charts = addons.Concat(storage == ClusterStorage.Nfs ? [NfsStorage.Driver] : []).ToList();
             var prefetch = helm is not null && charts.Count > 0 ? ClusterAddons.Prefetch(helm, charts, Path.Combine(scratch.FullName, "helm"), onLine) : Task.CompletedTask;
-            string? config = null;
-            if (definition is not null || workers > 0 || storage == ClusterStorage.HostFolder)
-            {
-                config = Path.Combine(scratch.FullName, "cluster.yaml");
-                await File.WriteAllTextAsync(config, definition ?? KindCli.Config(workers, storage == ClusterStorage.HostFolder));
-            }
-            try { Check(await KindCli.Run(kind, dockerContext, KindCli.Create(name, own, config, image), onLine)); }
+            var config = Path.Combine(scratch.FullName, "cluster.yaml");
+            await File.WriteAllTextAsync(config, definition.Yaml);
+            try { Check(await KindCli.Run(kind, context, KindCli.Create(name, own, config, KindImages.For(definition.KubernetesVersion)), onLine)); }
             finally { await prefetch; }
             var text = await File.ReadAllTextAsync(own);
             var file = await Into(name, text, "was created");
-            if (storage == ClusterStorage.HostFolder) await SharedStorage.Install(dockerContext.Length > 0 ? dockerContext : "default", name, onLine);
-            if (storage == ClusterStorage.Nfs) await NfsStorage.Install(dockerContext.Length > 0 ? dockerContext : "default", name, own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
-            var declared = publishNames || addons?.Contains(CertManager.Addon) == true ? await DeclaredFor(name, onLine) : [];
+            if (storage == ClusterStorage.HostFolder) await SharedStorage.Install(Cluster(name), onLine);
+            if (storage == ClusterStorage.Nfs) await NfsStorage.Install(Cluster(name), own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
+            var declared = publishNames || addons.Contains(CertManager.Addon) ? await DeclaredFor(name, onLine) : [];
             if (publishNames)
             {
-                try { await ExternalDns.Install(dockerContext.Length > 0 ? dockerContext : "default", name, onLine, declared.Select(d => d.Domain).ToList()); }
-                catch (InvalidOperationException e) { onLine?.Invoke($"{e.Message}. The cluster works; its Ingress hosts under {name}.{ExternalDns.Zone} still resolve."); }
+                try { await ExternalDns.Install(Cluster(name), onLine, declared.Select(d => d.Domain).ToList()); }
+                catch (InvalidOperationException e) { onLine?.Invoke($"{e.Message}. The cluster works; its Ingress hosts under {name}.{DomainNames.Zone} still resolve."); }
             }
-            var list = addons ?? [];
-            for (var i = 0; i < list.Count; i++)
-                await ClusterAddons.Install(helm ?? throw new InvalidOperationException("Helm is not installed."), list[i], own, name, Path.Combine(scratch.FullName, "helm"), onLine, $"{i + 1} of {list.Count}");
-            if (addons?.Contains(VictoriaMetrics.Addon) == true) await VictoriaMetrics.Alias(dockerContext.Length > 0 ? dockerContext : "default", name, onLine);
-            if (addons?.Contains(Headlamp.Addon) == true)
-            {
-                try { await Headlamp.Expose(dockerContext.Length > 0 ? dockerContext : "default", name, tls: addons.Contains(CertManager.Addon), onLine); }
-                catch (InvalidOperationException e) { onLine?.Invoke(e.Message); }
-            }
-            if (addons?.Contains(CertManager.Addon) == true && clusterCa is not null)
-            {
-                try { await CertManager.AddIssuer(dockerContext.Length > 0 ? dockerContext : "default", name, await clusterCa(name), onLine); }
-                catch (InvalidOperationException e) { onLine?.Invoke($"cert-manager runs, without the {CertManager.IssuerName} ClusterIssuer: {e.Message}"); }
-            }
-            if (addons?.Contains(CertManager.Addon) == true) await AddDomainIssuers(dockerContext.Length > 0 ? dockerContext : "default", name, declared, onLine);
+            for (var i = 0; i < addons.Count; i++)
+                await ClusterAddons.Install(helm ?? throw new InvalidOperationException("Helm is not installed."), addons[i], own, name, Path.Combine(scratch.FullName, "helm"), onLine, $"{i + 1} of {addons.Count}");
+            await AfterInstall(name, addons, addons, clusterCa, () => Task.FromResult(declared), onLine);
             return file;
         }
         finally { scratch.Delete(recursive: true); }
@@ -79,32 +72,70 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
 
     // A running cluster's add-ons changed: removed in reverse order, so nothing goes before what uses it, then added as at
     // creation, Headlamp's address and cert-manager's issuer with them.
-    public async Task EditAddons(string name, IReadOnlyList<ClusterAddon> current, IReadOnlyList<ClusterAddon> wanted, string helm,
-        Func<string, Task<string>>? clusterCa, Action<string>? onLine, bool? nfs = null)
+    public async Task EditAddons(string name, IReadOnlyList<ClusterAddon> current, IReadOnlyList<ClusterAddon> wanted, NfsChange nfs, string helm,
+        Func<string, Task<string>>? clusterCa, Action<string>? onLine)
     {
+        ClusterAddons.Require(wanted);
         var scratch = Directory.CreateTempSubdirectory("dockyard-kind-");
         try
         {
             var own = Path.Combine(scratch.FullName, "config");
             await File.WriteAllTextAsync(own, await Kubeconfig(name));
-            var context = dockerContext.Length > 0 ? dockerContext : "default";
             var added = ClusterAddons.All.Where(a => wanted.Contains(a) && !current.Contains(a)).ToList();
-            await ClusterAddons.Prefetch(helm, added.Concat(nfs == true ? [NfsStorage.Driver] : []), Path.Combine(scratch.FullName, "helm"), onLine);
+            await ClusterAddons.Prefetch(helm, added.Concat(nfs == NfsChange.Add ? [NfsStorage.Driver] : []), Path.Combine(scratch.FullName, "helm"), onLine);
             foreach (var addon in ClusterAddons.All.Reverse().Where(a => current.Contains(a) && !wanted.Contains(a)))
                 await ClusterAddons.Uninstall(helm, addon, own, name, onLine);
             // NFS is a driver and a storage class, so it comes and goes on a running cluster.
-            if (nfs == false) await NfsStorage.Remove(context, name, own, helm, onLine);
-            if (nfs == true) await NfsStorage.Install(context, name, own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
+            if (nfs == NfsChange.Remove) await NfsStorage.Remove(Cluster(name), own, helm, onLine);
+            if (nfs == NfsChange.Add) await NfsStorage.Install(Cluster(name), own, helm, Path.Combine(scratch.FullName, "helm"), onLine);
             for (var i = 0; i < added.Count; i++)
                 await ClusterAddons.Install(helm, added[i], own, name, Path.Combine(scratch.FullName, "helm"), onLine, $"{i + 1} of {added.Count}");
-            if (added.Contains(VictoriaMetrics.Addon)) await VictoriaMetrics.Alias(context, name, onLine);
-            if (added.Contains(CertManager.Addon) && clusterCa is not null)
-                await CertManager.AddIssuer(context, name, await clusterCa(name), onLine);
-            if (added.Contains(CertManager.Addon)) await AddDomainIssuers(context, name, await DeclaredFor(name, onLine), onLine);
-            if (wanted.Contains(Headlamp.Addon) && (added.Contains(Headlamp.Addon) || added.Contains(CertManager.Addon)))
-                await Headlamp.Expose(context, name, tls: wanted.Contains(CertManager.Addon), onLine);
+            await AfterInstall(name, added, wanted, clusterCa, () => DeclaredFor(name, onLine), onLine);
         }
         finally { scratch.Delete(recursive: true); }
+    }
+
+    // What follows the charts that went in, for Create and EditAddons alike.
+    Task AfterInstall(string name, IReadOnlyList<ClusterAddon> added, IReadOnlyList<ClusterAddon> wanted, Func<string, Task<string>>? clusterCa,
+        Func<Task<IReadOnlyList<DomainIssuer>>> declared, Action<string>? onLine) =>
+        RunFollowUps(FollowUps(added, wanted, clusterCa is not null), async step =>
+        {
+            var cluster = Cluster(name);
+            switch (step)
+            {
+                case AddonFollowUp.MetricsAlias: await VictoriaMetrics.Alias(cluster, onLine); break;
+                case AddonFollowUp.ClusterIssuer: await CertManager.AddIssuer(cluster, await clusterCa!(name), onLine); break;
+                case AddonFollowUp.DomainIssuers: await AddDomainIssuers(cluster, await declared(), onLine); break;
+                case AddonFollowUp.HeadlampAddress: await Headlamp.Expose(cluster, tls: wanted.Contains(CertManager.Addon), onLine); break;
+            }
+        }, onLine);
+
+    // In this order: the issuers are there before Headlamp's Ingress asks one for its certificate. Headlamp's address is
+    // set again when cert-manager comes, so it gets https.
+    internal static IReadOnlyList<AddonFollowUp> FollowUps(IReadOnlyList<ClusterAddon> added, IReadOnlyList<ClusterAddon> wanted, bool hasClusterCa) =>
+    [
+        .. added.Contains(VictoriaMetrics.Addon) ? [AddonFollowUp.MetricsAlias] : Array.Empty<AddonFollowUp>(),
+        .. added.Contains(CertManager.Addon) && hasClusterCa ? [AddonFollowUp.ClusterIssuer] : Array.Empty<AddonFollowUp>(),
+        .. added.Contains(CertManager.Addon) ? [AddonFollowUp.DomainIssuers] : Array.Empty<AddonFollowUp>(),
+        .. wanted.Contains(Headlamp.Addon) && (added.Contains(Headlamp.Addon) || added.Contains(CertManager.Addon)) ? [AddonFollowUp.HeadlampAddress] : Array.Empty<AddonFollowUp>(),
+    ];
+
+    // The chart runs once Helm is done; a step after it that fails leaves it without an address or an issuer, which is
+    // said, and the other steps and the rest of the create or edit go on.
+    internal static async Task RunFollowUps(IReadOnlyList<AddonFollowUp> steps, Func<AddonFollowUp, Task> run, Action<string>? onLine)
+    {
+        foreach (var step in steps)
+        {
+            try { await run(step); }
+            catch (InvalidOperationException e)
+            {
+                onLine?.Invoke(step switch
+                {
+                    AddonFollowUp.ClusterIssuer => $"cert-manager runs, without the {CertManager.IssuerName} ClusterIssuer: {e.Message}",
+                    _ => e.Message,
+                });
+            }
+        }
     }
 
     // What the cluster has now, not what Dockyard once put in: a chart removed with helm or kubectl is gone here too.
@@ -120,9 +151,7 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
             var releases = new HashSet<(string, string)>();
             foreach (var r in System.Text.Json.JsonDocument.Parse(output.Length > 0 ? output : "[]").RootElement.EnumerateArray())
                 releases.Add((r.GetProperty("name").GetString() ?? "", r.GetProperty("namespace").GetString() ?? ""));
-            var context = dockerContext.Length > 0 ? dockerContext : "default";
-            var nfs = (await DockerCommand.Run(["--context", context, "exec", name + "-control-plane", "kubectl", "--kubeconfig", ClusterShell.AdminConfig,
-                "get", "storageclass", NfsStorage.ClassName])).ExitCode == 0;
+            var nfs = (await Cluster(name).Kubectl("get", "storageclass", NfsStorage.ClassName)).ExitCode == 0;
             return (ClusterAddons.All.Where(a => releases.Contains((a.Release, a.Namespace))).ToList(), nfs);
         }
         finally { scratch.Delete(recursive: true); }
@@ -131,9 +160,9 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
     public async Task Delete(string name, Action<string>? onLine = null)
     {
         var scratch = Directory.CreateTempSubdirectory("dockyard-kind-");
-        try { Check(await KindCli.Run(kind, dockerContext, KindCli.Delete(name, Path.Combine(scratch.FullName, "config")), onLine)); }
+        try { Check(await KindCli.Run(kind, context, KindCli.Delete(name, Path.Combine(scratch.FullName, "config")), onLine)); }
         finally { scratch.Delete(recursive: true); }
-        await ExternalDns.Forget(dockerContext.Length > 0 ? dockerContext : "default", name);
+        await ExternalDns.Forget(context, name);
         try { await Task.Run(() => host.Remove(name)); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -143,7 +172,7 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
 
     // Copies images from the engine into every node, so pods can use them without a registry.
     public async Task Load(string name, IReadOnlyList<string> images, Action<string>? onLine = null) =>
-        Check(await KindCli.Run(kind, dockerContext, KindCli.Load(name, images), onLine));
+        Check(await KindCli.Run(kind, context, KindCli.Load(name, images), onLine));
 
     // Kubernetes pulls an image tagged latest, or not tagged at all, on every start, and a loaded image is in no registry.
     public static string? PullPolicyNote(IEnumerable<string> images) =>
@@ -163,7 +192,7 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
 
     public async Task<string> Kubeconfig(string name)
     {
-        var result = await KindCli.Run(kind, dockerContext, KindCli.Kubeconfig(name));
+        var result = await KindCli.Run(kind, context, KindCli.Kubeconfig(name));
         Check(result);
         return result.Output;
     }

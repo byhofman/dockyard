@@ -4,12 +4,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
-sealed class ProgressLines : IProgress<SetupProgress>
-{
-    public List<SetupProgress> All { get; } = [];
-    public void Report(SetupProgress value) => All.Add(value);
-}
-
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class FacadeTests : IDisposable
 {
     readonly TempSettings settings = new();
@@ -92,9 +88,9 @@ public sealed class FacadeTests : IDisposable
         var host = new FakeHost
         {
             Installed = true,
-            Components = [new("DockyardCli", "Dockyard CLI"), new(ComponentRules.DashboardId, "Dashboard", Flag: "dashboard"), new("Compose", "Docker Compose", Flag: "compose"), new("Buildx", "Docker Buildx", Flag: "buildx")],
+            Components = [new(Component.DockyardCli, "Dockyard CLI"), new(Component.Dashboard, "Dashboard", Flag: "dashboard"), new(Component.Compose, "Docker Compose", Flag: "compose"), new(Component.Buildx, "Docker Buildx", Flag: "buildx")],
         };
-        host.Missing.Add("Compose");
+        host.Missing.Add(Component.Compose);
         settings.Settings.RemovedComponents = ["Compose"];
 
         var code = await For(host).Setup(new SetupRequest(["compose"], ["buildx"], null, false, false, Silent: true, Resume: false) { Start = false }, progress, CancellationToken.None);
@@ -109,7 +105,7 @@ public sealed class FacadeTests : IDisposable
     [Fact]
     public async Task Removing_what_is_required_is_refused_with_the_reason_and_changes_nothing()
     {
-        var host = new FakeHost { Installed = true, Components = [new("DockyardCli", "Dockyard CLI", RequiredBecause: "it runs everything"), new(ComponentRules.DashboardId, "Dashboard", Flag: "dashboard")] };
+        var host = new FakeHost { Installed = true, Components = [new(Component.DockyardCli, "Dockyard CLI", RequiredBecause: "it runs everything"), new(Component.Dashboard, "Dashboard", Flag: "dashboard")] };
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => For(host).Remove("DockyardCli", removeData: false, progress));
         Assert.Contains("it runs everything", refused.Message);
         Assert.Empty(host.Calls);
@@ -118,7 +114,7 @@ public sealed class FacadeTests : IDisposable
     [Fact]
     public async Task A_component_is_found_by_its_id_or_its_flag_and_its_removal_is_remembered()
     {
-        var host = new FakeHost { Installed = true, Components = [new("DockyardCli", "Dockyard CLI"), new("Compose", "Docker Compose", Flag: "compose")] };
+        var host = new FakeHost { Installed = true, Components = [new(Component.DockyardCli, "Dockyard CLI"), new(Component.Compose, "Docker Compose", Flag: "compose")] };
         var setup = For(host);
         await setup.Remove("compose", removeData: false, progress);
         Assert.Equal(["Compose"], Settings.Load(settings.File).RemovedComponents);
@@ -132,14 +128,14 @@ public sealed class FacadeTests : IDisposable
     [Fact]
     public async Task The_rows_carry_the_installed_and_newest_versions_and_what_can_change()
     {
-        var host = new FakeHost { Installed = true, Dashboard = true, Components = [new("DockyardCli", "Dockyard CLI", RequiredBecause: "it runs everything"), new(ComponentRules.DashboardId, "Dashboard", Flag: "dashboard", Note: "Optional.")] };
+        var host = new FakeHost { Installed = true, Dashboard = true, Components = [new(Component.DockyardCli, "Dockyard CLI", RequiredBecause: "it runs everything"), new(Component.Dashboard, "Dashboard", Flag: "dashboard", Note: "Optional.")] };
         var rows = await For(host).ComponentsAsync(CancellationToken.None);
 
         var app = rows.Single(r => r.Id == "DockyardCli");
         Assert.Equal(("Dockyard", "1.0.0", "1.0.0", "it runs everything"), (app.Group, app.Installed, app.Newest, app.RequiredBecause));
         Assert.False(app.CanRemove);
         Assert.False(app.CanUpdate);
-        var dashboard = rows.Single(r => r.Id == ComponentRules.DashboardId);
+        var dashboard = rows.Single(r => r.Id == "Dashboard");
         Assert.True(dashboard.CanRemove);
         Assert.False(dashboard.CanAdd);
         Assert.Equal("Optional.", dashboard.Needs);
@@ -147,15 +143,15 @@ public sealed class FacadeTests : IDisposable
         Assert.Null(app.Flag);
     }
 
-    static IReadOnlyList<ComponentInfo> Apps => [new("DockyardCli", "Dockyard CLI", Flag: "cli"), new("Tray", "Dockyard tray", Flag: "tray"), new(ComponentRules.DashboardId, "Dashboard", Flag: "dashboard")];
+    static IReadOnlyList<ComponentInfo> Apps => [new(Component.DockyardCli, "Dockyard CLI", Flag: "cli"), new(Component.Tray, "Dockyard tray", Flag: "tray"), new(Component.Dashboard, "Dashboard", Flag: "dashboard")];
 
     [Fact]
     public async Task The_dashboard_can_remove_the_CLI_and_the_CLI_the_dashboard_but_never_the_last_app()
     {
-        var both = new FakeHost { Installed = true, Dashboard = true, SelfComponent = ComponentRules.DashboardId, Components = Apps };
+        var both = new FakeHost { Installed = true, Dashboard = true, SelfComponent = Component.Dashboard, Components = Apps };
         var rows = For(both).Components();
         Assert.True(rows.Single(r => r.Id == "DockyardCli").CanRemove);
-        Assert.False(rows.Single(r => r.Id == ComponentRules.DashboardId).CanRemove);
+        Assert.False(rows.Single(r => r.Id == "Dashboard").CanRemove);
         await For(both).Remove("cli", removeData: false, progress);
         Assert.Equal(["remove DockyardCli"], both.Calls);
 
@@ -188,9 +184,9 @@ public sealed class FacadeTests : IDisposable
         Assert.Equal("DockyardCli", For(new FakeHost { Installed = true }).SelfId);
 
     [Theory]
-    [InlineData("Tray", "update DockyardCli,Dashboard,Tray")]
-    [InlineData("DockyardCli", "update Tray,Dashboard,DockyardCli")]
-    public async Task An_update_brings_dockyard_itself_too_last(string self, string expected)
+    [InlineData(Component.Tray, "update DockyardCli,Dashboard,Tray")]
+    [InlineData(Component.DockyardCli, "update Tray,Dashboard,DockyardCli")]
+    public async Task An_update_brings_dockyard_itself_too_last(Component self, string expected)
     {
         var host = new FakeHost { Installed = true, SelfComponent = self, Newest = new Version(2, 0, 0) };
         var setup = For(host);
@@ -201,11 +197,11 @@ public sealed class FacadeTests : IDisposable
     const string DashboardExe = "/apps/dockyard-dashboard";
 
     // Both apps installed unless the test says otherwise; what is handed over is written down as "exe args".
-    DockyardSetup FromApp(FakeHost host, string app, List<string> handedOff, params string[] installed)
+    DockyardSetup FromApp(FakeHost host, Component app, List<string> handedOff, params string[] installed)
     {
         host.DashboardExe = DashboardExe;
         string[] present = installed.Length > 0 ? installed : [Paths.DockyardCliExe, DashboardExe];
-        return new(host, settings.Settings, new ShellProfiles(() => [], (_, _, _, _) => { }, (_, _) => []))
+        return new(host, settings.Settings, ShellProfilesFor.Nothing)
         {
             Caller = app,
             HandOff = (exe, args, reopen) => handedOff.Add($"{exe} {string.Join(' ', args)}{(reopen is null ? "" : $" reopen {reopen.Exe}: {reopen.Done}")}"),
@@ -218,14 +214,14 @@ public sealed class FacadeTests : IDisposable
     {
         var host = new FakeHost { Installed = true, Newest = new Version(2, 0, 0) };
         List<string> handedOff = [];
-        var setup = FromApp(host, ComponentRules.DashboardId, handedOff);
+        var setup = FromApp(host, Component.Dashboard, handedOff);
         var exits = 0;
         setup.ExitRequested += () => exits++;
 
-        await setup.Update(["DockyardCli", "Tray", ComponentRules.DashboardId], progress);
+        await setup.Update(["DockyardCli", "Tray", "Dashboard"], progress);
 
         Assert.Equal(["update Tray"], host.Calls);
-        Assert.Equal([$"{DashboardExe} --update {ComponentRules.DashboardId} DockyardCli reopen {DashboardExe}: Updated Dashboard and Dockyard CLI"], handedOff);
+        Assert.Equal([$"{DashboardExe} --update {"Dashboard"} DockyardCli reopen {DashboardExe}: Updated Dashboard and Dockyard CLI"], handedOff);
         Assert.Equal(1, exits);
     }
 
@@ -234,11 +230,11 @@ public sealed class FacadeTests : IDisposable
     {
         var host = new FakeHost { Installed = true, Newest = new Version(2, 0, 0) };
         List<string> handedOff = [];
-        var setup = FromApp(host, ComponentRules.DashboardId, handedOff, DashboardExe);
+        var setup = FromApp(host, Component.Dashboard, handedOff, DashboardExe);
 
-        await setup.Update([ComponentRules.DashboardId], progress);
+        await setup.Update(["Dashboard"], progress);
 
-        Assert.Equal([$"{DashboardExe} --update {ComponentRules.DashboardId} reopen {DashboardExe}: Updated Dashboard"], handedOff);
+        Assert.Equal([$"{DashboardExe} --update {"Dashboard"} reopen {DashboardExe}: Updated Dashboard"], handedOff);
     }
 
     [Fact]
@@ -246,7 +242,7 @@ public sealed class FacadeTests : IDisposable
     {
         var host = new FakeHost { Installed = true, Dashboard = true };
         List<string> handedOff = [];
-        var setup = FromApp(host, ComponentRules.DashboardId, handedOff);
+        var setup = FromApp(host, Component.Dashboard, handedOff);
         var exits = 0;
         setup.ExitRequested += () => exits++;
 
@@ -262,7 +258,7 @@ public sealed class FacadeTests : IDisposable
     {
         var host = new FakeHost { Installed = true };
         List<string> handedOff = [];
-        var setup = FromApp(host, "Tray", handedOff);
+        var setup = FromApp(host, Component.Tray, handedOff);
         var exits = 0;
         setup.ExitRequested += () => exits++;
 
@@ -273,7 +269,7 @@ public sealed class FacadeTests : IDisposable
         Assert.Equal(1, exits);
 
         List<string> onlyCli = [];
-        await FromApp(new FakeHost { Installed = true }, "Tray", onlyCli, Paths.DockyardCliExe).Remove("tray", removeData: false, progress);
+        await FromApp(new FakeHost { Installed = true }, Component.Tray, onlyCli, Paths.DockyardCliExe).Remove("tray", removeData: false, progress);
         Assert.Equal([$"{Paths.DockyardCliExe} component remove tray"], onlyCli);
     }
 
@@ -282,7 +278,7 @@ public sealed class FacadeTests : IDisposable
     {
         var host = new FakeHost { Installed = true, SelfUpdateStopsApps = false };
         List<string> handedOff = [];
-        var setup = FromApp(host, "Tray", handedOff);
+        var setup = FromApp(host, Component.Tray, handedOff);
         var exits = 0;
         setup.ExitRequested += () => exits++;
 
@@ -297,9 +293,9 @@ public sealed class FacadeTests : IDisposable
     {
         var host = new FakeHost { Installed = true };
         List<IReadOnlyList<string>> handedOff = [];
-        var setup = new DockyardSetup(host, settings.Settings, new ShellProfiles(() => [], (_, _, _, _) => { }, (_, _) => [])) { Caller = null, HandOff = (_, args, _) => handedOff.Add(args) };
+        var setup = new DockyardSetup(host, settings.Settings, ShellProfilesFor.Nothing) { Caller = null, HandOff = (_, args, _) => handedOff.Add(args), Errors = new ErrorLog(Path.Combine(Path.GetDirectoryName(settings.File)!, "setup-errors.log")) };
 
-        await setup.Update(["DockyardCli", ComponentRules.DashboardId], progress);
+        await setup.Update(["DockyardCli", "Dashboard"], progress);
         await setup.Remove("tray", removeData: false, progress);
 
         Assert.Equal(["update Dashboard,DockyardCli", "remove Tray"], host.Calls);
@@ -309,7 +305,7 @@ public sealed class FacadeTests : IDisposable
     [Fact]
     public async Task A_removal_keeps_what_another_front_end_removed_since_this_one_started()
     {
-        var host = new FakeHost { Installed = true, Components = [new("DockyardCli", "Dockyard CLI"), new("Kind", "kind", Flag: "kind"), new("Helm", "Helm", Flag: "helm")] };
+        var host = new FakeHost { Installed = true, Components = [new(Component.DockyardCli, "Dockyard CLI"), new(Component.Kind, "kind", Flag: "kind"), new(Component.Helm, "Helm", Flag: "helm")] };
         var dashboard = For(host);
         var cli = Settings.Load(settings.File);
         cli.RemovedComponents.Add("Kind");
@@ -334,7 +330,7 @@ public sealed class FacadeTests : IDisposable
     }
 
     static IReadOnlyList<ComponentInfo> TrayCatalog(bool desktop) =>
-        [new("DockyardCli", "Dockyard CLI", RequiredBecause: "it installs everything"), new("Tray", "Dockyard tray", Flag: "tray", Default: desktop), new(ComponentRules.DashboardId, "Dashboard", Flag: "dashboard", Default: desktop)];
+        [new(Component.DockyardCli, "Dockyard CLI", RequiredBecause: "it installs everything"), new(Component.Tray, "Dockyard tray", Flag: "tray", Default: desktop), new(Component.Dashboard, "Dashboard", Flag: "dashboard", Default: desktop)];
 
     [Fact]
     public async Task A_new_install_on_a_server_leaves_out_the_tray_and_the_dashboard_unless_asked()

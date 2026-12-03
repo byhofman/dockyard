@@ -4,10 +4,6 @@ using Dockyard.Engine;
 
 namespace Dockyard.Core;
 
-enum NameOutcome { Answer, NoData, NameError, NotOurs }
-
-readonly record struct NameLookup(NameOutcome Outcome, IReadOnlyList<IPAddress> Addresses, string? Zone);
-
 // The agent's names as the host answers them: the zones it owns, and in them exact names before the closest wildcard.
 sealed class NameTable
 {

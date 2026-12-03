@@ -6,9 +6,13 @@ using Dockyard.Dashboard.Controls;
 using Dockyard.Dashboard.Features.Setup;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Setup;
+using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "Tools")]
 public sealed class ToolsTests
 {
     static bool HasButton(Control row, string text) =>
@@ -16,12 +20,20 @@ public sealed class ToolsTests
 
     static (MainWindow Window, ShellViewModel Shell, ToolsViewModel Tools) Open(RecordingSetup setup)
     {
-        var shell = new ShellViewModel(setup);
-        shell.ShowSection("Tools");
+        var shell = TestShell.New(setup);
+        shell.ShowSection(SectionId.Tools);
         var window = new MainWindow { DataContext = shell, Width = 1240, Height = 760 };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return (window, shell, shell.ToolsPage);
+    }
+
+    static (ShellViewModel Shell, ToolsViewModel Tools) Page(RecordingSetup setup)
+    {
+        var shell = TestShell.New(setup);
+        shell.ShowSection(SectionId.Tools);
+        Dispatcher.UIThread.RunJobs();
+        return (shell, shell.ToolsPage);
     }
 
     [Fact]
@@ -48,34 +60,30 @@ public sealed class ToolsTests
     }
 
     [Fact]
-    public async Task Add_runs_through_the_facade_and_shows_numbered_progress()
+    public Task Add_runs_through_the_facade_and_shows_numbered_progress() => HeadlessUi.Run(() =>
     {
-        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToolsTests).Assembly);
-        await session.Dispatch(() =>
+        var setup = new RecordingSetup
         {
-            var setup = new RecordingSetup
-            {
-                Lines = [new("Adding Helm", Step: 1, Steps: 2), new("brew install helm", SetupProgressKind.Command), new("Setting up kubectl in your .zshrc", Step: 2, Steps: 2)],
-            };
-            var (window, _, tools) = Open(setup);
-            var helm = tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Helm");
-            tools.AddCommand.Execute(helm);
-            Dispatcher.UIThread.RunJobs();
+            Lines = [new("Adding Helm", Step: 1, Steps: 2), new("brew install helm", SetupProgressKind.Command), new("Setting up kubectl in your .zshrc", Step: 2, Steps: 2)],
+        };
+        var (_, tools) = Page(setup);
+        var helm = tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Helm");
+        tools.AddCommand.Execute(helm);
+        Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal(["add Helm"], setup.Calls);
-            Assert.Equal("Adding…", helm.BusyText);
-            var panel = window.GetVisualDescendants().OfType<ProgressPanel>().Single(p => p.IsEffectivelyVisible);
-            Assert.Equal((2, 2), (panel.Step, panel.Steps));
-            Assert.Contains(panel.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Step 2 of 2");
-            Assert.Contains(panel.GetVisualDescendants().OfType<SelectableTextBlock>(), t => t.Text == "brew install helm");
+        Assert.Equal(["add Helm"], setup.Calls);
+        Assert.Equal("Adding…", helm.BusyText);
+        var run = tools.Run!;
+        Assert.Equal((2, 2), (run.Step, run.Steps));
+        Assert.Equal("Step 2 of 2", run.StatusText);
+        Assert.Contains(run.Lines, l => l.Line == "brew install helm");
 
-            setup.Release();
-            Dispatcher.UIThread.RunJobs();
-            Assert.False(tools.IsBusy);
-            Assert.Null(tools.Run!.Error);
-            window.Close();
-        }, TestContext.Current.CancellationToken);
-    }
+        setup.Release();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(tools.IsBusy);
+        Assert.Null(tools.Run!.Error);
+        return Task.CompletedTask;
+    });
 
     [Fact]
     public async Task Update_all_takes_Dockyard_itself_along()
@@ -85,7 +93,7 @@ public sealed class ToolsTests
         {
             var setup = new RecordingSetup
             {
-                Rows = PrototypeScreens.MacRows(installed: true)
+                Rows = Fictive.MacRows(installed: true)
                     .Select(r => r.Id == "DockyardCli" ? r with { Newest = "0.15.0", CanUpdate = true } : r).ToList(),
             };
             var tools = new ToolsViewModel(setup);
@@ -120,116 +128,92 @@ public sealed class ToolsTests
     }
 
     [Fact]
-    public async Task Deleting_images_is_scoped_to_the_engines_that_go_and_gone_when_every_engine_stays()
+    public Task Deleting_images_is_scoped_to_the_engines_that_go_and_gone_when_every_engine_stays() => HeadlessUi.Run(() =>
     {
-        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToolsTests).Assembly);
-        await session.Dispatch(() =>
+        var setup = new RecordingSetup
         {
-            var setup = new RecordingSetup
-            {
-                KeepableOnUninstall = ["Engine", "LinuxEngine"],
-                Rows = [.. PrototypeScreens.MacRows(installed: true),
-                    new ComponentRow("Engine", "Docker Engine (Windows)", "Docker", "29.0.2", "29.0.2", SettingDefinitions.DockyardSource, "it runs Windows containers.", null, null, CanAdd: false, CanRemove: false, CanUpdate: false)],
-            };
-            var (window, shell, tools) = Open(setup);
-            tools.UninstallCommand.Execute(null);
-            var dialog = shell.Dialog!;
-            Assert.Equal("Also delete my images and containers", dialog.OptionText);
+            KeepableOnUninstall = ["Engine", "LinuxEngine"],
+            Rows = [.. Fictive.MacRows(installed: true),
+                new ComponentRow("Engine", "Docker Engine (Windows)", "Docker", "29.0.2", "29.0.2", SettingDefinitions.DockyardSource, "it runs Windows containers.", null, null, CanAdd: false, CanRemove: false, CanUpdate: false) { HoldsContainers = true }],
+        };
+        var (shell, tools) = Page(setup);
+        tools.UninstallCommand.Execute(null);
+        var dialog = shell.Notices.Dialog!;
+        Assert.Equal("Also delete my images and containers", dialog.OptionText);
 
-            dialog.Option = true;
-            dialog.Field("Keep Docker Engine (Windows)").IsChecked = true;
-            Assert.Equal("Also delete the images and containers of Docker Engine (Linux VM)", dialog.OptionText);
-            dialog.Field("Keep Docker Engine (Linux VM)").IsChecked = true;
-            Assert.False(dialog.HasOption);
-            Assert.False(dialog.Option);
-            window.Close();
-        }, TestContext.Current.CancellationToken);
-    }
+        dialog.Option = true;
+        dialog.Field("Keep Docker Engine (Windows)").IsChecked = true;
+        Assert.Equal("Also delete the images and containers of Docker Engine (Linux VM)", dialog.OptionText);
+        dialog.Field("Keep Docker Engine (Linux VM)").IsChecked = true;
+        Assert.False(dialog.HasOption);
+        Assert.False(dialog.Option);
+        return Task.CompletedTask;
+    });
 
     [Fact]
-    public void Download_source_is_set_in_Tools_and_not_in_Settings()
+    public Task Uninstall_offers_to_keep_what_Dockyard_installed_and_can_stay_and_keeps_what_is_ticked() => HeadlessUi.Run(() =>
+    {
+        // The Mac rows: the Linux engine is Dockyard's own, the docker command and kind are Homebrew's and stay anyway.
+        var setup = new RecordingSetup { KeepableOnUninstall = ["LinuxEngine", "DockerCli", "Kind"] };
+        var (shell, tools) = Page(setup);
+        tools.UninstallCommand.Execute(null);
+        var dialog = shell.Notices.Dialog!;
+        Assert.Equal(["Keep Docker Engine (Linux VM)"], dialog.Fields.Select(f => f.Label));
+
+        dialog.Field("Keep Docker Engine (Linux VM)").IsChecked = true;
+        dialog.ConfirmCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["uninstall keep=LinuxEngine"], setup.Calls);
+        setup.Release();
+        Dispatcher.UIThread.RunJobs();
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_row_reloaded_during_a_run_is_busy_until_the_run_ends_and_a_failed_run_still_reloads() => HeadlessUi.Run(() =>
     {
         var setup = new RecordingSetup();
-        Assert.Equal(SettingDefinitions.Source, new ToolsViewModel(setup).SourceSetting.Definition.Key);
-        Assert.DoesNotContain(new SettingsViewModel(setup).Items, i => i.Definition.Key == SettingDefinitions.Source);
-    }
+        var (_, tools) = Page(setup);
+        ComponentItem Kubectl() => tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Kubectl");
+        tools.UpdateCommand.Execute(Kubectl());
+        Dispatcher.UIThread.RunJobs();
+
+        // Leaving Settings and coming back makes the rows anew while the update runs.
+        tools.Load();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Updating…", Kubectl().BusyText);
+        var loads = setup.ComponentLoads;
+
+        setup.Fail("kubectl could not be downloaded");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(Kubectl().BusyText);
+        Assert.Equal("kubectl could not be downloaded", tools.Run!.Error);
+        Assert.True(setup.ComponentLoads > loads, "a failed run did not read the components again");
+        return Task.CompletedTask;
+    });
 
     [Fact]
-    public async Task Uninstall_offers_to_keep_what_Dockyard_installed_and_can_stay_and_keeps_what_is_ticked()
+    public Task The_source_picker_shows_what_is_set_after_a_move_that_did_not_happen() => HeadlessUi.Run(() =>
     {
-        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToolsTests).Assembly);
-        await session.Dispatch(() =>
-        {
-            // The Mac rows: the Linux engine is Dockyard's own, the docker command and kind are Homebrew's and stay anyway.
-            var setup = new RecordingSetup { KeepableOnUninstall = ["LinuxEngine", "DockerCli", "Kind"] };
-            var (window, shell, tools) = Open(setup);
-            tools.UninstallCommand.Execute(null);
-            var dialog = shell.Dialog!;
-            Assert.Equal(["Keep Docker Engine (Linux VM)"], dialog.Fields.Select(f => f.Label));
+        var setup = new RecordingSetup();
+        var (_, tools) = Page(setup);
+        var before = tools.SourceSetting.Value;
+        var other = tools.SourceSetting.Definition.Choices!.First(c => c != before);
 
-            dialog.Field("Keep Docker Engine (Linux VM)").IsChecked = true;
-            dialog.ConfirmCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal(["uninstall keep=LinuxEngine"], setup.Calls);
-            setup.Release();
-            Dispatcher.UIThread.RunJobs();
-            window.Close();
-        }, TestContext.Current.CancellationToken);
-    }
+        tools.UpdateCommand.Execute(tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Kubectl"));
+        Dispatcher.UIThread.RunJobs();
+        // While the update runs the move cannot start, so the picker goes back.
+        tools.SourceSetting.Value = other;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(before, tools.SourceSetting.Value);
+        setup.Release();
+        Dispatcher.UIThread.RunJobs();
 
-    [Fact]
-    public async Task A_row_reloaded_during_a_run_is_busy_until_the_run_ends_and_a_failed_run_still_reloads()
-    {
-        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToolsTests).Assembly);
-        await session.Dispatch(() =>
-        {
-            var setup = new RecordingSetup();
-            var (window, _, tools) = Open(setup);
-            ComponentItem Kubectl() => tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Kubectl");
-            tools.UpdateCommand.Execute(Kubectl());
-            Dispatcher.UIThread.RunJobs();
-
-            // Leaving Settings and coming back makes the rows anew while the update runs.
-            tools.Load();
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal("Updating…", Kubectl().BusyText);
-            var loads = setup.ComponentLoads;
-
-            setup.Fail("kubectl could not be downloaded");
-            Dispatcher.UIThread.RunJobs();
-            Assert.Null(Kubectl().BusyText);
-            Assert.Equal("kubectl could not be downloaded", tools.Run!.Error);
-            Assert.True(setup.ComponentLoads > loads, "a failed run did not read the components again");
-            window.Close();
-        }, TestContext.Current.CancellationToken);
-    }
-
-    [Fact]
-    public async Task The_source_picker_shows_what_is_set_after_a_move_that_did_not_happen()
-    {
-        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ToolsTests).Assembly);
-        await session.Dispatch(() =>
-        {
-            var setup = new RecordingSetup();
-            var (window, _, tools) = Open(setup);
-            var before = tools.SourceSetting.Value;
-            var other = tools.SourceSetting.Definition.Choices!.First(c => c != before);
-
-            tools.UpdateCommand.Execute(tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Kubectl"));
-            Dispatcher.UIThread.RunJobs();
-            // While the update runs the move cannot start, so the picker goes back.
-            tools.SourceSetting.Value = other;
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal(before, tools.SourceSetting.Value);
-            setup.Release();
-            Dispatcher.UIThread.RunJobs();
-
-            // Set from the command line meanwhile.
-            setup.Set(SettingDefinitions.Source, other);
-            tools.Load();
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal(other, tools.SourceSetting.Value);
-            window.Close();
-        }, TestContext.Current.CancellationToken);
-    }
+        // Set from the command line meanwhile.
+        setup.Set(SettingDefinitions.Source, other);
+        tools.Load();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(other, tools.SourceSetting.Value);
+        return Task.CompletedTask;
+    });
 }

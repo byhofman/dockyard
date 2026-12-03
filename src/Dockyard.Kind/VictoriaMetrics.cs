@@ -9,7 +9,10 @@ static class VictoriaMetrics
 
     public static readonly ClusterAddon Addon =
         new("VictoriaMetrics", "victoria-metrics", "victoria-metrics-single", "https://victoriametrics.github.io/helm-charts/", "0.52.0", Namespace,
-            ["server.scrape.enabled=true", "fullnameOverride=victoria-metrics"]);
+            ["server.scrape.enabled=true", "fullnameOverride=victoria-metrics"])
+        {
+            Purpose = _ => "Metrics history for Headlamp's charts, light on memory",
+        };
 
     // Plugin settings, when it does not find it by itself: monitoring/prometheus-server:80.
     public const string Manifest = """
@@ -32,9 +35,9 @@ static class VictoriaMetrics
             targetPort: 8428
         """;
 
-    public static async Task Alias(string context, string cluster, Action<string>? onLine)
+    public static async Task Alias(ClusterShell cluster, Action<string>? onLine)
     {
-        var (exit, output, error) = await DockerCommand.Run(ClusterShell.ApplyArgs(context, cluster + "-control-plane", Manifest));
+        var (exit, output, error) = await cluster.Apply(Manifest);
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) onLine?.Invoke(line);
         if (exit != 0) onLine?.Invoke($"VictoriaMetrics runs, but Headlamp may not find it by itself: set monitoring/prometheus-server:80 in its Prometheus plugin ({error.Trim()})");
     }

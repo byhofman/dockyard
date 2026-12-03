@@ -4,14 +4,18 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Controls;
-using Dockyard.Dashboard.Features.Containers;
-using Dockyard.Dashboard.Features.Resources;
+using Dockyard.Dashboard.Parts.Logs;
 using Dockyard.Dashboard.Store;
 using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Ui")]
+[Trait("Component", "Containers")]
+[Trait("Component", "Logs")]
 public sealed class ContainerLogsAndStateTests
 {
     static ContainerItem Stopped(string state, string status)

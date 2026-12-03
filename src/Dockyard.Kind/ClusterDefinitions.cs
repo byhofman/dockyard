@@ -1,21 +1,8 @@
+using Dockyard.Engine;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
 namespace Dockyard.Kind;
-
-// How a cluster was made, so it can be made again: kind keeps no copy of the config it was given.
-enum ClusterStorage { None, HostFolder, Nfs }
-
-// The load balancer gives LoadBalancer services an address; Ports are the host ports on 127.0.0.1 its services get.
-sealed record ClusterDefinition(string Yaml, ClusterStorage Storage, IReadOnlyList<string> Addons, bool LoadBalancer = true, IReadOnlyList<int>? Ports = null, string? KubernetesVersion = null)
-{
-    // None: <host>.<cluster>.dockyard.internal reaches a cluster's ingress by name on 80 and 443, which fixed ports would take.
-    public static readonly IReadOnlyList<int> DefaultPorts = [];
-
-    public bool SharedStorage => Storage == ClusterStorage.HostFolder;
-    public IReadOnlyList<int> LoadBalancerPorts => LoadBalancer ? Ports ?? DefaultPorts : [];
-    public IReadOnlyList<ClusterAddon> AddonList => ClusterAddons.All.Where(a => Addons.Contains(a.Release)).ToList();
-}
 
 static class ClusterDefinitions
 {
@@ -74,7 +61,7 @@ static class ClusterDefinitions
         var ports = new List<int>();
         foreach (var part in parts)
         {
-            if (!int.TryParse(part, out var port) || port is < 1 or > 65535 || ports.Contains(port)) return null;
+            if (!int.TryParse(part, out var port) || !PortNumber.IsValid(port) || ports.Contains(port)) return null;
             ports.Add(port);
         }
         return ports;

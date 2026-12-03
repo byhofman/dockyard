@@ -61,7 +61,7 @@ public sealed class BackgroundDuties
         try
         {
             try { await Start(progress, startEngine, loops, holding.Token); }
-            catch (Exception e) when (e is not OperationCanceledException) { progress.Report(new SetupProgress(e.Message, SetupProgressKind.Error)); }
+            catch (Exception e) when (e is not OperationCanceledException) { progress.Report(new SetupProgress(setup.Errors.Explain(e, "background duties"), SetupProgressKind.Error)); }
             while (yieldTo?.Invoke() != true) await Task.Delay(Times.Tick, ct);
         }
         catch (OperationCanceledException) { }
@@ -85,12 +85,12 @@ public sealed class BackgroundDuties
         // Setup often runs from Downloads, where Controlled Folder Access keeps it out of Documents and so out of the
         // PowerShell profile; the installed Dockyard may be allowed there, and writes only what is missing.
         if (settings.KubectlShell || settings.Dockctx) setup.ApplyShell(line => progress.Report(new SetupProgress(line)), wsl: false);
-        loops.Add(Https.KeepCertificateCurrent(host, ct));
+        loops.Add(Https.KeepCertificateCurrent(host, line => progress.Report(new SetupProgress(line, SetupProgressKind.Warning)), ct));
         loops.Add(LookForUpdates(progress, ct));
         if (!startEngine || !settings.StartActiveAtLogon) return;
-        var engine = host.Engines.FirstOrDefault(e => e.Id == host.ActiveEngine()) ?? host.Engines[0];
+        var engine = host.Engines.FirstOrDefault(e => e.Engine == host.ActiveEngine()) ?? host.Engines[0];
         progress.Report(new SetupProgress($"Starting the {engine.Name} engine"));
-        await host.Start(engine.Id);
+        await host.Start(engine.Engine);
     }
 
     // One failed look, or a handler that throws, is reported and tried again later; the looking never stops by itself.
@@ -110,7 +110,7 @@ public sealed class BackgroundDuties
             catch (Exception e)
             {
                 Checked(all: false);
-                progress.Report(new SetupProgress($"Looking for updates failed: {e.Message}", SetupProgressKind.Warning));
+                progress.Report(new SetupProgress($"Looking for updates failed: {setup.Errors.Explain(e, "looking for updates")}", SetupProgressKind.Warning));
             }
             try { await Task.Delay(Times.Tick, ct); }
             catch (OperationCanceledException) { return; }

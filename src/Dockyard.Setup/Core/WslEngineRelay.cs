@@ -2,8 +2,8 @@ using System.IO.Pipes;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.Versioning;
-using System.Text;
 using Dockyard.Shared;
+using Dockyard.Engine;
 
 namespace Dockyard.Core;
 
@@ -11,15 +11,20 @@ namespace Dockyard.Core;
 // dockyard-agent with the token it was given. A TCP port on Windows' loopback would be open to every user of the PC and
 // to web pages through DNS rebinding, and the engine is root on what it mounts of C:.
 // Message mode, as dockerd's own pipes have: docker's CloseWrite on a pipe is an empty message, which is passed on as a
-// half-close, and docker exec and attach only get their output after it.
+// half-close (as the empty frame of UpstreamFrames), and docker exec and attach only get their output after it.
 [SupportedOSPlatform("windows")]
 // While the engine is stopped for being idle the names stay, and wake starts it again (null when it did, otherwise why not).
 sealed class WslEngineRelay(IPAddress gate, string token, Func<bool>? asleep = null, Func<CancellationToken, Task<string?>>? wake = null) : IDisposable
 {
     readonly CancellationTokenSource lifetime = new();
+    AgentDialer agent = new(gate, token);
 
-    // WSL's address can change when the engine starts again.
-    public IPAddress Gate { get; set; } = gate;
+    // WSL's address can change when the engine starts again, and with it the agent.
+    public IPAddress Gate
+    {
+        get => agent.Address;
+        set => agent = new AgentDialer(value, token);
+    }
 
     // False when another program already holds one of the names: whatever connects there would not reach this engine.
     public bool Start()
@@ -27,15 +32,15 @@ sealed class WslEngineRelay(IPAddress gate, string token, Func<bool>? asleep = n
         var pipes = new List<NamedPipeServerStream>();
         try
         {
-            foreach (var name in new[] { WslPaths.LinuxPipeName, WslPaths.LinuxAgentPipeName }) pipes.Add(Create(name, first: true));
+            foreach (var name in new[] { EngineEndpoints.WslEnginePipe, EngineEndpoints.WslAgentPipe }) pipes.Add(Create(name, first: true));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             foreach (var pipe in pipes) pipe.Dispose();
             return false;
         }
-        _ = Serve(pipes[0], WslPaths.LinuxPipeName, "engine");
-        _ = Serve(pipes[1], WslPaths.LinuxAgentPipeName, "api");
+        _ = Serve(pipes[0], EngineEndpoints.WslEnginePipe, "engine");
+        _ = Serve(pipes[1], EngineEndpoints.WslAgentPipe, "api");
         return true;
     }
 
@@ -63,17 +68,18 @@ sealed class WslEngineRelay(IPAddress gate, string token, Func<bool>? asleep = n
                         return;
                     }
                 }
-                using var engine = new Socket(Gate.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
-                await engine.ConnectAsync(Gate, WslPaths.LinuxPort, lifetime.Token);
-                await engine.SendAsync(Encoding.ASCII.GetBytes($"{token} {service}\n"), lifetime.Token);
-                if (first is not null) await engine.SendAsync(first, lifetime.Token);
-                await TcpRelay.Carry(pipe, engine, lifetime.Token);
+                var (engine, framed) = await agent.Open(service, lifetime.Token);
+                using (engine)
+                {
+                    if (first is not null) await TcpRelay.Send(engine, first, framed, lifetime.Token);
+                    await TcpRelay.Carry(pipe, engine, framed, lifetime.Token);
+                }
             }
             catch (Exception e) when (e is SocketException or IOException or ObjectDisposedException or OperationCanceledException) { }
         }
     }
 
-    public bool EngineAnswers(int timeoutMs = 500) => Answers(Gate, WslPaths.LinuxPort, timeoutMs);
+    public bool EngineAnswers(int timeoutMs = 500) => Answers(Gate, EngineEndpoints.WslEnginePort, timeoutMs);
 
     public static bool Answers(IPAddress address, int port, int timeoutMs)
     {

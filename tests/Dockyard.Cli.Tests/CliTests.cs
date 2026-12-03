@@ -3,6 +3,9 @@ using Spectre.Console.Cli;
 
 namespace Dockyard.Cli.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Cli")]
+[Trait("Component", "Cli.Clusters")]
 public sealed class CliTests
 {
     static int Run(params string[] args)
@@ -81,17 +84,6 @@ public sealed class CliTests
 
     [Theory]
     [MemberData(nameof(ClusterCommands))]
-    public void Every_cluster_command_s_name_carries_the_one_cluster_name_rule(string command)
-    {
-        var settings = CliApp.Tree.OfType<CliBranch>().Single(b => b.Name == "cluster").Commands.Single(c => c.Name == command).Settings;
-        if (command == "ls") { Assert.DoesNotContain(settings.GetProperties(), p => p.GetCustomAttributes(typeof(CommandArgumentAttribute), true).Length > 0); return; }
-        var name = Assert.Single(settings.GetProperties(), p => p.GetCustomAttributes(typeof(CommandArgumentAttribute), true)
-            .OfType<CommandArgumentAttribute>().Any(a => a.ValueName == "name"));
-        Assert.NotNull(name.GetCustomAttributes(typeof(ClusterNameAttribute), true).SingleOrDefault());
-    }
-
-    [Theory]
-    [MemberData(nameof(ClusterCommands))]
     public void A_bad_cluster_name_is_refused_with_the_same_message_by_every_cluster_command(string command)
     {
         if (command == "ls") return;
@@ -153,6 +145,34 @@ public sealed class CliTests
         Assert.Throws<UsageException>(() => Clusters.Ports("80,eighty"));
         Assert.Throws<UsageException>(() => Clusters.Addons("metrics-server,istio"));
         Assert.Equal(["metrics-server"], Clusters.Addons("metrics-server").Select(a => a.Release));
+    }
+
+    [Fact]
+    public void Headlamp_without_Traefik_is_refused_for_create_and_edit_before_anything_runs()
+    {
+        Assert.Equal("Headlamp needs Traefik, so add traefik too", Assert.Throws<UsageException>(() => Clusters.Addons("headlamp")).Message);
+        Assert.Throws<UsageException>(() => ClusterCreateCommand.Request(new CreateSettings { Name = "dev", Addons = "metrics-server,headlamp" }));
+        Assert.Equal(["traefik", "headlamp"], Clusters.Addons("headlamp,traefik").Select(a => a.Release));
+    }
+
+    [Fact]
+    public void Cluster_create_has_the_load_balancer_unless_it_is_turned_off_and_keeps_each_option_in_the_definition()
+    {
+        var request = ClusterCreateCommand.Request(new CreateSettings { Name = "dev", Workers = 2, Addons = "traefik", Storage = "nfs", Ports = "80,443" });
+        var definition = Clusters.Definition(request, "yaml");
+
+        Assert.Equal((2, true, (string?)null), (request.Workers, request.LoadBalancer, request.Definition));
+        Assert.Equal("yaml", definition.Yaml);
+        Assert.Equal(Kind.ClusterStorage.Nfs, definition.Storage);
+        Assert.Equal(["traefik"], definition.Addons);
+        Assert.True(definition.LoadBalancer);
+        Assert.Equal([80, 443], definition.LoadBalancerPorts);
+        Assert.Equal(Kind.KindImages.Default.Version, definition.KubernetesVersion);
+
+        var without = ClusterCreateCommand.Request(new CreateSettings { Name = "dev", NoLoadBalancer = true, Ports = "80" });
+        Assert.False(without.LoadBalancer);
+        Assert.False(Clusters.Definition(without, "yaml").LoadBalancer);
+        Assert.Empty(Clusters.Definition(without, "yaml").LoadBalancerPorts);
     }
 
     static readonly Engine.ScanReport Report = new("myapp:1.0",

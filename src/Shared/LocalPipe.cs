@@ -1,5 +1,10 @@
 using System.IO.Pipes;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Security.Principal;
+using System.Text;
+using Dockyard.Engine;
 
 namespace Dockyard.Shared;
 
@@ -7,12 +12,39 @@ static class LocalPipe
 {
     public static string DashboardName => $"dockyard-dashboard-{Environment.UserName}";
 
-    // .NET maps named pipes to unix sockets named CoreFxPipe_<name> in the temp directory. On Windows the name is looked up
-    // in the pipe listing: File.Exists would open it, taking the server's waiting instance, so a request right after found
-    // none.
-    public static bool Exists(string name) => OperatingSystem.IsWindows()
-        ? Directory.EnumerateFiles(@"\\.\pipe\").Contains(@"\\.\pipe\" + name, StringComparer.OrdinalIgnoreCase)
-        : File.Exists(Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + name));
+    // What servers and clients give .NET for a name. On Unix that is the socket's path: .NET would make it CoreFxPipe_<name>
+    // in the temp directory, but a socket's path holds at most 104 bytes on macOS, whose temp directory alone takes about 50,
+    // and a server on a path that does not fit never listens. Such a name gets a short path of its own there instead.
+    public static string Address(string name)
+    {
+        if (OperatingSystem.IsWindows()) return name;
+        var path = Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + name);
+        return Fits(path) ? path : Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(name)))[..16]);
+    }
+
+    static bool Fits(string socketPath)
+    {
+        try
+        {
+            _ = new UnixDomainSocketEndPoint(socketPath);
+            return true;
+        }
+        catch (ArgumentOutOfRangeException) { return false; }
+    }
+
+    // On Windows the name is looked up with WaitNamedPipe, which fails with file-not-found only when no instance exists and
+    // connects to none: File.Exists would open it, taking the server's waiting instance, and the \\.\pipe\ listing skips a
+    // live name now and then while other pipes come and go.
+    public static bool Exists(string name)
+    {
+        if (!OperatingSystem.IsWindows()) return File.Exists(Address(name));
+        return WaitNamedPipe(@"\\.\pipe\" + name, 1) || Marshal.GetLastPInvokeError() != FileNotFound;
+    }
+
+    const int FileNotFound = 2;
+
+    [DllImport("kernel32.dll", EntryPoint = "WaitNamedPipeW", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool WaitNamedPipe(string name, uint timeoutMs);
 
     // On Windows, CurrentUserOnly compares the pipe's owner with the token's default owner, which is BUILTIN\Administrators
     // in an elevated process, so an elevated client never reached this user's own servers. Clients check the owner
@@ -33,7 +65,7 @@ static class LocalPipe
         if (!Exists(name)) return false;
         try
         {
-            using var pipe = new NamedPipeClientStream(".", name, PipeDirection.Out, ClientOptions);
+            using var pipe = new NamedPipeClientStream(".", Address(name), PipeDirection.Out, ClientOptions);
             pipe.Connect(timeoutMs);
             CheckOwner(pipe);
             using var writer = new StreamWriter(pipe);
@@ -47,23 +79,45 @@ static class LocalPipe
         }
     }
 
-    public static void Serve(string name, Action<string> onLine)
+    // log: the pipe's failures, once per stretch, and each line the handler failed on, with the handler's exception.
+    // An instance always waits: the next one is made before a connected one is read or a failed one let go. On Linux the
+    // socket closes with the last instance, and a client that connected meanwhile loses its line although it was sent.
+    public static void Serve(string name, Action<string> onLine, Action<string> log)
     {
         new Thread(() =>
         {
+            var failures = new FailureStretch(log, $"pipe {name}");
+            NamedPipeServerStream? waiting = null;
             while (true)
             {
+                string? line;
                 try
                 {
-                    using var pipe = new NamedPipeServerStream(name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
-                    pipe.WaitForConnection();
+                    waiting ??= Listen(name);
+                    using var pipe = waiting;
+                    waiting = null;
+                    try { pipe.WaitForConnection(); }
+                    finally { waiting = Listen(name); }
+                    failures.Recovered();
                     using var reader = new StreamReader(pipe);
-                    if (reader.ReadLine() is { } line) onLine(line.Trim());
+                    line = reader.ReadLine()?.Trim();
                 }
                 // On Windows a name another process still holds is UnauthorizedAccessException, not IOException; on this
                 // thread anything uncaught ends the process, so every failure waits and tries again.
-                catch (Exception) { Thread.Sleep(200); }
+                catch (Exception e)
+                {
+                    failures.Failed(e);
+                    Thread.Sleep(200);
+                    continue;
+                }
+                if (line is null) continue;
+                try { onLine(line); }
+                catch (Exception e) { log($"pipe {name}: '{line}' failed: {e}"); }
             }
         }) { IsBackground = true, Name = "Dockyard.Pipe." + name }.Start();
     }
+
+    // Two: the one being read and the one waiting.
+    static NamedPipeServerStream Listen(string name) =>
+        new(Address(name), PipeDirection.In, 2, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
 }

@@ -15,7 +15,11 @@ sealed class DomainTable(Func<DockerClient> connect, string choicesFile, Action<
 
     static Dictionary<string, int> LoadChoices(string file)
     {
-        try { return JsonSerializer.Deserialize(File.ReadAllText(file), AgentApiJson.Default.DictionaryStringInt32) ?? []; }
+        try
+        {
+            var choices = JsonSerializer.Deserialize(File.ReadAllText(file), AgentApiJson.Default.DictionaryStringInt32) ?? [];
+            return choices.Where(c => PortNumber.IsValid(c.Value)).ToDictionary();
+        }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return []; }
     }
 
@@ -181,6 +185,7 @@ sealed class DomainTable(Func<DockerClient> connect, string choicesFile, Action<
 
     public async Task Run(CancellationToken ct)
     {
+        var failures = new FailureStretch(log, "container domains: watching containers");
         while (!ct.IsCancellationRequested)
         {
             try
@@ -188,6 +193,7 @@ sealed class DomainTable(Func<DockerClient> connect, string choicesFile, Action<
                 using var docker = connect();
                 var since = DateTimeOffset.UtcNow.AddSeconds(-1);
                 await Refresh(docker, ct);
+                failures.Recovered();
                 ContainersChanged?.Invoke();
                 await foreach (var e in docker.EventsAsync(["container"], since, ct))
                     if (e.Action is "start" or "die" or "destroy" or "rename")
@@ -196,8 +202,10 @@ sealed class DomainTable(Func<DockerClient> connect, string choicesFile, Action<
                         ContainersChanged?.Invoke();
                     }
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e)
             {
+                ct.ThrowIfCancellationRequested();
+                failures.Failed(e);
                 await Task.Delay(1000, ct);
             }
         }
@@ -228,7 +236,7 @@ sealed class DomainTable(Func<DockerClient> connect, string choicesFile, Action<
             }
             // A kind node serves Kubernetes on its own ports, not a site, and the cluster answers by <host>.<cluster> instead;
             // Dockyard's own containers are not for browsing either.
-            if (labels is not null && (labels.ContainsKey("io.x-k8s.kind.cluster") || labels.ContainsKey(Services.ServiceLabel))) continue;
+            if (labels is not null && (labels.ContainsKey(ContainerLabels.KindCluster) || ContainerLabels.IsService(labels) || ContainerLabels.IsHidden(labels))) continue;
             foreach (var domain in DomainNames.For(summary.Name, labels?.GetValueOrDefault("com.docker.compose.project"), labels?.GetValueOrDefault("com.docker.compose.service")))
                 // The first running replica answers for a Compose service's shared name.
                 next.TryAdd(domain, new DomainTarget(summary.Id, summary.Name, domain, address is null ? null : IPAddress.Parse(address),

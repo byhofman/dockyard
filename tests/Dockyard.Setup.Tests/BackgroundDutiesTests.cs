@@ -3,6 +3,8 @@ using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "BackgroundDuties")]
 public sealed class BackgroundDutiesTests : IDisposable
 {
     readonly TempSettings settings = new();
@@ -12,42 +14,46 @@ public sealed class BackgroundDutiesTests : IDisposable
     // Every component answers on the thread pool after a moment, so the checks of one run finish in parallel.
     sealed class ParallelHost : IEngineHost
     {
-        public const int Count = 64;
-        public List<(string Component, Release? Release)> Updated { get; } = [];
+        // Every component but the Linux host's system Docker, which shares the Windows engine's name and never its catalog.
+        static readonly Component[] All = [.. Enum.GetValues<Component>().Where(c => c != Component.SystemDocker)];
+        public static readonly int Count = All.Length;
+        public List<(Component Component, Release? Release)> Updated { get; } = [];
         public int LatestCalls;
 
-        public IReadOnlyList<EngineInfo> Engines { get; } = [new("linux", "Linux", "Linux containers", "", "ctx", "unix:///x")];
-        public IReadOnlyList<ComponentInfo> Components { get; } = Enumerable.Range(0, Count).Select(i => new ComponentInfo($"C{i}", $"Component {i}", Flag: $"c{i}")).ToList();
+        public IReadOnlyList<EngineInfo> Engines { get; } = [new(EngineId.Linux, "Linux", "Linux containers", "", "ctx", "unix:///x")];
+        public IReadOnlyList<ComponentInfo> Components { get; } = All.Select(c => new ComponentInfo(c, $"Component {(int)c}", Flag: $"c{(int)c}")).ToList();
         public bool IsInstalled => true;
         public bool RunsFromInstallLocation => false;
         public bool HasDashboard => false;
-        public Task<bool> IsRunning(string engine) => Task.FromResult(true);
-        public Task Start(string engine) => Task.CompletedTask;
-        public Task Stop(string engine) => Task.CompletedTask;
-        public string ActiveEngine() => "linux";
-        public Task UseContext(string engine) => Task.CompletedTask;
-        public async Task<SemVer?> Installed(string component)
+        public string CliExe => "dockyard";
+        public Task<bool> IsRunning(EngineId engine) => Task.FromResult(true);
+        public Task Start(EngineId engine) => Task.CompletedTask;
+        public Task Stop(EngineId engine) => Task.CompletedTask;
+        public EngineId ActiveEngine() => EngineId.Linux;
+        public Task UseContext(EngineId engine) => Task.CompletedTask;
+        public async Task<SemVer?> Installed(Component component)
         {
             await Task.Delay(1).ConfigureAwait(false);
             return new Version(1, 0);
         }
-        public async Task<Release?> Latest(string component)
+        public async Task<Release?> Latest(Component component)
         {
             Interlocked.Increment(ref LatestCalls);
             await Task.Delay(1).ConfigureAwait(false);
-            var minor = int.Parse(component[1..]) + 1;
+            var minor = (int)component + 1;
             return new Release(new Version(1, minor), $"v1.{minor}", null);
         }
-        public Task<bool> Update(Action<string> log, IReadOnlyList<(string Component, Release? Release)> components)
+        public Task<bool> Update(Action<string> log, IReadOnlyList<(Component Component, Release? Release)> components)
         {
             Updated.AddRange(components);
             return Task.FromResult(false);
         }
         public Task<bool> Install(Action<string> log, InstallRequest request) => Task.FromResult(false);
         public void StartApp() { }
+        public void StartDashboard() { }
         public string DoneMessage(bool reboot) => "";
         public Task<bool> SetDashboard(Action<string> log, bool installed) => Task.FromResult(false);
-        public Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<string> keep) => Task.CompletedTask;
+        public Task Uninstall(Action<string> log, bool removeData, bool silent, IReadOnlyCollection<Component> keep) => Task.CompletedTask;
         public void ReleaseResources() { }
     }
 
@@ -59,11 +65,11 @@ public sealed class BackgroundDutiesTests : IDisposable
 
         await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => Task.Run(() => setup.ComponentsAsync(CancellationToken.None))));
         var calls = host.LatestCalls;
-        await setup.Update(host.Components.Select(c => c.Id).ToList(), new ProgressLines());
+        await setup.Update(host.Components.Select(c => c.Name).ToList(), new ProgressLines());
 
         Assert.Equal(calls, host.LatestCalls);
         Assert.Equal(ParallelHost.Count, host.Updated.Count);
-        Assert.All(host.Updated, u => Assert.Equal(new Version(1, int.Parse(u.Component[1..]) + 1), u.Release!.Version));
+        Assert.All(host.Updated, u => Assert.Equal(new Version(1, (int)u.Component + 1), u.Release!.Version));
     }
 
     [Fact]
@@ -73,7 +79,7 @@ public sealed class BackgroundDutiesTests : IDisposable
         var host = new FakeHost
         {
             Installed = true,
-            Components = [new("App", "Dockyard"), new("LinuxEngine", "Linux engine", CheckNeedsEngine: "linux")],
+            Components = [new(Component.DockyardCli, "Dockyard"), new(Component.LinuxEngine, "Linux engine", CheckNeedsEngine: EngineId.Linux)],
             Running = _ => Interlocked.Increment(ref failures) == 1 ? throw new IOException("the engine did not answer") : Task.FromResult(true),
         };
         settings.Settings.StartActiveAtLogon = false;
@@ -121,7 +127,7 @@ public sealed class BackgroundDutiesTests : IDisposable
         var host = new FakeHost
         {
             Installed = true,
-            Components = [new("LinuxEngine", "Linux engine", CheckNeedsEngine: "linux")],
+            Components = [new(Component.LinuxEngine, "Linux engine", CheckNeedsEngine: EngineId.Linux)],
             Running = _ => { asked.TrySetResult(); return answer.Task; },
         };
         settings.Settings.StartActiveAtLogon = false;
@@ -260,34 +266,4 @@ public sealed class BackgroundDutiesTests : IDisposable
         trayStop.Cancel();
         await trayRuns;
     }
-}
-
-public sealed class ProcessLockTests
-{
-    [Fact]
-    public void A_lock_is_held_by_one_taker_until_it_is_let_go_and_the_tray_is_found_by_it()
-    {
-        var file = Path.Combine(Path.GetTempPath(), "dockyard-tests-" + Guid.NewGuid().ToString("N") + ".lock");
-        Assert.False(ProcessLock.IsHeld(file));
-
-        using (var first = ProcessLock.TryTake(file))
-        {
-            Assert.NotNull(first);
-            Assert.True(ProcessLock.IsHeld(file));
-            Assert.Null(ProcessLock.TryTake(file));
-        }
-
-        Assert.False(ProcessLock.IsHeld(file));
-        using (var again = ProcessLock.TryTake(file)) Assert.NotNull(again);
-        File.Delete(file);
-    }
-}
-
-public sealed class DashboardCloseTests
-{
-    [Theory]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    public void Closing_the_dashboard_hides_it_only_while_a_tray_runs(bool trayRunning, bool hides) =>
-        Assert.Equal(hides, TrayInstance.ClosingHidesDashboard(trayRunning));
 }

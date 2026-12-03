@@ -1,23 +1,9 @@
 using System.Collections.ObjectModel;
-using Dockyard.Dashboard.Features.Resources;
-using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Sections;
 using Dockyard.Dashboard.Store;
 
 namespace Dockyard.Dashboard.Features.Builds;
-
-sealed record StepRow(BuildStep Step, double Share)
-{
-    public string Name => Step.Name;
-    public bool IsDone => Step.State == StepState.Done;
-    public bool IsCached => Step.State == StepState.Cached;
-    public bool IsFailed => Step.State is StepState.Failed or StepState.Canceled;
-    public bool IsRunning => Step.State == StepState.Running;
-    public bool IsInternal => Step.IsInternal;
-    public string DurationText => IsCached ? "cached" : Step.Duration is { } d ? BuildHistory.Format(d) : IsFailed ? "failed" : "";
-    public bool HasLines => Step.Lines.Count > 0;
-    public string Lines => string.Join('\n', Step.Lines);
-    public override string ToString() => Name;
-}
 
 // BuildKit's build history on the engine: every build with how it ended, and a build's steps with their time and logs.
 sealed class BuildsViewModel : SelectableSection<BuildRecord>
@@ -27,12 +13,16 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
     string? error;
     bool loadingSteps;
 
-    public BuildsViewModel(ShellViewModel shell, EngineSession session) : base(shell, session)
+    readonly ToolCheck tools;
+
+    public BuildsViewModel(INotifier notices, EngineSession session, ToolCheck tools) : base(notices, session)
     {
+        this.tools = tools;
         RefreshCommand = new Command(Reload);
         RemoveCommand = new Command(() => { AskRemove(Picked); return Task.CompletedTask; }, () => SelectionCount > 0);
         RemoveRowCommand = new Command<BuildRecord>(b => { AskRemove([b]); return Task.CompletedTask; });
         session.Connected += () => _ = Reload();
+        Sort.Changed += ApplyFilter;
         session.ResourceChanged += r => { if (r.Kind == RouteKind.Images) ScheduleReload(); };
         session.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(EngineSession.ContextName)) _ = Reload(); };
     }
@@ -46,7 +36,7 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
 
     public string Hint =>
         Session.IsWindowsEngine ? "The Windows engine builds without BuildKit, which is what keeps a build history. Switch to Linux to see builds."
-        : !Shell.Tools.HasBuildx ? "The build history comes from Docker Buildx, which is not installed. Add it in Settings › Updates & components."
+        : !tools.HasBuildx ? "The build history comes from Docker Buildx, which is not installed. Add it in Settings › Updates & components."
         : error is not null ? error
         : all.Count == 0 ? "No builds yet. Every docker build on this engine shows up here, with its steps and logs."
         : "";
@@ -57,14 +47,16 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
     public string? Location => details is { Context: { } c } ? details.Dockerfile is { } f ? $"{f} in {c}" : c : null;
     public bool HasLocation => Location is not null;
 
-    string Context => Session.ContextName.Length > 0 ? Session.ContextName : "default";
+    string Context => Session.CliContext;
+
+    internal Func<IReadOnlyList<string>, Task<(int Exit, string Output, string Error)>> Docker { get; set; } = CliRunner.Output;
 
     public override void OnShown() => _ = Reload();
 
     public override async Task Reload()
     {
-        await Shell.Tools.Current();
-        if (Session.IsWindowsEngine || !Session.IsConnected || !Shell.Tools.HasBuildx)
+        await tools.Current();
+        if (Session.IsWindowsEngine || !Session.IsConnected || !tools.HasBuildx)
         {
             all = [];
             error = null;
@@ -73,13 +65,13 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
         {
             try
             {
-                var (exit, output, stderr) = await CliRunner.Output(BuildHistory.ListArgs(Context));
+                var (exit, output, stderr) = await Docker(BuildHistory.ListArgs(Context));
                 error = exit == 0 ? null : $"docker buildx history could not list the builds: {stderr.Trim()}";
                 all = exit == 0 ? BuildHistory.ParseList(output) : [];
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
             {
-                error = $"docker buildx is not available: {ex.Message}";
+                error = $"docker buildx is not available: {Failures.Explain(ex, "buildx")}";
                 all = [];
             }
         }
@@ -90,6 +82,21 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
 
     protected override object Key(BuildRecord row) => row.Ref;
     protected override IEnumerable<BuildRecord> All => all;
+
+    // Newest first, unless a column header says otherwise; how long builds took starts from the longest, running ones first.
+    public ListSort<BuildColumn> Sort { get; } = new("builds", BuildColumn.Started, DashboardSettings.Current, c => c is not BuildColumn.Name);
+
+    protected override IEnumerable<BuildRecord> Ordered(IEnumerable<BuildRecord> rows) => Sort.Order(rows, By, (a, b) =>
+        b.Started.CompareTo(a.Started) is var c and not 0 ? c : string.CompareOrdinal(a.Ref, b.Ref));
+
+    static Comparison<BuildRecord> By(BuildColumn column) => column switch
+    {
+        BuildColumn.Name => (a, b) => RowOrder.Text(a.Name, b.Name),
+        BuildColumn.Took => (a, b) => Took(a).CompareTo(Took(b)),
+        _ => (a, b) => a.Started.CompareTo(b.Started),
+    };
+
+    static TimeSpan Took(BuildRecord build) => build.IsRunning ? TimeSpan.MaxValue : build.Duration ?? TimeSpan.Zero;
 
     protected override void EngineGone()
     {
@@ -118,8 +125,8 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
         try
         {
             if (Steps.Count == 0) LoadingSteps = true;
-            var inspecting = CliRunner.Output(BuildHistory.InspectArgs(Context, build.Ref));
-            var reading = CliRunner.Output(BuildHistory.LogsArgs(Context, build.Ref));
+            var inspecting = Docker(BuildHistory.InspectArgs(Context, build.Ref));
+            var reading = Docker(BuildHistory.LogsArgs(Context, build.Ref));
             var (inspect, logs) = (await inspecting, await reading);
             if (Selected?.Ref != build.Ref) return;
             details = inspect.Exit == 0 ? BuildHistory.ParseDetails(inspect.Output) : new BuildDetails(null, null, inspect.Error.Trim());
@@ -130,7 +137,7 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            Shell.ShowError($"Could not read build {build.Name}: {ex.Message}");
+            Notices.ShowError($"Could not read build {build.Name}: {Failures.Explain(ex, "build")}");
         }
         finally
         {
@@ -152,7 +159,7 @@ sealed class BuildsViewModel : SelectableSection<BuildRecord>
                 {
                     await d.ForEach(builds, "Removing", b => b.Name, async b =>
                     {
-                        var (exit, _, stderr) = await CliRunner.Output(BuildHistory.RemoveArgs(Context, b.Ref));
+                        var (exit, _, stderr) = await Docker(BuildHistory.RemoveArgs(Context, b.Ref));
                         if (exit != 0) throw new InvalidOperationException(stderr.Trim());
                     });
                 }

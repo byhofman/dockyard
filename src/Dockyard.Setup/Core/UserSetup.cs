@@ -1,6 +1,5 @@
 using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
-using Dockyard.Hosts;
 using Microsoft.Win32;
 
 namespace Dockyard.Core;
@@ -15,13 +14,15 @@ static partial class UserSetup
     // Windows 11 22H2; older builds ignore the setting and warn at every WSL start.
     const int MirroredNetworkingBuild = 22621;
 
-    public static async Task Install(Action<string> log, string? image = null, IReadOnlyCollection<string>? without = null)
+    // Returns what the Linux engine, if it runs, needs for Dockyard's part of it that changed.
+    public static async Task<GuestRestart> Install(ComponentReleases releases, Action<string> log, string? image = null, IReadOnlyCollection<Component>? without = null)
     {
-        var withLinux = without?.Contains(nameof(Component.LinuxEngine)) != true;
+        var withLinux = without?.Contains(Component.LinuxEngine) != true;
+        var restart = GuestRestart.None;
         if (withLinux)
         {
-            await SetupDistro(log, image);
-            await ApplyGuest(new WslDistro(ProcessRunner.Instance), log);
+            await SetupDistro(releases, log, image);
+            restart = await ApplyGuest(new WslDistro(ProcessRunner.Instance), log);
         }
         await CreateContexts(log, without);
         SetMirroredNetworking(log);
@@ -29,7 +30,7 @@ static partial class UserSetup
 
         PinTestcontainers(log, TestcontainersFile, withLinux);
 
-        var tray = without?.Contains(nameof(Component.Tray)) != true;
+        var tray = without?.Contains(Component.Tray) != true;
         using (var key = Registry.CurrentUser.CreateSubKey(RunKey))
         {
             foreach (var (name, command) in LogonEntries(tray, host: File.Exists(Paths.HostExe))) key.SetValue(name, command);
@@ -37,6 +38,7 @@ static partial class UserSetup
         }
         if (tray) log($"{Paths.AppName} autostarts at logon");
         await StartMenu.Place(log);
+        return restart;
     }
 
     static string TestcontainersFile => Path.Combine(Paths.UserProfile, ".testcontainers.properties");
@@ -69,13 +71,14 @@ static partial class UserSetup
         else key.DeleteValue(Paths.AppName, throwOnMissingValue: false);
     }
 
-    public static async Task ApplyGuest(WslDistro distro, Action<string> log)
+    public static async Task<GuestRestart> ApplyGuest(WslDistro distro, Action<string> log)
     {
         await using var bundle = typeof(Paths).Assembly.GetManifestResourceStream(GuestBundle.ResourceName);
-        if (bundle is not null) await distro.ApplyGuest(bundle, log);
+        var restart = bundle is null ? GuestRestart.None : await distro.ApplyGuest(bundle, log);
         await distro.WriteFile(WslEngineGate.TokenPath, WslEngineGate.Token(Paths.EngineTokenFile), secret: true);
         await distro.LinkDrives();
         await WriteEngineConfig(distro, log);
+        return restart;
     }
 
     static ProxySettings? HostProxy()
@@ -89,7 +92,7 @@ static partial class UserSetup
     public static async Task WriteEngineConfig(WslDistro distro, Action<string> log)
     {
         var proxy = await ReachableProxy(distro, HostProxy(), log);
-        await distro.WriteFile("/etc/docker/daemon.json", EngineConfig.WithDockyard(EngineSettings.Load(EngineSettings.Linux), proxy));
+        await distro.WriteFile("/etc/docker/daemon.json", EngineConfig.WithDockyard(EngineSettings.Load(EngineId.Linux), proxy));
         await EngineConfig.ApplyClientProxy(Paths.LinuxHost, proxy);
         if (proxy is { IsEmpty: false }) log("The Linux engine and its containers use this PC's proxy");
     }
@@ -106,10 +109,10 @@ static partial class UserSetup
     }
 
     // The app that ran setup finishes it after the restart, and opens the dashboard at Tools when that was chosen.
-    public static void ResumeAfterReboot(RunningApp app, bool openDashboard, Action<string> log)
+    public static void ResumeAfterReboot(RunningApp app, bool openDashboard, string? localAssets, Action<string> log)
     {
         using var key = Registry.CurrentUser.CreateSubKey(RunOnceKey);
-        key.SetValue(Paths.AppName, ResumeCommand(app, openDashboard, Updates.LocalAssets));
+        key.SetValue(Paths.AppName, ResumeCommand(app, openDashboard, localAssets));
         log("Setup carries on by itself after the restart");
     }
 
@@ -126,7 +129,7 @@ static partial class UserSetup
         if (Environment.OSVersion.Version.Build < MirroredNetworkingBuild) return;
         // Seen on Windows Server 2025: in mirrored mode WSL comes up with no network interfaces, and 127.0.0.1:2375 no longer
         // reaches the engine from Windows.
-        if (!Hosts.WindowsHost.IsClientSku(Hosts.OsInfo.InstallationType())) return;
+        if (!OsInfo.IsClientSku(OsInfo.InstallationType())) return;
         var existing = File.Exists(Paths.WslConfigFile) ? File.ReadAllText(Paths.WslConfigFile) : null;
         if (WslConfig.WithMirroredNetworking(existing) is not { } updated) return;
         File.WriteAllText(Paths.WslConfigFile, updated);
@@ -135,13 +138,13 @@ static partial class UserSetup
 
     // keep: components that stay working. A kept Linux engine keeps dockyard-host at logon, its context and its distro with
     // the images; a kept Windows engine its context; a kept docker command the credential store it uses.
-    public static async Task Uninstall(Action<string> log, bool removeData = false, IReadOnlyCollection<string>? keep = null)
+    public static async Task Uninstall(Action<string> log, bool removeData = false, IReadOnlyCollection<Component>? keep = null)
     {
         keep ??= [];
         // The tray and the dashboard hold locks in the settings folder; the one running this uninstall stays.
         MachineApps.StopApps(Environment.ProcessId);
-        var keepsLinux = keep.Contains(nameof(Component.LinuxEngine));
-        var keepsWindows = keep.Contains(nameof(Component.Engine));
+        var keepsLinux = keep.Contains(Component.LinuxEngine);
+        var keepsWindows = keep.Contains(Component.Engine);
         using (var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true))
         {
             key?.DeleteValue(Paths.AppName, throwOnMissingValue: false);
@@ -152,13 +155,13 @@ static partial class UserSetup
             foreach (var host in System.Diagnostics.Process.GetProcessesByName(Paths.HostProcess))
                 using (host) try { host.Kill(); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
 
-        if (!keep.Contains(nameof(Component.DockerCli))) await CredentialStore.Forget(Paths.CredentialStoreMarker, Paths.CredentialHelper, log);
+        if (!keep.Contains(Component.DockerCli)) await CredentialStore.Forget(Paths.CredentialStoreMarker, Paths.CredentialHelper, log);
         if (!keepsLinux) await EngineConfig.ApplyClientProxy(Paths.LinuxHost, null);
         if (File.Exists(Paths.DockerCli))
         {
-            string[] gone = [.. keepsLinux ? Array.Empty<string>() : ["linux"], .. keepsWindows ? Array.Empty<string>() : ["win"]];
+            string[] gone = [.. keepsLinux ? Array.Empty<string>() : [Paths.LinuxContext], .. keepsWindows ? Array.Empty<string>() : [Paths.WindowsContext]];
             var current = (await Shell.Run(Paths.DockerCli, "context", "show")).Output.Trim();
-            if (gone.Contains(current)) await Shell.Run(Paths.DockerCli, "context", "use", keepsLinux ? "linux" : keepsWindows ? "win" : "default");
+            if (gone.Contains(current)) await Shell.Run(Paths.DockerCli, "context", "use", keepsLinux ? Paths.LinuxContext : keepsWindows ? Paths.WindowsContext : "default");
             if (gone.Length > 0)
             {
                 await Shell.Run(Paths.DockerCli, ["context", "rm", "-f", .. gone]);
@@ -199,13 +202,13 @@ static partial class UserSetup
     }
 
     // --image, then a dockyard-linux-*.tar.gz given with --assets; without either the release asset is downloaded.
-    public static string? FindLocalImage(string? explicitPath)
+    static string? FindLocalImage(ComponentReleases releases, string? explicitPath)
     {
         if (explicitPath is not null) return File.Exists(explicitPath) ? explicitPath : throw new FileNotFoundException("Image not found", explicitPath);
-        return Updates.LocalAsset(Updates.ImageAsset);
+        return releases.LocalAsset(ComponentIndex.ImageAsset);
     }
 
-    static async Task SetupDistro(Action<string> log, string? image)
+    static async Task SetupDistro(ComponentReleases releases, Action<string> log, string? image)
     {
         var distro = new WslDistro(ProcessRunner.Instance);
         if (await distro.Exists())
@@ -214,12 +217,12 @@ static partial class UserSetup
             return;
         }
 
-        var tarball = FindLocalImage(image);
+        var tarball = FindLocalImage(releases, image);
         string? downloaded = null;
         if (tarball is null)
         {
             log("Downloading the Linux engine image");
-            tarball = downloaded = await Updates.DownloadImage(Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}"));
+            tarball = downloaded = await releases.DownloadImage(Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}"));
         }
         try
         {
@@ -233,16 +236,16 @@ static partial class UserSetup
         }
     }
 
-    static async Task CreateContexts(Action<string> log, IReadOnlyCollection<string>? without = null)
+    static async Task CreateContexts(Action<string> log, IReadOnlyCollection<Component>? without = null)
     {
-        var withLinux = without?.Contains(nameof(Component.LinuxEngine)) != true;
-        var withWindows = without?.Contains(nameof(Component.Engine)) != true;
-        if (withLinux) await AddContext("linux", Paths.LinuxHost);
-        else await RemoveContext("linux", "win", log);
-        if (withWindows) await AddContext("win", Paths.WindowsHost);
-        else await RemoveContext("win", "linux", log);
+        var withLinux = without?.Contains(Component.LinuxEngine) != true;
+        var withWindows = without?.Contains(Component.Engine) != true;
+        if (withLinux) await AddContext(Paths.LinuxContext, Paths.LinuxHost);
+        else await RemoveContext(Paths.LinuxContext, Paths.WindowsContext, log);
+        if (withWindows) await AddContext(Paths.WindowsContext, Paths.WindowsHost);
+        else await RemoveContext(Paths.WindowsContext, Paths.LinuxContext, log);
         var current = (await Shell.Check(Paths.DockerCli, "context", "show")).Trim();
-        if (current is not ("linux" or "win")) await Shell.Check(Paths.DockerCli, "context", "use", withLinux ? "linux" : "win");
+        if (current is not (Paths.LinuxContext or Paths.WindowsContext)) await Shell.Check(Paths.DockerCli, "context", "use", withLinux ? Paths.LinuxContext : Paths.WindowsContext);
         log(withLinux && withWindows ? "Docker contexts: linux (default), win" : $"Docker context: {(withLinux ? "linux" : "win")}");
     }
 
@@ -275,16 +278,17 @@ static partial class UserSetup
         await Shell.Run(Paths.DockerCli, "context", "rm", "-f", name);
     }
 
-    public static async Task EnableLinuxEngine(Action<string> log)
+    public static async Task<GuestRestart> EnableLinuxEngine(ComponentReleases releases, Action<string> log)
     {
-        await SetupDistro(log, null);
-        await ApplyGuest(new WslDistro(ProcessRunner.Instance), log);
-        await AddContext("linux", Paths.LinuxHost);
+        await SetupDistro(releases, log, null);
+        var restart = await ApplyGuest(new WslDistro(ProcessRunner.Instance), log);
+        await AddContext(Paths.LinuxContext, Paths.LinuxHost);
+        return restart;
     }
 
     public static async Task DisableLinuxEngine(Action<string> log, bool removeData)
     {
-        await RemoveContext("linux", "win", log);
+        await RemoveContext(Paths.LinuxContext, Paths.WindowsContext, log);
         var distro = new WslDistro(ProcessRunner.Instance);
         if (!await distro.Exists()) return;
         if (removeData)

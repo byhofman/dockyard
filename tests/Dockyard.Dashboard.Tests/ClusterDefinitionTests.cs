@@ -1,12 +1,37 @@
 using Dockyard.Dashboard.Features.Clusters;
+using Dockyard.Dashboard.Store;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Kind", "Architecture")]
+[Trait("Component", "ClusterLifecycle")]
 public sealed class ClusterDefinitionTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-cluster-definitions").FullName;
 
     public void Dispose() => Directory.Delete(dir, recursive: true);
+
+    [Theory]
+    [InlineData(0, 2, false)]
+    [InlineData(2, 0, false)]
+    [InlineData(0, 1, true)]
+    [InlineData(1, 2, true)]
+    [InlineData(1, 1, false)]
+    public void Only_a_change_to_or_from_the_host_folder_makes_a_running_cluster_again(int from, int to, bool remake) =>
+        Assert.Equal(remake, ClusterLifecycle.NeedsRemake(new ClusterDefinition("", (ClusterStorage)from, []), (ClusterStorage)to));
+
+    // The steps of a create, an edit, an upgrade and a put-back are Dockyard.Kind's, shared with the CLI: the view model
+    // opens the dialogs and hands over.
+    [Fact]
+    public void The_cluster_screen_leaves_kind_s_steps_to_ClusterLifecycle()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "Dockyard.slnx"))) root = Path.GetDirectoryName(root)!;
+        var source = File.ReadAllText(Path.Combine(root, "src", "Dockyard.Dashboard", "Features", "Clusters", "ClustersViewModel.cs"));
+        foreach (var step in new[] { ".EditAddons(", ".Actual(", "new ClusterBackup(", ".Restore(", "NfsStorage.Change(", "KindCli.WithSharedStorage(" })
+            Assert.DoesNotContain(step, source);
+    }
 
     [Fact]
     public void A_lost_definition_is_kept_apart_from_what_the_agent_runs_and_shows_until_its_cluster_is_back()
@@ -15,8 +40,8 @@ public sealed class ClusterDefinitionTests : IDisposable
         ClusterDefinitions.Save("dev", new ClusterDefinition(KindCli.Config(0), ClusterStorage.Nfs, [], true, [80], null), lost);
 
         Assert.Empty(ClusterDefinitions.Wants(dir));
-        Assert.Equal(["dev"], ClustersViewModel.LostNames(lost, ["other"]));
-        Assert.Empty(ClustersViewModel.LostNames(lost, ["dev"]));
+        Assert.Equal(["dev"], ClusterLifecycle.Lost(["other"], lost));
+        Assert.Empty(ClusterLifecycle.Lost(["dev"], lost));
         Assert.Equal(ClusterStorage.Nfs, ClusterDefinitions.Load("dev", lost)!.Storage);
     }
 

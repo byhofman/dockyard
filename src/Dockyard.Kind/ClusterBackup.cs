@@ -2,34 +2,12 @@ using System.Text.Json.Nodes;
 
 namespace Dockyard.Kind;
 
-sealed record SavedUpgrade(string Cluster, string From, string To, string Folder);
-
-sealed record SavedEntry(RestoreStep Step, string Kind, string? Namespace, string Name, string File, string? Manager)
-{
-    public string Title => Namespace is null ? $"{Kind} {Name}" : $"{Kind} {Namespace}/{Name}";
-}
-
-sealed record RestoreResult(int Created, int AlreadyThere, IReadOnlyList<string> NotApplied, IReadOnlyList<string> Notes, string? KeptIn)
-{
-    public IEnumerable<string> Lines(string cluster)
-    {
-        yield return $"Made again in {cluster}: {Created} objects{(AlreadyThere > 0 ? $", {AlreadyThere} {(AlreadyThere == 1 ? "was" : "were")} there already" : "")}";
-        foreach (var note in Notes) yield return note;
-        if (NotApplied.Count > 0)
-        {
-            yield return $"Did not apply ({NotApplied.Count}):";
-            foreach (var line in NotApplied) yield return "  " + line;
-        }
-        if (KeptIn is not null) yield return $"What was saved stays in {KeptIn}: upgrading {cluster} again tries what did not apply once more; delete the folder to let it go.";
-    }
-}
-
 // A cluster's own state, saved before an upgrade deletes it and put back once it is made again. It stays on disk until
 // everything went back, so an upgrade that failed half way is run again from it rather than from the new, empty cluster.
 sealed class ClusterBackup(string context, string cluster, Action<string>? onLine = null, string? root = null)
 {
     const string NodeFolder = "/tmp/dockyard-restore";
-    const string File = "backup.json";
+    const string IndexFile = "backup.json";
 
     public static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dockyard", "upgrades");
 
@@ -38,11 +16,11 @@ sealed class ClusterBackup(string context, string cluster, Action<string>? onLin
     public static SavedUpgrade? Pending(string cluster, string? root = null)
     {
         var folder = Path.Combine(root ?? Root, cluster);
-        var file = Path.Combine(folder, File);
-        if (!System.IO.File.Exists(file)) return null;
+        var file = Path.Combine(folder, IndexFile);
+        if (!File.Exists(file)) return null;
         try
         {
-            var o = JsonNode.Parse(System.IO.File.ReadAllText(file));
+            var o = JsonNode.Parse(File.ReadAllText(file));
             return new SavedUpgrade(cluster, (string?)o?["from"] ?? "", (string?)o?["to"] ?? "", folder);
         }
         catch (System.Text.Json.JsonException) { return null; }
@@ -66,7 +44,7 @@ sealed class ClusterBackup(string context, string cluster, Action<string>? onLin
             {
                 var e = plan.Entries[i];
                 var name = $"{i:D5}.{(e.Yaml ? "yaml" : "json")}";
-                await System.IO.File.WriteAllTextAsync(Path.Combine(partial, "objects", name), e.Content);
+                await File.WriteAllTextAsync(Path.Combine(partial, "objects", name), e.Content);
                 entries.Add((JsonNode)new JsonObject { ["step"] = e.Step.ToString(), ["kind"] = e.Kind, ["namespace"] = e.Namespace, ["name"] = e.Name, ["file"] = name, ["manager"] = e.Manager });
             }
             foreach (var r in plan.Releases) onLine?.Invoke($"Helm release {r.Namespace}/{r.Name}: {r.Chart} {r.ChartVersion}, revision {r.Revision}");
@@ -103,7 +81,7 @@ sealed class ClusterBackup(string context, string cluster, Action<string>? onLin
                 ["entries"] = entries,
                 ["notes"] = new JsonArray(unread.Concat(plan.Notes).Select(n => (JsonNode)JsonValue.Create(n)).ToArray()),
             };
-            await System.IO.File.WriteAllTextAsync(Path.Combine(partial, File), saved.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            await File.WriteAllTextAsync(Path.Combine(partial, IndexFile), saved.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
             if (Directory.Exists(Folder)) Directory.Delete(Folder, recursive: true);
             Directory.Move(partial, Folder);
             onLine?.Invoke($"Saved {plan.Entries.Count} objects, {plan.Releases.Count} Helm releases and {plan.Volumes.Count} node-local volumes in {Folder}");
@@ -120,7 +98,6 @@ sealed class ClusterBackup(string context, string cluster, Action<string>? onLin
     // Every object of every kind that can be listed and created, one kind at a time, so a kind whose API does not answer
     // costs only that kind.
     const string ListScript = """
-        k() { kubectl --kubeconfig /etc/kubernetes/admin.conf "$@"; }
         for r in $(k api-resources --verbs=list,create -o name 2>/dev/null); do
           case "$r" in events|events.events.k8s.io|nodes|pods|leases.coordination.k8s.io|controllerrevisions.apps|replicasets.apps|endpointslices.discovery.k8s.io|csinodes.storage.k8s.io|volumeattachments.storage.k8s.io|certificatesigningrequests.certificates.k8s.io|ipaddresses.networking.k8s.io|servicecidrs.networking.k8s.io) continue;; esac
           if out=$(k get "$r" -A -o json 2>/tmp/dockyard-list-error); then printf '### ok %s\n%s\n' "$r" "$out"; else printf '### failed %s %s\n' "$r" "$(tr '\n' ' ' </tmp/dockyard-list-error)"; fi
@@ -130,7 +107,7 @@ sealed class ClusterBackup(string context, string cluster, Action<string>? onLin
 
     static async Task<(List<JsonObject> Objects, List<string> Unread)> ReadObjects(ClusterShell shell)
     {
-        var (exit, output, error) = await shell.Script(shell.ControlPlane, ListScript.ReplaceLineEndings("\n"));
+        var (exit, output, error) = await shell.KubectlScript(ListScript);
         if (exit != 0 || !output.Contains("### ok ")) throw new InvalidOperationException($"Could not read what runs in the cluster, so nothing was deleted: {error.Trim()}");
         return ParseListing(output);
     }
@@ -170,7 +147,6 @@ sealed class ClusterBackup(string context, string cluster, Action<string>? onLin
     // only under the field manager that had applied it before.
     const string CreateScript = """
         cd "$1" || exit 2
-        k() { kubectl --kubeconfig /etc/kubernetes/admin.conf "$@"; }
         while IFS='|' read -r f ns m; do
           [ -n "$f" ] || continue
           set -- -f "$f"
@@ -184,7 +160,7 @@ sealed class ClusterBackup(string context, string cluster, Action<string>? onLin
     public async Task<RestoreResult> Restore(TimeSpan? retryPause = null)
     {
         var shell = new ClusterShell(context, cluster);
-        var saved = JsonNode.Parse(await System.IO.File.ReadAllTextAsync(Path.Combine(Folder, File)))!;
+        var saved = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(Folder, IndexFile)))!;
         var entries = (saved["entries"] as JsonArray ?? []).OfType<JsonObject>().Select(e => new SavedEntry(
             Enum.Parse<RestoreStep>((string?)e["step"] ?? ""), (string?)e["kind"] ?? "", (string?)e["namespace"], (string?)e["name"] ?? "", (string?)e["file"] ?? "", (string?)e["manager"])).ToList();
         var notes = (saved["notes"] as JsonArray ?? []).Select(n => (string?)n).OfType<string>().ToList();
@@ -253,7 +229,7 @@ sealed class ClusterBackup(string context, string cluster, Action<string>? onLin
     static async Task<(int Created, int There, List<(SavedEntry Entry, string Error)> Failed)> Create(ClusterShell shell, List<SavedEntry> batch)
     {
         var index = string.Concat(batch.Select(e => $"{e.File}|{e.Namespace}|{e.Manager}\n"));
-        var (exit, output, error) = await shell.Script(shell.ControlPlane, CreateScript.ReplaceLineEndings("\n"), [NodeFolder], index);
+        var (exit, output, error) = await shell.KubectlScript(CreateScript, [NodeFolder], index);
         if (exit != 0 && output.Length == 0) return (0, 0, batch.Select(e => (e, error.Trim())).ToList());
         var results = ParseResults(output);
         int created = 0, there = 0;

@@ -4,10 +4,13 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Shell;
 
 namespace Dockyard.Dashboard.Tests;
 
+[Trait("Kind", "Ui")]
+[Trait("Component", "Dialogs")]
 public sealed class DialogFocusTests
 {
     [Fact]
@@ -16,12 +19,12 @@ public sealed class DialogFocusTests
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(DialogFocusTests).Assembly);
         var outside = await session.Dispatch(() =>
         {
-            var vm = new ShellViewModel();
+            var vm = TestShell.New();
             var window = new MainWindow { DataContext = vm };
             window.Show();
             try
             {
-                vm.Open(new Dialog("Pull an image", "", "Pull", _ => Task.CompletedTask, fields: [new DialogField("Image"), new DialogField("Tag")]));
+                vm.Notices.Open(new Dialog("Pull an image", "", "Pull", _ => Task.CompletedTask, fields: [new DialogField("Image"), new DialogField("Tag")]));
                 Dispatcher.UIThread.RunJobs();
                 var layer = window.FindControl<Panel>("DialogLayer")!;
                 var escaped = new List<string>();

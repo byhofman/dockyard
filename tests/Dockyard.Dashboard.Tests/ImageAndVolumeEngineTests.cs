@@ -1,14 +1,20 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
-using Dockyard.Dashboard.Features.Containers;
-using Dockyard.Dashboard.Features.Files;
+using Dockyard.Dashboard.Common;
+using Dockyard.Dashboard.Parts.Files;
+using Dockyard.Dashboard.Parts.Terminals;
 using Dockyard.Engine;
 using Dockyard.Engine.Transport;
+using Dockyard.Tests.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
 // On a throwaway engine named by the environment: CI's Docker on Linux, Dockyard's WSL engine in the Windows end-to-end
 // run. Everything made here is removed again, also when a check fails.
+[Trait("Kind", "Engine")]
+[Trait("Component", "Images")]
+[Trait("Component", "Volumes")]
+[Trait("Component", "FileBrowser")]
 public sealed class ImageAndVolumeEngineTests
 {
     const string Image = "alpine:3.24";
@@ -20,7 +26,7 @@ public sealed class ImageAndVolumeEngineTests
         return (new DockerClient(DockerEndpoint.Parse(endpoint)), context);
     }
 
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task An_images_files_are_read_through_a_holder_that_cannot_run_and_is_gone_afterwards()
     {
         if (Engine() is not { } engine) { Assert.Skip("No test engine named"); return; }
@@ -49,7 +55,7 @@ public sealed class ImageAndVolumeEngineTests
         await Assert.ThrowsAsync<NotFoundException>(() => client.InspectContainerAsync(holder, ct));
     }
 
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task A_volume_opens_read_only_and_its_export_is_a_plain_copy()
     {
         if (Engine() is not { } engine) { Assert.Skip("No test engine named"); return; }
@@ -82,7 +88,7 @@ public sealed class ImageAndVolumeEngineTests
             if (OperatingSystem.IsWindows() && engine.Context == "linux")
             {
                 var mountpoint = (await client.GetNodeAsync($"volumes/{volume}", ct))["Mountpoint"]!.GetValue<string>();
-                var at = Features.Resources.VolumeLocation.For(Features.Resources.HostOs.Windows, "linux", EndpointKind.NamedPipe, false, volume, "local", mountpoint);
+                var at = Features.Resources.VolumeLocation.For(HostOs.Windows, Dockyard.Core.EngineId.Linux, EndpointKind.NamedPipe, false, volume, "local", mountpoint);
                 Assert.NotNull(at.Path);
                 Assert.True(FileManager.CanOpen(at.Path), at.Path);
                 Assert.Equal("Contoso report", File.ReadAllText(Path.Combine(at.Path, "report.txt")));
@@ -97,7 +103,7 @@ public sealed class ImageAndVolumeEngineTests
         }
     }
 
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task The_shell_is_found_and_an_image_without_one_is_told_apart()
     {
         if (Engine() is not { } engine) { Assert.Skip("No test engine named"); return; }
@@ -113,7 +119,7 @@ public sealed class ImageAndVolumeEngineTests
 
     // What closing the terminal window does to the processes in it: the terminal's process is killed while the shell in
     // the container still runs. The watcher has to remove the container anyway.
-    [Fact]
+    [OptInFact(OptIn.Engine)]
     public async Task A_terminal_container_is_removed_when_its_terminal_is_killed()
     {
         if (Engine() is not { } engine) { Assert.Skip("No test engine named"); return; }

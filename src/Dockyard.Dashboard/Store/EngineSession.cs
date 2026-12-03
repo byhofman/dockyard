@@ -1,5 +1,6 @@
-using Dockyard.Dashboard.Shell;
+using Dockyard.Dashboard.Common;
 using Dockyard.Engine;
+using Dockyard.Hosts;
 
 namespace Dockyard.Dashboard.Store;
 
@@ -8,6 +9,7 @@ sealed class EngineSession : Observable
     static readonly string[] EventTypes = ["container", "image", "volume", "network"];
 
     readonly HashSet<string> pending = [];
+    readonly FailureStretch failures = new(Failures.Write, "Engine connection");
     CancellationTokenSource? cts;
     DockerClient? client;
     SessionState state = SessionState.Connecting;
@@ -33,15 +35,14 @@ sealed class EngineSession : Observable
     public string ContextName
     {
         get => contextName;
-        private set { if (Set(ref contextName, value)) Raise(nameof(EngineId)); }
+        private set { if (Set(ref contextName, value)) Raise(nameof(Engine), nameof(CliContext)); }
     }
 
-    public string? EngineId => ContextName switch
-    {
-        "linux" or "win" => ContextName,
-        "dockyard" or "default" when !OperatingSystem.IsWindows() => "linux",
-        _ => null,
-    };
+    // What the docker CLI, kind and kubectl run with, so they reach the engine shown here.
+    public string CliContext => DockerContext.ForCli(ContextName);
+
+    // Which of Dockyard's engines the context reaches; null for any other engine.
+    public EngineId? Engine => EngineIds.ForContext(ContextName);
 
     public event Action? Connected;
     public event Action<RouteAction>? ResourceChanged;
@@ -81,6 +82,7 @@ sealed class EngineSession : Observable
                 Containers.Reset(await client.ListContainersAsync(all: true, ct));
                 State = SessionState.Connected;
                 Error = null;
+                failures.Recovered();
                 delay = null;
                 Connected?.Invoke();
 
@@ -93,7 +95,9 @@ sealed class EngineSession : Observable
             }
             catch (Exception ex)
             {
-                Error = ex.Message;
+                failures.Failed(ex);
+                // An endpoint Dockyard cannot use is named by DockerEndpoint in words.
+                Error = ex is FormatException ? ex.Message : Failures.Text(ex);
                 if (ex is EngineUnavailableException or DockerContextException or FormatException)
                 {
                     State = SessionState.Unavailable;
@@ -144,7 +148,9 @@ sealed class EngineSession : Observable
         {
             try
             {
-                if (await c.FindContainerAsync(id) is { } summary) Containers.Upsert(summary);
+                var summary = await c.FindContainerAsync(id);
+                if (c != client) return;
+                if (summary is not null) Containers.Upsert(summary);
                 else Containers.Remove(id);
             }
             catch (Exception) when (c != client || State != SessionState.Connected)
@@ -161,7 +167,11 @@ sealed class EngineSession : Observable
         }
         // One that could not be read keeps its old state while the event stream goes on: the whole list is read again.
         if (missed)
-            try { Containers.Reset(await c.ListContainersAsync(all: true)); }
+            try
+            {
+                var all = await c.ListContainersAsync(all: true);
+                if (c == client) Containers.Reset(all);
+            }
             catch (Exception e) when (e is DockerException or HttpRequestException or IOException or TimeoutException or OperationCanceledException) { }
     }
 }

@@ -24,17 +24,23 @@ sealed class TrayController : ITrayActions
     KubeContexts kube = new([], null);
     bool refreshingContainers;
 
-    readonly Func<string, bool> sendToDashboard;
+    readonly Func<DashboardCommand, bool> sendToDashboard;
     readonly Action<ShellTerminal.Command> openTerminal;
     readonly Func<string, bool> onPath;
+    readonly ErrorLog errors;
+    readonly FailureStretch refreshing;
+    readonly FailureStretch listing;
 
-    public TrayController(DockyardSetup setup, Action quit, Func<string, bool>? sendToDashboard = null, Action<ShellTerminal.Command>? openTerminal = null, Func<string, bool>? onPath = null)
+    public TrayController(DockyardSetup setup, Action quit, Func<DashboardCommand, bool>? sendToDashboard = null, Action<ShellTerminal.Command>? openTerminal = null, Func<string, bool>? onPath = null, ErrorLog? errors = null)
     {
         this.setup = setup;
         this.quit = quit;
-        this.sendToDashboard = sendToDashboard ?? (line => LocalPipe.TrySend(LocalPipe.DashboardName, line));
+        this.sendToDashboard = sendToDashboard ?? DashboardPipe.TrySend;
         this.openTerminal = openTerminal ?? (command => Start(new ProcessStartInfo(command.File, command.Args)));
         this.onPath = onPath ?? ShellTerminal.OnPath;
+        this.errors = errors ?? ErrorLog.For("tray");
+        refreshing = new FailureStretch(this.errors.Write, "Refreshing the menu");
+        listing = new FailureStretch(this.errors.Write, "Listing containers");
         Menu = new TrayMenu(this);
     }
 
@@ -43,36 +49,67 @@ sealed class TrayController : ITrayActions
     // After every change of what the menu shows.
     public event Action? Changed;
 
+    readonly List<Task> background = [];
+
+    void Background(Task task)
+    {
+        lock (background)
+        {
+            background.RemoveAll(t => t.IsCompleted);
+            background.Add(task);
+        }
+    }
+
+    // Done when everything the controller started on its own has finished, including what that started in turn; until then
+    // it can still write to its log.
+    public async Task Settled()
+    {
+        while (true)
+        {
+            Task[] running;
+            lock (background) running = [.. background.Where(t => !t.IsCompleted)];
+            if (running.Length == 0) return;
+            await Task.WhenAll(running);
+        }
+    }
+
     public void UpdatesFound(IReadOnlyList<ComponentRow> rows)
     {
         updateAvailable = rows.Count > 0;
         updateVersion = rows.FirstOrDefault(r => r.Flag == "cli")?.Newest?.TrimStart('v');
-        _ = Refresh();
+        Background(Refresh());
     }
 
     public void Report(SetupProgress progress)
     {
+        if (progress.Kind is SetupProgressKind.Warning or SetupProgressKind.Error) errors.Write(progress.Line);
         if (progress.Kind != SetupProgressKind.Error) return;
         problem = progress.Line;
         problemFromDuty = !activeRunning;
         failed = null;
-        _ = Refresh();
+        Background(Refresh());
     }
 
-    // Never throws: a tick that fails keeps what was shown, says so on stderr, and the next tick tries again.
+    // Never throws: a tick that fails keeps what was shown, writes why to the tray's log, and the next tick tries again.
     public async Task Refresh()
     {
-        try { await RefreshCore(); }
-        catch (Exception e) { Console.Error.WriteLine($"dockyard-tray: refresh failed: {e.Message}"); }
+        try
+        {
+            await RefreshCore();
+            refreshing.Recovered();
+        }
+        catch (Exception e) { refreshing.Failed(e); }
     }
 
     async Task RefreshCore()
     {
         List<TrayEngine> engines = [];
         var active = setup.ActiveEngine();
+        var installed = setup.InstalledEngines();
         foreach (var e in setup.Engines)
-            engines.Add(new TrayEngine(e.Id, e.Name, await IsRunning(e.Id), e.Id == active, e.ComponentId is not { } id || setup.IsPresent(id)));
+            engines.Add(new TrayEngine(e.Id, e.Name, await IsRunning(e.Id), e.Id == active, installed.Contains(e)));
         activeRunning = engines.Any(e => e.Active && e.Running);
+        var lost = activeRunning ? null : await Lost(active);
         if (problemFromDuty && activeRunning)
         {
             problem = null;
@@ -81,9 +118,9 @@ sealed class TrayController : ITrayActions
         if (setup.KnownUpdates() is { } updates) updateAvailable = updates.Count > 0;
         if (!updateAvailable) updateVersion = null;
         kube = ReadKubeContexts();
-        Menu.Update(new TrayState(engines, setup.HasDashboard, containers, busy, updateAvailable, problem, kube.Names, kube.Current, updateVersion, failed is not null));
+        Menu.Update(new TrayState(engines, setup.HasDashboard, containers, busy, updateAvailable, problem ?? lost, kube.Names, kube.Current, updateVersion, failed is not null));
         Changed?.Invoke();
-        _ = RefreshContainers(engines.FirstOrDefault(e => e.Active && e.Running));
+        Background(RefreshContainers(engines.FirstOrDefault(e => e.Active && e.Running)));
     }
 
     // A kubeconfig that cannot be read leaves the submenu out until it can.
@@ -91,6 +128,13 @@ sealed class TrayController : ITrayActions
     {
         try { return setup.KubeContexts(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new KubeContexts([], null); }
+    }
+
+    // What dockyard-host says about a stopped engine it is starting again, or gave up on.
+    async Task<string?> Lost(string engine)
+    {
+        try { return await setup.Recovery(engine) is { State: not RecoveryState.Restarted } recovery ? recovery.Text : null; }
+        catch (Exception e) when (e is IOException or InvalidOperationException) { return null; }
     }
 
     async Task<bool> IsRunning(string engine)
@@ -105,17 +149,22 @@ sealed class TrayController : ITrayActions
         refreshingContainers = true;
         try
         {
+            // A list that cannot be read is emptied rather than kept: its Start and Stop would act on states that are gone.
             List<TrayContainer> found = [];
             if (running is not null)
             {
-                using var docker = Docker(running.Id);
-                found = TrayContainers.From(await docker.ListContainersAsync(all: true));
+                try
+                {
+                    using var docker = Docker(running.Id);
+                    found = TrayContainers.From(await docker.ListContainersAsync(all: true));
+                    listing.Recovered();
+                }
+                catch (Exception e) { listing.Failed(e); }
             }
             if (found.SequenceEqual(containers)) return;
             containers = found;
             await Refresh();
         }
-        catch (Exception) { }
         finally { refreshingContainers = false; }
     }
 
@@ -135,7 +184,7 @@ sealed class TrayController : ITrayActions
         try { await action(); }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            problem = $"{what} failed: {e.Message}";
+            problem = $"{what} failed: {errors.Explain(e, what)}";
             failed = (what, action);
         }
         finally
@@ -145,11 +194,11 @@ sealed class TrayController : ITrayActions
         }
     }
 
-    public void StartEngine(string id) => _ = Run($"Starting {Name(id)} engine", () => setup.StartEngine(id));
-    public void StopEngine(string id) => _ = Run($"Stopping {Name(id)} engine", () => setup.StopEngine(id));
-    public void UseEngine(string id) => _ = Run($"Switching to {Name(id)} containers", () => setup.UseEngine(id));
+    public void StartEngine(string id) => Background(Run($"Starting {Name(id)} engine", () => setup.StartEngine(id)));
+    public void StopEngine(string id) => Background(Run($"Stopping {Name(id)} engine", () => setup.StopEngine(id)));
+    public void UseEngine(string id) => Background(Run($"Switching to {Name(id)} containers", () => setup.UseEngine(id)));
 
-    public void Container(TrayContainer container, ContainerCommand command) => _ = Run($"{command} {container.Name}", async () =>
+    public void Container(TrayContainer container, ContainerCommand command) => Background(Run($"{command} {container.Name}", async () =>
     {
         using var docker = Docker(setup.ActiveEngine());
         switch (command)
@@ -158,21 +207,21 @@ sealed class TrayController : ITrayActions
             case ContainerCommand.Stop: await docker.StopContainerAsync(container.Id); break;
             case ContainerCommand.Restart: await docker.RestartContainerAsync(container.Id); break;
         }
-    });
+    }));
 
     public void TryAgain()
     {
-        if (failed is { } last) _ = Run(last.What, last.Action);
+        if (failed is { } last) Background(Run(last.What, last.Action));
     }
 
     // The dashboard's Updates & components, which names each update; without the dashboard, dockyard update in a terminal.
     public void Update()
     {
-        if (setup.DashboardExe is { } exe && File.Exists(exe)) OpenDashboard("tools");
+        if (setup.DashboardExe is { } exe && File.Exists(exe)) OpenDashboard(SectionId.Tools);
         else OpenTerminal(() => ShellTerminal.Running(["update"], ShellTerminal.ThisSystem, onPath));
     }
 
-    public void UseKubeContext(string name) => _ = Run($"Switching to {name}", () => Task.Run(() => setup.UseKubeContext(name)));
+    public void UseKubeContext(string name) => Background(Run($"Switching to {name}", () => Task.Run(() => setup.UseKubeContext(name))));
 
     // A terminal running dockyard ctx, so the shell is pinned to the context the same way as from a command line.
     public void OpenShell(string context) => OpenTerminal(() => ShellTerminal.For(context, ShellTerminal.ThisSystem, onPath));
@@ -190,19 +239,19 @@ sealed class TrayController : ITrayActions
         try { openTerminal(command()); }
         catch (InvalidOperationException e)
         {
-            problem = e.Message;
+            problem = errors.Explain(e, "terminal");
             failed = null;
-            _ = Refresh();
+            Background(Refresh());
         }
     }
 
     public void OpenWeb(int port) => Start(new ProcessStartInfo($"http://127.0.0.1:{port}") { UseShellExecute = true });
 
     // The dashboard is started first when it is not running, and then asked to show the section.
-    public void OpenDashboard(string? section)
+    public void OpenDashboard(SectionId? section)
     {
-        if (sendToDashboard(section is null ? "show" : $"show {section}")) return;
-        if (setup.DashboardExe is { } exe && File.Exists(exe)) Start(new ProcessStartInfo(exe, section is null ? [] : ["--section", section]) { UseShellExecute = false });
+        if (sendToDashboard(new DashboardCommand.Show(section))) return;
+        if (setup.DashboardExe is { } exe && File.Exists(exe)) Start(new ProcessStartInfo(exe, DashboardPipe.Arguments(section)) { UseShellExecute = false });
     }
 
     void Start(ProcessStartInfo start)
@@ -210,9 +259,9 @@ sealed class TrayController : ITrayActions
         try { Process.Start(ForChild(start))?.Dispose(); }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            problem = e.Message;
+            problem = errors.Explain(e, "start a process");
             failed = null;
-            _ = Refresh();
+            Background(Refresh());
         }
     }
 
@@ -227,7 +276,7 @@ sealed class TrayController : ITrayActions
     // The dashboard goes with the tray: with no tray its window would have no way to be shown or ended.
     public void Quit()
     {
-        sendToDashboard("quit");
+        sendToDashboard(new DashboardCommand.Quit());
         quit();
     }
 }

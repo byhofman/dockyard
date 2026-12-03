@@ -4,6 +4,8 @@ using Dockyard.Setup;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Updates")]
 public sealed class SemVerTests
 {
     [Theory]
@@ -37,18 +39,18 @@ public sealed class SemVerTests
     [Fact]
     public void Another_tool_s_suffix_is_no_prerelease_but_one_of_Dockyard_s_own_is()
     {
-        Assert.False(Updates.ParseVersion("29.9.2-1~ubuntu.24.04~noble")!.IsPrerelease);
-        Assert.Equal("0.13.0-beta.1", Updates.ParseOwnVersion("0.13.0-beta.1+abc")!.ToString());
+        Assert.False(SemVer.FindPlain("29.9.2-1~ubuntu.24.04~noble")!.IsPrerelease);
+        Assert.Equal("0.13.0-beta.1", SemVer.Find("0.13.0-beta.1+abc")!.ToString());
     }
 
     [Fact]
     public void A_prerelease_installed_is_updated_by_the_release_it_came_before()
     {
-        var installed = Updates.ParseOwnVersion("0.13.0-beta.2");
+        var installed = SemVer.Find("0.13.0-beta.2");
 
-        Assert.True(Updates.ParseOwnVersion("0.13.0") > installed);
-        Assert.True(Updates.ParseOwnVersion("0.13.0-beta.3") > installed);
-        Assert.False(Updates.ParseOwnVersion("0.12.9") > installed);
+        Assert.True(SemVer.Find("0.13.0") > installed);
+        Assert.True(SemVer.Find("0.13.0-beta.3") > installed);
+        Assert.False(SemVer.Find("0.12.9") > installed);
     }
 
     const string Index = """
@@ -62,7 +64,7 @@ public sealed class SemVerTests
     [Fact]
     public void Without_prereleases_the_index_gives_each_component_s_release()
     {
-        var index = Updates.ParseIndex(Index);
+        var index = ComponentIndex.Parse(Index);
 
         Assert.Equal(("cli/v0.12.0", "0.12.0"), (index["cli"].Tag, index["cli"].Version.ToString()));
         Assert.Equal("tray/v0.11.0", index["tray"].Tag);
@@ -73,7 +75,7 @@ public sealed class SemVerTests
     [Fact]
     public void With_prereleases_the_index_gives_a_newer_prerelease_with_its_own_requirements()
     {
-        var index = Updates.ParseIndex(Index, includePrereleases: true);
+        var index = ComponentIndex.Parse(Index, includePrereleases: true);
 
         Assert.Equal(("cli/v0.13.0-beta.2", "0.13.0-beta.2"), (index["cli"].Tag, index["cli"].Version.ToString()));
         Assert.Equal("0.13.0-beta.1", index["cli"].Requires["dashboard"].ToString());
@@ -84,7 +86,7 @@ public sealed class SemVerTests
     [Fact]
     public void A_prerelease_older_than_the_release_is_not_offered()
     {
-        var index = Updates.ParseIndex("""
+        var index = ComponentIndex.Parse("""
             { "cli": { "version": "0.13.0", "tag": "cli/v0.13.0", "prerelease": { "version": "0.13.0-rc.1", "tag": "cli/v0.13.0-rc.1" } } }
             """, includePrereleases: true);
 

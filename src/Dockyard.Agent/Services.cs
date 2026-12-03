@@ -4,15 +4,12 @@ using Dockyard.Engine;
 
 namespace Dockyard.Agent;
 
-sealed record ServiceContainer(string Name, string Image, string[] Command, string[] Binds);
-
 // dockyard-dns (CoreDNS), dockyard-proxy (Traefik) and dockyard-etcd, where external-dns in kind clusters publishes names:
 // containers on the engine's own network, in the Dockyard group. The agent only writes what they are to serve, from the
 // running containers and what the clusters published.
 sealed class Services(Func<DockerClient> connect, DomainTable table, string root, Func<IReadOnlyList<DnsView>> currentViews,
     IReadOnlyList<ProxyEntryPoint> entryPoints, Action<string> log)
 {
-    public const string ServiceLabel = "dockyard.service";
     const string SetupLabel = "dockyard.service.setup";
     public const string DnsImage = "coredns/coredns:1.13.1@sha256:9b9128672209474da07c91439bf15ed704ae05ad918dd6454e5b6ae14e35fee6";
     public const string ProxyImage = "traefik:v3.6@sha256:31267173a15b4944e797a76ffd9c419707c8d8b32fe5b610f80cd0cfa05f372d";
@@ -218,7 +215,7 @@ sealed class Services(Func<DockerClient> connect, DomainTable table, string root
         {
             ["Image"] = service.Image,
             ["Cmd"] = new JsonArray(service.Command.Select(c => (JsonNode)JsonValue.Create(c)).ToArray()),
-            ["Labels"] = new JsonObject { [ServiceLabel] = service.Name["dockyard-".Length..], [SetupLabel] = Setup(service) },
+            ["Labels"] = new JsonObject { [ContainerLabels.Service] = service.Name["dockyard-".Length..], [SetupLabel] = Setup(service) },
             ["HostConfig"] = new JsonObject
             {
                 ["NetworkMode"] = "host",

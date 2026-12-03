@@ -10,6 +10,7 @@
     <ApplicationIcon>..\Shared\Assets\dockyard.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PublishAot>true</PublishAot>
     <Version>0.0.0</Version>
     <Product>Dockyard</Product>
@@ -26,6 +27,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Dockyard.Dashboard.Tests" />
+    <InternalsVisibleTo Include="Dockyard.Screens" />
     <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
     <AvaloniaResource Include="..\Shared\Assets\dockyard.ico" Link="Assets\dockyard.ico" />
     <AvaloniaResource Include="..\Shared\Assets\dockyard.png" Link="Assets\dockyard.png" />
@@ -37,6 +39,7 @@
     <!-- Carries the install payloads as the CLI does: publish with -p:GuestBundle=… -p:HostExe=… and Dockyard.Setup embeds
          them, which Native AOT keeps. -->
     <ProjectReference Include="..\Dockyard.Setup\Dockyard.Setup.csproj" />
+    <Using Include="Dockyard.Core" />
     <Using Include="Dockyard.Kind" />
   </ItemGroup>
 

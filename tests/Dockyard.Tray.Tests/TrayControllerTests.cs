@@ -1,16 +1,34 @@
+using Dockyard.Core;
+using Dockyard.Shared;
 using Dockyard.Setup;
 using Dockyard.Setup.Tests;
 
 namespace Dockyard.Tray.Tests;
 
-public sealed class TrayControllerTests : IDisposable
+[Trait("Kind", "Unit")]
+[Trait("Component", "Tray")]
+public sealed class TrayControllerTests : IAsyncDisposable
 {
     readonly TempSettings settings = new();
+    readonly Dockyard.Core.ErrorLog errors = new(Path.Combine(Path.GetTempPath(), $"dockyard-tray-errors-{Guid.NewGuid():N}.log"));
+    readonly List<TrayController> made = [];
 
-    public void Dispose() => settings.Dispose();
+    // A controller's background work, such as the container list a refresh starts, can still be writing to the log.
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var controller in made) await controller.Settled();
+        settings.Dispose();
+        File.Delete(errors.File);
+    }
 
-    TrayController Controller(FakeHost host, Action? quit = null, Func<string, bool>? send = null) =>
-        new(Facade.For(host, settings), quit ?? (() => { }), send ?? (_ => true));
+    TrayController Made(TrayController controller)
+    {
+        made.Add(controller);
+        return controller;
+    }
+
+    TrayController Controller(FakeHost host, Action? quit = null, Func<DashboardCommand, bool>? send = null) =>
+        Made(new(Facade.For(host, settings), quit ?? (() => { }), send ?? (_ => true), errors: errors));
 
     [Fact]
     public async Task A_shell_item_opens_a_terminal_running_dockyard_ctx_for_that_context()
@@ -20,7 +38,7 @@ public sealed class TrayControllerTests : IDisposable
         try
         {
             List<Dockyard.Core.ShellTerminal.Command> opened = [];
-            var controller = new TrayController(Facade.For(new FakeHost { Installed = true }, settings, [kubeconfig]), () => { }, _ => true, opened.Add, onPath: _ => true);
+            var controller = Made(new TrayController(Facade.For(new FakeHost { Installed = true }, settings, [kubeconfig]), () => { }, _ => true, opened.Add, onPath: _ => true, errors: errors));
 
             await controller.Refresh();
             controller.Menu.Visible.Single(i => i.Header == "Open a shell on…").Items.Single().Click!();
@@ -36,7 +54,7 @@ public sealed class TrayControllerTests : IDisposable
     public void Opened_without_a_dashboard_shows_dockyard_help_in_a_terminal()
     {
         List<Dockyard.Core.ShellTerminal.Command> opened = [];
-        var controller = new TrayController(Facade.For(new FakeHost { Installed = true }, settings), () => { }, _ => false, opened.Add, onPath: _ => true);
+        var controller = Made(new TrayController(Facade.For(new FakeHost { Installed = true }, settings), () => { }, _ => false, opened.Add, onPath: _ => true, errors: errors));
 
         controller.Opened();
 
@@ -51,7 +69,7 @@ public sealed class TrayControllerTests : IDisposable
         {
             List<string> sent = [];
             List<Dockyard.Core.ShellTerminal.Command> opened = [];
-            var controller = new TrayController(Facade.For(new FakeHost { Installed = true, Dashboard = true, DashboardExe = exe }, settings), () => { }, line => { sent.Add(line); return true; }, opened.Add, onPath: _ => true);
+            var controller = Made(new TrayController(Facade.For(new FakeHost { Installed = true, Dashboard = true, DashboardExe = exe }, settings), () => { }, line => { sent.Add(line.ToWire()); return true; }, opened.Add, onPath: _ => true, errors: errors));
 
             controller.Opened();
 
@@ -73,7 +91,7 @@ public sealed class TrayControllerTests : IDisposable
     public void Quit_tells_the_dashboard_to_quit_and_then_quits_the_tray()
     {
         List<string> events = [];
-        var controller = Controller(new FakeHost { Installed = true }, quit: () => events.Add("tray quit"), send: line => { events.Add("sent " + line); return true; });
+        var controller = Controller(new FakeHost { Installed = true }, quit: () => events.Add("tray quit"), send: line => { events.Add("sent " + line.ToWire()); return true; });
 
         controller.Menu.Visible.Single(i => i.Header == "Quit").Click!();
 
@@ -92,11 +110,36 @@ public sealed class TrayControllerTests : IDisposable
         await controller.Refresh();
         Assert.Equal(0, changes);
 
+        await controller.Refresh();
         failing = false;
         await controller.Refresh();
         Assert.Equal(1, changes);
         Assert.Equal(TrayLevel.Running, controller.Menu.Icon.Level);
+        await controller.Settled();
+        var log = File.ReadAllText(errors.File);
+        Assert.Equal(1, Count(log, "System.DivideByZeroException: boom"));
+        Assert.Contains("   at ", log);
+        Assert.Contains("Refreshing the menu: works again", log);
     }
+
+    [Fact]
+    public async Task Containers_that_cannot_be_listed_are_written_to_the_log_once()
+    {
+        var host = new FakeHost { Installed = true, Running = _ => Task.FromResult(true), EngineTable = [new(EngineId.Linux, "Linux", "Linux containers", "", "ctx", "tcp://127.0.0.1:1")] };
+        var controller = Controller(host);
+
+        for (var i = 0; i < 3; i++)
+        {
+            await controller.Refresh();
+            await controller.Settled();
+        }
+
+        var log = File.ReadAllText(errors.File);
+        Assert.Equal(1, Count(log, "Listing containers: "));
+        Assert.DoesNotContain(controller.Menu.Visible, i => i.Header == "Containers");
+    }
+
+    static int Count(string text, string part) => (text.Length - text.Replace(part, "").Length) / part.Length;
 
     [Fact]
     public async Task The_update_arrow_follows_what_any_app_found_and_updated()
@@ -136,6 +179,39 @@ public sealed class TrayControllerTests : IDisposable
         Assert.Contains("Could not check for updates", controller.Menu.Tooltip);
     }
 
+    // #432: what dockyard-host does about an engine that stopped by itself shows while it is down, and not once it runs.
+    [Fact]
+    public async Task An_engine_dockyard_host_is_starting_again_says_so_until_it_runs()
+    {
+        var running = false;
+        var host = new FakeHost
+        {
+            Installed = true,
+            Running = _ => Task.FromResult(running),
+            Recovered = new(RecoveryState.Starting, "The Linux engine stopped without being asked; starting it again (try 1 of 3)"),
+        };
+        var controller = Controller(host);
+
+        await controller.Refresh();
+        Assert.Contains("starting it again (try 1 of 3)", controller.Menu.Tooltip);
+
+        running = true;
+        host.Recovered = host.Recovered with { State = RecoveryState.Restarted, Text = "The Linux engine stopped without being asked at 11:56; Dockyard started it again" };
+        await controller.Refresh();
+        Assert.DoesNotContain("stopped without being asked", controller.Menu.Tooltip);
+    }
+
+    [Fact]
+    public async Task Settled_waits_for_the_container_list_a_refresh_started_and_its_line_in_the_log()
+    {
+        var controller = Controller(new FakeHost { Installed = true, Running = _ => Task.FromResult(true) });
+
+        await controller.Refresh();
+        await controller.Settled();
+
+        Assert.Contains("Listing containers", File.ReadAllText(errors.File));
+    }
+
     [Fact]
     public async Task A_failed_start_says_so_in_the_menu_and_Try_again_runs_it_again()
     {
@@ -154,10 +230,27 @@ public sealed class TrayControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_start_that_fails_on_a_bug_says_so_in_words_and_keeps_the_trace_in_the_tray_s_log()
+    {
+        var host = new FakeHost { Installed = true, StartedEngine = _ => throw new InvalidCastException("Unable to cast object of type 'A' to type 'B'.") };
+        var controller = Controller(host);
+        await controller.Refresh();
+
+        controller.Menu.Visible.Single(i => i.Header == "Start engine").Click!();
+        await WaitFor(() => controller.Menu.Visible.Any(i => i.Header == "Try again"));
+
+        Assert.DoesNotContain(controller.Menu.Visible, i => i.Header.Contains("Unable to cast", StringComparison.Ordinal));
+        Assert.Contains(controller.Menu.Visible, i => i.Header.Contains("failed: Something went wrong inside Dockyard", StringComparison.Ordinal));
+        Assert.Contains($"The details are in {errors.File}.", controller.Menu.Tooltip);
+        await controller.Settled();
+        Assert.Contains("System.InvalidCastException: Unable to cast", File.ReadAllText(errors.File));
+    }
+
+    [Fact]
     public void Update_without_a_dashboard_runs_dockyard_update_in_a_terminal()
     {
         List<Dockyard.Core.ShellTerminal.Command> opened = [];
-        var controller = new TrayController(Facade.For(new FakeHost { Installed = true }, settings), () => { }, _ => false, opened.Add, onPath: _ => true);
+        var controller = Made(new TrayController(Facade.For(new FakeHost { Installed = true }, settings), () => { }, _ => false, opened.Add, onPath: _ => true, errors: errors));
 
         controller.Update();
 
@@ -171,7 +264,7 @@ public sealed class TrayControllerTests : IDisposable
         try
         {
             List<string> sent = [];
-            var controller = new TrayController(Facade.For(new FakeHost { Installed = true, Dashboard = true, DashboardExe = exe }, settings), () => { }, line => { sent.Add(line); return true; });
+            var controller = Made(new TrayController(Facade.For(new FakeHost { Installed = true, Dashboard = true, DashboardExe = exe }, settings), () => { }, line => { sent.Add(line.ToWire()); return true; }, errors: errors));
 
             controller.Update();
 

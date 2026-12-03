@@ -1,8 +1,12 @@
+using Dockyard.Core;
 using Dockyard.Hosts;
 using Dockyard.Setup;
 
 namespace Dockyard.Cli.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Cli")]
+[Trait("Component", "Setup")]
 public sealed class SetupCommandTests : IDisposable
 {
     readonly string image = Path.GetTempFileName();
@@ -11,10 +15,10 @@ public sealed class SetupCommandTests : IDisposable
 
     static readonly IReadOnlyList<ComponentInfo> Catalog =
     [
-        new("DockyardCli", "Dockyard CLI"),
-        new("Kind", "kind", Flag: "kind"),
-        new("Tray", "Dockyard tray", Flag: "tray"),
-        new(Dockyard.Core.ComponentRules.DashboardId, "Dashboard", Flag: "dashboard"),
+        new(Component.DockyardCli, "Dockyard CLI"),
+        new(Component.Kind, "kind", Flag: "kind"),
+        new(Component.Tray, "Dockyard tray", Flag: "tray"),
+        new(Component.Dashboard, "Dashboard", Flag: "dashboard"),
     ];
 
     [Theory]
@@ -74,8 +78,8 @@ public sealed class SetupCommandTests : IDisposable
 
         Assert.Contains("kind", h.Output);
         var request = Assert.Single(h.Host.Requests);
-        Assert.Contains("Kind", request.Without);
-        Assert.Contains("Tray", request.Without);
+        Assert.Contains(Component.Kind, request.Without);
+        Assert.Contains(Component.Tray, request.Without);
         Assert.False(request.Tray);
         Assert.False(request.Dashboard);
         Assert.Empty(h.Launcher.Sections);
@@ -96,14 +100,14 @@ public sealed class SetupCommandTests : IDisposable
     [Fact]
     public void Setup_in_a_terminal_starts_with_only_what_a_new_install_has_by_default()
     {
-        using var h = new CliHarness([new("DockyardCli", "Dockyard CLI"), new("LinuxEngine", "Linux engine", Flag: "linux-engine", Default: false), new("Kind", "kind", Flag: "kind")]);
+        using var h = new CliHarness([new(Component.DockyardCli, "Dockyard CLI"), new(Component.LinuxEngine, "Linux engine", Flag: "linux-engine", Default: false), new(Component.Kind, "kind", Flag: "kind")]);
         h.Keys.Press(ConsoleKey.Enter, '\r');
 
         Assert.Equal(0, h.Run("setup"));
 
         var request = Assert.Single(h.Host.Requests);
-        Assert.Contains("LinuxEngine", request.Without);
-        Assert.DoesNotContain("Kind", request.Without);
+        Assert.Contains(Component.LinuxEngine, request.Without);
+        Assert.DoesNotContain(Component.Kind, request.Without);
     }
 
     [Fact]
@@ -189,11 +193,10 @@ public sealed class SetupCommandTests : IDisposable
 
             Assert.Contains("resume", h.Host.Calls);
             Assert.Equal(["tools"], h.Launcher.Sections);
-            Assert.Equal(assets, DockyardSetup.LocalAssets);
+            Assert.Equal(assets, h.SetupAssets);
         }
         finally
         {
-            DockyardSetup.LocalAssets = null;
             Directory.Delete(assets);
         }
     }
@@ -240,7 +243,7 @@ public sealed class SetupCommandTests : IDisposable
         using var h = new CliHarness(Catalog);
         h.Host.Installed = true;
         h.Host.Newest = new Version(2, 0, 0);
-        h.Host.SelfComponent = "Tray";
+        h.Host.SelfComponent = Component.Tray;
 
         Assert.Equal(0, h.Run("update"));
 

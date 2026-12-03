@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Shell;
 using Dockyard.Setup;
 using Dockyard.Shared;
@@ -29,7 +30,8 @@ public partial class App : Application
         // One facade for the screens and the background duties alike.
         var setup = DockyardSetup.ForThisMachine();
         var vm = new ShellViewModel(new Features.Setup.DockyardSetupSource(setup));
-        Failures.Show = vm.ShowError;
+        vm.Theme.Apply();
+        Failures.Show = vm.Notices.ShowError;
         var window = new MainWindow { DataContext = vm };
         if (ShellViewModel.InitialSection is { } first) vm.ShowSection(first);
         StartupTrace.Mark("main window built");
@@ -62,17 +64,18 @@ public partial class App : Application
 
         LocalPipe.Serve(LocalPipe.DashboardName, line => Dispatcher.UIThread.Post(() =>
         {
-            if (line == "quit")
+            var command = DashboardCommand.Parse(line);
+            if (command is DashboardCommand.Quit)
             {
                 quitting = true;
                 desktop.Shutdown();
                 return;
             }
-            if (line.StartsWith("show ", StringComparison.Ordinal)) vm.ShowSection(line[5..]);
+            if (command is DashboardCommand.Show { Section: { } section }) vm.ShowSection(section);
             window.Show();
             if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
             window.Activate();
-        }));
+        }), Failures.Write);
 
         window.Opened += (_, _) =>
         {

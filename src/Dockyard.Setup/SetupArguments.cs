@@ -2,11 +2,6 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup;
 
-public enum AppAction { Setup, Update, Add, Remove, Uninstall }
-
-// Components: what Update, Add and Remove name; none for Update is everything with an update.
-public sealed record AppCommand(AppAction Action, SetupRequest Setup, IReadOnlyList<string> Components, bool RemoveData = false, bool Silent = false);
-
 // The one reading of setup's command line, for the CLI and for the dashboard's silent install. Problems come back as
 // messages and the caller exits with DockyardSetup.WrongArguments.
 public static class SetupArguments
@@ -52,10 +47,9 @@ public static class SetupArguments
             else found.Add(name.StartsWith("--", StringComparison.Ordinal) ? $"Unknown option {name}" : $"Unexpected argument {name}");
         }
 
-        var toolSource = ToolSourceArgument.Parse(source);
-        if (source is not null && toolSource is null) found.Add("--source is dockyard or package-manager");
+        var toolSource = SourceAndAssets.Source(source, found);
         if (image is not null && !File.Exists(image)) found.Add("--image needs a file that exists");
-        if (assets is not null && !Directory.Exists(assets)) found.Add("--assets needs a folder that exists");
+        var assetsFolder = SourceAndAssets.Assets(assets, found);
 
         problems = found;
         var resume = flags.Contains("--resume");
@@ -65,7 +59,7 @@ public static class SetupArguments
             Image = image is null ? null : Path.GetFullPath(image),
             RemoveData = flags.Contains("--remove-data"),
             OpenDashboard = flags.Contains("--open-dashboard"),
-            Assets = assets is null ? null : Path.GetFullPath(assets),
+            Assets = assetsFolder,
             Shells = shells,
         };
     }

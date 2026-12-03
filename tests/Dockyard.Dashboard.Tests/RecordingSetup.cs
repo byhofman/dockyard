@@ -1,4 +1,5 @@
 using Dockyard.Dashboard.Features.Setup;
+using Dockyard.Hosts;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Tests;
@@ -19,7 +20,7 @@ sealed class RecordingSetup(bool installed = true) : ISetupSource
     public string SelfId => "DockyardCli";
     public IReadOnlyList<SettingDefinition> SettingDefinitions => global::Dockyard.Setup.SettingDefinitions.All;
     public IReadOnlyList<ComponentRow>? Rows { get; set; }
-    public IReadOnlyList<ComponentRow> Components() => Rows ?? PrototypeScreens.MacRows(Installed);
+    public IReadOnlyList<ComponentRow> Components() => Rows ?? Fictive.MacRows(Installed);
     public int ComponentLoads { get; private set; }
     public HandedOverResult? HandedOver { get; set; }
     public HandedOverResult? TakeHandedOver() { var result = HandedOver; HandedOver = null; return result; }
@@ -72,8 +73,27 @@ sealed class RecordingSetup(bool installed = true) : ISetupSource
         Run(keep.Count == 0 ? "uninstall" : $"uninstall keep={string.Join(',', keep)}", progress);
     public Task Import(IProgress<SetupProgress> progress) => Run("import", progress);
 
-    public Task StartEngine(string id) { Calls.Add("start " + id); return Task.CompletedTask; }
-    public Task UseEngine(string id) { Calls.Add("use " + id); return Task.CompletedTask; }
+    // The engines installed here and what each reports; a start or a stop waits for EngineHold when one is set.
+    public List<EngineId> Engines { get; set; } = [EngineId.Linux];
+    public Dictionary<EngineId, EngineStatus> Statuses { get; } = [];
+    public TaskCompletionSource? EngineHold { get; set; }
+    public string? EngineFailure { get; set; }
+
+    public IReadOnlyList<EngineId> InstalledEngines() => [.. Engines];
+    public Task<EngineStatus> EngineStatus(EngineId engine) =>
+        Task.FromResult(Statuses.GetValueOrDefault(engine) ?? new EngineStatus(false, null, null, null, null));
+
+    public Task StartEngine(EngineId engine) => RunEngine("start", engine, new EngineStatus(true, "28.5.1", "linux/amd64", 0, 0));
+    public Task StopEngine(EngineId engine) => RunEngine("stop", engine, new EngineStatus(false, null, null, null, null));
+
+    async Task RunEngine(string what, EngineId engine, EngineStatus after)
+    {
+        Calls.Add($"{what} {EngineIds.Name(engine)}");
+        if (EngineHold is { } hold) await hold.Task;
+        if (EngineFailure is { } failure) throw new InvalidOperationException(failure);
+        if (!(Statuses.GetValueOrDefault(engine)?.Running == true && after.Running)) Statuses[engine] = after;
+    }
+    public Task UseEngine(EngineId engine) { Calls.Add("use " + EngineIds.Name(engine)); return Task.CompletedTask; }
     public Task<string> ClusterCa(string cluster) { Calls.Add("ca " + cluster); return Task.FromResult(CaPem); }
     public Task PushClusterWants() { Calls.Add("wants"); return Task.CompletedTask; }
 

@@ -2,6 +2,8 @@ using Dockyard.Core;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Hosts.Windows")]
 public class StartMenuTests
 {
     const string Dashboard = @"C:\Program Files\Dockyard\dockyard-dashboard.exe";

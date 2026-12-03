@@ -5,6 +5,8 @@ namespace Dockyard.Setup.Tests;
 
 // Each host's install as steps a person recognises, leaving out what the request skips, and a first install walking
 // through them in order.
+[Trait("Kind", "Unit")]
+[Trait("Component", "Setup")]
 public sealed class InstallPhaseTests : IDisposable
 {
     readonly TempSettings settings = new();
@@ -12,7 +14,7 @@ public sealed class InstallPhaseTests : IDisposable
 
     public void Dispose() => settings.Dispose();
 
-    static InstallRequest Request(bool https = false, params string[] without) => new(Dashboard: true, TrustHttps: https) { Without = without };
+    static InstallRequest Request(bool https = false, params Component[] without) => new(Dashboard: true, TrustHttps: https) { Without = without };
 
 #pragma warning disable CA1416 // the plans are data on every platform
     [Fact]
@@ -25,10 +27,10 @@ public sealed class InstallPhaseTests : IDisposable
         // Without the Linux engine: no WSL and none of its domains.
         Assert.Equal(
             ["Windows features", "The Windows engine", "docker CLI and plugins", "Kubernetes tools", "Dockyard"],
-            ((IEngineHost)host).InstallPlan(Request(false, nameof(Component.LinuxEngine))));
+            ((IEngineHost)host).InstallPlan(Request(false, Component.LinuxEngine)));
         Assert.Equal(
             ["WSL", "docker CLI and plugins", "Dockyard", "Container domains", "The Linux engine"],
-            ((IEngineHost)host).InstallPlan(Request(false, nameof(Component.Engine), "Kind", "Kubectl", "Helm")));
+            ((IEngineHost)host).InstallPlan(Request(false, Component.Engine, Component.Kind, Component.Kubectl, Component.Helm)));
     }
 
     [Fact]
@@ -44,7 +46,7 @@ public sealed class InstallPhaseTests : IDisposable
     {
         var host = new LinuxHost(new FakeRunner());
         Assert.Equal(["Dockyard", "Docker Engine and its packages", "Kubernetes tools"], ((IEngineHost)host).InstallPlan(Request()));
-        Assert.Equal(["Dockyard", "Docker Engine and its packages", "Trusted HTTPS"], ((IEngineHost)host).InstallPlan(Request(true, "Kind", "Kubectl", "Helm")));
+        Assert.Equal(["Dockyard", "Docker Engine and its packages", "Trusted HTTPS"], ((IEngineHost)host).InstallPlan(Request(true, Component.Kind, Component.Kubectl, Component.Helm)));
     }
 #pragma warning restore CA1416
 

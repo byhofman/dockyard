@@ -1,8 +1,11 @@
 using System.Security.Cryptography.X509Certificates;
 using Dockyard.Core;
+using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
 
+[Trait("Kind", "Unit")]
+[Trait("Component", "Https")]
 public sealed class DeclaredDomainTests
 {
     static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
@@ -183,16 +186,16 @@ public sealed class DeclaredDomainTests
         var host = new FakeHost();
         try
         {
-            await DeclaredDomains.Declare(host, settings.Settings, "Dev.Example.com", _ => { });
+            await DomainDeclaration.Declare(host, settings.Settings, "Dev.Example.com", _ => { });
 
             Assert.Equal(["declare dev.example.com constrained"], host.Calls);
             Assert.Equal(["dev.example.com"], settings.Settings.OnDisk().DeclaredDomains);
-            var issuers = await DeclaredDomains.Issuers(host, settings.Settings, "kind");
+            var issuers = await DomainDeclaration.Issuers(host, settings.Settings, "kind");
             Assert.Equal("dev.example.com", Assert.Single(issuers).Domain);
             Assert.NotNull(Kind.CertManager.Parse(issuers[0].Pem!));
-            await Assert.ThrowsAsync<ArgumentException>(() => DeclaredDomains.Declare(host, settings.Settings, "shop.dev.example.com", _ => { }));
+            await Assert.ThrowsAsync<ArgumentException>(() => DomainDeclaration.Declare(host, settings.Settings, "shop.dev.example.com", _ => { }));
 
-            await DeclaredDomains.Remove(host, settings.Settings, "dev.example.com", _ => { });
+            await DomainDeclaration.Remove(host, settings.Settings, "dev.example.com", _ => { });
 
             Assert.Equal("remove-domain dev.example.com", host.Calls[^1]);
             Assert.Empty(settings.Settings.OnDisk().DeclaredDomains);
@@ -211,10 +214,10 @@ public sealed class DeclaredDomainTests
         var host = new FakeHost { TrustFailure = new InvalidOperationException("Administrator approval was declined") };
         try
         {
-            await Assert.ThrowsAsync<InvalidOperationException>(() => DeclaredDomains.Declare(host, settings.Settings, "dev.example.com", _ => { }));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => DomainDeclaration.Declare(host, settings.Settings, "dev.example.com", _ => { }));
 
             Assert.Empty(settings.Settings.OnDisk().DeclaredDomains);
-            Assert.False(File.Exists(DeclaredDomains.CertificateFile(host, "dev.example.com")));
+            Assert.False(File.Exists(DomainDeclaration.CertificateFile(host, "dev.example.com")));
         }
         finally
         {

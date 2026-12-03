@@ -4,7 +4,7 @@ using Dockyard.Core;
 namespace Dockyard.Hosts;
 
 // The Dockyard source on a Mac without Homebrew: the CLI and the other tools in ~/.dockyard/bin, the plugins in
-// ~/.docker/cli-plugins.
+// docker's cli-plugins folder ($DOCKER_CONFIG/cli-plugins, by default ~/.docker/cli-plugins).
 [SupportedOSPlatform("macos")]
 sealed class MacDockyardSource(ICommandRunner runner, MacComponents parts) : IDockyardSource
 {
@@ -19,20 +19,20 @@ sealed class MacDockyardSource(ICommandRunner runner, MacComponents parts) : IDo
 
     public Release? Pinned(CliTool tool) => tool.Id switch
     {
-        nameof(Component.DockerCli) => MacLayout.Cli,
-        nameof(Component.Compose) => MacLayout.Compose,
-        nameof(Component.Buildx) => MacLayout.Buildx,
+        Component.DockerCli => MacReleases.Cli,
+        Component.Compose => MacReleases.Compose,
+        Component.Buildx => MacReleases.Buildx,
         _ => Tools.Pinned(tool),
     };
 
     public async Task Install(Action<string> log, CliTool tool)
     {
-        if (tool == Tools.Docker) await parts.InstallCli(log, MacLayout.Cli);
-        else if (Plugin(tool) is not null) await MacComponents.InstallPlugin(log, tool.Command, Pinned(tool)!);
+        if (tool == Tools.Docker) await parts.InstallCli(log, MacReleases.Cli);
+        else if (Plugin(tool) is not null) await parts.InstallPlugin(log, tool.Command, Pinned(tool)!);
         else
         {
             Directory.CreateDirectory(MacLayout.BinDir);
-            await Tools.Download(tool, File(tool));
+            await parts.Downloader.Tool(tool, File(tool));
             log($"{tool.Command} {Tools.Pinned(tool).Tag} in {MacLayout.BinDir}");
         }
     }

@@ -2,9 +2,6 @@ using System.Reflection;
 
 namespace Dockyard.Core;
 
-// The CLI and the dashboard are equal apps over this library; the tray and anything else (a test host) run it too.
-enum RunningApp { Cli, Dashboard, Tray, Other }
-
 static class ThisApp
 {
     public static readonly RunningApp Current = Of(Assembly.GetEntryAssembly()?.GetName().Name);
@@ -22,13 +19,13 @@ static class ThisApp
     // The released component each app is (its tag's prefix); the tray and anything else run as neither.
     public static string? OwnComponent(RunningApp app) => app switch
     {
-        RunningApp.Cli => Updates.CliComponent,
-        RunningApp.Dashboard => Updates.DashboardComponent,
+        RunningApp.Cli => ComponentIndex.CliComponent,
+        RunningApp.Dashboard => ComponentIndex.DashboardComponent,
         _ => null,
     };
 
     // The two apps' components, of which at least one stays.
-    public static readonly string[] Components = [nameof(Component.DockyardCli), ComponentRules.DashboardId];
+    public static readonly Component[] Components = [Component.DockyardCli, Component.Dashboard];
 
     // Dockyard is installed only with an app in place to update and uninstall it; each host knows where its two go.
     public static bool EitherInstalled(Func<string, bool> exists, string cliExe, string dashboardExe) =>
@@ -36,18 +33,18 @@ static class ThisApp
 
     // Dockyard itself for updates and the installed version. The tray is part of neither app, so it goes by whichever is
     // installed, the dashboard first: at least one of the two always stays.
-    public static string SelfComponent(RunningApp app, bool hasDashboard) => app switch
+    public static Component SelfComponent(RunningApp app, bool hasDashboard) => app switch
     {
-        RunningApp.Dashboard => ComponentRules.DashboardId,
-        RunningApp.Tray when hasDashboard => ComponentRules.DashboardId,
-        _ => nameof(Component.DockyardCli),
+        RunningApp.Dashboard => Component.Dashboard,
+        RunningApp.Tray when hasDashboard => Component.Dashboard,
+        _ => Component.DockyardCli,
     };
 
     // The app that hands steps changing its own files to another process, as the facade's Caller.
-    public static string? Caller(RunningApp app) => app switch
+    public static Component? Caller(RunningApp app) => app switch
     {
-        RunningApp.Dashboard => ComponentRules.DashboardId,
-        RunningApp.Tray => ComponentRules.TrayId,
+        RunningApp.Dashboard => Component.Dashboard,
+        RunningApp.Tray => Component.Tray,
         _ => null,
     };
 
