@@ -323,7 +323,7 @@ static partial class Screens
         }
 
         var window = new MainWindow(WindowChrome.For(HostOs.MacOS)) { DataContext = shell, Width = width, Height = height };
-        window.Show();
+        Show(window);
         for (var i = 0; i < 4; i++)
         {
             Thread.Sleep(40);

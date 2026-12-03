@@ -25,13 +25,13 @@ dotnet test --solution Dockyard.slnx --filter-not-trait "Category=Install"
 | `Architecture` | Source and reflection scans that hold a rule of the codebase. | Always |
 | `Engine` | A real Docker engine (and kind for the cluster tests). Opt-in: `DOCKYARD_ENGINE_TESTS=1`, plus `DOCKYARD_TEST_ENDPOINT` or `DOCKYARD_TEST_KIND` naming a throwaway engine. | Opt-in |
 | `RealCli` | The docker command installed on this machine, with a context that does not exist. Opt-in: `DOCKYARD_CLI_TESTS=1`. | Opt-in |
-| `Install` | Installs Dockyard for real (`tests/Dockyard.InstallTests`, `Category=Install`). Opt-in: `DOCKYARD_INSTALL_TESTS=1`. See the README. | Opt-in |
+| `Install` | Installs Dockyard for real (`tests/Dockyard.InstallTests`, `Category=Install`). Opt-in: `DOCKYARD_INSTALL_TESTS=1`. See [Install tests](#install-tests). | Opt-in |
 
 A class can carry more than one kind when it mixes them; the opt-in kinds sit on the test itself (`[OptInFact(OptIn.Engine)]`,
 `[OptInFact(OptIn.RealCli)]`, from `tests/Shared/OptIn.cs`), so a plain `dotnet test` never touches this machine's engine,
 images or docker config. The build workflow's Linux job, on a throwaway runner, sets both.
 
-The dashboard's screens are not tests: `dotnet run --project tools/Dockyard.Screens -- <folder> [<name prefix>]` draws them, or those whose name starts with the prefix (`engine-menu`), as PNGs.
+The dashboard's screens are not tests: `dotnet run --project tools/Dockyard.Screens -- [--scale <n>] <folder> [<name prefix>]` draws them, or those whose name starts with the prefix (`engine-menu`), over fictive data, light and dark, at the default and the minimum window size, as PNGs in that folder, for looking at; the README's screenshots in `branding/` come from it; `--scale 2` draws them at twice the pixels, sharp enough for a website.
 
 ## Components
 
@@ -52,3 +52,26 @@ A component that spans projects (`Settings`, `ReportIssue`, `Kubeconfig`, `Failu
 
 Tests that must not run at the same time share a named collection (`[Collection(...)]`), such as the install tests'
 `Machine`; nothing serialises a whole project.
+
+## Install tests
+
+The install tests (`tests/Dockyard.InstallTests`, `Category=Install`) run `dockyard setup`, `component`, `uninstall`, the dashboard and Docker, kind and kubectl against a real machine, so a release never waits for them and `dotnet test` skips them: they run only with `DOCKYARD_INSTALL_TESTS=1`, and every build job filters them out with `--filter-not-trait "Category=Install"`.
+
+On GitHub, tick the systems to run on (`windows`, `macos`, `linux`, and `vm` for the VM image test); an empty `version` builds the ref, and `-f version=0.12.0` installs that CLI release instead:
+
+```sh
+gh workflow run install-tests -f windows=true
+```
+
+On your own Windows PC (from an administrator PowerShell) or Mac, against a local build with the other assets next to it, or against a release:
+
+```pwsh
+$env:DOCKYARD_INSTALL_TESTS = "1"
+$env:DOCKYARD = "C:\build\dockyard-windows-x64.exe"   # or DOCKYARD_VERSION=0.12.0 for a release
+$env:DOCKYARD_ASSETS = "C:\build"                        # passed as --assets
+dotnet test --project tests/Dockyard.InstallTests --filter-trait "Category=Install"
+```
+
+On a Mac the same with `export`, and `dockyard-macos-arm64` in place of the exe. A Mac run installs into a throwaway home; `DOCKYARD_INSTALL_BOOT=1` also boots the VM and runs a kind cluster, and `DOCKYARD_INSTALL_ADMIN=1` lets setup change system files (the resolver, the trust store).
+
+**A local run installs Dockyard on that machine, with its engine, the CA and the name routing, and removes it again at the end** (images and volumes stay, and the WSL distro on Windows). A run that fails midway leaves it installed: `dockyard uninstall`.
