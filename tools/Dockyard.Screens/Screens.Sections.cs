@@ -80,11 +80,11 @@ static partial class Screens
     }
 
     static Dictionary<string, string> Compose(string project, string service) =>
-        new() { [ContainerItem.ProjectLabel] = project, [ContainerItem.ServiceLabel] = service, ["com.docker.compose.project.working_dir"] = $"/Users/me/src/{project}" };
+        new() { [ContainerItem.ProjectLabel] = project, [ContainerItem.ServiceLabel] = service, ["com.docker.compose.project.working_dir"] = OnWindows ? $@"C:\Users\me\src\{project}" : $"/Users/me/src/{project}" };
 
     static Dictionary<string, string> Kind(string cluster, string role) => new() { [KindClusters.ClusterLabel] = cluster, [KindClusters.RoleLabel] = role };
 
-    static readonly List<ContainerSummary> Containers =
+    static List<ContainerSummary> Containers =>
     [
         Mount(Box(Id('1'), "contoso-db-1", "postgres:17-alpine", "running", Compose("contoso", "db"), (5432, 5433)), "contoso_pgdata", "/var/lib/postgresql/data"),
         Box(Id('2'), "contoso-web-1", "contoso/web:2.4", "running", Compose("contoso", "web"), (8080, 8080)),
@@ -228,11 +228,11 @@ static partial class Screens
 
     static void RenderSection(string screen, string file, double width, double height, string folder)
     {
-        var shell = TestShell.New(new FakeSetup(installed: true));
+        var shell = TestShell.New(new FakeSetup(installed: true, windows: OnWindows), host: Os);
         var engine = shell.Session;
-        Set(engine, "client", new DockerClient(DockerEndpoint.Parse("unix:///nonexistent.sock"), Engine()));
+        Set(engine, "client", new DockerClient(DockerEndpoint.Parse(OnWindows ? "npipe:////./pipe/dockyard_linux" : "unix:///nonexistent.sock"), Engine()));
         // The field, not the property: Builds answers a context change by asking this machine's docker for its history.
-        Set(engine, "contextName", "dockyard");
+        Set(engine, "contextName", OnWindows ? "linux" : "dockyard");
         Set(engine, "State", SessionState.Connected);
         engine.Containers.Reset(Containers);
         var usage = new Dictionary<string, (double, ulong)> { [Id('1')] = (6.8, 90_400_000), [Id('2')] = (1.5, 93_400_000), [Id('4')] = (3.2, 105_200_000), [Id('5')] = (2.2, 84_500_000), [Id('7')] = (5.8, 69_700_000), [Id('8')] = (1.5, 229_400_000) };
@@ -248,7 +248,7 @@ static partial class Screens
         foreach (var section in shell.Sections.Select(s => s.Content).OfType<SectionViewModel>().Where(s => s is not BuildsViewModel))
             Wait(section.Reload());
         Wait(shell.Clusters.Reload());
-        Set(shell.Clusters, "kind", screen == "containers-no-kind" ? null : "/opt/homebrew/bin/kind");
+        Set(shell.Clusters, "kind", screen == "containers-no-kind" ? null : ToolPath("kind"));
         Raise(shell.Clusters, nameof(ClustersViewModel.HasKind), nameof(ClustersViewModel.MissingKind), nameof(ClustersViewModel.Hint), nameof(ClustersViewModel.HasHint), nameof(ClustersViewModel.HintLink));
         Call(shell.Clusters, "RefreshCommands");
 
@@ -258,12 +258,12 @@ static partial class Screens
                 shell.Containers.SelectedRow = shell.Containers.Store.Rows.OfType<ClusterRow>().First();
                 break;
             case "containers" when screen == "containers-cluster-create":
-                shell.Clusters.LocateHelm = () => "/opt/homebrew/bin/helm";
+                shell.Clusters.LocateHelm = () => ToolPath("helm");
                 shell.Clusters.CreateCommand.Execute(null);
                 break;
             case "containers" when screen == "containers-cluster-addons":
                 shell.Containers.SelectedRow = shell.Containers.Store.Rows.OfType<ClusterRow>().First();
-                shell.Clusters.OpenAddons(shell.Clusters.Rows.First(r => r.Name == "dev"), DevDefinition, "/opt/homebrew/bin/helm");
+                shell.Clusters.OpenAddons(shell.Clusters.Rows.First(r => r.Name == "dev"), DevDefinition, ToolPath("helm"));
                 break;
             case "containers" when screen == "containers-logs":
                 SideBySideLogs(shell);
@@ -323,7 +323,7 @@ static partial class Screens
                 break;
         }
 
-        var window = new MainWindow(WindowChrome.For(HostOs.MacOS)) { DataContext = shell, Width = width, Height = height };
+        var window = new MainWindow(WindowChrome.For(Os)) { DataContext = shell, Width = width, Height = height };
         Show(window);
         for (var i = 0; i < 4; i++)
         {
