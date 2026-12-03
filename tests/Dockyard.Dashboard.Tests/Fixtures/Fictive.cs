@@ -102,9 +102,9 @@ static class Fictive
                 CanUpdate: installed && at is not null && newest is not null && at != newest) { Default = !installed || at is not null, HoldsContainers = engine };
         return
         [
-            Row("DockyardCli", "Dockyard", "Dockyard", "0.14.2", "0.14.2", own, "it installs and updates everything else here. Uninstall removes it.", null, null),
-            Row("Tray", "Dockyard menu bar app", "Dockyard", "0.14.2", "0.14.2", own, null, "Optional. Keeps the engine in the menu bar and starts at login.", "tray", canRemove: true),
-            Row("Dashboard", "Dashboard", "Dockyard", "0.14.2", "0.14.2", own, null, "Optional. Opens from the menu bar.", "dashboard", canRemove: true),
+            Row("DockyardCli", "Dockyard", "Dockyard", "0.14.0", "0.14.0", own, "it installs and updates everything else here. Uninstall removes it.", null, null),
+            Row("Tray", "Dockyard menu bar app", "Dockyard", "0.14.0", "0.14.0", own, null, "Optional. Keeps the engine in the menu bar and starts at login.", "tray", canRemove: true),
+            Row("Dashboard", "Dashboard", "Dockyard", "0.14.0", "0.14.0", own, null, "Optional. Opens from the menu bar.", "dashboard", canRemove: true),
             Row("LinuxEngine", "Docker Engine (Linux VM)", "Docker", "29.0.2", "29.0.2", own, "it runs your containers, and it is the only engine here. Uninstall removes it.", null, null, engine: true),
             Row("DockerCli", "Docker CLI", "Docker", "28.5.1", "29.0.2", brew, "the engine, Compose and Buildx are used through it.", null, null),
             Row("Compose", "Docker Compose", "Docker", "2.40.3", "2.40.3", brew, null, "Needs the Docker CLI. The dashboard's Compose actions use it.", "compose", canRemove: true),
@@ -112,6 +112,28 @@ static class Fictive
             Row("Kind", "kind (Kubernetes in Docker)", "Kubernetes", "0.29.0", "0.30.0", brew, null, "Local Kubernetes clusters in containers, on the Linux engine. The dashboard makes and runs its clusters with it.", "kind", canRemove: true),
             Row("Kubectl", "kubectl", "Kubernetes", "1.34.2", "1.34.2", brew, null, "The Kubernetes command line, for kind's clusters and any other.", "kubectl", canRemove: true),
             Row("Helm", "Helm", "Kubernetes", null, "3.19.2", brew, null, "Kubernetes packages. The dashboard installs Traefik and metrics-server into new clusters with it.", "helm", canRemove: true),
+        ];
+    }
+
+    // A Windows PC with both engines and every tool installed, two of them with an update.
+    public static IReadOnlyList<ComponentRow> WindowsRows()
+    {
+        const string winget = "winget", own = SettingDefinitions.DockyardSource;
+        ComponentRow Row(string id, string title, string group, string at, string newest, string source, string? required, string? needs, string flag, bool engine = false) =>
+            new(id, title, group, at, newest, source, required, needs, flag, CanAdd: false, CanRemove: required is null, CanUpdate: at != newest) { Default = true, HoldsContainers = engine };
+        return
+        [
+            Row("DockyardCli", "Dockyard", "Dockyard", "0.14.0", "0.14.0", own, null, "The dockyard command. It or the dashboard has to stay: either one updates and uninstalls Dockyard.", "cli"),
+            Row("Tray", "Dockyard tray", "Dockyard", "0.14.0", "0.14.0", own, null, "Optional. Keeps the engines in the notification area and starts at logon.", "tray"),
+            Row("Dashboard", "Dashboard", "Dockyard", "0.14.0", "0.14.0", own, null, "Optional. The only Dockyard window: containers, clusters, Setup and Settings.", "dashboard"),
+            Row("LinuxEngine", "Docker Engine (Linux, WSL)", "Docker", "29.0.2", "29.0.2", own, null, "Linux containers. Its images stay when you remove it. One engine has to stay.", "linux-engine", engine: true),
+            Row("Engine", "Docker Engine (Windows)", "Docker", "29.0.2", "29.0.2", own, null, "Windows containers. Its images stay when you remove it. One engine has to stay.", "windows-engine", engine: true),
+            Row("DockerCli", "Docker CLI", "Docker", "29.0.1", "29.0.2", winget, "both engines, Compose and Buildx are used through it.", null, "docker-cli"),
+            Row("Compose", "Docker Compose", "Docker", "2.40.3", "2.40.3", own, null, "Needs the Docker CLI. The dashboard's Compose actions use it.", "compose"),
+            Row("Buildx", "Docker Buildx", "Docker", "0.29.1", "0.29.1", own, null, "Needs the Docker CLI. docker build uses it.", "buildx"),
+            Row("Kind", "kind (Kubernetes in Docker)", "Kubernetes", "0.29.0", "0.30.0", winget, null, "Local Kubernetes clusters in containers. Needs the Linux engine; the dashboard makes and runs its clusters with it.", "kind"),
+            Row("Kubectl", "kubectl", "Kubernetes", "1.34.2", "1.34.2", winget, null, "The Kubernetes command line, for kind's clusters and any other.", "kubectl"),
+            Row("Helm", "Helm", "Kubernetes", "3.19.2", "3.19.2", winget, null, "Kubernetes packages. The dashboard installs Traefik and metrics-server into new clusters with it.", "helm"),
         ];
     }
 }
