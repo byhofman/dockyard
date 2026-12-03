@@ -169,7 +169,7 @@ static partial class Screens
         // The top row as the title bar. Headless draws neither macOS's traffic lights nor Windows' caption buttons, so their
         // place in the row stays empty in the shots.
         var window = new MainWindow(WindowChrome.For(state == "windows" ? HostOs.Windows : HostOs.MacOS)) { DataContext = shell, Width = width, Height = height };
-        window.Show();
+        Show(window);
         Dispatcher.UIThread.RunJobs();
 
         switch (screen)

@@ -16,7 +16,7 @@ static partial class Screens
     {
         var vm = TestShell.New();
         var window = new MainWindow { DataContext = vm, Width = 1100, Height = 640 };
-        window.Show();
+        Show(window);
         try
         {
             switch (name)

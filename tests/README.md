@@ -31,7 +31,7 @@ A class can carry more than one kind when it mixes them; the opt-in kinds sit on
 `[OptInFact(OptIn.RealCli)]`, from `tests/Shared/OptIn.cs`), so a plain `dotnet test` never touches this machine's engine,
 images or docker config. The build workflow's Linux job, on a throwaway runner, sets both.
 
-The dashboard's screens are not tests: `dotnet run --project tools/Dockyard.Screens -- <folder> [<name prefix>]` draws them, or those whose name starts with the prefix (`engine-menu`), as PNGs.
+The dashboard's screens are not tests: `dotnet run --project tools/Dockyard.Screens -- [--scale <n>] <folder> [<name prefix>]` draws them, or those whose name starts with the prefix (`engine-menu`), as PNGs; `--scale 2` draws them at twice the pixels, sharp enough for a website.
 
 ## Components
 

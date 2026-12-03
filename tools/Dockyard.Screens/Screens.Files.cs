@@ -86,7 +86,7 @@ static partial class Screens
         }
 
         var window = new Window { Width = 1100, Height = 640, Content = view };
-        window.Show();
+        Show(window);
         Dispatcher.UIThread.RunJobs();
         window.CaptureRenderedFrame()?.Save(Path.Combine(folder, name + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         window.Close();
