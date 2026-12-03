@@ -3,7 +3,6 @@
 # runs dockyard setup:
 #   curl -fsSL https://raw.githubusercontent.com/byhofman/dockyard/main/install.sh | sh
 # Arguments go to setup: ... | sh -s -- --silent --without dashboard
-# install-mac.sh is this same file, kept for the address the macOS instructions give.
 # On macOS curl sets no quarantine attribute, so Gatekeeper does not check the command, which is signed and notarized all the same.
 set -eu
 repo=byhofman/dockyard
