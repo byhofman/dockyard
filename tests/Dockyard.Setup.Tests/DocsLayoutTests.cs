@@ -13,7 +13,7 @@ public sealed class DocsLayoutTests
     [Fact]
     public void Docs_holds_only_what_the_docs_standard_allows()
     {
-        var allowed = new[] { "decisions.md", "research", "specs", "audits" };
+        var allowed = new[] { "decisions.md", "reference.md", "research", "specs", "audits" };
         var entries = Directory.EnumerateFileSystemEntries(Path.Combine(Root(), "docs")).Select(Path.GetFileName);
 
         Assert.Empty(entries.Except(allowed));
