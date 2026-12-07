@@ -209,6 +209,6 @@ sealed class KindActions(string kind, string dockerContext, HostKubeconfig host)
     static void Check((int ExitCode, string Output, string Error) result)
     {
         if (result.ExitCode != 0)
-            throw new InvalidOperationException(result.Error.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0) ?? $"kind exited with {result.ExitCode}");
+            throw new InvalidOperationException(KindFailure.Message(result.Error, result.ExitCode));
     }
 }
