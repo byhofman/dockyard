@@ -32,13 +32,31 @@ static class LocalPipe
         catch (ArgumentOutOfRangeException) { return false; }
     }
 
+    // On Unix the name is a socket file, which a server killed hard leaves behind (#444), so only a connection proves a
+    // listener. Servers read a connection that sends nothing as no line.
+    public static bool Exists(string name) => OperatingSystem.IsWindows() ? Present(name) : Listens(Address(name));
+
     // On Windows the name is looked up with WaitNamedPipe, which fails with file-not-found only when no instance exists and
     // connects to none: File.Exists would open it, taking the server's waiting instance, and the \\.\pipe\ listing skips a
     // live name now and then while other pipes come and go.
-    public static bool Exists(string name)
+    // On Unix only the socket file: enough before connecting anyway, where a probe would take an instance a sender at the
+    // same time waits for, and a stale file only costs the sender its timeout.
+    internal static bool Present(string name) =>
+        OperatingSystem.IsWindows() ? WaitNamedPipe(@"\\.\pipe\" + name, 1) || Marshal.GetLastPInvokeError() != FileNotFound : File.Exists(Address(name));
+
+    internal static bool Listens(string socketPath)
     {
-        if (!OperatingSystem.IsWindows()) return File.Exists(Address(name));
-        return WaitNamedPipe(@"\\.\pipe\" + name, 1) || Marshal.GetLastPInvokeError() != FileNotFound;
+        if (!File.Exists(socketPath)) return false;
+        using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        try
+        {
+            // A Unix socket connects or is refused at once; a full backlog is a busy listener, which is still there.
+            socket.Blocking = false;
+            socket.Connect(new UnixDomainSocketEndPoint(socketPath));
+            return true;
+        }
+        catch (SocketException e) when (e.SocketErrorCode is SocketError.WouldBlock or SocketError.TryAgain or SocketError.InProgress) { return true; }
+        catch (SocketException) { return false; }
     }
 
     const int FileNotFound = 2;
@@ -62,7 +80,7 @@ static class LocalPipe
 
     public static bool TrySend(string name, string line, int timeoutMs = 1000)
     {
-        if (!Exists(name)) return false;
+        if (!Present(name)) return false;
         try
         {
             using var pipe = new NamedPipeClientStream(".", Address(name), PipeDirection.Out, ClientOptions);
