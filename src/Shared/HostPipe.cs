@@ -37,7 +37,7 @@ static class HostPipe
     // Null when no dockyard-host answered.
     public static async Task<string?> Ask(HostRequest request, TimeSpan timeout, string? name = null)
     {
-        if (!LocalPipe.Exists(name ?? Name)) return null;
+        if (!LocalPipe.Present(name ?? Name)) return null;
         try
         {
             using var cts = new CancellationTokenSource(timeout);
