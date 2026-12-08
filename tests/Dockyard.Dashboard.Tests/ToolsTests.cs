@@ -193,6 +193,28 @@ public sealed class ToolsTests
     });
 
     [Fact]
+    public Task An_update_that_ends_while_an_earlier_check_runs_shows_the_version_it_installed() => HeadlessUi.Run(() =>
+    {
+        static IReadOnlyList<ComponentRow> Rows(string kubectl, bool canUpdate) => Fictive.MacRows(installed: true)
+            .Select(r => r.Id == "Kubectl" ? r with { Installed = kubectl, Newest = "1.34.0", CanUpdate = canUpdate } : r).ToList();
+        var setup = new RecordingSetup { Rows = Rows("1.33.0", canUpdate: true), LoadHold = new() };
+        var (_, tools) = Page(setup);
+        ComponentItem Kubectl() => tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Kubectl");
+
+        tools.UpdateCommand.Execute(Kubectl());
+        Dispatcher.UIThread.RunJobs();
+        setup.Rows = Rows("1.34.0", canUpdate: false);
+        setup.Release();
+        Dispatcher.UIThread.RunJobs();
+        setup.LoadHold.SetResult();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("1.34.0", Kubectl().Row.Installed);
+        Assert.False(Kubectl().Row.CanUpdate);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task The_source_picker_shows_what_is_set_after_a_move_that_did_not_happen() => HeadlessUi.Run(() =>
     {
         var setup = new RecordingSetup();

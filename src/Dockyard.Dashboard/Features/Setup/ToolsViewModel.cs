@@ -77,6 +77,13 @@ sealed class ToolsViewModel : Observable
     public Task Load() => loading is { IsCompleted: false } ? loading : loading = LoadNow();
     Task? loading;
 
+    // A check that began before a change ended can have read what was there before it.
+    async Task LoadAfterChange()
+    {
+        if (loading is { IsCompleted: false } earlier) await earlier;
+        await (loading = LoadNow());
+    }
+
     async Task LoadNow()
     {
         IsLoading = true;
@@ -144,7 +151,7 @@ sealed class ToolsViewModel : Observable
             ShowSource();
             return;
         }
-        await Load();
+        await LoadAfterChange();
     }
 
     static string Shown(SettingDefinition definition, string value) =>
@@ -236,6 +243,6 @@ sealed class ToolsViewModel : Observable
         }
         if (tools is not null) _ = tools.Refresh();
         // Also after a failure: part of it may have happened, as one update of several.
-        await Load();
+        await LoadAfterChange();
     }
 }
