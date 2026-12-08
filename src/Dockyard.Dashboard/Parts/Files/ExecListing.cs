@@ -37,7 +37,7 @@ static class ExecListing
         foreach (var a in args) psi.ArgumentList.Add(a);
         try
         {
-            using var process = Process.Start(psi);
+            using var process = await CliProcess.Launch(psi);
             if (process is null) return null;
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(15));

@@ -61,6 +61,16 @@ sealed class EngineSession : Observable
         cts = null;
     }
 
+    // The engine is being stopped on purpose: it is gone, not a connection to win back, and what it reports while it stops
+    // is not followed. Start follows it again.
+    public void Halt()
+    {
+        Stop();
+        Error = null;
+        Containers.Clear();
+        State = SessionState.Unavailable;
+    }
+
     async Task Run(CancellationToken ct)
     {
         TimeSpan? delay = null;

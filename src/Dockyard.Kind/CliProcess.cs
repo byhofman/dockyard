@@ -7,6 +7,9 @@ namespace Dockyard.Kind;
 // error, as text in UTF-8, or the output copied to a stream as it is.
 static class CliProcess
 {
+    // Starting a process can take half a second where antivirus scans each one, so it never blocks the caller's thread.
+    public static Task<Process?> Launch(ProcessStartInfo psi) => Task.Run(() => Process.Start(psi));
+
     public static async Task<(int ExitCode, string Output, string Error)> Run(string exe, IReadOnlyList<string> args, Stream? input = null, Stream? output = null,
         IReadOnlyDictionary<string, string>? environment = null, Action<string>? onOutputLine = null, Action<string>? onErrorLine = null)
     {
@@ -22,7 +25,7 @@ static class CliProcess
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
         foreach (var (key, value) in environment ?? new Dictionary<string, string>()) psi.Environment[key] = value;
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException($"Could not start {Path.GetFileNameWithoutExtension(exe)}");
+        using var process = await Launch(psi) ?? throw new InvalidOperationException($"Could not start {Path.GetFileNameWithoutExtension(exe)}");
         var error = Lines(process.StandardError, onErrorLine);
         var text = output is null ? Lines(process.StandardOutput, onOutputLine) : Task.FromResult("");
         var copied = output is null ? Task.CompletedTask : process.StandardOutput.BaseStream.CopyToAsync(output);
