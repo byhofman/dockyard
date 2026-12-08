@@ -27,9 +27,8 @@ sealed class ToolsViewModel : Observable
         RefreshCommand = new Command(Load, () => !IsBusy);
         UpdateAllCommand = new Command(UpdateAll, () => !IsBusy && HasUpdates);
         ImportCommand = new Command(AskImport, () => !IsBusy);
-        CloseRunCommand = new Command(() => { Run = null; return Task.CompletedTask; });
-        AddCommand = new Command<ComponentItem>(item => Act(item, $"Adding {item.Row.Title}", "Adding…", p => source.Add(item.Row.Id, p)));
-        UpdateCommand = new Command<ComponentItem>(item => Act(item, $"Updating {item.Row.Title}", "Updating…", p => source.Update([item.Row.Id], p)));
+        AddCommand = new Command<ComponentItem>(item => Act(item, $"Adding {item.Row.Title}", "Adding…", $"Added {item.Row.Title}", p => source.Add(item.Row.Id, p)));
+        UpdateCommand = new Command<ComponentItem>(item => Act(item, $"Updating {item.Row.Title}", "Updating…", $"Updated {item.Row.Title}", p => source.Update([item.Row.Id], p)));
         RemoveCommand = new Command<ComponentItem>(AskRemove);
         UninstallCommand = new Command(AskUninstall, () => !IsBusy);
         Show(source.Components());
@@ -39,7 +38,7 @@ sealed class ToolsViewModel : Observable
     public SettingItem PrereleaseSetting { get; }
     public IReadOnlyList<ComponentGroup> Groups { get => groups; private set { if (Set(ref groups, value)) Raise(nameof(HasUpdates), nameof(Summary), nameof(IsEmpty)); } }
     public bool IsEmpty => groups.Count == 0 && hasLoaded;
-    public bool IsLoading { get => isLoading; private set { if (Set(ref isLoading, value)) Raise(nameof(IsEmpty), nameof(Summary)); } }
+    public bool IsLoading { get => isLoading; private set { if (Set(ref isLoading, value)) Raise(nameof(IsEmpty), nameof(Summary), nameof(ShowsProgress)); } }
 
     // Until the first check the rows know no versions, and would all say "Not installed".
     public bool HasLoaded { get => hasLoaded; private set { if (Set(ref hasLoaded, value)) Raise(nameof(IsEmpty), nameof(Summary)); } }
@@ -61,14 +60,13 @@ sealed class ToolsViewModel : Observable
     }
 
     // What runs now or ran last; one at a time, as the facade does.
-    public SetupRun? Run { get => run; private set { if (Set(ref run, value)) Raise(nameof(HasRun), nameof(IsBusy)); Refresh(); } }
-    public bool HasRun => run is not null;
+    public SetupRun? Run { get => run; private set { if (Set(ref run, value)) Raise(nameof(IsBusy), nameof(ShowsProgress)); Refresh(); } }
     public bool IsBusy => run is { IsRunning: true };
+    public bool ShowsProgress => IsLoading || IsBusy;
 
     public Command RefreshCommand { get; }
     public Command UpdateAllCommand { get; }
     public Command ImportCommand { get; }
-    public Command CloseRunCommand { get; }
     public Command<ComponentItem> AddCommand { get; }
     public Command<ComponentItem> UpdateCommand { get; }
     public Command<ComponentItem> RemoveCommand { get; }
@@ -76,6 +74,13 @@ sealed class ToolsViewModel : Observable
 
     public Task Load() => loading is { IsCompleted: false } ? loading : loading = LoadNow();
     Task? loading;
+
+    // A check that began before a change ended can have read what was there before it.
+    async Task LoadAfterChange()
+    {
+        if (loading is { IsCompleted: false } earlier) await earlier;
+        await (loading = LoadNow());
+    }
 
     async Task LoadNow()
     {
@@ -119,12 +124,13 @@ sealed class ToolsViewModel : Observable
     {
         var items = Updatable;
         return Act(items, items.Count == 1 ? $"Updating {items[0].Row.Title}" : $"Updating {items.Count} components", "Updating…",
+            items.Count == 1 ? $"Updated {items[0].Row.Title}" : $"Updated {items.Count} components",
             p => source.Update(items.Select(i => i.Row.Id).ToList(), p));
     }
 
     async Task ChangeSource(SettingItem item, string value)
     {
-        await Act([], $"Moving the tools to {Shown(item.Definition, value)}", "", async p =>
+        await Act([], $"Moving the tools to {Shown(item.Definition, value)}", "", $"Moved the tools to {Shown(item.Definition, value)}", async p =>
         {
             item.Status = $"Moving docker, kind, kubectl and helm to {Shown(item.Definition, value)}…";
             try { await source.SetSetting(item.Definition.Key, value, p); }
@@ -144,7 +150,7 @@ sealed class ToolsViewModel : Observable
             ShowSource();
             return;
         }
-        await Load();
+        await LoadAfterChange();
     }
 
     static string Shown(SettingDefinition definition, string value) =>
@@ -153,7 +159,7 @@ sealed class ToolsViewModel : Observable
     Task AskRemove(ComponentItem item)
     {
         notices?.Open(new Dialog($"Remove {item.Row.Title}?", RemoveText(item.Row), "Remove",
-            d => Act(item, $"Removing {item.Row.Title}", "Removing…", p => source.Remove(item.Row.Id, item.Row.HasData && d.Option, p)), danger: true,
+            d => Act(item, $"Removing {item.Row.Title}", "Removing…", $"Removed {item.Row.Title}", p => source.Remove(item.Row.Id, item.Row.HasData && d.Option, p)), danger: true,
             optionText: item.Row.HasData ? "Also remove its images and containers" : null));
         return Task.CompletedTask;
     }
@@ -176,7 +182,7 @@ sealed class ToolsViewModel : Observable
             "Uninstall", d =>
             {
                 var keep = Kept(d);
-                return Act(Items.Where(i => i.IsSelf).ToList(), "Uninstalling Dockyard", "Uninstalling…", p => source.Uninstall(d.Option, keep, p));
+                return Act(Items.Where(i => i.IsSelf).ToList(), "Uninstalling Dockyard", "Uninstalling…", "Uninstalled Dockyard", p => source.Uninstall(d.Option, keep, p));
             }, danger: true, fields: fields, optionText: DeleteDataText([]));
         foreach (var field in fields) field.Changed += () => dialog.OptionText = DeleteDataText(Kept(dialog));
         notices?.Open(dialog);
@@ -200,7 +206,7 @@ sealed class ToolsViewModel : Observable
 
     Task AskImport()
     {
-        notices?.Open(new Dialog("Import from Docker Desktop?", ImportText, "Import", _ => Act([], "Importing from Docker Desktop", "", source.Import)));
+        notices?.Open(new Dialog("Import from Docker Desktop?", ImportText, "Import", _ => Act([], "Importing from Docker Desktop", "", "Imported from Docker Desktop", source.Import)));
         return Task.CompletedTask;
     }
 
@@ -208,12 +214,14 @@ sealed class ToolsViewModel : Observable
 
     public const string ImportText = "Copy your images, volumes and containers from Docker Desktop. It is started if it is not running, and keeps everything. Containers arrive stopped.";
 
-    Task Act(ComponentItem item, string heading, string busyText, Func<IProgress<SetupProgress>, Task> act) => Act([item], heading, busyText, act);
+    Task Act(ComponentItem item, string heading, string busyText, string doneText, Func<IProgress<SetupProgress>, Task> act) => Act([item], heading, busyText, doneText, act);
 
-    async Task Act(IReadOnlyList<ComponentItem> items, string heading, string busyText, Func<IProgress<SetupProgress>, Task> act)
+    // The rows and the page show that it runs and the step at hand; what it writes goes to the activity log, and how it
+    // ended is said once it has.
+    async Task Act(IReadOnlyList<ComponentItem> items, string heading, string busyText, string doneText, Func<IProgress<SetupProgress>, Task> act)
     {
         if (IsBusy) return;
-        var now = new SetupRun(heading);
+        var now = new SetupRun(heading, notices?.Activity);
         Run = now;
         foreach (var i in items)
         {
@@ -231,11 +239,13 @@ sealed class ToolsViewModel : Observable
         {
             foreach (var i in items) busy.Remove(i.Row.Id);
             foreach (var i in Items.Where(i => items.Any(done => done.Row.Id == i.Row.Id))) i.BusyText = null;
-            Raise(nameof(IsBusy));
+            Raise(nameof(IsBusy), nameof(ShowsProgress));
             Refresh();
         }
         if (tools is not null) _ = tools.Refresh();
         // Also after a failure: part of it may have happened, as one update of several.
-        await Load();
+        await LoadAfterChange();
+        if (now.Error is { } error) notices?.ShowError(error);
+        else notices?.ShowInfo(doneText);
     }
 }

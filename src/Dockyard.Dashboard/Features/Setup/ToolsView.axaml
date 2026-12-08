@@ -19,17 +19,10 @@
           <StackPanel Classes="label"><PathIcon Data="{StaticResource IconDown}" /><TextBlock Text="Update all" /></StackPanel>
         </Button>
       </Grid>
-      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
-
-      <Border Classes="card" Padding="16,14" IsVisible="{Binding HasRun}">
-        <StackPanel Spacing="8">
-          <dctl:ProgressPanel x:Name="Progress" Height="150" Heading="{Binding Run.Heading, FallbackValue={x:Null}}" Step="{Binding Run.Step, FallbackValue={x:Null}}"
-                              Steps="{Binding Run.Steps, FallbackValue={x:Null}}" Lines="{Binding Run.Lines, FallbackValue={x:Null}}"
-                              Error="{Binding Run.Error, FallbackValue={x:Null}}" IsRunning="{Binding Run.IsRunning, FallbackValue=False}" />
-          <Button Classes="link" Content="Close" Command="{Binding CloseRunCommand}" HorizontalAlignment="Right"
-                  IsVisible="{Binding !IsBusy}" />
-        </StackPanel>
-      </Border>
+      <StackPanel Spacing="6" IsVisible="{Binding ShowsProgress}">
+        <ProgressBar IsIndeterminate="True" />
+        <TextBlock Classes="muted small" Text="{Binding Run.Heading, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsBusy}" />
+      </StackPanel>
 
       <Border Classes="card">
         <StackPanel>

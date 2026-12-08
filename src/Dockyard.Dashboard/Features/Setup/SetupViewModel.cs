@@ -32,6 +32,7 @@ sealed class SetupViewModel : Observable
         BackCommand = new Command(() => { Run = null; return Task.CompletedTask; }, () => !IsRunning);
         CancelCommand = new Command(() => { cancel?.Cancel(); return Task.CompletedTask; }, () => IsRunning);
         CloseCommand = new Command(() => { Closed?.Invoke(); return Task.CompletedTask; }, () => CanClose && !IsRunning);
+        ShowActivityCommand = new Command(() => { ActivityRequested?.Invoke(); return Task.CompletedTask; });
         foreach (var item in Items)
             item.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ComponentItem.IsPicked)) Raise(nameof(PickedText)); };
     }
@@ -56,7 +57,7 @@ sealed class SetupViewModel : Observable
     void RaiseState() => Raise(nameof(ShowsChoices), nameof(ShowsRun), nameof(IsRunning), nameof(IsFailed), nameof(ShowsClose),
         nameof(FailureTitle), nameof(FailureAdvice), nameof(Skippable), nameof(SkipText), nameof(CanSkip));
 
-    // A failure in words above the lines it printed, with a way on that does not hit it again where there is one.
+    // A failure in words, with a way on that does not hit it again where there is one.
     public string? FailureTitle => run is { IsFailed: true } failed
         ? failed.FailedStep is { } step ? $"The setup stopped at “{step.Title}”" : "The setup did not finish"
         : null;
@@ -77,10 +78,10 @@ sealed class SetupViewModel : Observable
         bool Says(params string[] words) => words.Any(w => error.Contains(w, StringComparison.OrdinalIgnoreCase));
         var cause = Says("cancelled", "canceled") ? "You cancelled it. Try again picks up where it stopped."
             : Says("permission denied", "access is denied", "operation not permitted", "eacces")
-                ? "Your account was not allowed to change a file this step needs. Give it access to that file, named in the lines below, then try again."
+                ? "Your account was not allowed to change a file this step needs. Give it access to that file, which the activity log names, then try again."
             : Says("timed out", "timeout", "could not resolve", "no such host", "network", "connection")
                 ? "A download did not get through. Check your connection, then try again."
-            : "The lines below say what went wrong. Try again if it was passing, such as a lost connection.";
+            : "The activity log says what went wrong. Try again if it was passing, such as a lost connection.";
         var other = skippable is { } item
             ? $" Or set up the rest without {item.Row.Title} and add it later, in Settings › Updates & components."
             : " Back lets you change what is installed.";
@@ -103,6 +104,9 @@ sealed class SetupViewModel : Observable
     public Command CloseCommand { get; }
     public event Action? Closed;
 
+    public Command ShowActivityCommand { get; }
+    public event Action? ActivityRequested;
+
     // The setup is done and Dockyard is installed: the shell shows its sections.
     public event Action? Installed;
 
@@ -113,7 +117,7 @@ sealed class SetupViewModel : Observable
             picked.Where(i => i.IsPicked).Select(i => i.Row.Flag!).ToList(),
             picked.Where(i => !i.IsPicked).Select(i => i.Row.Flag!).ToList(),
             Options.ToDictionary(o => o.Definition.Key, o => o.Value));
-        var now = new SetupRun("Installing Dockyard");
+        var now = new SetupRun("Installing Dockyard", notices?.Activity);
         cancel = new CancellationTokenSource();
         Run = now;
         Refresh();
@@ -121,7 +125,7 @@ sealed class SetupViewModel : Observable
         try
         {
             var code = await source.Setup(request, now, cancel.Token);
-            now.Finish(code == 0 ? null : "The setup did not finish. The lines above say where it stopped.");
+            now.Finish(code == 0 ? null : "The setup did not finish. The activity log says where it stopped.");
         }
         catch (OperationCanceledException) { now.Finish("The setup was cancelled."); }
         catch (Exception ex) { now.Finish(Failures.Explain(ex, "setup")); }

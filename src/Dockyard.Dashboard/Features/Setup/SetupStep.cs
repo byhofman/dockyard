@@ -1,24 +1,12 @@
-using System.Collections.ObjectModel;
 using Dockyard.Dashboard.Common;
-using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Features.Setup;
 
-sealed class SetupStep : Observable
+sealed class SetupStep(string title) : Observable
 {
     SetupStepState state;
-    bool isExpanded;
 
-    public SetupStep(string title)
-    {
-        Title = title;
-        ToggleCommand = new Command(() => { IsExpanded = !IsExpanded; return Task.CompletedTask; });
-    }
-
-    public string Title { get; }
-    public Command ToggleCommand { get; }
-    public string ToggleText => isExpanded ? "Hide what it printed" : "Show what it printed";
-    public ObservableCollection<SetupProgress> Lines { get; } = [];
+    public string Title { get; } = title;
 
     public SetupStepState State
     {
@@ -38,8 +26,6 @@ sealed class SetupStep : Observable
         SetupStepState.Failed => "Failed",
         _ => "To do",
     };
-
-    public bool IsExpanded { get => isExpanded; set { if (Set(ref isExpanded, value)) Raise(nameof(ToggleText)); } }
 
     // What the running step is doing now, under its title, so a long step does not look stuck.
     public string? Latest { get => latest; set { if (Set(ref latest, value)) Raise(nameof(ShowsLatest)); } }

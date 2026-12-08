@@ -24,7 +24,15 @@ sealed class RecordingSetup(bool installed = true) : ISetupSource
     public int ComponentLoads { get; private set; }
     public HandedOverResult? HandedOver { get; set; }
     public HandedOverResult? TakeHandedOver() { var result = HandedOver; HandedOver = null; return result; }
-    public Task<IReadOnlyList<ComponentRow>> ComponentsAsync(CancellationToken ct) { ComponentLoads++; return Task.FromResult(Components()); }
+    // When set, a load reads the rows at once and returns them once it is released, as a slow check does.
+    public TaskCompletionSource? LoadHold { get; set; }
+    public async Task<IReadOnlyList<ComponentRow>> ComponentsAsync(CancellationToken ct)
+    {
+        ComponentLoads++;
+        var rows = Components();
+        if (LoadHold is { } hold) await hold.Task;
+        return rows;
+    }
 
     public string GetSetting(string key) => values.TryGetValue(key, out var v) ? v
         : SettingDefinitions.First(d => d.Key == key) switch

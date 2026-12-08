@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Dockyard.Core;
-using Dockyard.Shared;
+using Dockyard.Hosts;
 
 namespace Dockyard.Setup;
 
@@ -26,7 +26,7 @@ public static class HandedOver
 
     // Called by the CLI and the dashboard's command line with how their command ended; a run nobody handed over does nothing.
     public static int Finish(int code, string? error) =>
-        Finish(code, error, Environment.GetEnvironmentVariable(ExeVariable), Environment.GetEnvironmentVariable(DoneVariable), Paths.SettingsDir, Open);
+        Finish(code, error, Environment.GetEnvironmentVariable(ExeVariable), Environment.GetEnvironmentVariable(DoneVariable), Paths.SettingsDir, OpenDashboard);
 
     internal static int Finish(int code, string? error, string? exe, string? done, string folder, Action<string> open)
     {
@@ -57,12 +57,13 @@ public static class HandedOver
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
 
-    static void Open(string exe)
+    // As setup starts it, which brings its window to the front: started straight from this process, which has no window,
+    // it opened behind the one in use. It finds the result itself and shows it at Updates & components.
+    static void OpenDashboard(string exe)
     {
-        var start = new ProcessStartInfo(exe, DashboardPipe.Arguments(SectionId.Tools)) { UseShellExecute = false };
-        start.Environment.Remove(ExeVariable);
-        start.Environment.Remove(DoneVariable);
-        try { Process.Start(start)?.Dispose(); }
+        Environment.SetEnvironmentVariable(ExeVariable, null);
+        Environment.SetEnvironmentVariable(DoneVariable, null);
+        try { HostFactory.Create().StartDashboard(); }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
     }
 }

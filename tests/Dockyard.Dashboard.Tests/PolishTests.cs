@@ -1,6 +1,7 @@
 using System.Reflection;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Features.Clusters;
 using Dockyard.Dashboard.Features.Setup;
 using Dockyard.Dashboard.Shell;
@@ -26,31 +27,31 @@ public sealed class PolishTests
     static SetupStepState[] States(SetupRun run) => run.Checklist.Select(s => s.State).ToArray();
 
     [Fact]
-    public void The_setup_checklist_lists_every_step_from_the_first_and_moves_down_it()
+    public Task The_setup_checklist_lists_every_step_from_the_first_and_moves_down_it_while_its_lines_go_to_the_activity_log() => Ui(() =>
     {
-        var run = new SetupRun("Installing Dockyard");
+        var activity = new ActivityLog();
+        var run = new SetupRun("Installing Dockyard", activity);
         run.Report(new SetupProgress("Installing Dockyard", Step: 1, Steps: 3) { Plan = ["Installing Dockyard", "Adding kind", "Adding Helm"] });
         Assert.Equal(["Installing Dockyard", "Adding kind", "Adding Helm"], run.Checklist.Select(s => s.Title));
         Assert.Equal([SetupStepState.Running, SetupStepState.ToDo, SetupStepState.ToDo], States(run));
 
         run.Report(new SetupProgress("brew install docker", SetupProgressKind.Command));
         run.Report(new SetupProgress("Adding kind", Step: 2, Steps: 3));
-        run.Report(new SetupProgress("brew install kind", SetupProgressKind.Command));
+        run.Report(new SetupProgress("Downloading kind"));
         Assert.Equal([SetupStepState.Done, SetupStepState.Running, SetupStepState.ToDo], States(run));
-        Assert.Equal(["brew install docker"], run.Checklist[0].Lines.Select(l => l.Line));
-        Assert.Equal(["brew install kind"], run.Checklist[1].Lines.Select(l => l.Line));
-        // The log is folded while it runs, and every line is still in it.
-        Assert.False(run.ShowsDetails);
-        Assert.False(run.Checklist.Any(s => s.IsExpanded));
-        Assert.Equal(4, run.Lines.Count);
+        Assert.Equal("Downloading kind", run.Checklist[1].Latest);
+        Assert.Equal(
+            [("Installing Dockyard", ActivityKind.Detail), ("brew install docker", ActivityKind.Command),
+             ("Adding kind", ActivityKind.Detail), ("Downloading kind", ActivityKind.Detail)],
+            activity.Lines.Select(l => (l.Text, l.Kind)));
 
         run.Report(new SetupProgress("Adding Helm", Step: 3, Steps: 3));
         run.Finish();
         Assert.All(run.Checklist, s => Assert.Equal(SetupStepState.Done, s.State));
-    }
+    });
 
     [Fact]
-    public void A_failed_setup_marks_the_failing_step_with_its_lines_folded_under_it()
+    public void A_failed_setup_marks_the_failing_step_and_keeps_what_failed()
     {
         var run = new SetupRun("Installing Dockyard");
         run.Report(new SetupProgress("Installing Dockyard", Step: 1, Steps: 3) { Plan = ["Installing Dockyard", "Adding kind", "Adding Helm"] });
@@ -61,12 +62,13 @@ public sealed class PolishTests
 
         Assert.Equal([SetupStepState.Done, SetupStepState.Failed, SetupStepState.ToDo], States(run));
         Assert.Same(run.Checklist[1], run.FailedStep);
-        Assert.False(run.Checklist[1].IsExpanded);
-        run.Checklist[1].ToggleCommand.Execute(null);
-        Assert.True(run.Checklist[1].IsExpanded);
-        Assert.Equal("Hide what it printed", run.Checklist[1].ToggleText);
-        Assert.Equal(["brew install kind", "Permission denied"], run.Checklist[1].Lines.Select(l => l.Line));
         Assert.Equal("Permission denied", run.Error);
+
+        var thrown = new SetupRun("Updating kind");
+        thrown.Report(new SetupProgress("Updating kind", Step: 1, Steps: 1));
+        thrown.Finish("The download failed");
+        Assert.Equal("The download failed", thrown.Error);
+        Assert.Equal(SetupStepState.Failed, thrown.Checklist[0].State);
     }
 
     [Fact]

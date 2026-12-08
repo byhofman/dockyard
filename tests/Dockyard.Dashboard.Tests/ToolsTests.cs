@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Controls;
 using Dockyard.Dashboard.Features.Setup;
 using Dockyard.Dashboard.Shell;
@@ -60,28 +61,27 @@ public sealed class ToolsTests
     }
 
     [Fact]
-    public Task Add_runs_through_the_facade_and_shows_numbered_progress() => HeadlessUi.Run(() =>
+    public Task Add_runs_through_the_facade_shows_its_step_and_says_how_it_ended_while_its_lines_go_to_the_activity_log() => HeadlessUi.Run(() =>
     {
         var setup = new RecordingSetup
         {
             Lines = [new("Adding Helm", Step: 1, Steps: 2), new("brew install helm", SetupProgressKind.Command), new("Setting up kubectl in your .zshrc", Step: 2, Steps: 2)],
         };
-        var (_, tools) = Page(setup);
+        var (shell, tools) = Page(setup);
         var helm = tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Helm");
         tools.AddCommand.Execute(helm);
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(["add Helm"], setup.Calls);
         Assert.Equal("Adding…", helm.BusyText);
-        var run = tools.Run!;
-        Assert.Equal((2, 2), (run.Step, run.Steps));
-        Assert.Equal("Step 2 of 2", run.StatusText);
-        Assert.Contains(run.Lines, l => l.Line == "brew install helm");
+        Assert.True(tools.ShowsProgress);
+        Assert.Equal("Setting up kubectl in your .zshrc", tools.Run!.Heading);
+        Assert.Contains(shell.Notices.Activity.Lines, l => l.Text == "brew install helm" && l.Kind == ActivityKind.Command);
 
         setup.Release();
         Dispatcher.UIThread.RunJobs();
         Assert.False(tools.IsBusy);
-        Assert.Null(tools.Run!.Error);
+        Assert.Equal([("Added Helm", false)], shell.Notices.Toasts.Select(t => (t.Message, t.IsError)));
         return Task.CompletedTask;
     });
 
@@ -118,13 +118,6 @@ public sealed class ToolsTests
         _ = tools.Load();
         Assert.True(tools.HasLoaded);
         Assert.StartsWith("9 of 10 installed", tools.Summary);
-    }
-
-    [Fact]
-    public void The_run_panel_takes_a_share_of_a_short_page()
-    {
-        Assert.Equal(150, ToolsView.ProgressHeight(900));
-        Assert.Equal(90, ToolsView.ProgressHeight(250));
     }
 
     [Fact]
@@ -173,7 +166,7 @@ public sealed class ToolsTests
     public Task A_row_reloaded_during_a_run_is_busy_until_the_run_ends_and_a_failed_run_still_reloads() => HeadlessUi.Run(() =>
     {
         var setup = new RecordingSetup();
-        var (_, tools) = Page(setup);
+        var (shell, tools) = Page(setup);
         ComponentItem Kubectl() => tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Kubectl");
         tools.UpdateCommand.Execute(Kubectl());
         Dispatcher.UIThread.RunJobs();
@@ -187,8 +180,30 @@ public sealed class ToolsTests
         setup.Fail("kubectl could not be downloaded");
         Dispatcher.UIThread.RunJobs();
         Assert.Null(Kubectl().BusyText);
-        Assert.Equal("kubectl could not be downloaded", tools.Run!.Error);
+        Assert.Equal([("kubectl could not be downloaded", true)], shell.Notices.Toasts.Select(t => (t.Message, t.IsError)));
         Assert.True(setup.ComponentLoads > loads, "a failed run did not read the components again");
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task An_update_that_ends_while_an_earlier_check_runs_shows_the_version_it_installed() => HeadlessUi.Run(() =>
+    {
+        static IReadOnlyList<ComponentRow> Rows(string kubectl, bool canUpdate) => Fictive.MacRows(installed: true)
+            .Select(r => r.Id == "Kubectl" ? r with { Installed = kubectl, Newest = "1.34.0", CanUpdate = canUpdate } : r).ToList();
+        var setup = new RecordingSetup { Rows = Rows("1.33.0", canUpdate: true), LoadHold = new() };
+        var (_, tools) = Page(setup);
+        ComponentItem Kubectl() => tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Kubectl");
+
+        tools.UpdateCommand.Execute(Kubectl());
+        Dispatcher.UIThread.RunJobs();
+        setup.Rows = Rows("1.34.0", canUpdate: false);
+        setup.Release();
+        Dispatcher.UIThread.RunJobs();
+        setup.LoadHold.SetResult();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("1.34.0", Kubectl().Row.Installed);
+        Assert.False(Kubectl().Row.CanUpdate);
         return Task.CompletedTask;
     });
 
