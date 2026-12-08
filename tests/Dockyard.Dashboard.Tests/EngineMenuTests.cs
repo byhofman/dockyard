@@ -198,6 +198,38 @@ public sealed class EngineMenuTests
         Assert.Equal(EngineRun.Running, Line(shell, EngineId.Linux).Run);
     });
 
+    // #457: an engine the user stops is stopped from the first moment, not a lost connection being retried, and the
+    // window keeps answering however long the stop takes.
+    [Fact]
+    public Task Stopping_the_shown_engine_shows_it_stopping_at_once_and_the_window_keeps_answering() => HeadlessUi.Run(async () =>
+    {
+        var (shell, setup) = Shell(HostOs.Windows, EngineId.Linux);
+        await OpenModel(shell);
+        var line = Line(shell, EngineId.Linux);
+
+        setup.EngineHold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        line.ToggleCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            Assert.Equal(SessionState.Unavailable, shell.Session.State);
+            Assert.False(shell.Session.IsReconnecting);
+            Assert.Equal(EngineRun.Stopping, shell.Engine.ActiveRun);
+            Assert.Equal("Stopping the Linux engine…", shell.Engine.DownTitle);
+            Assert.True(shell.ShowsEngineDown);
+
+            var answered = Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Input).GetTask();
+            Assert.Same(answered, await Task.WhenAny(answered, Task.Delay(TimeSpan.FromSeconds(2))));
+            Assert.Equal(SessionState.Unavailable, shell.Session.State);
+            Assert.Equal(EngineRun.Stopping, shell.Engine.ActiveRun);
+
+            setup.EngineHold.SetResult();
+            await WaitFor(() => line.Run == EngineRun.Stopped);
+            Assert.Equal(["stop linux"], setup.Calls);
+        }
+        finally { shell.Session.Stop(); }
+    });
+
     [Fact]
     public Task Starting_the_shown_engine_says_so_and_a_failed_start_says_why() => HeadlessUi.Run(async () =>
     {

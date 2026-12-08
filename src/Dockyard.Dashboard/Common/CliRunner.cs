@@ -21,7 +21,7 @@ static class CliRunner
         if (OperatingSystem.IsWindows() && !windowsEngine) psi.Environment["COMPOSE_CONVERT_WINDOWS_PATHS"] = "1";
         psi.Environment["COMPOSE_PROGRESS"] = "plain";
 
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start docker");
+        using var process = await CliProcess.Launch(psi) ?? throw new InvalidOperationException("Could not start docker");
         void Forward(string? line)
         {
             if (line is not null) Dispatcher.UIThread.Post(() => onLine(line), DispatcherPriority.Default);
@@ -48,7 +48,7 @@ static class CliRunner
             StandardErrorEncoding = System.Text.Encoding.UTF8,
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start docker");
+        using var process = await CliProcess.Launch(psi) ?? throw new InvalidOperationException("Could not start docker");
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
@@ -72,7 +72,7 @@ static class CliRunner
         psi.Environment["COMPOSE_ANSI"] = "never";
         if (OperatingSystem.IsWindows() && !windowsEngine) psi.Environment["COMPOSE_CONVERT_WINDOWS_PATHS"] = "1";
 
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start docker");
+        using var process = await CliProcess.Launch(psi) ?? throw new InvalidOperationException("Could not start docker");
         var output = process.StandardOutput.ReadToEndAsync(cancel);
         var error = process.StandardError.ReadToEndAsync(cancel);
         await process.StandardInput.WriteAsync(stdin.AsMemory(), cancel);

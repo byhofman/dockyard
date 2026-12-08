@@ -59,7 +59,7 @@ sealed class ToolCheck : Observable
         {
             var psi = new ProcessStartInfo(DockerCli.Path()) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
             foreach (var a in args) psi.ArgumentList.Add(a);
-            using var process = Process.Start(psi);
+            using var process = await CliProcess.Launch(psi);
             if (process is null) return false;
             var error = process.StandardError.ReadToEndAsync();
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));

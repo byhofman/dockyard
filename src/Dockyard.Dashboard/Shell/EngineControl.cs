@@ -87,6 +87,7 @@ sealed class EngineControl : Observable
     public string DownTitle => ActiveRun switch
     {
         EngineRun.Starting => $"Starting the {Active!.Name} engine…",
+        EngineRun.Stopping => $"Stopping the {Active!.Name} engine…",
         EngineRun.Stopped when session.Engine is { } engine => $"The {EngineSwitch.Name(engine)} engine is stopped",
         _ => "The Docker engine is not running",
     };
@@ -204,17 +205,19 @@ sealed class EngineControl : Observable
         if (line.IsBusy) return;
         line.Run = EngineRun.Stopping;
         using var working = notices.Activity.Working($"Stopping the {line.Name} engine");
+        var shown = line.Engine == session.Engine;
+        if (shown) session.Halt();
         try
         {
             await setup.StopEngine(line.Engine);
             line.Run = EngineRun.Stopped;
-            if (line.Engine == session.Engine) session.Start();
         }
         catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or TimeoutException)
         {
             line.Run = EngineRun.Checking;
             notices.ShowError(Failures.Explain(e, "engine stop"));
         }
+        if (shown) session.Start();
         await Recount(line);
     }
 
