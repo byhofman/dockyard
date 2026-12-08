@@ -143,6 +143,25 @@ public sealed class FacadeWiringTests
     }
 
     [Fact]
+    public async Task A_dashboard_opened_again_after_a_handed_over_update_shows_it_at_updates_and_components()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(FacadeWiringTests).Assembly);
+        await session.Dispatch(() =>
+        {
+            var setup = new RecordingSetup();
+            var shell = TestShell.New(setup);
+            shell.ShowSection(SectionId.Containers);
+            shell.ShowHandedOver();
+            Assert.False(shell.IsSettingsOpen);
+
+            setup.HandedOver = new HandedOverResult(true, "Updated Dashboard", DateTimeOffset.UtcNow);
+            shell.ShowHandedOver();
+            Assert.True(shell.IsSettingsOpen);
+            Assert.Same(shell.ToolsPage, shell.SettingsPage.SelectedTab?.Content);
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public void Cluster_service_errors_are_said_once_and_not_under_each_cluster()
     {
         var report = new ClusterServicesStatus(

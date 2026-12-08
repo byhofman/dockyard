@@ -229,10 +229,11 @@ sealed class ShellViewModel : Observable, INavigator
         ShowHandedOver();
     }
 
-    // Opened again by a step it handed over and closed for: what that step did.
+    // Opened again by a step it handed over and closed for: what that step did, where it was started.
     internal void ShowHandedOver()
     {
         if (SetupSource.TakeHandedOver() is not { } result) return;
+        ShowSection(SectionId.Tools);
         if (result.Ok) Notices.ShowInfo(result.Message);
         else Notices.ShowError(result.Message);
     }

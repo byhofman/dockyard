@@ -72,6 +72,7 @@ public partial class App : Application
                 return;
             }
             if (command is DashboardCommand.Show { Section: { } section }) vm.ShowSection(section);
+            vm.ShowHandedOver();
             window.Show();
             if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
             window.Activate();
