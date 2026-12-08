@@ -196,6 +196,9 @@ public sealed class FacadeTests : IDisposable
 
     const string DashboardExe = "/apps/dockyard-dashboard";
 
+    // When set, a handed-over command ends with its result; otherwise at once, successfully.
+    TaskCompletionSource<int>? handOffEnds;
+
     // Both apps installed unless the test says otherwise; what is handed over is written down as "exe args".
     DockyardSetup FromApp(FakeHost host, Component app, List<string> handedOff, params string[] installed)
     {
@@ -204,7 +207,11 @@ public sealed class FacadeTests : IDisposable
         return new(host, settings.Settings, ShellProfilesFor.Nothing)
         {
             Caller = app,
-            HandOff = (exe, args, reopen) => handedOff.Add($"{exe} {string.Join(' ', args)}{(reopen is null ? "" : $" reopen {reopen.Exe}: {reopen.Done}")}"),
+            HandOff = (exe, args, reopen, _) =>
+            {
+                handedOff.Add($"{exe} {string.Join(' ', args)}{(reopen is null ? "" : $" reopen {reopen.Exe}: {reopen.Done}")}");
+                return handOffEnds?.Task ?? Task.FromResult(DockyardSetup.Ok);
+            },
             AppExists = present.Contains,
         };
     }
@@ -289,11 +296,51 @@ public sealed class FacadeTests : IDisposable
     }
 
     [Fact]
+    public async Task An_app_that_stays_is_done_with_a_handed_over_update_only_once_the_command_that_does_it_is()
+    {
+        var host = new FakeHost { Installed = true, Newest = new Version(2, 0, 0), SelfUpdateStopsApps = false };
+        List<string> handedOff = [];
+        handOffEnds = new();
+        var update = FromApp(host, Component.Dashboard, handedOff).Update(["DockyardCli"], progress);
+
+        Assert.Equal([$"{DashboardExe} --update DockyardCli"], handedOff);
+        Assert.False(update.IsCompleted);
+        handOffEnds.SetResult(DockyardSetup.Ok);
+        await update;
+    }
+
+    [Fact]
+    public async Task A_handed_over_command_that_fails_fails_the_step_of_an_app_that_stays()
+    {
+        var host = new FakeHost { Installed = true, Newest = new Version(2, 0, 0), SelfUpdateStopsApps = false };
+        handOffEnds = new();
+        handOffEnds.SetResult(DockyardSetup.Failed);
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => FromApp(host, Component.Dashboard, []).Update(["DockyardCli"], progress));
+
+        Assert.Contains("did not finish (exit code 1)", failure.Message);
+    }
+
+    [Fact]
+    public async Task An_app_that_closes_for_a_handed_over_update_does_not_wait_for_it()
+    {
+        var host = new FakeHost { Installed = true, Newest = new Version(2, 0, 0) };
+        handOffEnds = new();
+        var setup = FromApp(host, Component.Dashboard, []);
+        var exits = 0;
+        setup.ExitRequested += () => exits++;
+
+        await setup.Update(["Dashboard"], progress);
+
+        Assert.Equal(1, exits);
+    }
+
+    [Fact]
     public async Task The_dockyard_command_does_every_step_itself()
     {
         var host = new FakeHost { Installed = true };
         List<IReadOnlyList<string>> handedOff = [];
-        var setup = new DockyardSetup(host, settings.Settings, ShellProfilesFor.Nothing) { Caller = null, HandOff = (_, args, _) => handedOff.Add(args), Errors = new ErrorLog(Path.Combine(Path.GetDirectoryName(settings.File)!, "setup-errors.log")) };
+        var setup = new DockyardSetup(host, settings.Settings, ShellProfilesFor.Nothing) { Caller = null, HandOff = (_, args, _, _) => { handedOff.Add(args); return Task.FromResult(DockyardSetup.Ok); }, Errors = new ErrorLog(Path.Combine(Path.GetDirectoryName(settings.File)!, "setup-errors.log")) };
 
         await setup.Update(["DockyardCli", "Dashboard"], progress);
         await setup.Remove("tray", removeData: false, progress);

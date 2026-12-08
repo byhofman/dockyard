@@ -292,7 +292,7 @@ public sealed partial class DockyardSetup : IDisposable
         progress.Report(new SetupProgress($"{(installed ? "Adding" : "Removing")} {component.Title}", Step: 1, Steps: 1));
         if (HandsOver(component.Id))
         {
-            HandOver(log, ["component", installed ? "add" : "remove", component.Flag ?? component.Name, .. removeData ? ["--remove-data"] : Array.Empty<string>()], [component.Id],
+            await HandOver(log, ["component", installed ? "add" : "remove", component.Flag ?? component.Name, .. removeData ? ["--remove-data"] : Array.Empty<string>()], [component.Id],
                 $"{(installed ? "Added" : "Removed")} {component.Title}");
             return;
         }
@@ -338,7 +338,7 @@ public sealed partial class DockyardSetup : IDisposable
             ReopenDashboard(dashboardWasOpen);
             if (exits) ExitRequested?.Invoke();
         }
-        if (mine.Count > 0) HandOver(log, ["update", .. mine.Select(i => ComponentIds.Name(i.Component))], mine.Select(i => i.Component).ToList(),
+        if (mine.Count > 0) await HandOver(log, ["update", .. mine.Select(i => ComponentIds.Name(i.Component))], mine.Select(i => i.Component).ToList(),
             $"Updated {string.Join(" and ", mine.Select(i => Find(i.Component).Title))}");
     }
 
@@ -355,14 +355,15 @@ public sealed partial class DockyardSetup : IDisposable
     // Dockyard: that step would stop or overwrite it halfway, so a command-line run of an installed app does it. Updating
     // the CLI goes there too, so that the CLI replaces itself.
     internal Component? Caller { get; init; } = ThisApp.Caller(ThisApp.Current);
-    internal Action<string, IReadOnlyList<string>, Reopen?> HandOff { get; init; } = StartCommand;
+    internal Func<string, IReadOnlyList<string>, Reopen?, Action<string>, Task<int>> HandOff { get; init; } = StartCommand;
     internal Func<string, bool> AppExists { get; init; } = File.Exists;
 
     bool ReplacesDockyard(Component id, bool update) => id == host.SelfComponent || update && id == Component.DockyardCli;
     bool HandsOver(Component id, bool update = false) => Caller is not null && (id == Caller || ReplacesDockyard(id, update));
 
-    // A dashboard that closes for the step is opened again when it is done, and shows the result; one the step removes is not.
-    void HandOver(Action<string> log, IReadOnlyList<string> args, IReadOnlyList<Component> ids, string done)
+    // A dashboard that closes for the step is opened again when it is done, and shows the result; one the step removes is
+    // not. An app that stays waits for the step, so that what it shows afterwards is what the step left.
+    async Task HandOver(Action<string> log, IReadOnlyList<string> args, IReadOnlyList<Component> ids, string done)
     {
         var running = Caller == Component.Dashboard ? RunningApp.Dashboard : RunningApp.Tray;
         var removesRunning = args is ["component", "remove", ..] && ids.Contains(Caller!.Value);
@@ -370,14 +371,22 @@ public sealed partial class DockyardSetup : IDisposable
         var command = SetupArguments.ForApp(app, args);
         var exits = ids.Any(id => id == Caller || ReplacesDockyard(id, update: true) && host.SelfUpdateStops(Caller!.Value));
         var reopen = exits && running == RunningApp.Dashboard && !removesRunning && host.DashboardExe is { } dashboard ? new Reopen(dashboard, done) : null;
-        HandOff(exe, command, reopen);
         var line = $"{(app == RunningApp.Cli ? "dockyard" : Paths.DashboardProcess)} {string.Join(' ', command)}";
-        log(exits ? $"{line} finishes this, and this app closes so that it can" : $"{line} finishes this in the background");
-        if (exits) ExitRequested?.Invoke();
+        if (exits)
+        {
+            _ = HandOff(exe, command, reopen, log);
+            log($"{line} finishes this, and this app closes so that it can");
+            ExitRequested?.Invoke();
+            return;
+        }
+        log($"{line} finishes this");
+        var code = await HandOff(exe, command, null, log);
+        if (code != Ok) throw new InvalidOperationException($"{line} did not finish (exit code {code})");
     }
 
-    // Detached, with its output in a log: the app that started it is gone before it is done.
-    static void StartCommand(string exe, IReadOnlyList<string> args, Reopen? reopen)
+    // Detached, with its output in a log: the app that started it can be gone before it is done. One that waits gets the
+    // lines it wrote.
+    static async Task<int> StartCommand(string exe, IReadOnlyList<string> args, Reopen? reopen, Action<string> output)
     {
         Directory.CreateDirectory(Paths.SettingsDir);
         var log = Path.Combine(Paths.SettingsDir, "handed-over.log");
@@ -390,7 +399,23 @@ public sealed partial class DockyardSetup : IDisposable
         start.UseShellExecute = false;
         start.CreateNoWindow = true;
         if (reopen is not null) HandedOver.Pass(start, reopen);
-        (Process.Start(start) ?? throw new InvalidOperationException($"Could not start {exe}")).Dispose();
+        var from = File.Exists(log) ? new FileInfo(log).Length : 0;
+        using var process = Process.Start(start) ?? throw new InvalidOperationException($"Could not start {exe}");
+        await process.WaitForExitAsync();
+        foreach (var written in LinesFrom(log, from)) output(written);
+        return process.ExitCode;
+    }
+
+    static IEnumerable<string> LinesFrom(string file, long offset)
+    {
+        try
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            stream.Seek(Math.Min(offset, stream.Length), SeekOrigin.Begin);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(l => l.Length > 0).ToList();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
     }
 
     // Clusters
