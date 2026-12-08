@@ -265,6 +265,7 @@ sealed class ShellViewModel : Observable, INavigator
             ShowSection(SectionId.Containers);
         };
         setup.Closed += () => Setup = null;
+        setup.ActivityRequested += ShowActivity;
         Setup = setup;
     }
 

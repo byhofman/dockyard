@@ -106,8 +106,11 @@
             <StackPanel Spacing="4">
               <TextBlock FontWeight="SemiBold" TextWrapping="Wrap"
                          Text="{Binding $parent[UserControl].((setup:SetupViewModel)DataContext).FailureTitle, FallbackValue={x:Null}}" />
+              <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Error, FallbackValue={x:Null}}" />
               <TextBlock TextWrapping="Wrap"
                          Text="{Binding $parent[UserControl].((setup:SetupViewModel)DataContext).FailureAdvice, FallbackValue={x:Null}}" />
+              <Button Classes="link" Content="Show in Activity" HorizontalAlignment="Left" Margin="-4,0,0,0"
+                      Command="{Binding $parent[UserControl].((setup:SetupViewModel)DataContext).ShowActivityCommand, FallbackValue={x:Null}}" />
             </StackPanel>
           </Border>
 
@@ -120,7 +123,7 @@
                              IsVisible="{Binding IsRunning, FallbackValue=False}" />
               </StackPanel>
 
-              <ItemsControl Classes="hairlines" ItemsSource="{Binding Checklist, FallbackValue={x:Null}}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1">
+              <ItemsControl Classes="hairlines" ItemsSource="{Binding Checklist, FallbackValue={x:Null}}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="setup:SetupStep">
                     <Grid ColumnDefinitions="Auto,*" Classes="cardrow" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding StateText}">
@@ -140,28 +143,11 @@
                           <TextBlock Grid.Column="1" Classes="muted small" Text="Running…" IsVisible="{Binding IsRunning}" Margin="12,0,0,0" />
                         </Grid>
                         <TextBlock Classes="muted small" Text="{Binding Latest}" TextTrimming="CharacterEllipsis" IsVisible="{Binding ShowsLatest}" Margin="0,-6,0,0" />
-                        <Button Classes="link" Content="{Binding ToggleText}" Command="{Binding ToggleCommand}" IsVisible="{Binding IsFailed}"
-                                HorizontalAlignment="Left" Margin="-4,-6,0,0" />
-                        <dctl:SetupLog Follows="False" Lines="{Binding Lines}" IsVisible="{Binding IsExpanded}" />
                       </StackPanel>
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-
-              <StackPanel Margin="16,8,16,14" Spacing="8">
-                <Button Classes="link disclosure" Command="{Binding ToggleDetailsCommand, FallbackValue={x:Null}}" HorizontalAlignment="Left" Margin="-4,0,0,0"
-                        AutomationProperties.Name="{Binding DetailsText, FallbackValue={x:Null}}">
-                  <StackPanel Classes="label" Spacing="4">
-                    <Panel Width="12" Height="12">
-                      <PathIcon Data="{StaticResource IconChevronRight}" Width="12" Height="12" IsVisible="{Binding !ShowsDetails, FallbackValue=True}" />
-                      <PathIcon Data="{StaticResource IconChevronDown}" Width="12" Height="12" IsVisible="{Binding ShowsDetails, FallbackValue=False}" />
-                    </Panel>
-                    <TextBlock Text="{Binding DetailsText, FallbackValue={x:Null}}" />
-                  </StackPanel>
-                </Button>
-                <dctl:SetupLog Height="240" Lines="{Binding Lines, FallbackValue={x:Null}}" IsVisible="{Binding ShowsDetails, FallbackValue=False}" />
-              </StackPanel>
             </StackPanel>
           </Border>
         </StackPanel>

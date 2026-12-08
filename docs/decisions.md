@@ -2,6 +2,23 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-08: A screen shows that something runs, never its log; every line goes to the activity log
+
+#460, the owner's rule for the whole dashboard. While something runs, a screen shows only that it is busy: a spinner or a
+progress bar, and the step at hand on the row or the page. What the work writes goes to the activity log panel, and
+nowhere else.
+
+- **Updates & components:** adding, updating and removing a component show their step on the component's row and a
+  progress bar with the step at hand over the list; the log box above the list is gone. Once done the row shows what is
+  installed, and a notice says how it ended: what was done, or what went wrong, with **Show in Activity**.
+- **Setup:** the checklist stays, with the step at hand under the running step. Its "Show details" log and the lines
+  folded under a failed step are gone; a failure says what went wrong and how to go on in the notice above the
+  checklist, which leads to the activity log.
+- **Not a log of work in progress:** a build's own output on Builds, a container's logs and the compose file's problems
+  are what those screens are for, and stay.
+- A step a dashboard hands over to another process writes to `handed-over.log`; a dashboard that stays open waits for it
+  (#458) and puts what it wrote in the activity log.
+
 ## 2026-12-02: The agent waits for dockerd before it picks who answers for names, and hands its ports to the containers once dockerd answers
 
 #435. dockyard-init (WSL) and the Mac VM's inittab start the agent next to dockerd. The agent tried `Services.Start` once,

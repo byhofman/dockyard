@@ -4,21 +4,15 @@ using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Features.Setup;
 
-// What one run of the facade reported: its numbered steps as a checklist, every line, and how it ended.
-sealed class SetupRun : Observable, IProgress<SetupProgress>
+// One run of the facade as a screen shows it: its numbered steps as a checklist, the step at hand and how it ended. What
+// the run writes goes to the activity log, never to the screen.
+sealed class SetupRun(string heading, ActivityLog? activity = null) : Observable, IProgress<SetupProgress>
 {
-    string heading;
+    string heading = heading;
     int? step, steps;
     string? error;
-    bool isRunning = true, showsDetails;
+    bool isRunning = true;
 
-    public SetupRun(string heading)
-    {
-        this.heading = heading;
-        ToggleDetailsCommand = new Command(() => { ShowsDetails = !ShowsDetails; return Task.CompletedTask; });
-    }
-
-    public ObservableCollection<SetupProgress> Lines { get; } = [];
     public ObservableCollection<SetupStep> Checklist { get; } = [];
     public string Heading { get => heading; private set => Set(ref heading, value); }
     public int? Step { get => step; private set => Set(ref step, value); }
@@ -26,11 +20,6 @@ sealed class SetupRun : Observable, IProgress<SetupProgress>
     public string? Error { get => error; private set { if (Set(ref error, value)) Raise(nameof(IsFailed)); } }
     public bool IsFailed => error is not null;
     public bool IsRunning { get => isRunning; private set { if (Set(ref isRunning, value)) Raise(nameof(StatusText)); } }
-
-    // The full log, folded under the checklist until asked for.
-    public bool ShowsDetails { get => showsDetails; set { if (Set(ref showsDetails, value)) Raise(nameof(DetailsText)); } }
-    public string DetailsText => showsDetails ? "Hide details" : "Show details";
-    public Command ToggleDetailsCommand { get; }
 
     public string? StatusText => Step is { } at && Steps is { } of && of > 1
         ? IsFailed ? $"Stopped at step {at} of {of}" : IsRunning ? $"Step {at} of {of}" : $"{of} of {of} steps"
@@ -53,6 +42,13 @@ sealed class SetupRun : Observable, IProgress<SetupProgress>
 
     public void Report(SetupProgress value)
     {
+        activity?.Note(value.Line, value.Kind switch
+        {
+            SetupProgressKind.Error => ActivityKind.Error,
+            SetupProgressKind.Command => ActivityKind.Command,
+            SetupProgressKind.Warning => ActivityKind.Info,
+            _ => ActivityKind.Detail,
+        });
         if (value.Step is { } at)
         {
             Heading = value.Line;
@@ -65,38 +61,26 @@ sealed class SetupRun : Observable, IProgress<SetupProgress>
             if (!numbered.ContainsKey(at)) Add(at, value.Line);
             foreach (var (number, row) in numbered) row.State = number < at ? SetupStepState.Done : number == at ? SetupStepState.Running : row.State;
         }
-        else if (Current is { } current)
-        {
-            current.Lines.Add(value);
-            if (value.Kind is SetupProgressKind.Info) current.Latest = value.Line;
-        }
-        if (value.Kind == SetupProgressKind.Error)
-        {
-            Error = value.Line;
-            Fail();
-            Raise(nameof(StatusText));
-        }
-        // A run of one step has its line as the heading already.
-        if (value.Steps is not 1) Lines.Add(value);
+        else if (Current is { } current && value.Kind is SetupProgressKind.Info) current.Latest = value.Line;
+        if (value.Kind == SetupProgressKind.Error) Stop(value.Line);
     }
 
+    // A failure the run did not report itself, such as the exception it ended with, is the screen's to show.
     public void Finish(string? failure = null)
     {
-        if (failure is not null && Error is null) Report(new SetupProgress(failure, SetupProgressKind.Error));
+        if (failure is not null && Error is null) Stop(failure);
         if (Error is null)
             foreach (var s in Checklist) s.State = SetupStepState.Done;
         IsRunning = false;
         Raise(nameof(StatusText));
     }
 
-    // The step that failed is marked; its own lines open on request, under the summary of what went wrong.
-    void Fail()
+    void Stop(string error)
     {
-        if (Current is not { } failed) return;
-        failed.State = SetupStepState.Failed;
+        Error = error;
+        if (Current is { } failed) failed.State = SetupStepState.Failed;
+        Raise(nameof(StatusText));
     }
 
     public SetupStep? FailedStep => Checklist.FirstOrDefault(s => s.IsFailed);
-
-    public string Text => string.Join(Environment.NewLine, Lines.Select(l => l.Line));
 }
