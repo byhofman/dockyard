@@ -15,6 +15,12 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
     var control: ControlClient!
     var stopping = false
     var finished = false
+    /// Why the VM went away when nobody asked it to: the guest stopped or reset by itself, or the health check gave up on it.
+    var lost: String?
+    /// When the agent last reported, on the main queue; it sends its memory every few seconds.
+    var lastHeard = Date()
+    /// How far the health check has read this run's console log.
+    var consoleRead: UInt64 = 0
     /// Non-zero when the VM stops because something it needs failed, so launchd starts it again.
     var exitCode: Int32 = 0
     let hostDial = HostDialListener()
@@ -22,8 +28,8 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
     let network: GuestNetwork?
     var onPorts: ([PublishedPort]) -> Void = { _ in }
     var onIdle: (Int64?) -> Void = { _ in }
-    /// Once, on the main queue, when the VM is gone.
-    var onStop: (Int32) -> Void = { exit($0) }
+    /// Once, on the main queue, when the VM is gone, with why when nobody asked for it.
+    var onStop: (Int32, String?) -> Void = { code, _ in exit(code) }
 
     init(settings: VMSettings, network: GuestNetwork?) throws {
         self.settings = settings
@@ -73,6 +79,7 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
         config.memoryBalloonDevices = [VZVirtioTraditionalMemoryBalloonDeviceConfiguration()]
         config.entropyDevices = [VZVirtioEntropyDeviceConfiguration()]
 
+        ConsoleLogs.rotate(settings.consoleLog)
         FileManager.default.createFile(atPath: settings.consoleLog, contents: nil)
         let console = VZVirtioConsoleDeviceSerialPortConfiguration()
         console.attachment = VZFileHandleSerialPortAttachment(
@@ -87,7 +94,8 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
     }
 
     /// Connects to the agent; the descriptor handed out is a dup the caller owns.
-    lazy var connector: GuestConnector = { [unowned self] port, completion in
+    lazy var connector: GuestConnector = { [weak self] port, completion in
+        guard let self else { completion(nil); return }
         self.queue.async {
             guard let device = self.vm.socketDevices.first as? VZVirtioSocketDevice else { completion(nil); return }
             device.connect(toPort: port) { result in
@@ -130,6 +138,7 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
     }
 
     func handle(_ message: ControlMessage) {
+        DispatchQueue.main.async { self.lastHeard = Date() }
         switch message.type {
         case ControlType.ports:
             onPorts(message.ports ?? [])
@@ -158,6 +167,15 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
         }
     }
 
+    /// A guest that hangs cannot stop itself, so this pulls the plug.
+    func kill(_ reason: String) {
+        guard !stopping else { return }
+        stopping = true
+        lost = reason
+        log("stopping the VM at once: \(reason)")
+        queue.async { self.vm.stop { _ in DispatchQueue.main.async { self.finish(code: 0) } } }
+    }
+
     func finish(code: Int32) {
         guard !finished else { return }
         finished = true
@@ -165,17 +183,27 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
         network?.process.terminationHandler = nil
         network?.stop()
         control?.stop()
-        onStop(code)
+        onStop(code, lost)
     }
 
+    // Also how a guest reset ends, as after a kernel panic: Virtualization.framework does not reboot a Linux guest.
     func guestDidStop(_ virtualMachine: VZVirtualMachine) {
-        log("guest stopped")
-        DispatchQueue.main.async { self.finish(code: self.exitCode) }
+        DispatchQueue.main.async {
+            if self.stopping { log("guest stopped") }
+            else {
+                self.lost = "the guest stopped or reset by itself, as after a kernel panic; its console log is kept as \((ConsoleLogs.numbered(self.settings.consoleLog, 1) as NSString).lastPathComponent)"
+                log(self.lost!)
+            }
+            self.finish(code: self.exitCode)
+        }
     }
 
     func virtualMachine(_ virtualMachine: VZVirtualMachine, didStopWithError error: Error) {
-        log("VM stopped with error: \(error.localizedDescription)")
-        DispatchQueue.main.async { self.finish(code: 1) }
+        DispatchQueue.main.async {
+            log("VM stopped with error: \(error.localizedDescription)")
+            if !self.stopping { self.lost = "the VM stopped with an error: \(error.localizedDescription)" }
+            self.finish(code: self.stopping ? 1 : 0)
+        }
     }
 }
 

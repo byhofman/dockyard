@@ -28,6 +28,13 @@ public enum VmControl {
     public static let starting = "starting"
     public static let stopping = "stopping"
     public static let unknown = "unknown command"
+    public static let stopToRestart = "stop-to-restart"
+    public static let recovery = "recovery"
+    public static let noRecovery = "none"
+    public static let recoveryUnhealthy = "unhealthy"
+    public static let recoveryStarting = "starting"
+    public static let recoveryRestarted = "restarted"
+    public static let recoveryGaveUp = "gave-up"
 }
 
 /// The JSON keys the agent reads and writes.

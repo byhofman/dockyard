@@ -35,9 +35,11 @@ static class MacLaunchd
         </plist>
         """;
 
-    // bootout first only when the plist changed: a loaded job keeps the definition it was loaded with.
+    // bootout first only when the plist changed: a loaded job keeps the definition it was loaded with. bootout returns
+    // while the job still stops its VM, and a bootstrap meanwhile fails, which left the engine stopped with nothing to
+    // start it again; so it waits until launchd no longer knows the job.
     public static string StartHost(bool changed) =>
-        (changed ? $"launchctl bootout gui/$(id -u)/{HostLabel} 2>/dev/null; " : "")
+        (changed ? $"launchctl bootout gui/$(id -u)/{HostLabel} 2>/dev/null; i=0; while launchctl print gui/$(id -u)/{HostLabel} >/dev/null 2>&1 && [ $i -lt 150 ]; do sleep 0.2; i=$((i + 1)); done; " : "")
         + $"launchctl bootstrap gui/$(id -u) {Quote(HostAgent)} 2>/dev/null; launchctl kickstart gui/$(id -u)/{HostLabel}";
     public static string RemoveHost => $"launchctl bootout gui/$(id -u)/{HostLabel} 2>/dev/null; rm -f {Quote(HostAgent)}";
 

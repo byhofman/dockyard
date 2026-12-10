@@ -117,9 +117,19 @@ if [ -n "${KIND_TAG:-}" ]; then
   [ -z "$(docker ps -aq --filter label=io.x-k8s.kind.cluster=e2e)" ] && echo "deleting leaves no node behind" || { echo "FAIL: nodes left"; exit 1; }
 fi
 
+guest() { docker run --rm --privileged --pid=host alpine:3.24 nsenter -t 1 -m -- "$@"; }
+guest grep -q '^/dev/zram0 ' /proc/swaps && echo "the VM has compressed swap" || { echo "FAIL: no zram swap"; guest cat /proc/swaps; exit 1; }
+[ "$(guest cat /proc/sys/kernel/panic_on_oops /proc/sys/kernel/softlockup_panic /proc/sys/kernel/panic | tr '\n' ' ')" = "1 1 10 " ] \
+  && echo "the kernel panics on an oops or a soft lockup and resets" || { echo "FAIL: panic settings"; exit 1; }
+
 stop_vm
 
 boot
 docker image inspect nginx:alpine >/dev/null && echo "images persisted on the data disk"
-stop_vm
+
+# QEMU runs with -no-reboot, so the reset that follows the panic ends it, as Virtualization.framework stops the VM.
+guest sh -c 'echo c > /proc/sysrq-trigger' >/dev/null 2>&1 || true
+i=0; while kill -0 $qemu 2>/dev/null && [ $i -lt 40 ]; do sleep 1; i=$((i + 1)); done
+if kill -0 $qemu 2>/dev/null; then echo "FAIL: the VM hung after a kernel panic"; kill $qemu; tail -20 console.log; exit 1; fi
+grep -aq 'Kernel panic' console.log && echo "a kernel panic resets the VM (${i}s)" || { echo "FAIL: no panic in the console log"; tail -20 console.log; exit 1; }
 echo PASS

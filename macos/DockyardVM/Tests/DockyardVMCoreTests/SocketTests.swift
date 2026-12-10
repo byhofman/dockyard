@@ -91,9 +91,12 @@ final class SocketTests: XCTestCase {
     func testTheControlSocketAnswersEachWordOfTheContract() throws {
         let path = NSTemporaryDirectory() + "dy-\(UUID().uuidString.prefix(8)).sock"
         let stopped = expectation(description: "stop")
+        stopped.expectedFulfillmentCount = 2
         let started = expectation(description: "start")
+        let requesters = Headers()
         let server = try ControlServer(path: path, status: { "{\"state\":\"running\"}" },
-                                       stop: { stopped.fulfill() }, start: { started.fulfill() })
+                                       stop: { requesters.append($0); stopped.fulfill() }, start: { started.fulfill() },
+                                       recovery: { "\(VmControl.recoveryRestarted) It was lost" })
         defer { server.stop(); unlink(path) }
 
         func send(_ line: String) throws -> String {
@@ -104,9 +107,13 @@ final class SocketTests: XCTestCase {
         }
         XCTAssertEqual(try send(VmControl.status), "{\"state\":\"running\"}")
         XCTAssertEqual(try send(VmControl.stop), VmControl.stopping)
+        XCTAssertEqual(try send(VmControl.stop + " cli: dockyard engine stop"), VmControl.stopping)
         XCTAssertEqual(try send(VmControl.start), VmControl.starting)
+        XCTAssertEqual(try send(VmControl.recovery), "\(VmControl.recoveryRestarted) It was lost")
         XCTAssertEqual(try send("reboot"), VmControl.unknown)
+        XCTAssertEqual(try send(VmControl.stop + "ped"), VmControl.unknown)
         wait(for: [stopped, started], timeout: 5)
+        XCTAssertEqual(Set(requesters.values), ["an app that did not say who it is", "cli: dockyard engine stop"])
     }
 
     func testTcpPortIsForwardedWithHeader() throws {

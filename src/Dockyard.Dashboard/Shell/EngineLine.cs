@@ -79,6 +79,7 @@ sealed class EngineLine : Observable
         EngineRun.Running => "Running",
         EngineRun.Stopped when recovery is { State: RecoveryState.Starting } => "Stopped by itself · starting it again",
         EngineRun.Stopped when recovery is { State: RecoveryState.GaveUp } => "Stopped by itself · did not start again",
+        EngineRun.Stopped when recovery is { State: RecoveryState.Unhealthy } => "Not answering · restarted if it stays that way",
         EngineRun.Stopped when isChoice && !isActive => "Stopped · starts when you switch to it",
         EngineRun.Stopped => "Stopped",
         EngineRun.Starting => "Starting…",

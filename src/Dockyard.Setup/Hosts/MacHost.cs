@@ -35,7 +35,8 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
 
     public Task<bool> IsRunning(EngineId engine) => vm.IsRunning();
     public Task Start(EngineId engine) => vm.Start();
-    public Task Stop(EngineId engine) => vm.Stop();
+    public Task Stop(EngineId engine) => vm.Stop("asked to stop the engine");
+    public Task<EngineRecovery?> Recovery(EngineId engine) => vm.Recovery();
 
     public EngineId ActiveEngine() => EngineId.Linux;
 

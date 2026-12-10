@@ -1603,3 +1603,49 @@ DOK-79 and DOK-78. The owner: "dockyard cli is NOT the core and can be uninstall
 - **Both Windows publishes embed the guest and the host** (`-p:GuestBundle`, `-p:HostExe`), so the dashboard can install the engine alone.
 - **Rejected: the dashboard downloads the command to set up.** It would make the command the core again and fail offline.
 - **Tags unchanged.** `cli/`, `tray/`, `dashboard/`, `engine/` and `v*`; the CLI's release stays the latest. The one-liners still fetch the command and run `dockyard setup <args>`.
+
+## 2026-12-10: The Mac's engine looks after itself: health check, restart, panic reboot, kept console logs, trim, memory floor
+
+The Linux VM hung for good after an oops and a soft lockup under days of Testcontainers load, nobody noticed, the oops was
+lost with the next boot's console log, and a prune freed space the Mac never got back. A second stop that day said only
+`stopping` and was never started again. Issues #464–#468.
+
+- **dockyard-host checks the engine, not the apps.** Every 15 s it pings the daemon through the agent (as Dockyard, so it
+  is not use that keeps the engine from idling) and checks that the agent reported in the last 45 s. One missed check is
+  no verdict (sleep, a busy daemon); two make it unhealthy; two minutes of them stop the VM at once and boot it again. A
+  restart kills the containers, so it waits that long. The helper is the one process that always runs under launchd and
+  holds the VM; a watch in the tray or the CLI would die with them.
+- **What the helper did is the same `EngineRecovery` line Windows' host gives**, on `run/vm.sock` (`recovery`), with a new
+  `unhealthy` state. The tray, the dashboard and `engine ls` (`unhealthy`, `restarting`, and the text under Problem) show it
+  without Mac-specific code. Starts again at once, then after 30 s and 2 min, then gives up; more than five losses in 30
+  minutes also gives up, since restarting a crash loop forever would hide it.
+- **The guest kernel panics on an oops or a soft lockup and resets 10 s later** (`panic_on_oops`, `softlockup_panic`,
+  `panic=10`), set by dockyard-vm-init rather than the kernel command line, because vm.json keeps the command line of the
+  install that wrote it. Virtualization.framework does not reset an arm64 Linux guest: it sits at "Rebooting in 10
+  seconds" for good. So the helper reads each run's console log at every health check and stops the VM as soon as it
+  shows `Kernel panic - not syncing`; on a test VM the engine answered again 9 s after a panic. A guest that stops by
+  itself goes through the same restart.
+- **Console logs of the last five runs are kept** as `vm-console.N.log`, each cut to its last 4 MiB, where a panic ends. The
+  dashboard does not show them yet: that is a screen of its own and is prototyped first.
+- **Every stop names who asked.** `stop <app> (pid): <why>` on vm.sock; SIGTERM and SIGINT name the sender's path and its
+  parent, noted in the signal handler while the sender still runs (a shell's `kill` that exits at once stays a bare
+  pid). A signal from launchd (logout, bootout) stops the engine as before; one from anything else exits 75, so launchd
+  starts the helper again, and the next helper reports it as restarted.
+- **A stop to restart is the helper's to finish.** Applying settings, an update and a new image used to stop the engine
+  and rely on the app to start it again; an app that was killed in between (the tray was, at 22:34) left it stopped.
+  `stop-to-restart` stops the VM and keeps the helper; docker commands wait for the start, and should none come within two
+  minutes, the helper starts the VM itself and reports it. Each boot reloads vm.json and the root image, so an update's
+  files apply.
+- **No launchd reload over a running helper.** A start that finds the helper answering and the engine silent now fails
+  with the reason instead of booting the job out, and a bootout waits for the job to be gone before the bootstrap, which
+  failed while the old helper was still stopping and left nothing running the engine.
+- **Trim, not `discard`.** Online discard slows every delete; the agent runs `fstrim` on the data and root disks 2 minutes
+  after boot, whenever free space on the data disk grew by 1 GiB since the last trim (prunes from anywhere, removed images,
+  build cache), and hourly, and logs each result.
+- **Memory: a 2 GiB floor, faster regrow, compressed swap.** The balloon never takes the guest below 2 GiB (was 1 GiB),
+  keeps 1 GiB headroom, and below 768 MiB available gives back at least 1.5 GiB at once. The agent reports every second
+  while less than 1 GiB is available, every 5 s otherwise. A zram swap of half the VM's memory (zstd) turns pressure into
+  slowness instead of the OOM killer. The VM's size already follows the Mac's RAM (half, at most 8 GiB): 4096 MiB on an
+  8 GiB Mac is that rule, not a fixed number. `scripts/mac-memory-burst.sh` reproduces the suspected burst after an idle
+  hand-back.
+- **host.log lines carry a UTC timestamp**, without which none of the above can be put in order.

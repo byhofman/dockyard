@@ -33,7 +33,7 @@ sealed class Agent
             ports.Watch(ct),
             ports.WatchHostNetwork(ct),
             MemoryReport.Run(control.Send, saver, MemoryReport.MemInfo, ct),
-            DiskTrim.Run(ct));
+            DiskTrim.Run(log, ct));
     }
 
     async Task Serve(int port, Func<IConnection, CancellationToken, Task> handle, CancellationToken ct)
