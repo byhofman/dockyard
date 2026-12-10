@@ -24,17 +24,17 @@ final class CoreTests: XCTestCase {
 
     func testBalloonShrinksToUsagePlusHeadroom() {
         let policy = BalloonPolicy(maximumMiB: 8192)
-        XCTAssertEqual(policy.target(currentMiB: 8192, availableKb: 7000 * 1024), 1960)
+        XCTAssertEqual(policy.target(currentMiB: 8192, availableKb: 7000 * 1024), 1192 + 1024)
     }
 
     func testBalloonNeverGoesBelowMinimum() {
         let policy = BalloonPolicy(maximumMiB: 8192)
-        XCTAssertEqual(policy.target(currentMiB: 8192, availableKb: 8000 * 1024), 1024)
+        XCTAssertEqual(policy.target(currentMiB: 8192, availableKb: 8000 * 1024), 2048)
     }
 
     func testBalloonGrowsFastWhenGuestRunsLow() {
         let policy = BalloonPolicy(maximumMiB: 8192)
-        XCTAssertEqual(policy.target(currentMiB: 2048, availableKb: 200 * 1024), 2048 + 312 + 768)
+        XCTAssertEqual(policy.target(currentMiB: 2048, availableKb: 200 * 1024), 2048 + 568 + 1024)
     }
 
     func testBalloonGrowthIsCappedAtMaximum() {
@@ -44,7 +44,7 @@ final class CoreTests: XCTestCase {
 
     func testBalloonIgnoresSmallChanges() {
         let policy = BalloonPolicy(maximumMiB: 8192)
-        XCTAssertNil(policy.target(currentMiB: 2048, availableKb: 700 * 1024))
+        XCTAssertNil(policy.target(currentMiB: 2048, availableKb: 900 * 1024))
     }
 
     func testPortTableReconciles() {

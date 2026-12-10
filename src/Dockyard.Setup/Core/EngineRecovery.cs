@@ -1,11 +1,15 @@
 namespace Dockyard.Core;
 
-// What dockyard-host did about a Linux engine that stopped without being asked, as one line on its pipe; the tray and the
+// What dockyard-host did about a Linux engine that stopped without being asked, or that stopped answering, as one line
+// on its pipe or the Mac's run/vm.sock; the tray and the
 // dashboard show Text.
 public sealed record EngineRecovery(RecoveryState State, string Text)
 {
     static readonly (RecoveryState State, string Word)[] Words =
-        [(RecoveryState.Starting, "starting"), (RecoveryState.Restarted, "restarted"), (RecoveryState.GaveUp, "gave-up")];
+    [
+        (RecoveryState.Starting, Engine.VmControl.RecoveryStarting), (RecoveryState.Restarted, Engine.VmControl.RecoveryRestarted),
+        (RecoveryState.GaveUp, Engine.VmControl.RecoveryGaveUp), (RecoveryState.Unhealthy, Engine.VmControl.RecoveryUnhealthy),
+    ];
 
     public string Wire() => $"{Words.First(w => w.State == State).Word} {Text}";
 

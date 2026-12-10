@@ -33,6 +33,9 @@ public final class ControlClient {
     }
 
     func connect() {
+        // A retry can come due after the VM it was for is gone, and its connector with it.
+        lock.lock(); let wanted = running; lock.unlock()
+        guard wanted else { return }
         connector(VsockPort.control) { [self] guest in
             lock.lock(); let active = running; lock.unlock()
             guard active else { if let guest { close(guest) }; return }

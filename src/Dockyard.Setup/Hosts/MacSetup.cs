@@ -93,7 +93,7 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
 
     Func<Action<string>, Task> RemoveUserParts(bool silent, IEngineHost host, IReadOnlyList<string> bundles) => async log =>
     {
-        await vm.Stop();
+        await vm.Stop("uninstalling Dockyard");
         await runner.Run("/bin/sh", "-c", MacLaunchd.RemoveHost);
         var own = MacBundles.Bundle(AppContext.BaseDirectory);
         foreach (var bundle in bundles.Where(b => b != own))

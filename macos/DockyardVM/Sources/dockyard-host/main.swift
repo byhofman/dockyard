@@ -17,8 +17,49 @@ func option(_ name: String) -> String? {
 }
 let configPath = option("--config") ?? home + "/.dockyard/vm.json"
 
+let logTime: ISO8601DateFormatter = {
+    let format = ISO8601DateFormatter()
+    format.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return format
+}()
+
 func log(_ line: String) {
-    FileHandle.standardError.write(Data("dockyard-host: \(line)\n".utf8))
+    FileHandle.standardError.write(Data("\(logTime.string(from: Date())) dockyard-host: \(line)\n".utf8))
+}
+
+/// Who sent the last SIGTERM or SIGINT, noted by the handler below before a short-lived sender such as kill can exit;
+/// read on the main queue once the dispatch source fires. proc_pidpath and proc_pidinfo are plain system calls, and the
+/// buffers are allocated beforehand, so the handler stays async-signal-safe.
+nonisolated(unsafe) var signalSender: pid_t = 0
+nonisolated(unsafe) var signalSenderParent: pid_t = 0
+let pathSize = Int(MAXPATHLEN) * 4
+nonisolated(unsafe) let signalSenderPath = UnsafeMutablePointer<CChar>.allocate(capacity: pathSize)
+nonisolated(unsafe) let signalParentPath = UnsafeMutablePointer<CChar>.allocate(capacity: pathSize)
+nonisolated(unsafe) let signalSenderInfo = UnsafeMutablePointer<proc_bsdinfo>.allocate(capacity: 1)
+
+func noteSender(_ pid: pid_t) {
+    signalSender = pid
+    signalSenderPath[0] = 0
+    signalParentPath[0] = 0
+    signalSenderParent = 0
+    guard pid > 1 else { return }
+    _ = proc_pidpath(pid, signalSenderPath, UInt32(pathSize))
+    if proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, signalSenderInfo, Int32(MemoryLayout<proc_bsdinfo>.size)) == Int32(MemoryLayout<proc_bsdinfo>.size) {
+        signalSenderParent = pid_t(signalSenderInfo.pointee.pbi_ppid)
+        _ = proc_pidpath(signalSenderParent, signalParentPath, UInt32(pathSize))
+    }
+}
+
+/// launchd sends it for a logout, a shutdown, or launchctl bootout or kickstart -k; anything else is named with its parent.
+func describeSender(_ signal: Int32) -> (text: String, fromLaunchd: Bool) {
+    let name = signal == SIGTERM ? "SIGTERM" : "SIGINT"
+    let pid = signalSender
+    if pid == 1 { return ("\(name) from launchd (a logout or shutdown, or launchctl bootout or kickstart -k)", true) }
+    guard pid > 0 else { return ("\(name) from an unknown process", false) }
+    let path = signalSenderPath[0] != 0 ? String(cString: signalSenderPath) : "a process that had already exited"
+    let ppid = signalSenderParent
+    let parent = ppid > 0 ? ", started by \(signalParentPath[0] != 0 ? String(cString: signalParentPath) : "an unknown process") (pid \(ppid))" : ""
+    return ("\(name) from \(path) (pid \(pid)\(parent))", false)
 }
 
 func fail(_ message: String) -> Never {
@@ -94,12 +135,24 @@ case "run", nil:
 
     // Writing to a client that already hung up must fail with EPIPE, not kill the VM with every container in it.
     signal(SIGPIPE, SIG_IGN)
-    signal(SIGTERM, SIG_IGN)
-    signal(SIGINT, SIG_IGN)
+    // The handler only notes the sender, which a dispatch source cannot tell; the source does the stopping.
+    var action = sigaction()
+    action.__sigaction_u.__sa_sigaction = { _, info, _ in noteSender(info?.pointee.si_pid ?? 0) }
+    action.sa_flags = SA_SIGINFO
+    sigaction(SIGTERM, &action, nil)
+    sigaction(SIGINT, &action, nil)
     var signalSources: [DispatchSourceSignal] = []
     for sig in [SIGTERM, SIGINT] {
         let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
-        source.setEventHandler { helper.stop() }
+        source.setEventHandler {
+            let sender = describeSender(sig)
+            // A stop no Dockyard app and not launchd asked for ends with a failure, so launchd starts the engine again,
+            // and the next helper reports it.
+            if !sender.fromLaunchd {
+                try? "stopped by \(sender.text)".write(toFile: helper.lostMarker, atomically: true, encoding: .utf8)
+            }
+            helper.stop(by: sender.text, code: sender.fromLaunchd ? 0 : 75)
+        }
         source.resume()
         signalSources.append(source)
     }

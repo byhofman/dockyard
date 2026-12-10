@@ -33,6 +33,10 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
                 if (await Task.Run(ping)) return;
                 await Task.Delay(200);
             }
+            // Its VM runs and does not answer: the helper's health check restarts it. Booting launchd's job again here
+            // would stop the engine and every container in it on the strength of one slow ping.
+            if (await Task.Run(helperAnswers) && vm is not { HasExited: false })
+                throw new InvalidOperationException("The Linux engine runs but does not answer; Dockyard restarts it if it stays that way");
             if (vm is null || vm.HasExited)
             {
                 vm?.Dispose();
@@ -53,9 +57,12 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
         }
     }
 
-    public async Task Stop()
+    // Requester says which app asked and why, for the helper's log: an engine that stopped must say who stopped it.
+    static string Requester(string why) => $"{ThisApp.Current.ToString().ToLowerInvariant()} (pid {Environment.ProcessId}): {why}";
+
+    public async Task Stop(string why)
     {
-        var asked = File.Exists(MacLayout.ControlSocket) && await SendControl(VmControl.Stop);
+        var asked = File.Exists(MacLayout.ControlSocket) && await SendControl(VmControl.StopBy(Requester(why)));
         // A helper this process did not start still holds the disk images until it exits, and a new VM cannot attach them before that.
         if (asked && vm is null)
         {
@@ -72,19 +79,31 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
         }
     }
 
+    // The helper stays while its VM is stopped, and starts it again by itself should this process be gone before it does.
+    async Task StopToRestart(string why)
+    {
+        if (!File.Exists(MacLayout.ControlSocket) || !await SendControl(VmControl.StopToRestartBy(Requester(why)))) return;
+        var until = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (DateTime.UtcNow < until && await Ask(VmControl.Status) is { } status && !status.Contains("\"state\":\"stopped\"", StringComparison.Ordinal))
+            await Task.Delay(200);
+    }
+
     public async Task ApplyEngineConfiguration(Action<string> log)
     {
         await WriteEngineConfig(log);
-        if (ping()) { await Stop(); await Start(); }
+        if (ping()) { await StopToRestart("engine settings changed"); await Start(); }
     }
 
     public async Task Update(Action<string> log)
     {
         var running = ping();
-        if (running) await Stop();
+        if (running) await StopToRestart("updating the engine");
         await Prepare(log);
         if (running) await Start();
     }
+
+    public async Task<EngineRecovery?> Recovery() =>
+        File.Exists(MacLayout.ControlSocket) ? EngineRecovery.Parse(await Ask(VmControl.Recovery)) : null;
 
     // A VM running on the previous image has to stop for the new one; with the same image it can keep running.
     public async Task PrepareForInstall(Action<string> log)
@@ -96,7 +115,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
         if (restart)
         {
             log(EngineRestartRule.ImageReason);
-            await Stop();
+            await StopToRestart(EngineRestartRule.ImageReason);
         }
         await Prepare(log);
         if (restart) await Start();
@@ -108,7 +127,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
     {
         if (vm is { HasExited: false })
         {
-            SendControl(VmControl.Stop).Wait(TimeSpan.FromSeconds(2));
+            SendControl(VmControl.StopBy(Requester("closing, and it started this engine itself because launchd would not"))).Wait(TimeSpan.FromSeconds(2));
             if (!vm.WaitForExit(TimeSpan.FromSeconds(25))) vm.Kill();
         }
         vm?.Dispose();
@@ -165,6 +184,24 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
         {
             return false;
         }
+    }
+
+    // One line back, or null when no helper answers within a few seconds.
+    static async Task<string?> Ask(string command)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            await socket.ConnectAsync(new UnixDomainSocketEndPoint(MacLayout.ControlSocket), timeout.Token);
+            await socket.SendAsync(Encoding.ASCII.GetBytes(command + "\n"), timeout.Token);
+            var reply = new List<byte>();
+            var buffer = new byte[1024];
+            int n;
+            while ((n = await socket.ReceiveAsync(buffer, timeout.Token)) > 0) reply.AddRange(buffer.AsSpan(0, n));
+            return Encoding.UTF8.GetString([.. reply]).TrimEnd('\n', '\r');
+        }
+        catch (Exception e) when (e is SocketException or OperationCanceledException) { return null; }
     }
 
     static bool HelperAnswers()

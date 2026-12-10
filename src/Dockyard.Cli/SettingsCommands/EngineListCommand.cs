@@ -22,7 +22,15 @@ sealed class EngineListCommand(CliEnvironment env) : AsyncCommand<ListSettings>
         return 0;
     }
 
-    static string State(EngineStatus status) => status.Running ? "running" : "stopped";
+    static string State(EngineStatus status) => status.Recovery?.State switch
+    {
+        RecoveryState.Unhealthy => "unhealthy",
+        RecoveryState.Starting when !status.Running => "restarting",
+        _ => status.Running ? "running" : "stopped",
+    };
+
+    // What dockyard-host says while it is not restarted yet, or after it gave up.
+    static string? Problem(EngineStatus status) => status.Recovery is { State: not RecoveryState.Restarted } r ? r.Text : null;
 
     static string? Containers(EngineStatus status) =>
         status.Containers is { } all ? $"{status.RunningContainers} of {all} running" : null;
@@ -33,6 +41,8 @@ sealed class EngineListCommand(CliEnvironment env) : AsyncCommand<ListSettings>
         ["title"] = engine.Title,
         ["active"] = active,
         ["running"] = status.Running,
+        ["state"] = State(status),
+        ["problem"] = Problem(status),
         ["version"] = status.Version,
         ["platform"] = status.Platform,
         ["containers"] = status.Containers,
@@ -46,6 +56,7 @@ sealed class EngineListCommand(CliEnvironment env) : AsyncCommand<ListSettings>
         .Add("Name", "title", engine.Title)
         .Add("About", "subtitle", engine.Subtitle)
         .Add("State", "running", status.Running, State(status))
+        .Add("Problem", "problem", Problem(status))
         .Add("Docker uses it", "active", active)
         .Add("Version", "version", status.Version)
         .Add("Platform", "platform", status.Platform)

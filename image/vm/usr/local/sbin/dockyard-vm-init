@@ -25,9 +25,25 @@ mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc 2>/dev/null
 hostname dockyard
 ip link set lo up
 
-for m in virtio_net virtio_blk virtio_balloon virtio_console virtiofs vmw_vsock_virtio_transport vsock overlay br_netfilter; do
+for m in virtio_net virtio_blk virtio_balloon virtio_console virtiofs vmw_vsock_virtio_transport vsock overlay br_netfilter zram; do
   modprobe -q "$m" 2>/dev/null || true
 done
+
+# A kernel that oopsed or locked up never recovers by itself: it panics, and ten seconds later resets, which stops the
+# VM. dockyard-host then logs it and boots the engine again, and the console log of this run is kept for reading.
+echo 1 > /proc/sys/kernel/panic_on_oops
+echo 1 > /proc/sys/kernel/softlockup_panic
+echo 10 > /proc/sys/kernel/panic
+
+# There is no disk swap, so without this a burst of containers before the balloon gives memory back ends in the OOM
+# killer or worse; compressed swap in RAM makes that pressure slow things down instead.
+if [ -e /sys/block/zram0 ]; then
+  mem_kb="$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)"
+  echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || true
+  if echo "$((mem_kb / 2))K" > /sys/block/zram0/disksize && mkswap /dev/zram0 >/dev/null && swapon -p 100 /dev/zram0; then
+    echo "dockyard-vm-init: $((mem_kb / 2048)) MiB compressed swap" > /dev/console
+  fi
+fi
 
 # Only a disk that reads as zeros is new. Formatting on anything less certain could destroy the user's images,
 # and busybox blkid exits 0 even when it finds nothing.

@@ -35,7 +35,7 @@ public sealed class SwiftContractTests
             "\"FreeMemoryAfterMinutes\"", "\"StopEngineAfterMinutes\"", "\"agent.sock\"", "\"/agent.sock\"",
             $"\"{ControlTypes.Ports}\"", $"\"{ControlTypes.Memory}\"", $"\"{ControlTypes.Clock}\"", $"\"{ControlTypes.Saver}\"",
             $"\"{RequestHead.UserAgent}\"",
-            $"\"{VmControl.Status}\"", $"\"{VmControl.Start}\"", $"\"{VmControl.Stop}\"",
+            $"\"{VmControl.Status}\"", $"\"{VmControl.Start}\"", $"\"{VmControl.Stop}\"", $"\"{VmControl.Recovery}\"", $"\"{VmControl.StopToRestart}\"", $"\"{VmControl.RecoveryGaveUp}\"", $"\"{VmControl.RecoveryRestarted}\"", $"\"{VmControl.RecoveryUnhealthy}\"",
             $"\"{VmControl.Starting}\\n", $"\"{VmControl.Stopping}\\n", $"\"{VmControl.Unknown}",
         ];
         var found = sources.SelectMany(s => copies.Where(c => s.Value.Contains(c, StringComparison.Ordinal)).Select(c => $"{Path.GetFileName(s.Key)}: {c}")).ToList();
@@ -80,6 +80,13 @@ public sealed class SwiftContractTests
         Line($"starting = {Quote(VmControl.Starting)}");
         Line($"stopping = {Quote(VmControl.Stopping)}");
         Line($"unknown = {Quote(VmControl.Unknown)}");
+        Line($"stopToRestart = {Quote(VmControl.StopToRestart)}");
+        Line($"recovery = {Quote(VmControl.Recovery)}");
+        Line($"noRecovery = {Quote(VmControl.NoRecovery)}");
+        Line($"recoveryUnhealthy = {Quote(VmControl.RecoveryUnhealthy)}");
+        Line($"recoveryStarting = {Quote(VmControl.RecoveryStarting)}");
+        Line($"recoveryRestarted = {Quote(VmControl.RecoveryRestarted)}");
+        Line($"recoveryGaveUp = {Quote(VmControl.RecoveryGaveUp)}");
         text.Append("}\n\n/// The JSON keys the agent reads and writes.\npublic enum ControlKeys {\n");
         Line($"message: Set<String> = {Keys(typeof(ControlMessage))}");
         Line($"publishedPort: Set<String> = {Keys(typeof(PublishedPort))}");
