@@ -1,6 +1,7 @@
 using Dockyard.Dashboard.Sections;
 using Dockyard.Hosts;
 using Dockyard.Setup;
+using LockingProcess = Dockyard.Core.LockingProcess;
 
 namespace Dockyard.Dashboard.Features.Setup;
 
@@ -20,6 +21,11 @@ interface ISetupSource : IClusterSetup
     Task Add(string id, IProgress<SetupProgress> progress);
     Task Remove(string id, bool removeData, IProgress<SetupProgress> progress);
     Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress);
+    // What would make an update of these fail by holding a tool's folder (null: every update), and the way to stop them.
+    Task<IReadOnlyList<LockingProcess>> LockingProcesses(IReadOnlyList<string>? ids) => Task.FromResult<IReadOnlyList<LockingProcess>>([]);
+    Task StopProcesses(IReadOnlyList<LockingProcess> processes) => Task.CompletedTask;
+    // Holds a tool at a version, or lets it follow the newest again with null.
+    Task SetTargetVersion(string id, string? version) => throw new InvalidOperationException("There is no Dockyard setup here to do this with.");
     Task Uninstall(bool removeData, IReadOnlyCollection<string> keep, IProgress<SetupProgress> progress);
     // What can stay installed and working when Dockyard goes.
     IReadOnlyList<string> KeepableOnUninstall => [];

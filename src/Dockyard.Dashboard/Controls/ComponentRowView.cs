@@ -20,6 +20,10 @@ sealed class ComponentRowView : Grid
     public static readonly StyledProperty<bool> CanAddProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(CanAdd));
     public static readonly StyledProperty<bool> CanRemoveProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(CanRemove));
     public static readonly StyledProperty<bool> CanUpdateProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(CanUpdate));
+    public static readonly StyledProperty<string?> WaitTextProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(WaitText));
+    public static readonly StyledProperty<bool> CanHoldProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(CanHold));
+    public static readonly StyledProperty<string?> TargetProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(Target));
+    public static readonly StyledProperty<ICommand?> HoldCommandProperty = AvaloniaProperty.Register<ComponentRowView, ICommand?>(nameof(HoldCommand));
     public static readonly StyledProperty<string?> BusyTextProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(BusyText));
     public static readonly StyledProperty<bool> ShowsPickProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(ShowsPick));
     public static readonly StyledProperty<bool> IsPickedProperty =
@@ -38,6 +42,10 @@ sealed class ComponentRowView : Grid
     public bool CanAdd { get => GetValue(CanAddProperty); set => SetValue(CanAddProperty, value); }
     public bool CanRemove { get => GetValue(CanRemoveProperty); set => SetValue(CanRemoveProperty, value); }
     public bool CanUpdate { get => GetValue(CanUpdateProperty); set => SetValue(CanUpdateProperty, value); }
+    public string? WaitText { get => GetValue(WaitTextProperty); set => SetValue(WaitTextProperty, value); }
+    public bool CanHold { get => GetValue(CanHoldProperty); set => SetValue(CanHoldProperty, value); }
+    public string? Target { get => GetValue(TargetProperty); set => SetValue(TargetProperty, value); }
+    public ICommand? HoldCommand { get => GetValue(HoldCommandProperty); set => SetValue(HoldCommandProperty, value); }
     public string? BusyText { get => GetValue(BusyTextProperty); set => SetValue(BusyTextProperty, value); }
     public bool ShowsPick { get => GetValue(ShowsPickProperty); set => SetValue(ShowsPickProperty, value); }
     public bool IsPicked { get => GetValue(IsPickedProperty); set => SetValue(IsPickedProperty, value); }
@@ -60,6 +68,7 @@ sealed class ComponentRowView : Grid
     readonly Button add = Action("Add", null);
     // Quiet, and always there rather than on hover, so a keyboard and a touch screen reach it as well.
     readonly Button remove = Action("Remove", "ghost");
+    readonly Button hold = Action("Version", "ghost");
     readonly Button required = new() { Focusable = true };
     readonly StackPanel busy = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 0) };
     readonly TextBlock busyText = new() { VerticalAlignment = VerticalAlignment.Center };
@@ -107,6 +116,7 @@ sealed class ComponentRowView : Grid
         version.Children.Add(installed);
         version.Children.Add(available);
         actions.Children.Add(add);
+        actions.Children.Add(hold);
         actions.Children.Add(remove);
         actions.Children.Add(required);
         busy.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 60, MinWidth = 60, VerticalAlignment = VerticalAlignment.Center });
@@ -123,6 +133,7 @@ sealed class ComponentRowView : Grid
         update.Click += (_, _) => Run(UpdateCommand);
         add.Click += (_, _) => Run(AddCommand);
         remove.Click += (_, _) => Run(RemoveCommand);
+        hold.Click += (_, _) => Run(HoldCommand);
         AttachedToVisualTree += (_, _) => { if (this.FindResource("IconLock") is Geometry g) lockIcon.Data = g; };
         Show();
     }
@@ -150,7 +161,7 @@ sealed class ComponentRowView : Grid
     {
         var isRequired = RequiredBecause is not null;
         title.Text = Title;
-        detail.Text = isRequired ? Sentence(RequiredBecause!) : Needs;
+        detail.Text = isRequired ? Sentence(RequiredBecause!) : Target is { } pinned ? $"Held at {pinned}" + (string.IsNullOrEmpty(Needs) ? "" : $". {Needs}") : Needs;
         detail.IsVisible = !string.IsNullOrEmpty(detail.Text);
         Avalonia.Automation.AutomationProperties.SetName(this, Title);
 
@@ -166,8 +177,8 @@ sealed class ComponentRowView : Grid
         installed.Classes.Set("muted", Installed is null);
         installed.Classes.Set("small", Installed is null);
         var hasUpdate = CanUpdate && Newest is not null;
-        available.Text = hasUpdate ? $"{Newest} available" : null;
-        available.IsVisible = hasUpdate;
+        available.Text = hasUpdate ? $"{Newest} available" : WaitText;
+        available.IsVisible = hasUpdate || !string.IsNullOrEmpty(WaitText);
         update.IsVisible = hasUpdate && !ShowsPick;
         update.Opacity = isBusy ? 0 : 1;
         update.IsEnabled = !isBusy;
@@ -182,11 +193,13 @@ sealed class ComponentRowView : Grid
         actions.IsEnabled = !isBusy;
         actions.IsVisible = !ShowsPick;
         add.IsVisible = CanAdd;
+        hold.IsVisible = CanHold && Installed is not null;
+        ToolTip.SetTip(hold, Target is { } held ? $"{Title} is held at {held}" : $"Hold {Title} at a version");
         remove.IsVisible = CanRemove;
         required.IsVisible = isRequired;
         ToolTip.SetTip(required, isRequired ? $"Required: {RequiredBecause}" : null);
         Avalonia.Automation.AutomationProperties.SetName(required, isRequired ? $"Required: {RequiredBecause}" : null);
-        foreach (var (button, verb) in new[] { (update, "Update"), (add, "Add"), (remove, "Remove") })
+        foreach (var (button, verb) in new[] { (update, "Update"), (add, "Add"), (remove, "Remove"), (hold, "Set the version of") })
             Avalonia.Automation.AutomationProperties.SetName(button, $"{verb} {Title}");
     }
 }

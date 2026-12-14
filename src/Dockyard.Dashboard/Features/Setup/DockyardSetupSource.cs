@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using Dockyard.Hosts;
 using Dockyard.Setup;
+using LockingProcess = Dockyard.Core.LockingProcess;
 
 namespace Dockyard.Dashboard.Features.Setup;
 
@@ -21,6 +22,9 @@ sealed class DockyardSetupSource(DockyardSetup setup) : ISetupSource
     public Task Add(string id, IProgress<SetupProgress> progress) => Task.Run(() => setup.Add(id, Ui(progress)));
     public Task Remove(string id, bool removeData, IProgress<SetupProgress> progress) => Task.Run(() => setup.Remove(id, removeData, Ui(progress)));
     public Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress) => Task.Run(() => setup.Update(ids, Ui(progress)));
+    public Task<IReadOnlyList<LockingProcess>> LockingProcesses(IReadOnlyList<string>? ids) => Task.Run(() => setup.LockingProcesses(ids));
+    public Task StopProcesses(IReadOnlyList<LockingProcess> processes) => setup.StopProcesses(processes);
+    public Task SetTargetVersion(string id, string? version) => Task.Run(() => setup.SetTargetVersion(id, version));
     public Task Uninstall(bool removeData, IReadOnlyCollection<string> keep, IProgress<SetupProgress> progress) => Task.Run(() => setup.Uninstall(removeData, Ui(progress), keep: keep));
     public IReadOnlyList<string> KeepableOnUninstall => setup.KeepableOnUninstall;
     public Task Import(IProgress<SetupProgress> progress) => Task.Run(() => setup.Import(Ui(progress)));

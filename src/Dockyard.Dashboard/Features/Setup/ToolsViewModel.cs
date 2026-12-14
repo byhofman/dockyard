@@ -1,5 +1,6 @@
 using Dockyard.Dashboard.Common;
 using Dockyard.Setup;
+using LockingProcess = Dockyard.Core.LockingProcess;
 
 namespace Dockyard.Dashboard.Features.Setup;
 
@@ -28,8 +29,9 @@ sealed class ToolsViewModel : Observable
         UpdateAllCommand = new Command(UpdateAll, () => !IsBusy && HasUpdates);
         ImportCommand = new Command(AskImport, () => !IsBusy);
         AddCommand = new Command<ComponentItem>(item => Act(item, $"Adding {item.Row.Title}", "Adding…", $"Added {item.Row.Title}", p => source.Add(item.Row.Id, p)));
-        UpdateCommand = new Command<ComponentItem>(item => Act(item, $"Updating {item.Row.Title}", "Updating…", $"Updated {item.Row.Title}", p => source.Update([item.Row.Id], p)));
+        UpdateCommand = new Command<ComponentItem>(item => Act(item, $"Updating {item.Row.Title}", "Updating…", $"Updated {item.Row.Title}", p => source.Update([item.Row.Id], p), ids: [item.Row.Id]));
         RemoveCommand = new Command<ComponentItem>(AskRemove);
+        HoldCommand = new Command<ComponentItem>(AskHold);
         UninstallCommand = new Command(AskUninstall, () => !IsBusy);
         Show(source.Components());
     }
@@ -70,6 +72,7 @@ sealed class ToolsViewModel : Observable
     public Command<ComponentItem> AddCommand { get; }
     public Command<ComponentItem> UpdateCommand { get; }
     public Command<ComponentItem> RemoveCommand { get; }
+    public Command<ComponentItem> HoldCommand { get; }
     public Command UninstallCommand { get; }
 
     public Task Load() => loading is { IsCompleted: false } ? loading : loading = LoadNow();
@@ -125,7 +128,7 @@ sealed class ToolsViewModel : Observable
         var items = Updatable;
         return Act(items, items.Count == 1 ? $"Updating {items[0].Row.Title}" : $"Updating {items.Count} components", "Updating…",
             items.Count == 1 ? $"Updated {items[0].Row.Title}" : $"Updated {items.Count} components",
-            p => source.Update(items.Select(i => i.Row.Id).ToList(), p));
+            p => source.Update(items.Select(i => i.Row.Id).ToList(), p), ids: items.Select(i => i.Row.Id).ToList());
     }
 
     async Task ChangeSource(SettingItem item, string value)
@@ -163,6 +166,25 @@ sealed class ToolsViewModel : Observable
             optionText: item.Row.HasData ? "Also remove its images and containers" : null));
         return Task.CompletedTask;
     }
+
+    Task AskHold(ComponentItem item)
+    {
+        var field = new DialogField("Version", item.Row.Target ?? "", "1.2.3, or latest") { Validate = HoldProblem };
+        notices?.Open(new Dialog($"Version of {item.Row.Title}", HoldText(item.Row), "Set", async d =>
+        {
+            var text = d.Field("Version").Value.Trim();
+            await source.SetTargetVersion(item.Row.Id, text.Equals("latest", StringComparison.OrdinalIgnoreCase) ? null : text);
+            await LoadAfterChange();
+        }, fields: [field]));
+        return Task.CompletedTask;
+    }
+
+    internal static string HoldText(ComponentRow row) =>
+        $"{row.Title} is {(row.Target is { } held ? $"held at {held}" : "following the newest version")}. Give a version to hold it there, or latest to follow the newest. "
+        + "Updating moves it to that version, also from a newer one, and leaves it there.";
+
+    internal static string? HoldProblem(string text) =>
+        text.Trim().Equals("latest", StringComparison.OrdinalIgnoreCase) || System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"^\d+\.\d+\.\d+$") ? null : "Use a version such as 1.2.3, or latest";
 
     // What goes and what stays.
     internal static string RemoveText(ComponentRow row)
@@ -214,7 +236,42 @@ sealed class ToolsViewModel : Observable
 
     public const string ImportText = "Copy your images, volumes and containers from Docker Desktop. It is started if it is not running, and keeps everything. Containers arrive stopped.";
 
-    Task Act(ComponentItem item, string heading, string busyText, string doneText, Func<IProgress<SetupProgress>, Task> act) => Act([item], heading, busyText, doneText, act);
+    Task Act(ComponentItem item, string heading, string busyText, string doneText, Func<IProgress<SetupProgress>, Task> act, IReadOnlyList<string>? ids = null) =>
+        Act([item], heading, busyText, doneText, act, ids);
+
+    Task Act(IReadOnlyList<ComponentItem> items, string heading, string busyText, string doneText, Func<IProgress<SetupProgress>, Task> act, IReadOnlyList<string>? ids) =>
+        ids is null ? Act(items, heading, busyText, doneText, act) : ActUnlocked(items, heading, busyText, doneText, act, ids);
+
+    // An update that a running process would make fail is not started: the processes are shown, and what the user agrees to
+    // stop is stopped first. Without agreement nothing is changed.
+    async Task ActUnlocked(IReadOnlyList<ComponentItem> items, string heading, string busyText, string doneText, Func<IProgress<SetupProgress>, Task> act, IReadOnlyList<string> ids)
+    {
+        if (IsBusy) return;
+        IReadOnlyList<LockingProcess> locking;
+        try { locking = await source.LockingProcesses(ids); }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException) { locking = []; }
+        if (locking.Count == 0)
+        {
+            await Act(items, heading, busyText, doneText, act);
+            return;
+        }
+        notices?.Open(new Dialog("Stop running processes?", LockText(locking), "Stop and update", async d =>
+        {
+            d.Report("Stopping…");
+            await source.StopProcesses(locking);
+            await Act(items, heading, busyText, doneText, act);
+        }, danger: true));
+    }
+
+    internal static string LockText(IReadOnlyList<LockingProcess> processes)
+    {
+        var shown = processes.Take(8).Select(p => $"{p.Name} ({p.Id}){(string.IsNullOrWhiteSpace(p.CommandLine) ? "" : ": " + Shorten(p.CommandLine))}");
+        var more = processes.Count > 8 ? $"\nand {processes.Count - 8} more" : "";
+        return "Windows does not let the update replace files that are in use, and it would fail and leave the tool without its command. "
+            + $"These processes use them:\n{string.Join("\n", shown)}{more}\nStopping them ends whatever they are doing.";
+    }
+
+    static string Shorten(string line) => line.Length <= 120 ? line : line[..117] + "…";
 
     // The rows and the page show that it runs and the step at hand; what it writes goes to the activity log, and how it
     // ended is said once it has.

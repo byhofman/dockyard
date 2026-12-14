@@ -12,5 +12,8 @@ interface IPackageManager
     Task<SemVer?> Available(CliTool tool);
     // Installs the tool, or upgrades it when it is there.
     Task Install(Action<string> log, CliTool tool);
+    // That version, which a package manager that cannot choose one refuses.
+    Task Install(Action<string> log, CliTool tool, SemVer? version) =>
+        version is null ? Install(log, tool) : throw new InvalidOperationException($"{Name} cannot install a chosen version of {tool.Title}");
     Task Remove(Action<string> log, CliTool tool);
 }

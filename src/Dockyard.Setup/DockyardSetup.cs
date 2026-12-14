@@ -226,7 +226,7 @@ public sealed partial class DockyardSetup : IDisposable
             source = installed is null ? null : await host.Source(c.Id);
             present = PresentByFiles(c.Id) ?? installed is not null;
             var latest = await host.Latest(c.Id);
-            return new ComponentCheck(c.Id, Row(c, present, installed, latest, source), present, null, false, latest);
+            return new ComponentCheck(c.Id, Row(c, present, installed, latest, source, WaitsUntil(c, installed, latest)), present, null, false, latest);
         }
         catch (Exception e)
         {
@@ -241,7 +241,12 @@ public sealed partial class DockyardSetup : IDisposable
 
     internal string? Flag(Component id) => Catalog.FirstOrDefault(c => c.Id == id)?.Flag;
 
-    ComponentRow Row(ComponentInfo c, bool present, SemVer? installed, Release? latest, string? source) => new(
+    // A newer release is offered once it has been known for the cooldown; a version the user holds a tool at is their own choice.
+    DateTime? WaitsUntil(ComponentInfo c, SemVer? installed, Release? latest) =>
+        installed is null || latest is null || latest.Version <= installed || IsHeldAt(c.Id, latest.Version) ? null
+        : SeenReleases.ReadyOn(settings.Folder, ComponentIds.Name(c.Id), latest.Version, settings.UpdateCooldownDays, DateTime.UtcNow);
+
+    ComponentRow Row(ComponentInfo c, bool present, SemVer? installed, Release? latest, string? source, DateTime? waitsUntil = null) => new(
         c.Name,
         c.Title,
         c.Id is Component.DockyardCli or Component.Tray or Component.Dashboard ? "Dockyard" : Tools.Standalone.Any(t => t.Id == c.Id) ? "Kubernetes" : "Docker",
@@ -254,8 +259,34 @@ public sealed partial class DockyardSetup : IDisposable
         CanAdd: host.IsInstalled && c.IsOptional && !present,
         // Dockyard itself goes by Uninstall, which takes everything else along.
         CanRemove: host.IsInstalled && c.IsOptional && present && c.Id != host.SelfComponent && WhyNotRemovable(c.Id) is null,
-        CanUpdate: installed is not null && latest is not null && latest.Version > installed)
-    { HasData = c.IsEngine, HoldsContainers = EngineComponents.Contains(c.Id), Default = host.IsInstalled ? present : c.Default, Name = Name(c) };
+        CanUpdate: installed is not null && latest is not null && (latest.Version > installed && waitsUntil is null || latest.Version != installed && IsHeldAt(c.Id, latest.Version)))
+    { WaitsUntil = waitsUntil, CanHold = host.IsInstalled && OperatingSystem.IsWindows() && settings.Source == ToolSource.PackageManager && Tools.Find(c.Id) is not null,
+      Target = settings.TargetVersions.GetValueOrDefault(ComponentIds.Name(c.Id)), HasData = c.IsEngine, HoldsContainers = EngineComponents.Contains(c.Id), Default = host.IsInstalled ? present : c.Default, Name = Name(c) };
+
+    // The latest the check found is the version the component is held at, which an older installed one moves to as well.
+    bool IsHeldAt(Component id, SemVer latest) => TargetVersions.Of(settings, id) == latest;
+
+    // The version a tool is held at, null when it follows the newest.
+    public string? TargetVersion(string name) => settings.TargetVersions.GetValueOrDefault(ComponentIds.Name(Find(name).Id));
+
+    // Holds a tool at a version, which updates move it to and leave it at; null or "latest" lets it follow the newest again.
+    // Only winget chooses a version: Homebrew, apt, dnf and Dockyard's own copies have one each.
+    public void SetTargetVersion(string name, string? version)
+    {
+        var component = Find(name);
+        var key = ComponentIds.Name(component.Id);
+        if (Tools.Find(component.Id) is null) throw new InvalidOperationException($"{component.Title} follows Dockyard's releases; only docker, compose, buildx, kind, kubectl and helm can be held at a version");
+        settings.Reload();
+        if (version is null || version.Equals("latest", StringComparison.OrdinalIgnoreCase)) settings.TargetVersions.Remove(key);
+        else
+        {
+            if (!OperatingSystem.IsWindows() || settings.Source != ToolSource.PackageManager)
+                throw new InvalidOperationException("A version can be chosen where winget installs the tools: on Windows, with the download source set to winget");
+            if (SemVer.Find(version) is not { } chosen || chosen.IsPrerelease) throw new ArgumentException($"{version} is not a version; give it as 1.2.3, or latest");
+            settings.TargetVersions[key] = chosen.ToString();
+        }
+        settings.Save();
+    }
 
     string? WhyNotRemovable(Component id) =>
         ComponentRules.WhyNotRemovable(Catalog, id, Catalog.Where(c => IsPresent(c.Id)).Select(c => c.Id).ToHashSet());
@@ -309,6 +340,20 @@ public sealed partial class DockyardSetup : IDisposable
         settings.Save();
         if (component.Id is Component.Kubectl or Component.DockyardCli) ApplyShell(log);
     }
+
+    // The processes that would make an update of these components fail, which Windows does not let winget replace the files
+    // of: none anywhere else, and none for a tool Dockyard downloaded itself. ids null is every component with an update.
+    public async Task<IReadOnlyList<LockingProcess>> LockingProcesses(IReadOnlyList<string>? ids)
+    {
+        if (!OperatingSystem.IsWindows()) return [];
+        var components = ids is null
+            ? (await Check(null, skipStoppedEngines: false, CancellationToken.None)).Where(c => c.Row.CanUpdate).Select(c => c.Component)
+            : ids.Select(i => Find(i).Id);
+        var tools = components.Select(Tools.Find).OfType<CliTool>().ToList();
+        return tools.Count == 0 || settings.Source != ToolSource.PackageManager ? [] : await ToolLocks.Find(ProcessRunner.Instance, tools);
+    }
+
+    public Task StopProcesses(IReadOnlyList<LockingProcess> processes) => Task.Run(() => ToolLocks.Stop(processes));
 
     // ids null updates everything the index has a newer release of.
     public async Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress)

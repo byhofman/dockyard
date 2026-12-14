@@ -36,6 +36,8 @@ static class CliApp
             Command<ComponentListCommand>("ls", "The components, with their versions and source.") with { Aliases = ["list"] },
             Command<ComponentDescribeCommand>("describe", "Everything about it: versions, source, what it needs and whether it can go."),
             Command<ComponentAddCommand>("add", "Adds a component, by the flag ls shows."),
+            Command<ComponentTargetCommand>("target", "Holds a tool at a version, or with no version says which; latest follows the newest again.")
+                with { Examples = [["component", "target", "docker", "29.10.1"]] },
             Command<ComponentRemoveCommand>("remove", "Removes it; an engine keeps its images unless --remove-data.") with { Aliases = ["rm"] },
         ]),
         Command<UpdateCommand>("update", "Brings the components up to date, or the ones named; --check only lists them.")

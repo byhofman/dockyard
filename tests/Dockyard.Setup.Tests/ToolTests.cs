@@ -32,6 +32,14 @@ public sealed class ToolTests : IDisposable
             return Task.CompletedTask;
         }
 
+        Task IPackageManager.Install(Action<string> log, CliTool tool, SemVer? version)
+        {
+            if (version is null) return Install(log, tool);
+            Calls.Add($"install {tool.Command} {version}");
+            InstalledVersion = version;
+            return Task.CompletedTask;
+        }
+
         public Task Remove(Action<string> log, CliTool tool)
         {
             Calls.Add("remove " + tool.Command);
@@ -128,6 +136,48 @@ public sealed class ToolTests : IDisposable
 
         Assert.Equal(["install kind"], packages.Calls);
         Assert.Equal(["remove kind"], dockyard.Calls);
+    }
+
+    [Fact]
+    public void A_plugin_without_a_link_is_not_a_lost_link()
+    {
+        var links = Directory.CreateDirectory(Path.Combine(dir, "Links")).FullName;
+        var packages = Directory.CreateDirectory(Path.Combine(dir, "Packages")).FullName;
+        var package = Directory.CreateDirectory(Path.Combine(packages, "Docker.DockerCompose_Microsoft.Winget.Source_8wekyb3d8bbwe")).FullName;
+        File.WriteAllText(Path.Combine(package, "docker-compose.exe"), "");
+
+        Assert.False(Winget.LinkLost(Tools.Compose, [links], [packages]));
+    }
+
+    [Fact]
+    public async Task A_tool_held_at_a_version_moves_there_also_from_a_newer_one_and_then_stays()
+    {
+        var packages = new FakePackages(installed: new Version(1, 5, 0), newest: new Version(1, 6, 0));
+        var held = new SemVer(1, 2, 0);
+        var tools = new ToolComponents(packages, new FakeDockyardSource(), target: _ => held);
+
+        Assert.Equal(held, (await tools.Latest(Tools.Kind))?.Version);
+        Assert.True(await tools.Ensure(Log.Add, Tools.Kind));
+        Assert.True(await tools.Ensure(Log.Add, Tools.Kind));
+
+        Assert.Equal(["install kind 1.2.0"], packages.Calls);
+    }
+
+    [Fact]
+    public async Task A_package_manager_that_cannot_choose_a_version_refuses_one()
+    {
+        var packages = new FakePackages(installed: new Version(1, 5, 0));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ((IPackageManager)new Plain()).Install(Log.Add, Tools.Kind, new SemVer(1, 2, 0)));
+    }
+
+    sealed class Plain : IPackageManager
+    {
+        public string Name => "plain";
+        public Task<bool> IsAvailable() => Task.FromResult(true);
+        public Task<SemVer?> Installed(CliTool tool) => Task.FromResult<SemVer?>(null);
+        public Task<SemVer?> Available(CliTool tool) => Task.FromResult<SemVer?>(null);
+        public Task Install(Action<string> log, CliTool tool) => Task.CompletedTask;
+        public Task Remove(Action<string> log, CliTool tool) => Task.CompletedTask;
     }
 
     [Fact]
@@ -260,6 +310,20 @@ public sealed class ToolTests : IDisposable
 
         File.WriteAllText(Path.Combine(links, "helm.exe"), "");
         Assert.Equal(Path.Combine(links, "helm.exe"), Winget.Command(Tools.Helm, [links], [packages]));
+    }
+
+    [Fact]
+    public void Winget_s_package_without_its_link_after_a_failed_upgrade_is_not_installed()
+    {
+        var links = Directory.CreateDirectory(Path.Combine(dir, "Links")).FullName;
+        var packages = Directory.CreateDirectory(Path.Combine(dir, "Packages")).FullName;
+        var package = Directory.CreateDirectory(Path.Combine(packages, "Helm.Helm_Microsoft.Winget.Source_8wekyb3d8bbwe")).FullName;
+
+        Assert.False(Winget.LinkLost(Tools.Helm, [links], [packages]));
+        File.WriteAllText(Path.Combine(package, "helm.exe"), "");
+        Assert.True(Winget.LinkLost(Tools.Helm, [links], [packages]));
+        File.WriteAllText(Path.Combine(links, "helm.exe"), "");
+        Assert.False(Winget.LinkLost(Tools.Helm, [links], [packages]));
     }
 
     [Fact]

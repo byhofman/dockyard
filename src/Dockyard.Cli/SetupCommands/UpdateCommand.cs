@@ -30,5 +30,5 @@ sealed class UpdateCommand(CliEnvironment env) : AsyncCommand<UpdateSettings>
     }
 
     internal static string Status(ComponentRow row) =>
-        row.Installed is null ? "-" : row.CanUpdate ? "update available" : row.Newest is null ? "no release found" : "up to date";
+        row.Installed is null ? "-" : row.CanUpdate ? "update available" : row.WaitsUntil is { } ready ? $"offered {ready.ToLocalTime():yyyy-MM-dd}" : row.Newest is null ? "no release found" : "up to date";
 }

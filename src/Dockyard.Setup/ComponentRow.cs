@@ -12,4 +12,10 @@ public sealed record ComponentRow(string Id, string Title, string Group, string?
     public bool Default { get; init; }
     // What the command line calls it: its flag, or a name of its own when it has none.
     public string Name { get; init; } = "";
+    // The version the user holds it at, null when it follows the newest.
+    public string? Target { get; init; }
+    // A version can be chosen for it: a tool winget installs.
+    public bool CanHold { get; init; }
+    // The day a newer release is offered, when the cooldown holds it back; null when nothing waits.
+    public DateTime? WaitsUntil { get; init; }
 }

@@ -28,7 +28,7 @@ sealed class WindowsHost : IEngineHost
         distro = new WslDistro(runner);
         wsl = new WslEngine(distro, pinned);
         winget = new Winget(runner);
-        tools = new ToolComponents(winget, new WindowsDockyardSource(releases, pinned), () => Settings.Load().Source, MachineTools.Ledger);
+        tools = new ToolComponents(winget, new WindowsDockyardSource(releases, pinned), () => Settings.Load().Source, MachineTools.Ledger, TargetVersions.Of);
     }
 
     public IReadOnlyList<EngineInfo> Engines => EngineTables.Windows;

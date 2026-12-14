@@ -45,7 +45,13 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
         catch (System.ComponentModel.Win32Exception) { return false; }
     }
 
-    public Task<SemVer?> Installed(CliTool tool) => VersionOf(Command(tool), tool);
+    public Task<SemVer?> Installed(CliTool tool) => LinkLost(tool, LinkDirs, [MachinePackages]) ? Task.FromResult<SemVer?>(null) : VersionOf(Command(tool), tool);
+
+    // winget removes a package's link before it replaces the package, and a replacement that fails, as when a running
+    // process holds the folder, leaves the files without the link: the command is then on no PATH, which is not installed.
+    // Docker's plugins get no link, each is found in its own package folder, so a missing one is nothing lost.
+    internal static bool LinkLost(CliTool tool, IEnumerable<string> linkDirs, IEnumerable<string> packageDirs) =>
+        tool.Id is not (Component.Compose or Component.Buildx) && linkDirs.Any(Directory.Exists) && !linkDirs.Any(d => File.Exists(Path.Combine(d, tool.Command + ".exe"))) && Files(tool, packageDirs).Any();
 
     async Task<SemVer?> VersionOf(string? command, CliTool tool)
     {
@@ -57,13 +63,21 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
     public async Task<SemVer?> Available(CliTool tool) =>
         VersionAfterId((await runner.Run(Exe, "search", "--id", tool.Winget, "--exact", "--source", "winget", "--accept-source-agreements", "--disable-interactivity")).Output, tool.Winget);
 
-    public async Task Install(Action<string> log, CliTool tool)
+    public Task Install(Action<string> log, CliTool tool) => Install(log, tool, null);
+
+    // version: that one instead of the newest, also when it is older than the installed one.
+    public async Task Install(Action<string> log, CliTool tool, SemVer? version)
     {
-        log($"{tool.Title}: winget install --scope machine {tool.Winget}");
-        var r = await runner.Run(Exe, "install", "--id", tool.Winget, "--exact", "--source", "winget", "--scope", "machine", "--silent",
-            "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity");
+        log($"{tool.Title}: winget install --scope machine {tool.Winget}{(version is null ? "" : " --version " + version)}");
+        var hadLink = !LinkLost(tool, LinkDirs, [MachinePackages]) && Command(tool) is { } before && before.StartsWith(LinkDirs[0], StringComparison.OrdinalIgnoreCase);
+        string[] chosen = version is null ? [] : ["--version", version.ToString(), "--force"];
+        var r = await runner.Run(Exe, ["install", "--id", tool.Winget, "--exact", "--source", "winget", "--scope", "machine", "--silent",
+            "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity", .. chosen]);
         if (r.ExitCode is not (0 or NoApplicableUpgrade or AlreadyInstalled))
+        {
+            if (hadLink) RestoreLink(log, tool);
             throw new InvalidOperationException($"winget could not install {tool.Winget} ({r.ExitCode:X8}): {LastLine(r)}");
+        }
         if (Command(tool) is null) throw new InvalidOperationException($"winget installed {tool.Winget} but left no {tool.Command} command");
         exclude?.Invoke(MachineFiles(tool));
         // Defender takes a moment to apply a new exclusion.
@@ -71,6 +85,22 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
         {
             if (attempt == 5) throw new InvalidOperationException($"Windows does not let winget's {tool.Command} run, likely Defender's rule against files too new to be common");
             await Task.Delay(TimeSpan.FromSeconds(2));
+        }
+    }
+
+    // winget removes the link before it replaces the package, and leaves it removed when the replacing fails: the package that
+    // is still there gets its link back, so that its command works as it did.
+    void RestoreLink(Action<string> log, CliTool tool)
+    {
+        if (!LinkLost(tool, LinkDirs, [MachinePackages]) || Files(tool, [MachinePackages]).FirstOrDefault() is not { } file) return;
+        try
+        {
+            File.CreateSymbolicLink(Path.Combine(LinkDirs[0], tool.FileName), file);
+            log($"{tool.Title}: the link winget removed is back");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            log($"{tool.Title}: the link winget removed could not be put back ({e.Message})");
         }
     }
 
