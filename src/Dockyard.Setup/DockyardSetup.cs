@@ -226,7 +226,7 @@ public sealed partial class DockyardSetup : IDisposable
             source = installed is null ? null : await host.Source(c.Id);
             present = PresentByFiles(c.Id) ?? installed is not null;
             var latest = await host.Latest(c.Id);
-            return new ComponentCheck(c.Id, Row(c, present, installed, latest, source), present, null, false, latest);
+            return new ComponentCheck(c.Id, Row(c, present, installed, latest, source, WaitsUntil(c, installed, latest)), present, null, false, latest);
         }
         catch (Exception e)
         {
@@ -241,7 +241,12 @@ public sealed partial class DockyardSetup : IDisposable
 
     internal string? Flag(Component id) => Catalog.FirstOrDefault(c => c.Id == id)?.Flag;
 
-    ComponentRow Row(ComponentInfo c, bool present, SemVer? installed, Release? latest, string? source) => new(
+    // A newer release is offered once it has been known for the cooldown; a version the user holds a tool at is their own choice.
+    DateTime? WaitsUntil(ComponentInfo c, SemVer? installed, Release? latest) =>
+        installed is null || latest is null || latest.Version <= installed || IsHeldAt(c.Id, latest.Version) ? null
+        : SeenReleases.ReadyOn(settings.Folder, ComponentIds.Name(c.Id), latest.Version, settings.UpdateCooldownDays, DateTime.UtcNow);
+
+    ComponentRow Row(ComponentInfo c, bool present, SemVer? installed, Release? latest, string? source, DateTime? waitsUntil = null) => new(
         c.Name,
         c.Title,
         c.Id is Component.DockyardCli or Component.Tray or Component.Dashboard ? "Dockyard" : Tools.Standalone.Any(t => t.Id == c.Id) ? "Kubernetes" : "Docker",
@@ -254,8 +259,8 @@ public sealed partial class DockyardSetup : IDisposable
         CanAdd: host.IsInstalled && c.IsOptional && !present,
         // Dockyard itself goes by Uninstall, which takes everything else along.
         CanRemove: host.IsInstalled && c.IsOptional && present && c.Id != host.SelfComponent && WhyNotRemovable(c.Id) is null,
-        CanUpdate: installed is not null && latest is not null && (latest.Version > installed || latest.Version != installed && IsHeldAt(c.Id, latest.Version)))
-    { CanHold = host.IsInstalled && OperatingSystem.IsWindows() && settings.Source == ToolSource.PackageManager && Tools.Find(c.Id) is not null,
+        CanUpdate: installed is not null && latest is not null && (latest.Version > installed && waitsUntil is null || latest.Version != installed && IsHeldAt(c.Id, latest.Version)))
+    { WaitsUntil = waitsUntil, CanHold = host.IsInstalled && OperatingSystem.IsWindows() && settings.Source == ToolSource.PackageManager && Tools.Find(c.Id) is not null,
       Target = settings.TargetVersions.GetValueOrDefault(ComponentIds.Name(c.Id)), HasData = c.IsEngine, HoldsContainers = EngineComponents.Contains(c.Id), Default = host.IsInstalled ? present : c.Default, Name = Name(c) };
 
     // The latest the check found is the version the component is held at, which an older installed one moves to as well.

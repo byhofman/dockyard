@@ -16,4 +16,6 @@ sealed class ComponentItem(ComponentRow row, bool isSelf) : Observable
     public bool IsPicked { get => isPicked; set => Set(ref isPicked, value || IsRequired); }
     public string? BusyText { get => busyText; set { if (Set(ref busyText, value)) Raise(nameof(IsBusy)); } }
     public bool IsBusy => busyText is not null;
+    // A newer release the cooldown still holds back, and when it is offered.
+    public string? WaitText => Row.WaitsUntil is { } ready && Row.Newest is { } newest ? $"{newest} offered {ready.ToLocalTime():d MMM}" : null;
 }

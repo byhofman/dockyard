@@ -20,6 +20,7 @@ sealed class ComponentRowView : Grid
     public static readonly StyledProperty<bool> CanAddProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(CanAdd));
     public static readonly StyledProperty<bool> CanRemoveProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(CanRemove));
     public static readonly StyledProperty<bool> CanUpdateProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(CanUpdate));
+    public static readonly StyledProperty<string?> WaitTextProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(WaitText));
     public static readonly StyledProperty<bool> CanHoldProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(CanHold));
     public static readonly StyledProperty<string?> TargetProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(Target));
     public static readonly StyledProperty<ICommand?> HoldCommandProperty = AvaloniaProperty.Register<ComponentRowView, ICommand?>(nameof(HoldCommand));
@@ -41,6 +42,7 @@ sealed class ComponentRowView : Grid
     public bool CanAdd { get => GetValue(CanAddProperty); set => SetValue(CanAddProperty, value); }
     public bool CanRemove { get => GetValue(CanRemoveProperty); set => SetValue(CanRemoveProperty, value); }
     public bool CanUpdate { get => GetValue(CanUpdateProperty); set => SetValue(CanUpdateProperty, value); }
+    public string? WaitText { get => GetValue(WaitTextProperty); set => SetValue(WaitTextProperty, value); }
     public bool CanHold { get => GetValue(CanHoldProperty); set => SetValue(CanHoldProperty, value); }
     public string? Target { get => GetValue(TargetProperty); set => SetValue(TargetProperty, value); }
     public ICommand? HoldCommand { get => GetValue(HoldCommandProperty); set => SetValue(HoldCommandProperty, value); }
@@ -175,8 +177,8 @@ sealed class ComponentRowView : Grid
         installed.Classes.Set("muted", Installed is null);
         installed.Classes.Set("small", Installed is null);
         var hasUpdate = CanUpdate && Newest is not null;
-        available.Text = hasUpdate ? $"{Newest} available" : null;
-        available.IsVisible = hasUpdate;
+        available.Text = hasUpdate ? $"{Newest} available" : WaitText;
+        available.IsVisible = hasUpdate || !string.IsNullOrEmpty(WaitText);
         update.IsVisible = hasUpdate && !ShowsPick;
         update.Opacity = isBusy ? 0 : 1;
         update.IsEnabled = !isBusy;

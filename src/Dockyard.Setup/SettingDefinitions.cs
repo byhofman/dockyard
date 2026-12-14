@@ -15,6 +15,7 @@ public static class SettingDefinitions
     public const string Shells = "shells";
     public const string Source = "source";
     public const string IncludePrereleases = "include-prereleases";
+    public const string UpdateCooldown = "update-cooldown";
     public const string FreeMemoryWhenIdle = "free-memory-when-idle";
     public const string StopEngineWhenIdle = "stop-engine-when-idle";
     public const string EngineFilePrefix = "engine-file:";
@@ -109,6 +110,11 @@ public static class SettingDefinitions
             "Updates also offer betas and release candidates of Dockyard's own parts. Off keeps what is installed until a release is newer.",
             SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ToolsGroup),
             s => s.IncludePrereleases, (s, on) => s.IncludePrereleases = on));
+        all.Add(Minutes(new(UpdateCooldown, "Wait before offering updates",
+            "A new release is offered only after Dockyard has known of it this long, so that a bad one is found by others first. Counted from the day this computer first saw it. Naming a component in dockyard update, or holding it at a version, skips the wait.",
+            SettingKind.Choice, UpdateCooldownChoices.Select(c => c.Value).ToList(), LinuxEngineOnly: false, NeedsAdmin: false, ToolsGroup,
+            ChoiceTitles: UpdateCooldownChoices.Select(c => c.Title).ToList()),
+            s => s.UpdateCooldownDays, (s, days) => s.UpdateCooldownDays = days));
         return all;
     }
 
@@ -137,6 +143,10 @@ public static class SettingDefinitions
     // Minutes, as the CLI takes them; off is 0.
     internal static readonly IReadOnlyList<(string Value, string Title, int Minutes)> FreeMemoryChoices =
         [(Off, "Never", 0), ("5", "After 5 minutes", 5), ("15", "After 15 minutes", 15), ("30", "After 30 minutes", 30), ("60", "After 1 hour", 60)];
+
+    // Days, as the CLI takes them; off is 0.
+    internal static readonly IReadOnlyList<(string Value, string Title, int Days)> UpdateCooldownChoices =
+        [(Off, "Offer at once", 0), ("1", "After 1 day", 1), ("3", "After 3 days", 3), ("7", "After 7 days", 7), ("14", "After 14 days", 14), ("30", "After 30 days", 30)];
 
     internal static readonly IReadOnlyList<(string Value, string Title, int Minutes)> StopEngineChoices =
         [(Off, "Never", 0), ("30", "After 30 minutes", 30), ("60", "After 1 hour", 60), ("120", "After 2 hours", 120), ("240", "After 4 hours", 240)];
