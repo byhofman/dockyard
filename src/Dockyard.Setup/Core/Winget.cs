@@ -62,12 +62,16 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
     public async Task<SemVer?> Available(CliTool tool) =>
         VersionAfterId((await runner.Run(Exe, "search", "--id", tool.Winget, "--exact", "--source", "winget", "--accept-source-agreements", "--disable-interactivity")).Output, tool.Winget);
 
-    public async Task Install(Action<string> log, CliTool tool)
+    public Task Install(Action<string> log, CliTool tool) => Install(log, tool, null);
+
+    // version: that one instead of the newest, also when it is older than the installed one.
+    public async Task Install(Action<string> log, CliTool tool, SemVer? version)
     {
-        log($"{tool.Title}: winget install --scope machine {tool.Winget}");
+        log($"{tool.Title}: winget install --scope machine {tool.Winget}{(version is null ? "" : " --version " + version)}");
         var hadLink = !LinkLost(tool, LinkDirs, [MachinePackages]) && Command(tool) is { } before && before.StartsWith(LinkDirs[0], StringComparison.OrdinalIgnoreCase);
-        var r = await runner.Run(Exe, "install", "--id", tool.Winget, "--exact", "--source", "winget", "--scope", "machine", "--silent",
-            "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity");
+        string[] chosen = version is null ? [] : ["--version", version.ToString(), "--force"];
+        var r = await runner.Run(Exe, ["install", "--id", tool.Winget, "--exact", "--source", "winget", "--scope", "machine", "--silent",
+            "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity", .. chosen]);
         if (r.ExitCode is not (0 or NoApplicableUpgrade or AlreadyInstalled))
         {
             if (hadLink) RestoreLink(log, tool);

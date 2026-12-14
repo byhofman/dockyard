@@ -4,7 +4,7 @@ namespace Dockyard.Core;
 // earlier. Only without one, or when the user chose the source Dockyard, does the Dockyard source put its pinned copy in place.
 // source is that choice, read each time so that a change applies at once.
 // ledger holds what Dockyard itself installed through the package manager.
-sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard, Func<ToolSource>? source = null, ToolLedger? ledger = null)
+sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard, Func<ToolSource>? source = null, ToolLedger? ledger = null, Func<CliTool, SemVer?>? target = null)
 {
     bool ChoseDockyard => source?.Invoke() == ToolSource.Dockyard;
 
@@ -23,6 +23,7 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
     public async Task<Release?> Latest(CliTool tool)
     {
         if (!await IsManaged(tool)) return dockyard.Pinned(tool);
+        if (target?.Invoke(tool) is { } held) return new Release(held, held.ToString(), null);
         return await packages!.Available(tool) is { } version ? new Release(version, version.ToString(), null) : null;
     }
 
@@ -67,9 +68,11 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
         try
         {
             var before = await packages.Installed(tool);
-            if (!onlyIfChanged || before is null || await packages.Available(tool) is not { } available || available > before)
+            // A held version is installed when it is not the one there, older or newer; otherwise only a newer one.
+            var held = target?.Invoke(tool);
+            if (!onlyIfChanged || before is null || (held ?? await packages.Available(tool)) is not { } wanted || (held is null ? wanted > before : wanted != before))
             {
-                await packages.Install(log, tool);
+                await packages.Install(log, tool, held);
                 if (before is null) ledger?.Add(ComponentIds.Name(tool.Id));
             }
             return true;

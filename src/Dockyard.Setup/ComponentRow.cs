@@ -12,4 +12,6 @@ public sealed record ComponentRow(string Id, string Title, string Group, string?
     public bool Default { get; init; }
     // What the command line calls it: its flag, or a name of its own when it has none.
     public string Name { get; init; } = "";
+    // The version the user holds it at, null when it follows the newest.
+    public string? Target { get; init; }
 }

@@ -254,8 +254,33 @@ public sealed partial class DockyardSetup : IDisposable
         CanAdd: host.IsInstalled && c.IsOptional && !present,
         // Dockyard itself goes by Uninstall, which takes everything else along.
         CanRemove: host.IsInstalled && c.IsOptional && present && c.Id != host.SelfComponent && WhyNotRemovable(c.Id) is null,
-        CanUpdate: installed is not null && latest is not null && latest.Version > installed)
-    { HasData = c.IsEngine, HoldsContainers = EngineComponents.Contains(c.Id), Default = host.IsInstalled ? present : c.Default, Name = Name(c) };
+        CanUpdate: installed is not null && latest is not null && (latest.Version > installed || latest.Version != installed && IsHeldAt(c.Id, latest.Version)))
+    { Target = settings.TargetVersions.GetValueOrDefault(ComponentIds.Name(c.Id)), HasData = c.IsEngine, HoldsContainers = EngineComponents.Contains(c.Id), Default = host.IsInstalled ? present : c.Default, Name = Name(c) };
+
+    // The latest the check found is the version the component is held at, which an older installed one moves to as well.
+    bool IsHeldAt(Component id, SemVer latest) => TargetVersions.Of(settings, id) == latest;
+
+    // The version a tool is held at, null when it follows the newest.
+    public string? TargetVersion(string name) => settings.TargetVersions.GetValueOrDefault(ComponentIds.Name(Find(name).Id));
+
+    // Holds a tool at a version, which updates move it to and leave it at; null or "latest" lets it follow the newest again.
+    // Only winget chooses a version: Homebrew, apt, dnf and Dockyard's own copies have one each.
+    public void SetTargetVersion(string name, string? version)
+    {
+        var component = Find(name);
+        var key = ComponentIds.Name(component.Id);
+        if (Tools.Find(component.Id) is null) throw new InvalidOperationException($"{component.Title} follows Dockyard's releases; only docker, compose, buildx, kind, kubectl and helm can be held at a version");
+        settings.Reload();
+        if (version is null || version.Equals("latest", StringComparison.OrdinalIgnoreCase)) settings.TargetVersions.Remove(key);
+        else
+        {
+            if (!OperatingSystem.IsWindows() || settings.Source != ToolSource.PackageManager)
+                throw new InvalidOperationException("A version can be chosen where winget installs the tools: on Windows, with the download source set to winget");
+            if (SemVer.Find(version) is not { } chosen || chosen.IsPrerelease) throw new ArgumentException($"{version} is not a version; give it as 1.2.3, or latest");
+            settings.TargetVersions[key] = chosen.ToString();
+        }
+        settings.Save();
+    }
 
     string? WhyNotRemovable(Component id) =>
         ComponentRules.WhyNotRemovable(Catalog, id, Catalog.Where(c => IsPresent(c.Id)).Select(c => c.Id).ToHashSet());
