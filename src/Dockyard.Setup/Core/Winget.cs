@@ -65,10 +65,14 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
     public async Task Install(Action<string> log, CliTool tool)
     {
         log($"{tool.Title}: winget install --scope machine {tool.Winget}");
+        var hadLink = !LinkLost(tool, LinkDirs, [MachinePackages]) && Command(tool) is { } before && before.StartsWith(LinkDirs[0], StringComparison.OrdinalIgnoreCase);
         var r = await runner.Run(Exe, "install", "--id", tool.Winget, "--exact", "--source", "winget", "--scope", "machine", "--silent",
             "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity");
         if (r.ExitCode is not (0 or NoApplicableUpgrade or AlreadyInstalled))
+        {
+            if (hadLink) RestoreLink(log, tool);
             throw new InvalidOperationException($"winget could not install {tool.Winget} ({r.ExitCode:X8}): {LastLine(r)}");
+        }
         if (Command(tool) is null) throw new InvalidOperationException($"winget installed {tool.Winget} but left no {tool.Command} command");
         exclude?.Invoke(MachineFiles(tool));
         // Defender takes a moment to apply a new exclusion.
@@ -76,6 +80,22 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
         {
             if (attempt == 5) throw new InvalidOperationException($"Windows does not let winget's {tool.Command} run, likely Defender's rule against files too new to be common");
             await Task.Delay(TimeSpan.FromSeconds(2));
+        }
+    }
+
+    // winget removes the link before it replaces the package, and leaves it removed when the replacing fails: the package that
+    // is still there gets its link back, so that its command works as it did.
+    void RestoreLink(Action<string> log, CliTool tool)
+    {
+        if (!LinkLost(tool, LinkDirs, [MachinePackages]) || Files(tool, [MachinePackages]).FirstOrDefault() is not { } file) return;
+        try
+        {
+            File.CreateSymbolicLink(Path.Combine(LinkDirs[0], tool.FileName), file);
+            log($"{tool.Title}: the link winget removed is back");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            log($"{tool.Title}: the link winget removed could not be put back ({e.Message})");
         }
     }
 

@@ -28,7 +28,7 @@ sealed class ToolsViewModel : Observable
         UpdateAllCommand = new Command(UpdateAll, () => !IsBusy && HasUpdates);
         ImportCommand = new Command(AskImport, () => !IsBusy);
         AddCommand = new Command<ComponentItem>(item => Act(item, $"Adding {item.Row.Title}", "Adding…", $"Added {item.Row.Title}", p => source.Add(item.Row.Id, p)));
-        UpdateCommand = new Command<ComponentItem>(item => Act(item, $"Updating {item.Row.Title}", "Updating…", $"Updated {item.Row.Title}", p => source.Update([item.Row.Id], p)));
+        UpdateCommand = new Command<ComponentItem>(item => Act(item, $"Updating {item.Row.Title}", "Updating…", $"Updated {item.Row.Title}", p => source.Update([item.Row.Id], p), ids: [item.Row.Id]));
         RemoveCommand = new Command<ComponentItem>(AskRemove);
         UninstallCommand = new Command(AskUninstall, () => !IsBusy);
         Show(source.Components());
@@ -125,7 +125,7 @@ sealed class ToolsViewModel : Observable
         var items = Updatable;
         return Act(items, items.Count == 1 ? $"Updating {items[0].Row.Title}" : $"Updating {items.Count} components", "Updating…",
             items.Count == 1 ? $"Updated {items[0].Row.Title}" : $"Updated {items.Count} components",
-            p => source.Update(items.Select(i => i.Row.Id).ToList(), p));
+            p => source.Update(items.Select(i => i.Row.Id).ToList(), p), ids: items.Select(i => i.Row.Id).ToList());
     }
 
     async Task ChangeSource(SettingItem item, string value)
@@ -214,7 +214,42 @@ sealed class ToolsViewModel : Observable
 
     public const string ImportText = "Copy your images, volumes and containers from Docker Desktop. It is started if it is not running, and keeps everything. Containers arrive stopped.";
 
-    Task Act(ComponentItem item, string heading, string busyText, string doneText, Func<IProgress<SetupProgress>, Task> act) => Act([item], heading, busyText, doneText, act);
+    Task Act(ComponentItem item, string heading, string busyText, string doneText, Func<IProgress<SetupProgress>, Task> act, IReadOnlyList<string>? ids = null) =>
+        Act([item], heading, busyText, doneText, act, ids);
+
+    Task Act(IReadOnlyList<ComponentItem> items, string heading, string busyText, string doneText, Func<IProgress<SetupProgress>, Task> act, IReadOnlyList<string>? ids) =>
+        ids is null ? Act(items, heading, busyText, doneText, act) : ActUnlocked(items, heading, busyText, doneText, act, ids);
+
+    // An update that a running process would make fail is not started: the processes are shown, and what the user agrees to
+    // stop is stopped first. Without agreement nothing is changed.
+    async Task ActUnlocked(IReadOnlyList<ComponentItem> items, string heading, string busyText, string doneText, Func<IProgress<SetupProgress>, Task> act, IReadOnlyList<string> ids)
+    {
+        if (IsBusy) return;
+        IReadOnlyList<LockingProcess> locking;
+        try { locking = await source.LockingProcesses(ids); }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException) { locking = []; }
+        if (locking.Count == 0)
+        {
+            await Act(items, heading, busyText, doneText, act);
+            return;
+        }
+        notices?.Open(new Dialog("Stop running processes?", LockText(locking), "Stop and update", async d =>
+        {
+            d.Report("Stopping…");
+            await source.StopProcesses(locking);
+            await Act(items, heading, busyText, doneText, act);
+        }, danger: true));
+    }
+
+    internal static string LockText(IReadOnlyList<LockingProcess> processes)
+    {
+        var shown = processes.Take(8).Select(p => $"{p.Name} ({p.Id}){(string.IsNullOrWhiteSpace(p.CommandLine) ? "" : ": " + Shorten(p.CommandLine))}");
+        var more = processes.Count > 8 ? $"\nand {processes.Count - 8} more" : "";
+        return "Windows does not let the update replace files that are in use, and it would fail and leave the tool without its command. "
+            + $"These processes use them:\n{string.Join("\n", shown)}{more}\nStopping them ends whatever they are doing.";
+    }
+
+    static string Shorten(string line) => line.Length <= 120 ? line : line[..117] + "…";
 
     // The rows and the page show that it runs and the step at hand; what it writes goes to the activity log, and how it
     // ended is said once it has.

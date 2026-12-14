@@ -310,6 +310,20 @@ public sealed partial class DockyardSetup : IDisposable
         if (component.Id is Component.Kubectl or Component.DockyardCli) ApplyShell(log);
     }
 
+    // The processes that would make an update of these components fail, which Windows does not let winget replace the files
+    // of: none anywhere else, and none for a tool Dockyard downloaded itself. ids null is every component with an update.
+    public async Task<IReadOnlyList<LockingProcess>> LockingProcesses(IReadOnlyList<string>? ids)
+    {
+        if (!OperatingSystem.IsWindows()) return [];
+        var components = ids is null
+            ? (await Check(null, skipStoppedEngines: false, CancellationToken.None)).Where(c => c.Row.CanUpdate).Select(c => c.Component)
+            : ids.Select(i => Find(i).Id);
+        var tools = components.Select(Tools.Find).OfType<CliTool>().ToList();
+        return tools.Count == 0 || settings.Source != ToolSource.PackageManager ? [] : await ToolLocks.Find(ProcessRunner.Instance, tools);
+    }
+
+    public Task StopProcesses(IReadOnlyList<LockingProcess> processes) => Task.Run(() => ToolLocks.Stop(processes));
+
     // ids null updates everything the index has a newer release of.
     public async Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress)
     {
