@@ -255,7 +255,8 @@ public sealed partial class DockyardSetup : IDisposable
         // Dockyard itself goes by Uninstall, which takes everything else along.
         CanRemove: host.IsInstalled && c.IsOptional && present && c.Id != host.SelfComponent && WhyNotRemovable(c.Id) is null,
         CanUpdate: installed is not null && latest is not null && (latest.Version > installed || latest.Version != installed && IsHeldAt(c.Id, latest.Version)))
-    { Target = settings.TargetVersions.GetValueOrDefault(ComponentIds.Name(c.Id)), HasData = c.IsEngine, HoldsContainers = EngineComponents.Contains(c.Id), Default = host.IsInstalled ? present : c.Default, Name = Name(c) };
+    { CanHold = host.IsInstalled && OperatingSystem.IsWindows() && settings.Source == ToolSource.PackageManager && Tools.Find(c.Id) is not null,
+      Target = settings.TargetVersions.GetValueOrDefault(ComponentIds.Name(c.Id)), HasData = c.IsEngine, HoldsContainers = EngineComponents.Contains(c.Id), Default = host.IsInstalled ? present : c.Default, Name = Name(c) };
 
     // The latest the check found is the version the component is held at, which an older installed one moves to as well.
     bool IsHeldAt(Component id, SemVer latest) => TargetVersions.Of(settings, id) == latest;

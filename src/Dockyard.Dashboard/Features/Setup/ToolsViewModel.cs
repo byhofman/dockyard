@@ -30,6 +30,7 @@ sealed class ToolsViewModel : Observable
         AddCommand = new Command<ComponentItem>(item => Act(item, $"Adding {item.Row.Title}", "Adding…", $"Added {item.Row.Title}", p => source.Add(item.Row.Id, p)));
         UpdateCommand = new Command<ComponentItem>(item => Act(item, $"Updating {item.Row.Title}", "Updating…", $"Updated {item.Row.Title}", p => source.Update([item.Row.Id], p), ids: [item.Row.Id]));
         RemoveCommand = new Command<ComponentItem>(AskRemove);
+        HoldCommand = new Command<ComponentItem>(AskHold);
         UninstallCommand = new Command(AskUninstall, () => !IsBusy);
         Show(source.Components());
     }
@@ -70,6 +71,7 @@ sealed class ToolsViewModel : Observable
     public Command<ComponentItem> AddCommand { get; }
     public Command<ComponentItem> UpdateCommand { get; }
     public Command<ComponentItem> RemoveCommand { get; }
+    public Command<ComponentItem> HoldCommand { get; }
     public Command UninstallCommand { get; }
 
     public Task Load() => loading is { IsCompleted: false } ? loading : loading = LoadNow();
@@ -163,6 +165,25 @@ sealed class ToolsViewModel : Observable
             optionText: item.Row.HasData ? "Also remove its images and containers" : null));
         return Task.CompletedTask;
     }
+
+    Task AskHold(ComponentItem item)
+    {
+        var field = new DialogField("Version", item.Row.Target ?? "", "1.2.3, or latest") { Validate = HoldProblem };
+        notices?.Open(new Dialog($"Version of {item.Row.Title}", HoldText(item.Row), "Set", async d =>
+        {
+            var text = d.Field("Version").Value.Trim();
+            await source.SetTargetVersion(item.Row.Id, text.Equals("latest", StringComparison.OrdinalIgnoreCase) ? null : text);
+            await LoadAfterChange();
+        }, fields: [field]));
+        return Task.CompletedTask;
+    }
+
+    internal static string HoldText(ComponentRow row) =>
+        $"{row.Title} is {(row.Target is { } held ? $"held at {held}" : "following the newest version")}. Give a version to hold it there, or latest to follow the newest. "
+        + "Updating moves it to that version, also from a newer one, and leaves it there.";
+
+    internal static string? HoldProblem(string text) =>
+        text.Trim().Equals("latest", StringComparison.OrdinalIgnoreCase) || System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"^\d+\.\d+\.\d+$") ? null : "Use a version such as 1.2.3, or latest";
 
     // What goes and what stays.
     internal static string RemoveText(ComponentRow row)

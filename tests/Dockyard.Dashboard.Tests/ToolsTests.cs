@@ -231,4 +231,14 @@ public sealed class ToolsTests
         Assert.Equal(other, tools.SourceSetting.Value);
         return Task.CompletedTask;
     });
+
+    [Theory]
+    [InlineData("1.2.3", true)]
+    [InlineData(" latest ", true)]
+    [InlineData("LATEST", true)]
+    [InlineData("1.2", false)]
+    [InlineData("v1.2.3", false)]
+    [InlineData("", false)]
+    public void A_held_version_is_a_plain_version_or_latest(string text, bool accepted) =>
+        Assert.Equal(accepted, ToolsViewModel.HoldProblem(text) is null);
 }
