@@ -1,6 +1,7 @@
 using Dockyard.Dashboard.Sections;
 using Dockyard.Hosts;
 using Dockyard.Setup;
+using LockingProcess = Dockyard.Core.LockingProcess;
 
 namespace Dockyard.Dashboard.Features.Setup;
 

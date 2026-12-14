@@ -74,6 +74,7 @@ public class SettingsTests
         bool on => !on,
         int minutes => minutes + 7,
         ToolSource source => source == ToolSource.Dockyard ? ToolSource.PackageManager : ToolSource.Dockyard,
+        Dictionary<string, string> held => new(held) { ["changed"] = "1.0.0" },
         List<string> list => (List<string>)[.. list, "changed"],
         null when name == nameof(Settings.Shells) => new List<string> { "changed" },
         _ => throw new InvalidOperationException($"Teach this test a changed value for settings.json's {name}"),
@@ -103,6 +104,8 @@ public class SettingsTests
               "IncludePrereleases": false,
               "FreeMemoryAfterMinutes": 5,
               "StopEngineAfterMinutes": 0,
+              "UpdateCooldownDays": 0,
+              "TargetVersions": {},
               "DeclaredDomains": []
             }
             """.ReplaceLineEndings("\n"), File.ReadAllText(temp.File).ReplaceLineEndings("\n"));

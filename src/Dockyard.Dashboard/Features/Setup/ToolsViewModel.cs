@@ -1,5 +1,6 @@
 using Dockyard.Dashboard.Common;
 using Dockyard.Setup;
+using LockingProcess = Dockyard.Core.LockingProcess;
 
 namespace Dockyard.Dashboard.Features.Setup;
 
