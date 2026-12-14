@@ -263,6 +263,20 @@ public sealed class ToolTests : IDisposable
     }
 
     [Fact]
+    public void Winget_s_package_without_its_link_after_a_failed_upgrade_is_not_installed()
+    {
+        var links = Directory.CreateDirectory(Path.Combine(dir, "Links")).FullName;
+        var packages = Directory.CreateDirectory(Path.Combine(dir, "Packages")).FullName;
+        var package = Directory.CreateDirectory(Path.Combine(packages, "Helm.Helm_Microsoft.Winget.Source_8wekyb3d8bbwe")).FullName;
+
+        Assert.False(Winget.LinkLost(Tools.Helm, [links], [packages]));
+        File.WriteAllText(Path.Combine(package, "helm.exe"), "");
+        Assert.True(Winget.LinkLost(Tools.Helm, [links], [packages]));
+        File.WriteAllText(Path.Combine(links, "helm.exe"), "");
+        Assert.False(Winget.LinkLost(Tools.Helm, [links], [packages]));
+    }
+
+    [Fact]
     public void Winget_without_the_package_has_no_version() =>
         Assert.Null(Winget.VersionAfterId("No package found matching input criteria.", "Kubernetes.kubectl"));
 

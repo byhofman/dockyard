@@ -45,7 +45,12 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
         catch (System.ComponentModel.Win32Exception) { return false; }
     }
 
-    public Task<SemVer?> Installed(CliTool tool) => VersionOf(Command(tool), tool);
+    public Task<SemVer?> Installed(CliTool tool) => LinkLost(tool, LinkDirs, [MachinePackages]) ? Task.FromResult<SemVer?>(null) : VersionOf(Command(tool), tool);
+
+    // winget removes a package's link before it replaces the package, and a replacement that fails, as when a running
+    // process holds the folder, leaves the files without the link: the command is then on no PATH, which is not installed.
+    internal static bool LinkLost(CliTool tool, IEnumerable<string> linkDirs, IEnumerable<string> packageDirs) =>
+        linkDirs.Any(Directory.Exists) && !linkDirs.Any(d => File.Exists(Path.Combine(d, tool.Command + ".exe"))) && Files(tool, packageDirs).Any();
 
     async Task<SemVer?> VersionOf(string? command, CliTool tool)
     {

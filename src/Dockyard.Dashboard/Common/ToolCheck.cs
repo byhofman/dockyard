@@ -13,13 +13,7 @@ sealed class ToolCheck : Observable
     Task? running;
     readonly Func<string[], Task<bool>> answers;
 
-    readonly TimeSpan retryAfter;
-
-    public ToolCheck(Func<string[], Task<bool>>? answers = null, TimeSpan? retryAfter = null)
-    {
-        this.answers = answers ?? Answers;
-        this.retryAfter = retryAfter ?? TimeSpan.FromSeconds(3);
-    }
+    public ToolCheck(Func<string[], Task<bool>>? answers = null) => this.answers = answers ?? Answers;
 
     public bool HasDocker { get => hasDocker; private set { if (Set(ref hasDocker, value)) Raise(nameof(Hint), nameof(HasHint)); } }
     public bool HasCompose { get => hasCompose; private set { if (Set(ref hasCompose, value)) Raise(nameof(Hint), nameof(HasHint)); } }
@@ -48,13 +42,6 @@ sealed class ToolCheck : Observable
         checkedAt = DateTime.UtcNow;
         LastError = "";
         var docker = await answers(["--version"]);
-        // An update that replaces docker, or fails half way, leaves it unrunnable for a moment, and Defender scans a new
-        // process: a second look keeps a command that is there from being reported as not installed.
-        if (!docker)
-        {
-            await Task.Delay(retryAfter);
-            docker = await answers(["--version"]);
-        }
         HasDocker = docker;
         var compose = docker ? answers(["compose", "version"]) : Task.FromResult(false);
         var buildx = docker ? answers(["buildx", "version"]) : Task.FromResult(false);
