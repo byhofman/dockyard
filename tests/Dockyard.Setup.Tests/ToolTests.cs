@@ -139,6 +139,17 @@ public sealed class ToolTests : IDisposable
     }
 
     [Fact]
+    public void A_plugin_without_a_link_is_not_a_lost_link()
+    {
+        var links = Directory.CreateDirectory(Path.Combine(dir, "Links")).FullName;
+        var packages = Directory.CreateDirectory(Path.Combine(dir, "Packages")).FullName;
+        var package = Directory.CreateDirectory(Path.Combine(packages, "Docker.DockerCompose_Microsoft.Winget.Source_8wekyb3d8bbwe")).FullName;
+        File.WriteAllText(Path.Combine(package, "docker-compose.exe"), "");
+
+        Assert.False(Winget.LinkLost(Tools.Compose, [links], [packages]));
+    }
+
+    [Fact]
     public async Task A_tool_held_at_a_version_moves_there_also_from_a_newer_one_and_then_stays()
     {
         var packages = new FakePackages(installed: new Version(1, 5, 0), newest: new Version(1, 6, 0));

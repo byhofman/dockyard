@@ -12,6 +12,7 @@ public sealed class ToolLocksTests
     [Fact]
     public void A_process_started_through_the_link_or_from_the_package_folder_holds_the_tool()
     {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The paths and names are Windows'");
         var json = """
             [
               {"ProcessId":7564,"Name":"docker.exe","ExecutablePath":null,"CommandLine":"\"C:\\Program Files\\WinGet\\Links\\docker.exe\" --context linux exec x sh"},
@@ -30,6 +31,7 @@ public sealed class ToolLocksTests
     [Fact]
     public void A_single_process_and_unreadable_output_are_handled()
     {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The paths and names are Windows'");
         var one = """{"ProcessId":5,"Name":"helm.exe","ExecutablePath":null,"CommandLine":null}""";
         Assert.Equal([5], ToolLocks.Match(one, [Tools.Helm], Packages, Links, self: 1).Select(p => p.Id));
         Assert.Empty(ToolLocks.Match("not json", [Tools.Helm], Packages, Links, self: 1));

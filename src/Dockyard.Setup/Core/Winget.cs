@@ -49,8 +49,9 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
 
     // winget removes a package's link before it replaces the package, and a replacement that fails, as when a running
     // process holds the folder, leaves the files without the link: the command is then on no PATH, which is not installed.
+    // Docker's plugins get no link, each is found in its own package folder, so a missing one is nothing lost.
     internal static bool LinkLost(CliTool tool, IEnumerable<string> linkDirs, IEnumerable<string> packageDirs) =>
-        linkDirs.Any(Directory.Exists) && !linkDirs.Any(d => File.Exists(Path.Combine(d, tool.Command + ".exe"))) && Files(tool, packageDirs).Any();
+        tool.Id is not (Component.Compose or Component.Buildx) && linkDirs.Any(Directory.Exists) && !linkDirs.Any(d => File.Exists(Path.Combine(d, tool.Command + ".exe"))) && Files(tool, packageDirs).Any();
 
     async Task<SemVer?> VersionOf(string? command, CliTool tool)
     {
