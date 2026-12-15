@@ -26,6 +26,21 @@ fi
 mkdir -p /run /var/run /var/lib/docker
 rm -f /var/run/docker.sock /var/run/docker.pid
 
+# A container the user stopped stays stopped when the engine starts again; only what ran before comes back. dockerd
+# itself brings back a stopped `always` container, and an `on-failure` one that a stop ended with a non-zero code, as
+# kind's nodes are. dockerd marks a stop or kill by the user, and not its own at shutdown, as HasBeenManuallyStopped;
+# a container it has never started is one it does not bring back, and its next start sets that again.
+keep_stopped() {
+  for config in "$1"/*/config.v2.json; do
+    [ -f "$config" ] || continue
+    grep -q '"HasBeenManuallyStopped":true' "$config" || continue
+    grep -q '"HasBeenStartedBefore":true' "$config" || continue
+    (umask 077 && sed 's/"HasBeenStartedBefore":true/"HasBeenStartedBefore":false/' "$config" > "$config.dockyard") \
+      && mv -f "$config.dockyard" "$config"
+  done
+}
+keep_stopped /var/lib/docker/containers
+
 # What this engine starts with, so that setup can tell when an update brings a file read only here, and restart it.
 sha256sum /usr/local/sbin/dockyard-init /etc/wsl.conf > /run/dockyard-started 2>/dev/null || true
 

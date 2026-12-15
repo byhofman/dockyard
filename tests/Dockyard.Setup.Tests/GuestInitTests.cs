@@ -88,4 +88,51 @@ public sealed class GuestInitTests : IDisposable
         Assert.Equal(2, text.Split('\n').Count(l => l == "port 2375 is taken"));
         Assert.Equal(2, text.Split('\n').Count(l => l.StartsWith("dockyard-init: ", StringComparison.Ordinal) && l.EndsWith("dockyard-agent ended with exit code 3; starting it again", StringComparison.Ordinal)));
     }
+
+    [Fact]
+    public void Containers_the_user_stopped_are_marked_before_dockerd_starts()
+    {
+        var script = Script();
+        var call = script.IndexOf("\nkeep_stopped /var/lib/docker/containers\n", StringComparison.Ordinal);
+        Assert.True(call > script.IndexOf("while pidof dockerd", StringComparison.Ordinal), "a second start must not touch a running engine's containers");
+        Assert.True(call < script.IndexOf("exec dockerd", StringComparison.Ordinal));
+    }
+
+    // dockerd's config.v2.json, as it writes it: compact, with a label whose value only looks like the flag.
+    static string Config(bool manuallyStopped, bool startedBefore = true) =>
+        $"{{\"State\":{{\"Running\":false,\"ExitCode\":137}},\"Config\":{{\"Labels\":{{\"note\":\"\\\"HasBeenStartedBefore\\\":true\"}}}}," +
+        $"\"HasBeenManuallyStopped\":{(manuallyStopped ? "true" : "false")},\"HasBeenStartedBefore\":{(startedBefore ? "true" : "false")}}}";
+
+    [Fact]
+    public async Task A_container_the_user_stopped_is_not_brought_back_and_one_that_ran_is()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var containers = Directory.CreateDirectory(Path.Combine(dir, "containers")).FullName;
+        string Write(string id, string json)
+        {
+            var file = Path.Combine(Directory.CreateDirectory(Path.Combine(containers, id)).FullName, "config.v2.json");
+            File.WriteAllText(file, json);
+            File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            return file;
+        }
+        var stopped = Write("stopped", Config(manuallyStopped: true));
+        var ran = Write("ran", Config(manuallyStopped: false));
+        var created = Write("created", Config(manuallyStopped: true, startedBefore: false));
+        Directory.CreateDirectory(Path.Combine(containers, "no-config"));
+
+        var script = Script();
+        var from = script.IndexOf("keep_stopped() {", StringComparison.Ordinal);
+        var to = script.IndexOf("\n}\n", from, StringComparison.Ordinal) + 3;
+        var start = new ProcessStartInfo("/bin/sh", ["-eu", "-c", script[from..to] + $"keep_stopped '{containers}'\n"]) { RedirectStandardError = true };
+        using var sh = Process.Start(start)!;
+        await sh.WaitForExitAsync(new CancellationTokenSource(TimeSpan.FromSeconds(20)).Token);
+
+        Assert.Equal(0, sh.ExitCode);
+        Assert.Equal(Config(manuallyStopped: true).Replace(",\"HasBeenStartedBefore\":true}", ",\"HasBeenStartedBefore\":false}"), File.ReadAllText(stopped));
+        Assert.Contains("\\\"HasBeenStartedBefore\\\":true", File.ReadAllText(stopped));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(stopped));
+        Assert.Equal(Config(manuallyStopped: false), File.ReadAllText(ran));
+        Assert.Equal(Config(manuallyStopped: true, startedBefore: false), File.ReadAllText(created));
+        Assert.Empty(Directory.GetFiles(containers, "*.dockyard", SearchOption.AllDirectories));
+    }
 }
