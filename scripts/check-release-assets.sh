@@ -23,7 +23,9 @@ dashboard() {
   echo SHA256SUMS Dockyard.Dashboard.zip "dockyard-dashboard-$1-linux-x64.tar.gz" "dockyard-dashboard_$1_amd64.deb" \
     "dockyard-dashboard-$1-1.x86_64.rpm" "Dockyard-$1-macos.zip" "Dockyard-$1-macos.dmg"
 }
-engine() { echo SHA256SUMS "dockyard-linux-$1-x86_64.tar.gz" "dockyard-vm-$1-aarch64.tar.gz"; }
+# The engine's own: the image a new Windows install imports, the guest bundle an update lays over a WSL distro and that
+# a Linux host takes its agent from, and the Mac's VM files.
+engine() { echo SHA256SUMS "dockyard-linux-$1-x86_64.tar.gz" "dockyard-guest-$1-x86_64.tar.gz" "dockyard-vm-$1-aarch64.tar.gz"; }
 
 case "$component" in
   cli) wanted="$(cli "$version")" ;;

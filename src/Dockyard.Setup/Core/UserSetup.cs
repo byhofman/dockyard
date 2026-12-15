@@ -14,15 +14,13 @@ static partial class UserSetup
     // Windows 11 22H2; older builds ignore the setting and warn at every WSL start.
     const int MirroredNetworkingBuild = 22621;
 
-    // Returns what the Linux engine, if it runs, needs for Dockyard's part of it that changed.
-    public static async Task<GuestRestart> Install(ComponentReleases releases, Action<string> log, string? image = null, IReadOnlyCollection<Component>? without = null)
+    public static async Task Install(ComponentReleases releases, Action<string> log, string? image = null, IReadOnlyCollection<Component>? without = null)
     {
         var withLinux = without?.Contains(Component.LinuxEngine) != true;
-        var restart = GuestRestart.None;
         if (withLinux)
         {
             await SetupDistro(releases, log, image);
-            restart = await ApplyGuest(new WslDistro(ProcessRunner.Instance), log);
+            await ApplyGuest(new WslDistro(ProcessRunner.Instance), log);
         }
         await CreateContexts(log, without);
         SetMirroredNetworking(log);
@@ -38,7 +36,6 @@ static partial class UserSetup
         }
         if (tray) log($"{Paths.AppName} autostarts at logon");
         await StartMenu.Place(log);
-        return restart;
     }
 
     static string TestcontainersFile => Path.Combine(Paths.UserProfile, ".testcontainers.properties");
@@ -71,14 +68,20 @@ static partial class UserSetup
         else key.DeleteValue(Paths.AppName, throwOnMissingValue: false);
     }
 
-    public static async Task<GuestRestart> ApplyGuest(WslDistro distro, Action<string> log)
+    // What Dockyard writes into the distro at every setup. Its files from the engine's release come with the image, and with
+    // an engine update after that (UpdateEngine).
+    public static async Task ApplyGuest(WslDistro distro, Action<string> log)
     {
-        await using var bundle = typeof(Paths).Assembly.GetManifestResourceStream(GuestBundle.ResourceName);
-        var restart = bundle is null ? GuestRestart.None : await distro.ApplyGuest(bundle, log);
         await distro.WriteFile(WslEngineGate.TokenPath, WslEngineGate.Token(Paths.EngineTokenFile), secret: true);
         await distro.LinkDrives();
         await WriteEngineConfig(distro, log);
-        return restart;
+    }
+
+    // The engine release's guest bundle, laid over the distro; returns what the running engine needs for it (#402).
+    public static async Task<GuestRestart> UpdateEngine(WslDistro distro, string bundle, Action<string> log)
+    {
+        await using var stream = File.OpenRead(bundle);
+        return await distro.ApplyGuest(stream, EngineRelease.OfAsset(bundle), log);
     }
 
     static ProxySettings? HostProxy()
@@ -278,12 +281,11 @@ static partial class UserSetup
         await Shell.Run(Paths.DockerCli, "context", "rm", "-f", name);
     }
 
-    public static async Task<GuestRestart> EnableLinuxEngine(ComponentReleases releases, Action<string> log)
+    public static async Task EnableLinuxEngine(ComponentReleases releases, Action<string> log)
     {
         await SetupDistro(releases, log, null);
-        var restart = await ApplyGuest(new WslDistro(ProcessRunner.Instance), log);
+        await ApplyGuest(new WslDistro(ProcessRunner.Instance), log);
         await AddContext(Paths.LinuxContext, Paths.LinuxHost);
-        return restart;
     }
 
     public static async Task DisableLinuxEngine(Action<string> log, bool removeData)

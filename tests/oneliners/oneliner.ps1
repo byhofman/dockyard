@@ -97,7 +97,7 @@ $threw = $false; try { Run --silent | Out-Null } catch { $threw = $true }
 if (-not $threw -or (Test-Path $record)) { Fail 'ran without a cli release' }
 Ok 'not run'
 
-Write-Host '== only the cli entry''s own tag, as install.sh and component-assets.sh read it'
+Write-Host '== only the cli entry''s own tag, as install.sh reads it'
 $global:index = '{"cli":{"prerelease":{"version":"1.2.3-beta.1","tag":"cli/v1.2.3"},"version":"9.9.9","tag":"cli/9.9.9"}}'
 $global:requests = @()
 Run | Out-Null

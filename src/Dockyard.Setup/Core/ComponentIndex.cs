@@ -14,6 +14,7 @@ static class ComponentIndex
     public const string CliAssetPattern = @"^dockyard-windows-x64\.exe$";
     public const string ImageAsset = @"^dockyard-linux-[\d.]+-x86_64\.tar\.gz$";
     public const string VmAsset = @"^dockyard-vm-[\d.]+-aarch64\.tar\.gz$";
+    public const string GuestAsset = @"^dockyard-guest-[\d.]+-x86_64\.tar\.gz$";
 
     public static string ComponentTag(string component, string version) => $"{component}/v{version}";
 

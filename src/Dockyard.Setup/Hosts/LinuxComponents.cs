@@ -29,6 +29,7 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, HttpClient h
         Component.DockyardCli => HasCli ? await AppVersion(App.Cli) : null,
         Component.Tray => HasTray ? await AppVersion(App.Tray) : null,
         Component.Dashboard => HasDashboard ? SemVer.Find((await runner.Run(LinuxLayout.Dashboard, "--version")).Output) : null,
+        Component.DockyardEngine => await LinuxAgent.Version(),
         _ => null,
     };
 
@@ -76,8 +77,14 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, HttpClient h
         Component.DockyardCli => await Releases.LatestComponentAsset(ComponentIndex.CliComponent, LinuxLayout.AppPackage("apt")),
         Component.Dashboard => await Releases.LatestComponentAsset(ComponentIndex.DashboardComponent, LinuxLayout.DashboardPackage("apt")),
         Component.Tray => await Releases.LatestComponentAsset(ComponentIndex.TrayComponent, LinuxLayout.TrayPackage("apt")),
+        Component.DockyardEngine => await Releases.LatestComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.GuestAsset),
         _ => null,
     };
+
+    // The engine release's guest bundle, checked against its SHA256SUMS: the agent comes out of it. Without a tag, the
+    // installed engine's release, or the latest for a new install; a bundle given with --assets wins.
+    public Task<string> DownloadEngine(string dir, string? tag = null) =>
+        Releases.DownloadComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.GuestAsset, dir, tag);
 
     public async Task UpdateDockerPackages(Action<string> log)
     {

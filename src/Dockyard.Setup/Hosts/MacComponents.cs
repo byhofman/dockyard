@@ -4,9 +4,9 @@ using Dockyard.Core;
 
 namespace Dockyard.Hosts;
 
-// What Dockyard puts in place on a Mac apart from the VM and the tools: the three apps (the CLI in ~/.dockyard/cli,
-// Dockyard.app with the dashboard and the engine's parts, Dockyard Tray.app with the tray), the engine's parts for a CLI
-// without the dashboard, and the docker CLI and its plugins where no Homebrew brings them.
+// What Dockyard puts in place on a Mac apart from the tools: the three apps (the CLI in ~/.dockyard/cli, Dockyard.app with
+// the dashboard and dockyard-host, Dockyard Tray.app with the tray), dockyard-host for a CLI without the dashboard, the VM
+// files from the engine's release, and the docker CLI and its plugins where no Homebrew brings them.
 [SupportedOSPlatform("macos")]
 sealed class MacComponents(ICommandRunner runner, HttpClient http, string? localAssets = null)
 {
@@ -21,6 +21,8 @@ sealed class MacComponents(ICommandRunner runner, HttpClient http, string? local
     public async Task<SemVer?> Installed(Component component) => component switch
     {
         Component.LinuxEngine => File.Exists(MacLayout.RootRelease) ? MacReleases.DockerVersion(await File.ReadAllTextAsync(MacLayout.RootRelease)) : null,
+        // The release the VM boots: prepare writes root-release from the VM files it copied the root image from.
+        Component.DockyardEngine => File.Exists(MacLayout.RootRelease) ? EngineRelease.Version(await File.ReadAllTextAsync(MacLayout.RootRelease)) : null,
         Component.DockyardCli => File.Exists(MacLayout.CliExe) ? SemVer.Find((await runner.Run(MacLayout.CliExe, "--version")).Output) : null,
         Component.Tray => HasTray ? InstalledBundleVersion(MacBundles.TrayBase) : null,
         Component.Dashboard => await InstalledDashboardVersion(),
@@ -39,11 +41,12 @@ sealed class MacComponents(ICommandRunner runner, HttpClient http, string? local
 
     public static bool HasBundle => MacBundles.Bundle(MacBundles.AppBase + Path.DirectorySeparatorChar) is { } bundle && Directory.Exists(bundle);
 
+    // Docker in the VM comes with the engine's release, so the Linux engine has no update of its own: its newest is what
+    // it has.
     public async Task<Release?> Latest(Component component) => component switch
     {
-        Component.LinuxEngine => File.Exists(Path.Combine(MacBundles.Assets, "dockyard-release")) && MacReleases.DockerVersion(
-            await File.ReadAllTextAsync(Path.Combine(MacBundles.Assets, "dockyard-release"))) is { } bundled
-            ? new Release(bundled, bundled.ToString(), null) : null,
+        Component.LinuxEngine => await Installed(Component.LinuxEngine) is { } docker ? new Release(docker, "", null) : null,
+        Component.DockyardEngine => await Releases.LatestComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.VmAsset),
         Component.DockyardCli => await Releases.LatestComponentAsset(ComponentIndex.CliComponent, MacReleases.CliAsset),
         Component.Dashboard => await Releases.LatestComponentAsset(ComponentIndex.DashboardComponent, MacReleases.BundleZip),
         Component.Tray => await Releases.LatestComponentAsset(ComponentIndex.TrayComponent, MacReleases.TrayZip),
@@ -94,14 +97,14 @@ sealed class MacComponents(ICommandRunner runner, HttpClient http, string? local
         }
     }
 
-    // The dashboard is the bundle, with the engine's parts that the CLI then no longer needs of its own.
+    // The dashboard is the bundle, with the dockyard-host that the CLI then no longer needs of its own.
     public async Task AddDashboard(Action<string> log, string? tag = null)
     {
         await PlaceBundle(log, fromBundle: null, tag);
-        RemoveEngineParts(log);
+        RemoveOwnHost(log);
     }
 
-    // The whole bundle goes; the caller puts the engine's parts in ~/.dockyard first.
+    // The whole bundle goes; the caller puts dockyard-host in ~/.dockyard first.
     public async Task RemoveDashboard(Action<string> log)
     {
         if (MacBundles.Bundle(MacBundles.AppBase + Path.DirectorySeparatorChar) is not { } bundle || !Directory.Exists(bundle)) return;
@@ -162,26 +165,17 @@ sealed class MacComponents(ICommandRunner runner, HttpClient http, string? local
     }
 
     // dockyard-host comes from the CLI's release, already signed with the virtualization entitlement, which works outside a
-    // bundle too; the VM files from the engine's. The VM files are fetched only when missing or asked for.
-    public async Task PlaceEngineParts(Action<string> log, string? cliTag = null, bool refreshVm = false)
+    // bundle too.
+    public async Task PlaceHost(Action<string> log, string? cliTag = null)
     {
         var dir = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}");
         try
         {
-            log("Downloading the engine's parts for the dockyard command");
+            log("Downloading dockyard-host for the dockyard command");
             var host = await Releases.DownloadComponentAsset(ComponentIndex.CliComponent, MacReleases.HostAsset, dir, cliTag);
             Directory.CreateDirectory(MacLayout.OwnHostDir);
             PlaceExecutable(host, MacLayout.OwnHelper);
             log($"Installed {MacLayout.OwnHelper}");
-            if (!refreshVm && File.Exists(Path.Combine(MacLayout.OwnAssets, "dockyard-release"))) return;
-            var tarball = await Releases.DownloadComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.VmAsset, dir);
-            var incoming = MacLayout.OwnAssets + ".new";
-            if (Directory.Exists(incoming)) Directory.Delete(incoming, recursive: true);
-            Directory.CreateDirectory(incoming);
-            await runner.Check("/usr/bin/tar", "-xzf", tarball, "-C", incoming);
-            if (Directory.Exists(MacLayout.OwnAssets)) Directory.Delete(MacLayout.OwnAssets, recursive: true);
-            Directory.Move(incoming, MacLayout.OwnAssets);
-            log($"Installed the VM files in {MacLayout.OwnAssets}");
         }
         finally
         {
@@ -189,13 +183,45 @@ sealed class MacComponents(ICommandRunner runner, HttpClient http, string? local
         }
     }
 
-    // A bundle brings its own; the engine runs from it from the next start.
-    public static void RemoveEngineParts(Action<string> log)
+    // A bundle brings its own; the engine runs on it from its next start.
+    public static void RemoveOwnHost(Action<string> log)
     {
-        if (!MacBundles.HasBundleHelper || !Directory.Exists(MacLayout.OwnHostDir) && !Directory.Exists(MacLayout.OwnAssets)) return;
-        foreach (var dir in new[] { MacLayout.OwnHostDir, MacLayout.OwnAssets })
+        if (!MacBundles.HasBundleHelper || !Directory.Exists(MacLayout.OwnHostDir)) return;
+        Directory.Delete(MacLayout.OwnHostDir, recursive: true);
+        log("The engine runs on Dockyard.app's dockyard-host from its next start");
+    }
+
+    // The VM files when there are none yet: the installed engine's release, or the latest for a new install.
+    public async Task EnsureEngine(Action<string> log)
+    {
+        if (!File.Exists(Path.Combine(MacLayout.VmAssets, EngineRelease.File))) await PlaceEngine(log);
+    }
+
+    // The VM files of an engine release, checked against its SHA256SUMS, in place of the ones there. The engine reads them
+    // only when it boots; MacVm.PrepareForInstall then decides whether it restarts for them (EngineRestartRule.ForImage).
+    public async Task PlaceEngine(Action<string> log, string? tag = null, string? target = null)
+    {
+        target ??= MacLayout.VmAssets;
+        var dir = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}");
+        var incoming = target + ".new";
+        try
+        {
+            log("Downloading the engine's VM files");
+            var tarball = await Releases.DownloadComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.VmAsset, dir, tag);
+            if (Directory.Exists(incoming)) Directory.Delete(incoming, recursive: true);
+            Directory.CreateDirectory(incoming);
+            await runner.Check("/usr/bin/tar", "-xzf", tarball, "-C", incoming);
+            if (!File.Exists(Path.Combine(incoming, EngineRelease.File)))
+                throw new InvalidOperationException($"{Path.GetFileName(tarball)} holds no {EngineRelease.File}, so it is no engine's VM files");
+            if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+            Directory.Move(incoming, target);
+            log($"Installed the VM files of engine {EngineRelease.Version(await File.ReadAllTextAsync(Path.Combine(target, EngineRelease.File)))} in {target}");
+        }
+        finally
+        {
             if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
-        log("The engine runs from Dockyard.app from its next start");
+            if (Directory.Exists(incoming)) Directory.Delete(incoming, recursive: true);
+        }
     }
 
     static void PlaceExecutable(string file, string target)

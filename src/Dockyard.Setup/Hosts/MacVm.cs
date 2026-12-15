@@ -94,23 +94,15 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
         if (ping()) { await StopToRestart("engine settings changed"); await Start(); }
     }
 
-    public async Task Update(Action<string> log)
-    {
-        var running = ping();
-        if (running) await StopToRestart("updating the engine");
-        await Prepare(log);
-        if (running) await Start();
-    }
-
     public async Task<EngineRecovery?> Recovery() =>
         File.Exists(MacLayout.ControlSocket) ? EngineRecovery.Parse(await Ask(VmControl.Recovery)) : null;
 
     // A VM running on the previous image has to stop for the new one; with the same image it can keep running.
     public async Task PrepareForInstall(Action<string> log)
     {
-        var bundled = Path.Combine(MacBundles.Assets, "dockyard-release");
+        var placed = Path.Combine(MacLayout.VmAssets, EngineRelease.File);
         var installed = File.Exists(MacLayout.RootRelease) ? await File.ReadAllTextAsync(MacLayout.RootRelease) : null;
-        var incoming = File.Exists(bundled) ? await File.ReadAllTextAsync(bundled) : null;
+        var incoming = File.Exists(placed) ? await File.ReadAllTextAsync(placed) : null;
         var restart = EngineRestartRule.ForImage(installed, incoming, ping()) == GuestRestart.Engine;
         if (restart)
         {
@@ -166,7 +158,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
 
     async Task Prepare(Action<string> log)
     {
-        var r = await runner.Run(MacBundles.Helper, "prepare", "--assets", MacBundles.Assets, "--config", MacLayout.VmConfig);
+        var r = await runner.Run(MacBundles.Helper, "prepare", "--assets", MacLayout.VmAssets, "--config", MacLayout.VmConfig);
         foreach (var line in (r.Output + r.Error).Split('\n', StringSplitOptions.RemoveEmptyEntries)) log("  " + line.Trim());
         if (r.ExitCode != 0) throw new InvalidOperationException($"Preparing the VM failed ({r.ExitCode})");
     }

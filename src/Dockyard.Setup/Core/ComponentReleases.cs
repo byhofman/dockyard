@@ -7,13 +7,13 @@ namespace Dockyard.Core;
 // own from what it has installed, whether prereleases count and the folder --assets names; none of them has a default.
 sealed class ComponentReleases(Func<string, Task<SemVer?>> installed, Func<bool> includePrereleases, string? localAssets, HttpClient http)
 {
-    // The installed version of a component (cli, dashboard, tray, engine), or null when it is not there. The engine's release
-    // version is not what its installed version is (Docker's), so it goes by its latest.
+    // The installed version of a component (cli, dashboard, tray, engine), or null when it is not there.
     public static Func<string, Task<SemVer?>> InstalledOn(Func<Component, Task<SemVer?>> installed) => component => component switch
     {
         ComponentIndex.CliComponent => installed(Component.DockyardCli),
         ComponentIndex.DashboardComponent => installed(Component.Dashboard),
         ComponentIndex.TrayComponent => installed(Component.Tray),
+        ComponentIndex.EngineComponent => installed(Component.DockyardEngine),
         _ => Task.FromResult<SemVer?>(null),
     };
 

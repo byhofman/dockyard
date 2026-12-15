@@ -95,7 +95,6 @@ public sealed class DashboardSilentSetupTests
         var launch = Launch.ForThisMachine();
         Assert.Equal(OperatingSystem.IsWindows(), launch.IsWorker(["--machine-install"]));
         Assert.False(launch.IsWorker(["--setup", "--silent"]));
-        Assert.True(launch.IsWorker(["--guest-step"]));
     }
 
     [Fact]

@@ -21,6 +21,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
     [
         new(Component.DockyardCli, ComponentTitles.Of(Component.DockyardCli), Flag: "cli", Note: "The dockyard command. It or the dashboard has to stay: either one updates and uninstalls Dockyard."),
         new(Component.LinuxEngine, "Docker Engine (Linux VM)", RequiredBecause: "it runs your containers, and it is the only engine here. Uninstall removes it.", RequiredFlag: "linux-engine"),
+        new(Component.DockyardEngine, ComponentTitles.Of(Component.DockyardEngine), RequiredBecause: "it is the Linux VM's image, from the engine's own releases; the Docker Engine in it comes with it."),
         new(Component.DockerCli, "Docker CLI", RequiredBecause: "the engine, Compose and Buildx are used through it.", RequiredFlag: "docker-cli"),
         new(Component.Compose, "Docker Compose", Flag: "compose", Note: "Needs the Docker CLI. The dashboard's Compose actions use it."),
         new(Component.Buildx, "Docker Buildx", Flag: "buildx", Note: "Needs the Docker CLI. docker build uses it."),
@@ -91,15 +92,16 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
             }
             switch (component)
             {
-                case Component.LinuxEngine: await vm.Update(log); break;
-                // The command, and dockyard-host and the VM files with it where no bundle brings its own.
+                // The engine's own release, whichever app is installed: a running engine restarts only for a new image, and a
+                // stopped one stays stopped with the new files in place (EngineRestartRule).
+                case Component.DockyardEngine:
+                    await parts.PlaceEngine(log, release?.Tag);
+                    await vm.PrepareForInstall(log);
+                    break;
+                // The command, and dockyard-host with it where no bundle brings its own.
                 case Component.DockyardCli:
                     await parts.PlaceCli(log, release?.Tag);
-                    if (!MacBundles.HasBundleHelper)
-                    {
-                        await parts.PlaceEngineParts(log, release?.Tag, refreshVm: true);
-                        await vm.PrepareForInstall(log);
-                    }
+                    if (!MacBundles.HasBundleHelper) await parts.PlaceHost(log, release?.Tag);
                     restart = true;
                     break;
                 case Component.Tray:
@@ -117,12 +119,6 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
         return restart;
     }
 
-    // The new bundle's VM image, run by MacScripts.SwapScript once the bundle is in place.
-    public async Task ApplyGuest(Action<string> log)
-    {
-        if (File.Exists(MacLayout.VmConfig)) await vm.PrepareForInstall(log);
-    }
-
     // The dockyard command is a file of its own in ~/.dockyard/cli, outside the tray's and the dashboard's bundles.
     public bool SelfUpdateStops(Component app) => false;
 
@@ -132,13 +128,13 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
     public string? DashboardExe => Path.Combine(MacBundles.AppBase, MacLayout.DashboardName);
     public string CliExe => MacLayout.CliExe;
 
-    // The dashboard's bundle brings the engine's parts, so the helper the host's launch agent names moves with it either way.
+    // The dashboard's bundle brings dockyard-host, so the helper the host's launch agent names moves with it either way.
     public async Task<bool> SetDashboard(Action<string> log, bool installed)
     {
         if (installed) await parts.AddDashboard(log);
         else
         {
-            await parts.PlaceEngineParts(log);
+            await parts.PlaceHost(log);
             await parts.RemoveDashboard(log);
         }
         await vm.PrepareForInstall(log);

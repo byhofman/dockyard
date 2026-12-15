@@ -2,6 +2,37 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-15: An engine release reaches every install by itself; the apps carry no engine
+
+#475, owner 2026-12-15, on hearing an engine fix needed a dashboard release to arrive: "So we need to release Dashboard to
+get a new engine version? That cant be right". Supersedes #404's carrier rule (2026-12-01, "After an update of the
+dockyard command or the dashboard, the new copy puts its engine part in place"): the engine's part no longer ships inside
+the CLI or the dashboard, so there is no guest step after an app update.
+
+- **One carrier, the engine's release.** `engine/v…` carries the WSL image (a new Windows install imports it), the guest
+  bundle `dockyard-guest-<version>-x86_64.tar.gz` (what an update lays over a WSL distro, and the Linux host's agent) and
+  the Mac's VM files. `release.yml` builds the guest bundle in the engine's `image` job; the apps' builds no longer take
+  `-p:GuestBundle` and Dockyard.app no longer holds `Resources/vm`.
+- **A component of its own, `DockyardEngine`** ("Dockyard engine", in the Dockyard group), which `dockyard update` and the
+  dashboard's Updates check like the apps: installed is the `VERSION` line of the engine's `dockyard-release` (the Mac's
+  `~/.dockyard/root-release`, the distro's `/etc/dockyard-release`, `/usr/local/lib/dockyard/dockyard-release` beside the
+  Linux agent, which setup-linux.sh writes), latest is the `engine` entry of `components.json` once its release has this
+  system's asset. The asset is downloaded from that release and checked against its `SHA256SUMS`. Whichever app runs the
+  update applies it; nothing is handed over.
+- **Applied with the existing restart rules.** Mac: the VM files go to `~/.dockyard/vm`, then `PrepareForInstall`
+  (`EngineRestartRule.ForImage`). Windows: `WslDistro.ApplyGuest`, which also records the release, then `WslEngine.Apply`
+  (#402). Linux: setup-linux.sh's `agent` step. A running engine restarts only when a start-time file changed; a stopped
+  one stays stopped with the new files in place. On the Mac, Docker in the VM comes with the engine, so the Linux engine
+  row has no update of its own; on Windows Docker in the distro keeps its own pinned update.
+- **No fallback engine in the apps.** A first install already downloads the docker CLI and the other tools, and Windows
+  already downloaded the WSL image, so a bundled engine never made an install work offline; `--assets` does, for the
+  engine's files too. Two carriers would need a newest-wins check wherever an app starts the engine, which is the kind
+  of rule that let an old copy win here. Setup puts the installed engine's release in place when its files are missing,
+  and on Windows brings an existing distro to the latest.
+- **No shim for `--guest-step`** (v0, one user). The CLI and dashboard releases before this one still start the copy they
+  update with it once: the new CLI refuses the argument and the old update says the engine keeps its part, and a new
+  dashboard opens its window.
+
 ## 2026-12-15: A container the user stopped stays stopped when the engine starts again
 
 Owner 2026-12-15: "avoid stopped containers to start after a machine restart (especially kind clusters)". After a restart
@@ -140,6 +171,8 @@ is gone; the status bar's engine button, left of the version, is always shown, a
 Bind sources under `/<letter>/` map to `<LETTER>:\` like `/mnt/<letter>/`: the distro keeps WSL's default automount root (`/mnt`), setup links `/<letter>` to each drive (`WslDistro.DriveLinksScript`), and the agent sends `docker -v C:\x` there (`WindowsPaths.ToLinux`), which is how a compose project's binds come back.
 
 ## 2026-12-01: After an update of the dockyard command or the dashboard, the new copy puts its engine part in place
+
+Superseded by 2026-12-15, "An engine release reaches every install by itself; the apps carry no engine".
 
 #404. Both apps carry the engine part (the WSL guest bundle on Windows, the agent on Linux; on a Mac the dashboard's
 bundle carries the VM image), but only setup's guest step put it in place, so a running engine kept the old agent and

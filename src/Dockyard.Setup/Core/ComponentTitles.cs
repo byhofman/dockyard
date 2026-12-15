@@ -13,6 +13,7 @@ static class ComponentTitles
         Component.LinuxEngine => "Docker Engine (Linux, WSL)",
         Component.DockyardCli => "Dockyard",
         Component.Tray => "Dockyard tray",
+        Component.DockyardEngine => "Dockyard engine",
         Component.Kind => Tools.Kind.Title,
         Component.Kubectl => Tools.Kubectl.Title,
         Component.Helm => Tools.Helm.Title,

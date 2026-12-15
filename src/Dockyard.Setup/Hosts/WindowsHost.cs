@@ -43,6 +43,7 @@ sealed class WindowsHost : IEngineHost
         new(Component.DockerCli, ComponentTitles.Of(Component.DockerCli), RequiredBecause: "both engines, Compose and Buildx are used through it.", RequiredFlag: "docker-cli"),
         new(Component.Engine, ComponentTitles.Of(Component.Engine), Flag: "windows-engine", Note: "Windows containers. Its images stay when you remove it. One engine has to stay.", IsEngine: true),
         new(Component.LinuxEngine, ComponentTitles.Of(Component.LinuxEngine), CheckNeedsEngine: EngineId.Linux, Flag: "linux-engine", Note: "Linux containers. Its images stay when you remove it. One engine has to stay.", IsEngine: true),
+        new(Component.DockyardEngine, ComponentTitles.Of(Component.DockyardEngine), CheckNeedsEngine: EngineId.Linux, RequiredBecause: "it is Dockyard's part of the Linux engine (its start script and agent), from the engine's own releases; it goes with the Linux engine."),
         new(Component.Compose, ComponentTitles.Of(Component.Compose), Flag: "compose", Note: "Needs the Docker CLI. The dashboard's Compose actions use it."),
         new(Component.Buildx, ComponentTitles.Of(Component.Buildx), Flag: "buildx", Note: "Needs the Docker CLI. docker build uses it."),
         Tools.Kind.Info with { Note = "Local Kubernetes clusters in containers. Needs the Linux engine; the dashboard makes and runs its clusters with it." },
@@ -97,6 +98,9 @@ sealed class WindowsHost : IEngineHost
         if (components.FirstOrDefault(c => c.Component == Component.LinuxEngine) is { Release: { } linux })
             await wsl.Update(log, linux);
 
+        if (components.FirstOrDefault(c => c.Component == Component.DockyardEngine) is { Release: { } engine })
+            await UpdateEngine(log, engine.Tag);
+
         if (components.FirstOrDefault(c => c.Component == Component.DockyardCli) is { Release: { } cli })
             await WindowsSetup.UpdateCli(releases, pinned, log, cli);
 
@@ -105,15 +109,38 @@ sealed class WindowsHost : IEngineHost
 
         if (components.FirstOrDefault(c => c.Component == Component.Tray) is { Release: { } tray })
             await WindowsSetup.UpdateTray(releases, pinned, log, tray);
-
-        await GuestStep.Run(runner, GuestStep.Copies(components.Where(c => c.Release is not null).Select(c => c.Component), Paths.DockyardCliExe, Paths.DashboardExe, File.Exists), log);
         return false;
     }
 
-    public async Task ApplyGuest(Action<string> log)
+    // The engine's own release, whichever app is installed: its guest bundle, checked against its SHA256SUMS, with #402's
+    // restart.
+    async Task UpdateEngine(Action<string> log, string? tag)
     {
         if (!LinuxEngineWanted || !await distro.Exists()) return;
-        await wsl.Apply(await UserSetup.ApplyGuest(distro, log));
+        var dir = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}");
+        try
+        {
+            var bundle = await releases.DownloadComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.GuestAsset, dir, tag);
+            await wsl.Apply(await UserSetup.UpdateEngine(distro, bundle, log));
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    // A distro that was there before, or kept when the Linux engine was removed, gets the newest engine release setup finds.
+    async Task UpdateEngineIfNewer(Action<string> log)
+    {
+        try
+        {
+            if (await Latest(Component.DockyardEngine) is { } latest && (await Installed(Component.DockyardEngine) is not { } installed || latest.Version > installed))
+                await UpdateEngine(log, latest.Tag);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
+        {
+            log($"Dockyard's part of the Linux engine was left as it is ({ex.Message}); dockyard update, or Update in the dashboard's Settings › Updates & components, tries again");
+        }
     }
 
     public async Task<bool> SetComponent(Action<string> log, Component component, bool installed, bool removeData = false)
@@ -129,7 +156,9 @@ sealed class WindowsHost : IEngineHost
                 await WindowsSetup.MachineComponent(releases, pinned, log, component, installed);
                 if (installed)
                 {
-                    await wsl.Apply(await UserSetup.EnableLinuxEngine(releases, log));
+                    var kept = await distro.Exists();
+                    await UserSetup.EnableLinuxEngine(releases, log);
+                    if (kept) await UpdateEngineIfNewer(log);
                     if (tray.Started) await WindowsTrayServices.StartDomainRelay();
                     return false;
                 }
@@ -238,11 +267,10 @@ sealed class WindowsHost : IEngineHost
         log("User step");
         var withLinux = !request.Without.Contains(Component.LinuxEngine);
         var hadDistro = withLinux && await distro.Exists();
-        var restart = GuestRestart.None;
         try
         {
             if (withLinux) log(InstallPhases.Start(InstallPhases.LinuxEngine));
-            restart = await UserSetup.Install(releases, log, request.Image, request.Without);
+            await UserSetup.Install(releases, log, request.Image, request.Without);
         }
         catch (Exception ex) when (reboot)
         {
@@ -253,8 +281,11 @@ sealed class WindowsHost : IEngineHost
             return true;
         }
         await FindWingetPlugins(log);
-        await wsl.Apply(restart);
-        if (hadDistro) await UpdateLinuxEngineIfNewer(log);
+        if (hadDistro)
+        {
+            await UpdateEngineIfNewer(log);
+            await UpdateLinuxEngineIfNewer(log);
+        }
         if (request.TrustHttps)
         {
             log(InstallPhases.Start(InstallPhases.TrustedHttps));
@@ -281,7 +312,7 @@ sealed class WindowsHost : IEngineHost
     public async Task Resume(Action<string> log)
     {
         log("Finishing the setup after the restart");
-        await wsl.Apply(await UserSetup.Install(releases, log, without: [.. ComponentIds.FindAll(Catalog, Settings.Load().RemovedComponents)]));
+        await UserSetup.Install(releases, log, without: [.. ComponentIds.FindAll(Catalog, Settings.Load().RemovedComponents)]);
     }
 
     public void StartApp()

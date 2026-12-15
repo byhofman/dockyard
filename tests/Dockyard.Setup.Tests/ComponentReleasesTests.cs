@@ -22,23 +22,6 @@ public sealed class ComponentReleasesTests : IDisposable
 
     public void Dispose() => Directory.Delete(dir, recursive: true);
 
-    sealed class FakeGitHub : HttpMessageHandler
-    {
-        public Dictionary<string, Func<HttpResponseMessage>> Routes { get; } = [];
-        public List<string> Requested { get; } = [];
-        public HttpStatusCode? Refuse { get; set; }
-
-        public void Serve(string url, string body) => Routes[url] = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) };
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var url = request.RequestUri!.ToString();
-            Requested.Add(url);
-            if (Refuse is { } status) return Task.FromResult(new HttpResponseMessage(status));
-            return Task.FromResult(Routes.TryGetValue(url, out var response) ? response() : new HttpResponseMessage(HttpStatusCode.NotFound));
-        }
-    }
-
     static string Sum(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
 
     void ServeRelease(string tag, string asset, string content, string? sums = null)

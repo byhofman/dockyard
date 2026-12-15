@@ -43,19 +43,29 @@ sealed class WslDistro(ICommandRunner runner, string name = WslDistro.DefaultNam
 
     public Task<ShellResult> StopEngine() => runner.Run("wsl.exe", "-d", Name, "-u", "root", "-e", "sh", "-c", Shared.WslPaths.StopEngineScript);
 
+    public const string ReleaseFile = "/etc/" + EngineRelease.File;
+
+    // The engine release the distro's Dockyard part is from: the image's, or the last engine update's.
+    public async Task<SemVer?> EngineVersion()
+    {
+        var r = await runner.Run("wsl.exe", "-d", Name, "-u", "root", "--", "cat", ReleaseFile);
+        return r.ExitCode == 0 ? EngineRelease.Version(r.Output) : null;
+    }
+
     public async Task<SemVer?> DockerVersion()
     {
-        var r = await runner.Run("wsl.exe", "-d", Name, "-u", "root", "--", "cat", "/etc/dockyard-release");
+        var r = await runner.Run("wsl.exe", "-d", Name, "-u", "root", "--", "cat", ReleaseFile);
         if (r.ExitCode != 0) return null;
         var line = r.Output.Split('\n').FirstOrDefault(l => l.StartsWith("DOCKER_VERSION=", StringComparison.Ordinal));
         return line is null ? null : Version.TryParse(line["DOCKER_VERSION=".Length..].Trim(), out var v) ? v : null;
     }
 
-    // The image is only imported once, so everything newer than the first install's image reaches the distro from here.
-    // A bundle that is already there is left alone, by its hash because development builds all have the same version.
+    // The image is only imported once, so every later engine release reaches the distro from here, as its guest bundle.
+    // A bundle that is already there is left alone, by its hash.
     // A running engine is compared with what it started with, so one that missed a restart before still gets it.
-    // Returns what the running engine needs now; the caller restarts the engine, the agent is restarted here.
-    public async Task<GuestRestart> ApplyGuest(Stream bundle, Action<string> log)
+    // Returns what the running engine needs now; the caller restarts the engine, the agent is restarted here. The release
+    // goes in the VERSION line of the distro's dockyard-release, which keeps its DOCKER_VERSION.
+    public async Task<GuestRestart> ApplyGuest(Stream bundle, SemVer version, Action<string> log)
     {
         var temp = Path.Combine(Path.GetTempPath(), $"dockyard-guest-{Guid.NewGuid():N}.tar.gz");
         await using (var file = File.Create(temp)) await bundle.CopyToAsync(file);
@@ -80,6 +90,8 @@ sealed class WslDistro(ICommandRunner runner, string name = WslDistro.DefaultNam
                     (restart == GuestRestart.Agent ? " && { pid=$(pidof dockyard-agent) && kill -KILL $pid; true; }" : ""));
                 log("Linux engine: Dockyard's part is up to date");
             }
+            await runner.Check("wsl.exe", "-d", Name, "-u", "root", "-e", "sh", "-c",
+                $"sed -i 's/^VERSION=.*/VERSION={version}/' {ReleaseFile} && grep -q '^VERSION=' {ReleaseFile} || echo VERSION={version} >> {ReleaseFile}");
             if (restart == GuestRestart.Engine) log(EngineRestartRule.EngineReason(sinceStart));
             return restart;
         }

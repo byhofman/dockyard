@@ -17,7 +17,6 @@
     <EmbeddedResource Include="Hosts\setup-linux.sh" LogicalName="setup-linux.sh" />
     <EmbeddedResource Include="..\..\image\versions.env" LogicalName="versions.env" />
     <EmbeddedResource Include="..\..\image\versions.sha256" LogicalName="versions.sha256" />
-    <EmbeddedResource Condition="'$(GuestBundle)' != ''" Include="$(GuestBundle)" LogicalName="guest.tar.gz" />
     <EmbeddedResource Condition="'$(HostExe)' != ''" Include="$(HostExe)" LogicalName="dockyard-host.exe" />
     <Compile Include="..\Shared\*.cs" Exclude="..\Shared\CodeEditor.cs;..\Shared\CodeCompletion.cs;..\Shared\CodeColorizer.cs;..\Shared\CodeLanguage.cs;..\Shared\DisplayGate.cs" LinkBase="Shared" />
     <InternalsVisibleTo Include="Dockyard.Tray" />

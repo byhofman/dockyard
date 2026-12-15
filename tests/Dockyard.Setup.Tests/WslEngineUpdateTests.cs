@@ -4,12 +4,12 @@ using Dockyard.Shared;
 
 namespace Dockyard.Setup.Tests;
 
-// #404 on Windows: the new copy's guest step on an engine dockyard-host runs, with #402's rule carried out.
+// An engine release on Windows: its guest bundle laid over an engine dockyard-host runs, with #402's rule carried out.
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 [Trait("Kind", "Integration")]
-[Trait("Component", "GuestStep")]
+[Trait("Component", "EngineUpdate")]
 [Trait("Component", "Hosts.Windows")]
-public sealed class WslGuestStepTests
+public sealed class WslEngineUpdateTests
 {
     static async Task<(FakeDistro Distro, FakeHostPipe Host, GuestRestart Restart)> Step(Action<FakeDistro> engine)
     {
@@ -18,7 +18,7 @@ public sealed class WslGuestStepTests
         var host = new FakeHostPipe(distro);
         await host.Launch(host.Pipe);
         var wsl = new WslDistro(distro);
-        var restart = await wsl.ApplyGuest(new MemoryStream(GuestUpdateTests.Bundle()), _ => { });
+        var restart = await wsl.ApplyGuest(new MemoryStream(GuestUpdateTests.Bundle()), new SemVer(0, 16, 0), _ => { });
         await new WslEngine(wsl, new PinnedDownloads(Downloads.NewClient()), host.Pipe, host.Launch).Apply(restart);
         return (distro, host, restart);
     }

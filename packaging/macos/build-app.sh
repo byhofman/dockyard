@@ -1,7 +1,7 @@
 #!/bin/sh
 # build-app.sh <app> <version> <dist> <out>: an app bundle from the published files in <dist>, signed as signing.sh
 # says (ad hoc without a Developer ID).
-#   dashboard: Dockyard.app (dockyard-dashboard and the Avalonia and Skia dylibs, dockyard-host, vm/) as
+#   dashboard: Dockyard.app (dockyard-dashboard and the Avalonia and Skia dylibs, dockyard-host) as
 #              Dockyard-<version>-macos.zip and Dockyard-<version>-macos.dmg, assets of the dashboard's release.
 #   tray:      Dockyard Tray.app (dockyard-tray and the same dylibs) as Dockyard-Tray-<version>-macos.zip, the tray's.
 # The CLI is in neither: it is its own asset, and dockyard setup puts it in ~/.dockyard/cli. Setup only ever replaces
@@ -35,7 +35,6 @@ cp "$dist"/*.dylib "$app/Contents/MacOS/"
 cp "$work/Dockyard.icns" "$app/Contents/Resources/Dockyard.icns"
 if [ "$app_kind" = dashboard ]; then
   cp "$dist/dockyard-host" "$app/Contents/MacOS/"
-  cp -R "$dist/vm" "$app/Contents/Resources/vm"
 fi
 
 # Inside out and without --deep: notarization wants every nested executable signed with the hardened runtime. Both

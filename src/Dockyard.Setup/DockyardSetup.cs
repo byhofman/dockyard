@@ -47,26 +47,10 @@ public sealed partial class DockyardSetup : IDisposable
     public event Action? ExitRequested;
 
     // A step this program runs for another copy of Dockyard and exits: the elevated half of an install, which Windows starts
-    // with --machine-*, or the engine part of a copy an update just put in place (GuestStep).
-    public static bool IsWorker(string[] args) => GuestStep.IsWorker(args) || OperatingSystem.IsWindows() && Elevation.IsWorker(args);
+    // with --machine-*.
+    public static bool IsWorker(string[] args) => OperatingSystem.IsWindows() && Elevation.IsWorker(args);
     public static int RunWorker(string[] args) =>
-        GuestStep.IsWorker(args) ? RunGuestStep(HostFactory.Create(), Console.Out, Console.Error, ErrorLog.For("setup"))
-        : OperatingSystem.IsWindows() ? ElevatedWorker.Run(args)
-        : throw new PlatformNotSupportedException("The elevated step is for Windows");
-
-    internal static int RunGuestStep(IEngineHost host, TextWriter output, TextWriter error, ErrorLog errors)
-    {
-        try
-        {
-            host.ApplyGuest(output.WriteLine).GetAwaiter().GetResult();
-            return Ok;
-        }
-        catch (Exception e)
-        {
-            error.WriteLine(errors.Explain(e, "putting Dockyard's new engine part in place"));
-            return Failed;
-        }
-    }
+        OperatingSystem.IsWindows() ? ElevatedWorker.Run(args) : throw new PlatformNotSupportedException("The elevated step is for Windows");
 
     public const string DashboardFlag = "dashboard";
     public const string TrayFlag = "tray";
@@ -249,7 +233,7 @@ public sealed partial class DockyardSetup : IDisposable
     ComponentRow Row(ComponentInfo c, bool present, SemVer? installed, Release? latest, string? source, DateTime? waitsUntil = null) => new(
         c.Name,
         c.Title,
-        c.Id is Component.DockyardCli or Component.Tray or Component.Dashboard ? "Dockyard" : Tools.Standalone.Any(t => t.Id == c.Id) ? "Kubernetes" : "Docker",
+        c.Id is Component.DockyardCli or Component.Tray or Component.Dashboard or Component.DockyardEngine ? "Dockyard" : Tools.Standalone.Any(t => t.Id == c.Id) ? "Kubernetes" : "Docker",
         installed?.ToString(),
         latest?.Version.ToString(),
         source ?? (Tools.Find(c.Id) is not null && settings.Source == ToolSource.PackageManager ? global::Dockyard.Setup.SettingDefinitions.PackageManager : global::Dockyard.Setup.SettingDefinitions.DockyardSource),

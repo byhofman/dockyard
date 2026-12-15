@@ -77,21 +77,13 @@ static class MacBundles
 
     public static string HelperWhere(Func<string, bool> exists, string appBase) =>
         exists(Path.Combine(appBase, "dockyard-host")) ? Path.Combine(appBase, "dockyard-host") : OwnHelper;
-    public static string AssetsWhere(Func<string, bool> directoryExists, string appBase)
-    {
-        var resources = Path.GetFullPath(Path.Combine(appBase, "..", "Resources", "vm"));
-        return directoryExists(resources) ? resources
-            : directoryExists(Path.Combine(appBase, "vm")) ? Path.Combine(appBase, "vm")
-            : OwnAssets;
-    }
     public static string Helper => HelperWhere(File.Exists, AppBase);
-    public static string Assets => AssetsWhere(Directory.Exists, AppBase);
     public static bool HasBundleHelper => File.Exists(Path.Combine(AppBase, "dockyard-host"));
 
     // The running app goes last, so that it is there to finish an uninstall that stopped halfway.
     public static IReadOnlyList<string> AppFilesToRemove(IReadOnlyList<string> bundles, string running)
     {
-        string[] all = [BinDir, OwnHostDir, OwnAssets, .. bundles, CliDir];
+        string[] all = [BinDir, OwnHostDir, VmAssets, .. bundles, CliDir];
         return [.. all.OrderBy(path => running.StartsWith(path + "/", StringComparison.Ordinal))];
     }
 
