@@ -2,6 +2,23 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-15: A container the user stopped stays stopped when the engine starts again
+
+Owner 2026-12-15: "avoid stopped containers to start after a machine restart (especially kind clusters)". After a restart
+of the computer or the engine, only the containers that ran before come back; one the user stopped, and a stopped kind
+cluster, stay stopped, whatever their restart policy.
+
+- **Why dockerd brought them back:** at its start dockerd restarts every `always` container, stopped or not, and every
+  `on-failure` one that last ended with a non-zero code. `docker stop` ends most containers with 137 or 143, and kind's
+  nodes run with `on-failure:1`, so a stopped cluster started again with the engine. Only `unless-stopped` stayed down.
+  Dockyard itself starts no cluster; the agent only keeps the load balancer and forwarder of a running one.
+- **What Dockyard does** (`keep_stopped` in `dockyard-init`, so the Mac VM and WSL alike): before dockerd starts, every
+  container whose `config.v2.json` says `"HasBeenManuallyStopped":true` gets `"HasBeenStartedBefore":false`. dockerd sets
+  the first on a stop or kill by the user and never for its own stop at shutdown, and brings back no container it has
+  never started; the next start sets both back, so the restart policy is left as the user made it.
+- **Not done:** `dockerd --restart=false` with Dockyard starting what ran before, which would mean redoing dockerd's
+  own order of links and networks; and setting policies to `no` on stop, which misses a stop from the `docker` command.
+
 ## 2026-12-08: A screen shows that something runs, never its log; every line goes to the activity log
 
 #460, the owner's rule for the whole dashboard. While something runs, a screen shows only that it is busy: a spinner or a
