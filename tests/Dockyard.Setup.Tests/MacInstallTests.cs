@@ -383,22 +383,20 @@ public sealed class MacInstallTests : IDisposable
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix paths");
         Assert.Equal(MacLayout.OwnHelper, MacBundles.HelperWhere(_ => false, BundleBase));
-        Assert.Equal(MacLayout.OwnAssets, MacBundles.AssetsWhere(_ => false, BundleBase));
         Assert.StartsWith(MacLayout.DataDir + "/", MacLayout.OwnHelper);
-        Assert.StartsWith(MacLayout.DataDir + "/", MacLayout.OwnAssets);
+        Assert.StartsWith(MacLayout.DataDir + "/", MacLayout.VmAssets);
         Assert.StartsWith(MacLayout.DataDir + "/", MacLayout.CliExe);
         Assert.Contains($"<string>{MacLayout.OwnHelper}</string>", MacLaunchd.HostAgentPlist(MacBundles.HelperWhere(_ => false, BundleBase), MacLayout.VmConfig, atLogin: true));
         Assert.True(MacBundles.IsInstalled(new HashSet<string>([MacLayout.VmConfig, MacLayout.Docker, MacLayout.CliExe]).Contains));
     }
 
     [Fact]
-    public void A_dashboard_install_is_the_bundle_and_its_engine_parts_come_first()
+    public void A_dashboard_install_runs_the_bundle_s_helper_and_the_engine_s_own_VM_files()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix paths");
         var helper = BundleBase + "/dockyard-host";
-        var vm = Bundle + "/Contents/Resources/vm";
         Assert.Equal(helper, MacBundles.HelperWhere(new HashSet<string>([helper, MacLayout.OwnHelper]).Contains, BundleBase));
-        Assert.Equal(vm, MacBundles.AssetsWhere(new HashSet<string>([vm, MacLayout.OwnAssets]).Contains, BundleBase));
+        Assert.StartsWith(MacLayout.DataDir + "/", MacLayout.VmAssets);
         Assert.True(MacBundles.IsInstalled(new HashSet<string>([MacLayout.VmConfig, MacLayout.Docker, Path.Combine(MacBundles.AppBase, MacLayout.DashboardName)]).Contains));
     }
 
@@ -419,7 +417,7 @@ public sealed class MacInstallTests : IDisposable
         string[] bundles = [Bundle, "/Applications/Dockyard.app", "/Users/me/Applications/Dockyard Tray.app"];
         var running = runsFromBundle ? BundleBase + "/Dockyard Dashboard" : MacLayout.CliExe;
         var order = MacBundles.AppFilesToRemove(bundles, running);
-        string[] everything = [MacLayout.BinDir, MacLayout.CliDir, MacLayout.OwnHostDir, MacLayout.OwnAssets, .. bundles];
+        string[] everything = [MacLayout.BinDir, MacLayout.CliDir, MacLayout.OwnHostDir, MacLayout.VmAssets, .. bundles];
         Assert.Equal(everything.Order(), order.Order());
         Assert.Equal(runsFromBundle ? Bundle : MacLayout.CliDir, order[^1]);
     }

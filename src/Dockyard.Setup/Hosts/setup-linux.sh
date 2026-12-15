@@ -1,8 +1,9 @@
 #!/bin/sh
-# Dockyard setup for Linux, run as root (pkexec): setup-linux.sh install <user> [agent] [daemon.json] [dns-upstreams] | uninstall "" [daemon.json] | packages
+# Dockyard setup for Linux, run as root (pkexec): setup-linux.sh install <user> [agent] [daemon.json] [dns-upstreams] [engine-version]
+#   | uninstall "" [daemon.json] | packages
 #   | add-bin <tool> <file> | remove-bin <tool> | add-tool <tool> [kubernetes-minor] | remove-tool <tool> | daemon-json "" <file>
 #   | declare-domain <domain> <certificate> | remove-domain <domain>
-#   | agent "" <agent>
+#   | agent "" <agent> <engine-version>
 set -eu
 
 action="${1:?usage: setup-linux.sh install <user> | uninstall | packages}"
@@ -11,6 +12,10 @@ agent="${3:-}"
 daemon_json="${3:-}"
 [ "$action" = install ] && daemon_json="${4:-}"
 kept_dns="${5:-}"
+# The engine release the agent comes from, recorded next to it for updates.
+engine_version=""
+case "$action" in agent) engine_version="${4:-}" ;; install) engine_version="${6:-}" ;; esac
+case "$engine_version" in *[!0-9A-Za-z.-]*) echo "not a version: $engine_version" >&2; exit 2 ;; esac
 tool_arg="${3:-}"
 # uninstall: the tools, by command and comma separated, that stay.
 kept_tools=""
@@ -252,6 +257,7 @@ install_agent() {
   [ -n "$agent" ] || return 0
   install -d /usr/local/lib/dockyard
   install -m 0755 "$agent" /usr/local/lib/dockyard/dockyard-agent
+  [ -z "$engine_version" ] || printf 'VERSION=%s\n' "$engine_version" > /usr/local/lib/dockyard/dockyard-release
   has_systemd || return 0
   cat > /etc/systemd/system/dockyard-host.service <<'EOF'
 [Unit]

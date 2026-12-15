@@ -91,6 +91,12 @@ jobs:
         with:
           name: macos
           path: setup
+      # The engine's VM files are its own release's, not the apps'.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: inputs.version == ''
+        with:
+          name: vm-image
+          path: setup
 
       # Apple-silicon runners have no nested virtualization, so the tests that boot the VM stay off here; they run
       # locally with DOCKYARD_INSTALL_BOOT=1. The runner is a throwaway machine, so setup may change system files.
@@ -121,6 +127,12 @@ jobs:
         if: inputs.version == ''
         with:
           name: linux
+          path: setup
+      # The agent comes from the engine's guest bundle, in its release.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: inputs.version == ''
+        with:
+          name: image
           path: setup
 
       - name: On this runner, with systemd and sudo

@@ -12,7 +12,7 @@ namespace Dockyard.Setup.Tests;
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 [Trait("Kind", "Unit")]
 [Trait("Kind", "Integration")]
-[Trait("Component", "GuestStep")]
+[Trait("Component", "EngineUpdate")]
 [Trait("Component", "Hosts.Windows")]
 public sealed class GuestUpdateTests
 {
@@ -40,7 +40,7 @@ public sealed class GuestUpdateTests
     {
         var runner = new FakeRunner().Returns(marker).Returns(started).Returns("/mnt/c/guest.tar.gz\n");
         List<string> log = [];
-        var restart = await new WslDistro(runner).ApplyGuest(new MemoryStream(bundle), log.Add);
+        var restart = await new WslDistro(runner).ApplyGuest(new MemoryStream(bundle), new SemVer(0, 16, 0), log.Add);
         return (restart, runner, log);
     }
 
@@ -88,6 +88,20 @@ public sealed class GuestUpdateTests
         Assert.Equal(GuestRestart.None, restart);
         Assert.DoesNotContain(runner.Commands, c => c.Contains("tar -xzf"));
         Assert.Empty(log);
+    }
+
+    [Fact]
+    public async Task The_engine_release_is_recorded_in_the_distro_whether_its_files_changed_or_not()
+    {
+        var bundle = Bundle();
+        foreach (var marker in new[] { "old", Sha(bundle) + "\n" })
+        {
+            var (_, runner, _) = await Apply(bundle, marker, StartedWith(NewInit));
+
+            var record = Assert.Single(runner.Commands, c => c.Contains("/etc/dockyard-release"));
+            Assert.Contains("sed -i 's/^VERSION=.*/VERSION=0.16.0/' /etc/dockyard-release", record);
+            Assert.DoesNotContain("DOCKER_VERSION", record);
+        }
     }
 
     // An earlier setup unpacked the bundle without restarting the engine, which still runs the start script from before.

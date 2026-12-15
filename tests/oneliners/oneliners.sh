@@ -147,7 +147,7 @@ scenario() {
 scenario "install.sh on Linux" install.sh dockyard-linux-x64 Linux x86_64
 scenario "install.sh on macOS" install.sh dockyard-macos-arm64 Darwin arm64
 
-echo "== only the cli entry's own tag, as install.ps1 and component-assets.sh read it"
+echo "== only the cli entry's own tag, as install.ps1 reads it"
 cp "$assets/components.json" "$assets/components.json.kept"
 index_case() {
   printf '%s\n' "$1" > "$assets/components.json"; good_sums; reset

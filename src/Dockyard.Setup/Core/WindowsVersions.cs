@@ -17,6 +17,7 @@ static class WindowsVersions
         Component.Buildx => await PluginVersion("docker-buildx.exe", "version"),
         Component.Kind or Component.Kubectl or Component.Helm => await OwnToolVersion(Tools.Find(c)!),
         Component.LinuxEngine => Settings.Load().RemovedComponents.Contains(ComponentIds.Name(Component.LinuxEngine)) ? null : await new WslDistro(ProcessRunner.Instance).DockerVersion(),
+        Component.DockyardEngine => Settings.Load().RemovedComponents.Contains(ComponentIds.Name(Component.LinuxEngine)) ? null : await new WslDistro(ProcessRunner.Instance).EngineVersion(),
         // Setup runs from a download and can be newer than what is installed, so not this process's own version.
         Component.Tray => File.Exists(Paths.AppExe) ? SemVer.Find(FileVersionInfo.GetVersionInfo(Paths.AppExe).ProductVersion) : null,
         _ => null,
@@ -30,6 +31,7 @@ static class WindowsVersions
         Component.Compose => DockerReleases.WindowsCompose,
         Component.Buildx => DockerReleases.WindowsBuildx,
         Component.LinuxEngine => DockerReleases.LinuxDocker,
+        Component.DockyardEngine => await releases.LatestComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.GuestAsset),
         Component.Tray => await releases.LatestComponentAsset(ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern),
         Component.Kind or Component.Kubectl or Component.Helm => Tools.Pinned(Tools.Find(c)!),
         _ => null,

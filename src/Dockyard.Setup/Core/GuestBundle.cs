@@ -3,24 +3,23 @@ using System.IO.Compression;
 
 namespace Dockyard.Core;
 
+// The engine release's guest bundle (dockyard-guest-<version>-x86_64.tar.gz): what Dockyard lays over a WSL distro that
+// already exists, and the agent of a Linux host.
 static class GuestBundle
 {
-    public const string ResourceName = "guest.tar.gz";
-
-    // The agent out of the bundle Dockyard carries; null for a build without one.
-    public static async Task<string?> ExtractAgent(string directory)
+    // The agent out of a bundle; null when it holds none.
+    public static async Task<string?> ExtractAgent(string bundle, string directory)
     {
-        await using var resource = typeof(Paths).Assembly.GetManifestResourceStream(ResourceName);
-        if (resource is null) return null;
-        await using var gzip = new GZipStream(resource, CompressionMode.Decompress);
+        await using var file = File.OpenRead(bundle);
+        await using var gzip = new GZipStream(file, CompressionMode.Decompress);
         await using var tar = new TarReader(gzip);
         while (await tar.GetNextEntryAsync() is { } entry)
         {
             if (!entry.Name.EndsWith("/dockyard-agent", StringComparison.Ordinal) || entry.DataStream is null) continue;
             Directory.CreateDirectory(directory);
             var path = Path.Combine(directory, "dockyard-agent");
-            await using var file = File.Create(path);
-            await entry.DataStream.CopyToAsync(file);
+            await using var agent = File.Create(path);
+            await entry.DataStream.CopyToAsync(agent);
             return path;
         }
         return null;

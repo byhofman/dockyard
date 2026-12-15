@@ -83,6 +83,6 @@ public sealed class ComponentVersionTests
         Assert.Equal(Installed, await installed(ComponentIndex.DashboardComponent));
         Assert.Equal(Installed, await installed(ComponentIndex.TrayComponent));
         Assert.Null(await installed(ComponentIndex.CliComponent));
-        Assert.Null(await installed(ComponentIndex.EngineComponent));
+        Assert.Equal(Installed, await installed(ComponentIndex.EngineComponent));
     }
 }

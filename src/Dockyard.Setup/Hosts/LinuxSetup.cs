@@ -100,7 +100,10 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
         Directory.CreateDirectory(dir);
         try
         {
-            var agent = await GuestBundle.ExtractAgent(dir) ?? "";
+            // The agent of the installed engine release, or of the latest for a new install.
+            var bundle = await components.DownloadEngine(Path.Combine(dir, "engine"));
+            var engineVersion = EngineRelease.OfAsset(bundle).ToString();
+            var agent = await GuestBundle.ExtractAgent(bundle, dir) ?? "";
             var existing = File.Exists(DaemonJson) ? await File.ReadAllTextAsync(DaemonJson) : null;
             var config = Path.Combine(dir, "daemon.json");
             var kept = "";
@@ -121,7 +124,7 @@ sealed class LinuxSetup(LinuxRoot root, LinuxComponents components, ToolComponen
             }
             // Root reads these through a path a normal user's temp folder may keep from it otherwise.
             File.SetUnixFileMode(dir, (UnixFileMode)0b111_101_101);
-            await root.RunSetup(log, "install", SetupUser, agent, config, kept);
+            await root.RunSetup(log, "install", SetupUser, agent, config, kept, engineVersion);
         }
         finally
         {

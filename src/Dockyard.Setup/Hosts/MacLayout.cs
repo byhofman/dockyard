@@ -51,11 +51,12 @@ static class MacLayout
     public const string TrayExeName = "dockyard-tray";
     public static string CliDir => Path.Combine(DataDir, "cli");
     public static string CliExe => Path.Combine(CliDir, "dockyard");
-    // Without the dashboard there is no Dockyard.app, and the engine's parts are the CLI's: dockyard-host and the VM files
-    // in ~/.dockyard. With the dashboard's bundle its own come first.
+    // Without the dashboard there is no Dockyard.app, and dockyard-host is the CLI's, in ~/.dockyard; with it, the bundle's.
     public static string OwnHostDir => Path.Combine(DataDir, "host");
     public static string OwnHelper => Path.Combine(OwnHostDir, "dockyard-host");
-    public static string OwnAssets => Path.Combine(DataDir, "vm");
+    // The VM files come from the engine's own release and live here whichever app is installed, so an engine release
+    // reaches the Mac without an app's.
+    public static string VmAssets => Path.Combine(DataDir, "vm");
 
     public static string LaunchAgent => Path.Combine(Home, "Library", "LaunchAgents", LaunchAgentLabel + ".plist");
 

@@ -45,21 +45,8 @@ jobs:
             if [ "$component" = all ] || [ "$component" = "$c" ]; then echo "$c=true"; else echo "$c=false"; fi >> "$GITHUB_OUTPUT"
           done
 
-  # The agent and scripts for an engine that already exists; both apps embed them.
-  guest:
-    needs: [plan]
-    if: needs.plan.outputs.cli == 'true' || needs.plan.outputs.dashboard == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: sh image/build.sh x86_64 guest guest
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: guest
-          path: out/dockyard-guest-*.tar.gz
-
   windows:
-    needs: [plan, guest]
+    needs: [plan]
     if: ${{ !cancelled() && (needs.plan.outputs.engine != 'true' || needs.plan.outputs.component == 'all') }}
     runs-on: windows-latest
     steps:
@@ -67,11 +54,6 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        if: needs.plan.outputs.cli == 'true' || needs.plan.outputs.dashboard == 'true'
-        with:
-          name: guest
-          path: guest
 
       - name: Test
         shell: pwsh
@@ -86,7 +68,7 @@ jobs:
         if: needs.plan.outputs.cli == 'true'
         shell: pwsh
         run: |
-          dotnet publish src/Dockyard.Cli/Dockyard.Cli.csproj -c Release -r win-x64 -o out/cli -p:Version=${{ needs.plan.outputs.version }} -p:GuestBundle="$PWD/guest/dockyard-guest-guest-x86_64.tar.gz" -p:HostExe="$PWD/out/host/dockyard-host.exe" -warnaserror
+          dotnet publish src/Dockyard.Cli/Dockyard.Cli.csproj -c Release -r win-x64 -o out/cli -p:Version=${{ needs.plan.outputs.version }} -p:HostExe="$PWD/out/host/dockyard-host.exe" -warnaserror
           Copy-Item out/cli/dockyard-cli.exe out/dockyard-windows-x64.exe
 
       # Also for a CLI release: the install tests install the tray from this build.
@@ -103,7 +85,7 @@ jobs:
         if: needs.plan.outputs.dashboard == 'true' || needs.plan.outputs.cli == 'true'
         shell: pwsh
         run: |
-          dotnet publish src/Dockyard.Dashboard/Dockyard.Dashboard.csproj -c Release -r win-x64 -o out/dashboard -p:Version=${{ needs.plan.outputs.version }} -p:GuestBundle="$PWD/guest/dockyard-guest-guest-x86_64.tar.gz" -p:HostExe="$PWD/out/host/dockyard-host.exe" -warnaserror
+          dotnet publish src/Dockyard.Dashboard/Dockyard.Dashboard.csproj -c Release -r win-x64 -o out/dashboard -p:Version=${{ needs.plan.outputs.version }} -p:HostExe="$PWD/out/host/dockyard-host.exe" -warnaserror
           Compress-Archive -Path out/dashboard/*.exe, out/dashboard/*.dll -DestinationPath out/Dockyard.Dashboard.zip
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -116,7 +98,7 @@ jobs:
             out/Dockyard.Dashboard.zip
 
   linux:
-    needs: [plan, guest]
+    needs: [plan]
     if: ${{ !cancelled() && (needs.plan.outputs.engine != 'true' || needs.plan.outputs.component == 'all') }}
     runs-on: ubuntu-latest
     steps:
@@ -124,11 +106,6 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        if: needs.plan.outputs.cli == 'true' || needs.plan.outputs.dashboard == 'true'
-        with:
-          name: guest
-          path: guest
 
       # The pinned kind, for the cluster tests on this runner's engine.
       - name: kind
@@ -165,10 +142,10 @@ jobs:
             dotnet publish src/Dockyard.Tray/Dockyard.Tray.csproj -c Release -r linux-x64 -o dist/linux/tray -p:Version="$VERSION" -warnaserror
           fi
           if [ "$CLI" = true ]; then
-            dotnet publish src/Dockyard.Cli/Dockyard.Cli.csproj -c Release -r linux-x64 -o dist/linux/cli -p:Version="$VERSION" -p:GuestBundle="$PWD/guest/dockyard-guest-guest-x86_64.tar.gz" -warnaserror
+            dotnet publish src/Dockyard.Cli/Dockyard.Cli.csproj -c Release -r linux-x64 -o dist/linux/cli -p:Version="$VERSION" -warnaserror
           fi
           if [ "$DASHBOARD" = true ]; then
-            dotnet publish src/Dockyard.Dashboard/Dockyard.Dashboard.csproj -c Release -r linux-x64 -o dist/linux/dashboard -p:Version="$VERSION" -p:GuestBundle="$PWD/guest/dockyard-guest-guest-x86_64.tar.gz" -warnaserror
+            dotnet publish src/Dockyard.Dashboard/Dockyard.Dashboard.csproj -c Release -r linux-x64 -o dist/linux/dashboard -p:Version="$VERSION" -warnaserror
           fi
           rm -f dist/linux/*/*.pdb
           if [ "$CLI" = true ]; then
@@ -211,16 +188,21 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Build and test the Linux engine image
+      # The image is imported once, by a new install on Windows; the guest bundle is what an update lays over a WSL
+      # distro that exists, and the Linux host's agent.
+      - name: Build and test the Linux engine image and its guest bundle
         run: |
           version="${{ needs.plan.outputs.version }}"
           sh image/build.sh x86_64 "$version"
           pwsh image/test.ps1 -Tarball "out/dockyard-linux-$version-x86_64.tar.gz"
+          sh image/build.sh x86_64 "$version" guest
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: image
-          path: out/dockyard-linux-*.tar.gz
+          path: |
+            out/dockyard-linux-*.tar.gz
+            out/dockyard-guest-*.tar.gz
 
   vm-image:
     needs: [plan]
@@ -238,7 +220,7 @@ jobs:
           path: out/dockyard-vm-*-aarch64.tar.gz
 
   macos:
-    needs: [plan, vm-image]
+    needs: [plan]
     if: ${{ !cancelled() && (needs.plan.outputs.cli == 'true' || needs.plan.outputs.tray == 'true' || needs.plan.outputs.dashboard == 'true') }}
     runs-on: macos-15
     steps:
@@ -251,19 +233,6 @@ jobs:
         run: |
           dotnet test --solution Dockyard.slnx --filter-not-trait "Category=Install"
           swift test --package-path macos/DockyardVM
-
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        if: needs.vm-image.result == 'success'
-        with:
-          name: vm-image
-          path: vm-image
-
-      # A release without an engine bundles the VM of the latest engine release.
-      - name: The engine's VM image
-        if: needs.vm-image.result != 'success' && (needs.plan.outputs.cli == 'true' || needs.plan.outputs.dashboard == 'true')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: sh scripts/component-assets.sh engine vm-image 'dockyard-vm-*-aarch64.tar.gz'
 
       # Each app is a bundle of its own: Dockyard.app is the dashboard's, Dockyard Tray.app the tray's, and the CLI is its
       # own asset. A CLI release builds both bundles too, for the install tests.
@@ -296,7 +265,6 @@ jobs:
             dotnet publish src/Dockyard.Dashboard/Dockyard.Dashboard.csproj -c Release -r osx-arm64 -o dist/macos -p:Version="$VERSION" -warnaserror
             swift build -c release --package-path macos/DockyardVM
             cp macos/DockyardVM/.build/release/dockyard-host dist/macos/
-            mkdir -p dist/macos/vm && tar -xzf vm-image/dockyard-vm-*-aarch64.tar.gz -C dist/macos/vm
             rm -f dist/macos/*.pdb
             sh packaging/macos/build-app.sh dashboard "$VERSION" dist/macos out
           fi

@@ -84,7 +84,14 @@ sealed class FakeHost : IEngineHost
         return Task.FromResult(false);
     }
     public Exception? LatestFailure { get; set; }
-    public Task<Release?> Latest(Component component) => LatestFailure is { } failure ? Task.FromException<Release?>(failure) : Task.FromResult<Release?>(new Release(Newest, $"v{Newest}", null));
+    // A component's own newest, where a test names one; Newest otherwise.
+    public Dictionary<Component, Version> NewestOf { get; } = [];
+    public Task<Release?> Latest(Component component)
+    {
+        if (LatestFailure is { } failure) return Task.FromException<Release?>(failure);
+        var newest = NewestOf.GetValueOrDefault(component, Newest);
+        return Task.FromResult<Release?>(new Release(newest, $"v{newest}", null));
+    }
     public Task<bool> Update(Action<string> log, IReadOnlyList<(Component Component, Release? Release)> components)
     {
         Calls.Add("update " + string.Join(",", components.Select(c => ComponentIds.Name(c.Component))));
@@ -118,16 +125,6 @@ sealed class FakeHost : IEngineHost
     public Task Resume(Action<string> log)
     {
         Calls.Add("resume");
-        return Task.CompletedTask;
-    }
-
-    public Exception? GuestFailure { get; set; }
-
-    public Task ApplyGuest(Action<string> log)
-    {
-        Calls.Add("guest");
-        if (GuestFailure is not null) throw GuestFailure;
-        log("Linux engine: Dockyard's part is up to date");
         return Task.CompletedTask;
     }
 

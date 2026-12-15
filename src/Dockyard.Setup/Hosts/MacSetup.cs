@@ -166,7 +166,8 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
     // Dockyard.app when the dashboard is wanted and is not there yet, or when setup runs from one somewhere else (a disk
     // image or a translocated copy); an installed one is otherwise the dashboard's to update. Dockyard Tray.app when the
     // tray is wanted and is not there yet. An app left out goes. The CLI goes in ~/.dockyard/cli, and without the
-    // dashboard the engine's parts go in ~/.dockyard too. Returns whether the engine's helper moved.
+    // dashboard dockyard-host goes in ~/.dockyard too; the VM files always do, from the engine's release. Returns
+    // whether the engine's helper moved.
     async Task<bool> PlaceApps(Action<string> log, bool dashboard, bool tray, bool cli)
     {
         var helper = MacBundles.Helper;
@@ -184,8 +185,9 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
         if (cli) await components.PlaceCli(log);
         else MacComponents.RemoveCli(log);
 
-        if (MacBundles.HasBundleHelper) MacComponents.RemoveEngineParts(log);
-        else await components.PlaceEngineParts(log);
+        if (MacBundles.HasBundleHelper) MacComponents.RemoveOwnHost(log);
+        else await components.PlaceHost(log);
+        await components.EnsureEngine(log);
         return MacBundles.Helper != helper;
     }
 

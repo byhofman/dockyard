@@ -42,6 +42,7 @@ sealed class LinuxHost : IEngineHost
     [
         new(Component.DockyardCli, ComponentTitles.Of(Component.DockyardCli), Flag: "cli", Note: "The dockyard command. It or the dashboard has to stay: either one updates and uninstalls Dockyard."),
         new(Component.SystemDocker, "Docker Engine & CLI", RequiredBecause: "it is what Dockyard starts and stops. It stays yours to remove with your package manager, also after uninstalling Dockyard.", RequiredFlag: "linux-engine"),
+        new(Component.DockyardEngine, ComponentTitles.Of(Component.DockyardEngine), RequiredBecause: "it is Dockyard's agent next to Docker, from the engine's own releases: container names, host.docker.internal and the load balancers."),
         new(Component.Compose, "Docker Compose", Flag: "compose", Note: "Needs Docker. The dashboard's Compose actions use it."),
         new(Component.Buildx, "Docker Buildx", Flag: "buildx", Note: "Needs Docker. docker build uses it."),
         Core.Tools.Kind.Info,
@@ -146,6 +147,7 @@ sealed class LinuxHost : IEngineHost
         if (components.Any(c => c.Component is Component.SystemDocker or Component.Compose or Component.Buildx)) await this.components.UpdateDockerPackages(log);
         foreach (var (component, _) in components)
             if (Tool(component) is { } tool) await tools.Install(log, tool);
+        if (components.FirstOrDefault(c => c.Component == Component.DockyardEngine) is { Release: { } engine }) await UpdateEngine(log, engine.Tag);
         var apps = AppUpdates(components);
         if (apps.Count == 0) return false;
         foreach (var (component, tag) in apps)
@@ -164,11 +166,23 @@ sealed class LinuxHost : IEngineHost
                     await this.components.UpdateCli(log, tag);
                     break;
             }
-        await GuestStep.Run(runner, GuestStep.Copies(apps.Select(a => a.Component), LinuxLayout.CliExe, LinuxLayout.Dashboard, File.Exists), log);
         return apps.Any(a => a.Component == ((IEngineHost)this).SelfComponent);
     }
 
-    public Task ApplyGuest(Action<string> log) => agent.Update(log);
+    // The engine's own release, whichever app is installed.
+    async Task UpdateEngine(Action<string> log, string tag)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}");
+        try
+        {
+            var bundle = await components.DownloadEngine(dir, tag);
+            await agent.Update(log, bundle, EngineRelease.OfAsset(bundle));
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
 
     // Each app is a package or tarball of its own, from its own release.
     internal static IReadOnlyList<(Component Component, string Tag)> AppUpdates(IReadOnlyList<(Component Component, Release? Release)> components) =>

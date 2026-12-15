@@ -5,7 +5,7 @@ namespace Dockyard.Setup.Tests;
 // dockyard-init's loop that keeps the agent running in WSL, run with sh and a stand-in agent.
 [Trait("Kind", "Unit")]
 [Trait("Kind", "Integration")]
-[Trait("Component", "GuestStep")]
+[Trait("Component", "EngineUpdate")]
 public sealed class GuestInitTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-init-").FullName;
