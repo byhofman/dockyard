@@ -68,7 +68,7 @@ static class WindowsEngine
                             }
                             switch (service)
                             {
-                                case EngineService: await DockerProxy.Serve(connection, dockerSocket, ct, windowsPaths: true, saver); break;
+                                case EngineService: await DockerProxy.Serve(connection, dockerSocket, ct, WindowsPaths.ToLinux, saver); break;
                                 case ApiService: await api.Handle(connection.Stream, ct); break;
                             }
                         }

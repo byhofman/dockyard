@@ -26,7 +26,7 @@ sealed class Agent
     public async Task Run(CancellationToken ct)
     {
         await Task.WhenAll(
-            Serve(VsockPorts.Docker, (client, token) => DockerProxy.Serve(client, EngineEndpoints.EngineSocket, token, saver: saver), ct),
+            Serve(VsockPorts.Docker, (client, token) => DockerProxy.Serve(client, EngineEndpoints.EngineSocket, token, MacSocket.ToEngine, saver), ct),
             Serve(VsockPorts.Forward, Forwarder.Serve, ct),
             Serve(VsockPorts.Control, control.Serve, ct),
             Serve(VsockPorts.Api, (client, token) => api is null ? Task.CompletedTask : api.Handle(client.Stream, token), ct),

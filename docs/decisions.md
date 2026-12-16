@@ -2,6 +2,25 @@
 
 Non-obvious choices, newest first.
 
+## 2026-12-16: On the Mac, a mount of the engine's socket gets dockerd's own socket in the VM
+
+Owner 2026-12-16: fix in Dockyard that Testcontainers' Ryuk could not start, rather than `TESTCONTAINERS_RYUK_DISABLED`
+in each app. Testcontainers bind-mounts the socket it talks to, `~/.dockyard/docker.sock`, into Ryuk. The VM sees the
+Mac's `/Users` over virtiofs, which cannot stat a socket, so dockerd refused the mount (`invalid mount config for type
+"bind": stat /Users/…/.dockyard/docker.sock: operation not supported`); and a socket of the Mac's would not reach dockerd
+in any case. The same held for `docker run -v ~/.dockyard/docker.sock:/var/run/docker.sock`.
+
+- **Where:** the agent in the VM, which every request from the Mac passes on its way to dockerd. A container's creation
+  whose bind source is `…/.dockyard/docker.sock`, or a link to it such as `~/.docker/run/docker.sock`, gets
+  `/var/run/docker.sock`, both in `Binds` and in `Mounts`. It is the reader that already turns Windows paths into the
+  engine's (`CreateRequests`, with `WindowsPaths` and `MacSocket` as the two ways a source is changed), so it ships with
+  the engine.
+- **Not done:** mounting dockerd's socket over the path in the VM, which virtiofs refuses for the same reason; moving the
+  Mac's socket out of the shared tree, which every tool's config would follow; a socket override for Testcontainers,
+  which would be each user's setup rather than Dockyard's.
+- **Windows and Linux** need nothing: from Windows Testcontainers mounts `/var/run/docker.sock`, which is dockerd's in the
+  distro, and on Linux the socket is the machine's own.
+
 ## 2026-12-15: An engine release reaches every install by itself; the apps carry no engine
 
 #475, owner 2026-12-15, on hearing an engine fix needed a dashboard release to arrive: "So we need to release Dashboard to
