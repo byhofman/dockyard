@@ -126,7 +126,7 @@ With kubectl comes an optional shell setup (**kubectl shortcuts in my shell**, `
 
 `dockyard ctx <context>`, or `dockctx <context>`, starts a new shell pinned to one kube context without changing the current one in `~/.kube/config`: it gets `KUBECONFIG` pointing at a private copy that holds only that context, with its certificates inlined, and `DOCKYARD_CONTEXT` set to the name, and the copy is deleted when the shell exits. Without a name it offers the contexts; without a terminal it lists them and exits with 2. The tray's **Open a shell on…** submenu opens a terminal running the same command. `dockctx` is a marked block of its own in the same profiles as the kubectl setup, written while the `dockyard` command is installed; `dockyard settings set dockctx off`, or **One cluster per terminal (dockctx)** in the dashboard's Settings, takes it out.
 
-Setup points [Testcontainers](https://testcontainers.com) at Dockyard through `~/.testcontainers.properties`: on Windows at the Linux engine's pipe, and on macOS at Dockyard's socket when no other Docker app has `/var/run/docker.sock` and the file is not there yet.
+Setup points [Testcontainers](https://testcontainers.com) at Dockyard through `~/.testcontainers.properties`: on Windows at the Linux engine's pipe, and on macOS at Dockyard's socket when no other Docker app has `/var/run/docker.sock` and the file is not there yet. Its reaper, Ryuk, runs with the socket mounted: on macOS the engine gives a container that mounts `~/.dockyard/docker.sock`, or a link to it, the engine's own socket in the VM, so `docker run -v ~/.dockyard/docker.sock:/var/run/docker.sock` works too.
 
 ## The tray
 
