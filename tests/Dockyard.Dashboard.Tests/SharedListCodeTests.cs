@@ -113,7 +113,10 @@ public sealed class SharedListCodeTests
 
         shell.Session.Containers.Upsert(new ContainerSummary
         {
-            Id = "9", Names = ["/dockyard-dns"], Image = "dns", State = "running",
+            Id = "9",
+            Names = ["/dockyard-dns"],
+            Image = "dns",
+            State = "running",
             Labels = new() { [ContainerLabels.Service] = "dns" },
         });
         vm.AllSelected = true;

@@ -39,7 +39,10 @@ public sealed class KindLoadTests
 
     static ContainerSummary Node(string cluster, string role, string state) => new()
     {
-        Id = $"{cluster}-{role}-id", Names = [$"/{cluster}-{role}"], State = state, Image = "kindest/node:v1.37.0",
+        Id = $"{cluster}-{role}-id",
+        Names = [$"/{cluster}-{role}"],
+        State = state,
+        Image = "kindest/node:v1.37.0",
         Labels = new() { [KindClusters.ClusterLabel] = cluster, [KindClusters.RoleLabel] = role },
     };
 

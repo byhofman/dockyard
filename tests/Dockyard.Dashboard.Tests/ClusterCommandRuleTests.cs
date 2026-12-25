@@ -22,7 +22,10 @@ public sealed class ClusterCommandRuleTests
 
     static ContainerSummary Node(string state) => new()
     {
-        Id = $"{Cluster}-id", Names = [$"/{Cluster}-control-plane"], State = state, Image = "kindest/node:v1.36.0",
+        Id = $"{Cluster}-id",
+        Names = [$"/{Cluster}-control-plane"],
+        State = state,
+        Image = "kindest/node:v1.36.0",
         Labels = new() { [KindClusters.ClusterLabel] = Cluster, [KindClusters.RoleLabel] = "control-plane" },
     };
 

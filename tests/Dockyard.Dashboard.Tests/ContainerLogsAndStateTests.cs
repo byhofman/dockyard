@@ -142,7 +142,12 @@ public sealed class ContainerLogsAndStateTests
         var item = new ContainerItem("1");
         item.Update(new ContainerSummary
         {
-            Id = "1", Names = ["/shop-api-1"], Image = "api", State = "running", Status = "Up", Ports = [],
+            Id = "1",
+            Names = ["/shop-api-1"],
+            Image = "api",
+            State = "running",
+            Status = "Up",
+            Ports = [],
             Labels = new() { [ContainerItem.ProjectLabel] = "shop", [ContainerItem.ServiceLabel] = "api" },
         });
 

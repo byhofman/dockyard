@@ -64,7 +64,8 @@ sealed class ContainerDetailViewModel : Observable, IDisposable
     // Made when the tab is opened: Avalonia only sets a tab's content then, and that is what starts the first listing.
     public FileBrowserViewModel? Files => files ??= session.Client is { } client
         ? new FileBrowserViewModel(new ContainerFileSource(client, Item.Id, "/", canWrite: true,
-            listFolder: session.IsWindowsEngine ? null : (dir, ct) => ExecListing.ListAsync(ListingArgs(dir), dir, ct)), showError) { Marks = marks }
+            listFolder: session.IsWindowsEngine ? null : (dir, ct) => ExecListing.ListAsync(ListingArgs(dir), dir, ct)), showError)
+        { Marks = marks }
         : null;
 
     internal string[] ListingArgs(string directory) => ExecListing.Args(session.CliContext, Item.Id, directory);

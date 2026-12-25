@@ -22,11 +22,11 @@ static class Headless
             switch (command.Action)
             {
                 case AppAction.Setup:
-                {
-                    var code = setup.Setup(command.Setup with { Headless = !launch.HasDesktop }, progress, CancellationToken.None).GetAwaiter().GetResult();
-                    if (code == DockyardSetup.Ok && command.Setup.OpenDashboard) launch.OpenDashboard(SectionId.Tools);
-                    return code;
-                }
+                    {
+                        var code = setup.Setup(command.Setup with { Headless = !launch.HasDesktop }, progress, CancellationToken.None).GetAwaiter().GetResult();
+                        if (code == DockyardSetup.Ok && command.Setup.OpenDashboard) launch.OpenDashboard(SectionId.Tools);
+                        return code;
+                    }
                 case AppAction.Update:
                     setup.Update(command.Components.Count == 0 ? null : command.Components, progress).GetAwaiter().GetResult();
                     break;

@@ -27,7 +27,11 @@ public sealed class ResourceLogicTests
         var item = new ContainerItem(id);
         item.Update(new ContainerSummary
         {
-            Id = id, Names = ["/" + name], State = state, ImageID = imageId, Labels = labels,
+            Id = id,
+            Names = ["/" + name],
+            State = state,
+            ImageID = imageId,
+            Labels = labels,
             Mounts = volumes.Select(v => new MountPoint { Type = "volume", Name = v, Destination = "/d" }).ToList(),
         });
         return item;

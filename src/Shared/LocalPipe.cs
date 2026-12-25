@@ -132,7 +132,8 @@ static class LocalPipe
                 try { onLine(line); }
                 catch (Exception e) { log($"pipe {name}: '{line}' failed: {e}"); }
             }
-        }) { IsBackground = true, Name = "Dockyard.Pipe." + name }.Start();
+        })
+        { IsBackground = true, Name = "Dockyard.Pipe." + name }.Start();
     }
 
     // Two: the one being read and the one waiting.

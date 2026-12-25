@@ -74,7 +74,11 @@ sealed class ClusterBackup(string context, string cluster, Action<string>? onLin
                 ["saved"] = DateTimeOffset.Now.ToString("O"),
                 ["releases"] = new JsonArray(plan.Releases.Select(r => (JsonNode)new JsonObject
                 {
-                    ["name"] = r.Name, ["namespace"] = r.Namespace, ["revision"] = r.Revision, ["chart"] = r.Chart, ["version"] = r.ChartVersion,
+                    ["name"] = r.Name,
+                    ["namespace"] = r.Namespace,
+                    ["revision"] = r.Revision,
+                    ["chart"] = r.Chart,
+                    ["version"] = r.ChartVersion,
                     ["values"] = JsonNode.Parse(r.Values),
                 }).ToArray()),
                 ["volumes"] = volumes,

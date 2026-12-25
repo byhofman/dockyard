@@ -150,7 +150,8 @@ sealed class VolumesViewModel : SelectableSection<VolumeRow>
             }
             // Another holder may still use the image; and the engine may have stopped, which took the holder with it.
             catch (Exception e) when (e is DockerException or EngineUnavailableException) { }
-        });
+        }
+        );
     }
 
     void OpenLocation()

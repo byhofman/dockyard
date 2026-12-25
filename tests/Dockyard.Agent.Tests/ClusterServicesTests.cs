@@ -288,13 +288,17 @@ public sealed class ClusterServicesTests : IDisposable
 
         public void Node(string cluster) => Add(new ContainerSummary
         {
-            Id = cluster + "-control-plane", Names = [$"/{cluster}-control-plane"], State = "running",
+            Id = cluster + "-control-plane",
+            Names = [$"/{cluster}-control-plane"],
+            State = "running",
             Labels = new() { ["io.x-k8s.kind.cluster"] = cluster, ["io.x-k8s.kind.role"] = "control-plane" },
         });
 
         public void Balancer(string cluster, string service, string container, params int[] ports) => Add(new ContainerSummary
         {
-            Id = container, Names = ["/" + container], State = "running",
+            Id = container,
+            Names = ["/" + container],
+            State = "running",
             Labels = new() { [KindCloudProvider.ClusterLabel] = cluster, [KindCloudProvider.NameLabel] = $"{cluster}/{service}" },
             Ports = ports.Select(p => new PortMapping { IP = "0.0.0.0", PrivatePort = p, PublicPort = 40000 + p, Type = "tcp" }).ToList(),
         });
@@ -310,7 +314,10 @@ public sealed class ClusterServicesTests : IDisposable
             Specs[spec.Name] = spec;
             Add(new ContainerSummary
             {
-                Id = $"{spec.Name}-{++next}", Names = ["/" + spec.Name], State = "running", Labels = spec.Labels.ToDictionary(),
+                Id = $"{spec.Name}-{++next}",
+                Names = ["/" + spec.Name],
+                State = "running",
+                Labels = spec.Labels.ToDictionary(),
                 NetworkSettings = new() { Networks = new() { [ServiceContainerSpec.Network] = new() } },
             });
             return Task.CompletedTask;

@@ -20,7 +20,8 @@ public sealed class HeadlessUiTests
         {
             while (!stop.IsCancellationRequested)
                 if (Dispatcher.UIThread.Thread.ManagedThreadId != uiThread) Interlocked.Increment(ref elsewhere);
-        }) { IsBackground = true };
+        })
+        { IsBackground = true };
         background.Start();
         try
         {
