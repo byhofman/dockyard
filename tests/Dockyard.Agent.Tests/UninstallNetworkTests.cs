@@ -63,7 +63,7 @@ public sealed class UninstallNetworkTests : IDisposable
     [Fact]
     public async Task Every_rule_and_address_the_agent_adds_on_a_host_is_removed_and_nothing_else()
     {
-        if (OperatingSystem.IsWindows()) return;
+        if (OperatingSystem.IsWindows()) { Assert.Skip("the script is Linux's"); return; }
         var added = NetworkRules.Commands().Concat(NetworkRules.HostCommands()).ToList();
         var listings = new Dictionary<string, List<string>>
         {
@@ -86,5 +86,16 @@ public sealed class UninstallNetworkTests : IDisposable
         Assert.Contains("iptables -w -t filter -X DOCKYARD-INPUT", calls);
         Assert.Contains($"ip addr del {GuestAddresses.Dns}/32 dev lo", calls);
         Assert.Contains($"ip addr del {GuestAddresses.Host}/32 dev lo", calls);
+    }
+
+    [Fact]
+    public async Task A_rule_listed_twice_is_removed_for_each_copy()
+    {
+        if (OperatingSystem.IsWindows()) { Assert.Skip("the script is Linux's"); return; }
+        var rule = Listed(NetworkRules.Commands().First(c => c.Contains("OUTPUT")));
+
+        var calls = await Uninstall(new() { ["filter"] = [], ["nat"] = [rule, rule] });
+
+        Assert.Equal(2, calls.Count(c => c == $"iptables -w -t nat -D {rule[3..]}"));
     }
 }

@@ -58,14 +58,9 @@ static class WindowsEngine
                         using var socket = new SocketConnection(client);
                         try
                         {
-                            if (Admit(await ReadHeader(socket.Stream, ct), token()) is not { } admitted) return;
-                            var (service, framed) = admitted;
-                            IConnection connection = socket;
-                            if (framed)
-                            {
-                                await socket.Stream.WriteAsync(new[] { UpstreamFrames.Accepted }, ct);
-                                connection = new FramedConnection(socket);
-                            }
+                            if (Admit(await ReadHeader(socket.Stream, ct), token()) is not { } service) return;
+                            await socket.Stream.WriteAsync(new[] { UpstreamFrames.Accepted }, ct);
+                            IConnection connection = new FramedConnection(socket);
                             switch (service)
                             {
                                 case EngineService: await DockerProxy.Serve(connection, dockerSocket, ct, WindowsPaths.ToLinux, saver); break;
@@ -80,19 +75,13 @@ static class WindowsEngine
         }
     }
 
-    // "<token> <service>", or "<token> <service> framed" for what comes in UpstreamFrames: the service asked for, or null
-    // when the token is missing or wrong.
-    public static (string Service, bool Framed)? Admit(string? header, string? token)
+    // "<token> <service> framed", after which what comes in arrives in UpstreamFrames: the service asked for, or null when
+    // the token is missing or wrong.
+    public static string? Admit(string? header, string? token)
     {
         if (string.IsNullOrEmpty(token)) return null;
-        var (offered, service, framed) = header?.Split(' ') switch
-        {
-            [var o, var s] => (o, s, false),
-            [var o, var s, UpstreamFrames.Mark] => (o, s, true),
-            _ => (null, null, false),
-        };
-        if (offered is null || service is not (EngineService or ApiService)) return null;
-        return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(offered), Encoding.ASCII.GetBytes(token)) ? (service, framed) : null;
+        if (header?.Split(' ') is not [var offered, var service, UpstreamFrames.Mark] || service is not (EngineService or ApiService)) return null;
+        return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(offered), Encoding.ASCII.GetBytes(token)) ? service : null;
     }
 
     public static string? ReadToken() => File.Exists(TokenFile) ? File.ReadAllText(TokenFile).Trim() : null;

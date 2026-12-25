@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using Dockyard.Engine;
 
 namespace Dockyard.Agent.Tests;
 
@@ -169,13 +170,18 @@ public sealed class ResourceSaverTests : IDisposable
         var request = $"GET /v1.47/events HTTP/1.1\r\nHost: docker\r\nUser-Agent: {userAgent}\r\n\r\n";
         using var client = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         await client.ConnectAsync(IPAddress.Loopback, port, ct);
-        await client.SendAsync(Encoding.ASCII.GetBytes($"{Token} engine\n{request}"), ct);
+        await client.SendAsync(Encoding.ASCII.GetBytes($"{Token} engine {UpstreamFrames.Mark}\n"), ct);
+        var accepted = new byte[1];
+        Assert.Equal(1, await client.ReceiveAsync(accepted, ct));
+        var frame = new byte[UpstreamFrames.HeaderSize + request.Length];
+        Encoding.ASCII.GetBytes(request, frame.AsSpan(UpstreamFrames.HeaderSize));
+        await client.SendAsync(UpstreamFrames.Seal(frame, request.Length), ct);
         var deadline = DateTime.UtcNow.AddSeconds(5);
         while (use && saver.Idle is not null && DateTime.UtcNow < deadline) await Task.Delay(20, ct);
         await Task.Delay(100, ct);
 
         Assert.Equal(use, saver.Idle is null);
-        client.Shutdown(SocketShutdown.Send);
+        await client.SendAsync(UpstreamFrames.End, ct);
         Assert.Equal(request, await received.Task);
         await engine;
         var buffer = new byte[256];

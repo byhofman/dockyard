@@ -16,8 +16,7 @@ static class MacBundles
         return folder == "/Applications" || folder == userApplications ? bundle! : existing ?? Path.Combine(userApplications, bundleName);
     }
 
-    // The login item's bundle (the dashboard's in an install from before the tray had one), then /Applications, then
-    // ~/Applications.
+    // The login item's bundle, then /Applications, then ~/Applications.
     public static string? ExistingBundle(string? launchAgentPlist, string userApplications, string systemApplications = "/Applications") =>
         Existing(launchAgentPlist, userApplications, systemApplications, BundleName, BundleId);
 
