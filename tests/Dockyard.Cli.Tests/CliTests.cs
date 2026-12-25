@@ -1,4 +1,5 @@
 using Dockyard.Cli;
+using Dockyard.Tests.Shared;
 using Spectre.Console.Cli;
 
 namespace Dockyard.Cli.Tests;
@@ -120,10 +121,9 @@ public sealed class CliTests
         Assert.Contains("dockyard cluster create dev", Clusters.Missing("dev", []));
     }
 
-    [Fact]
+    [OptInFact(OptIn.RealCli)]
     public async Task A_docker_command_that_fails_is_an_error_with_dockers_message_not_an_empty_answer()
     {
-        if (Kind.CliLocator.Locate("docker") is null) { Assert.Skip("No docker CLI"); return; }
         var e = await Assert.ThrowsAsync<InvalidOperationException>(() => Kind.DockerCommand.Output("read the nodes of dev", ["--context", "dockyard-test-no-such-context", "ps", "-a"]));
         Assert.StartsWith("Could not read the nodes of dev: ", e.Message);
         Assert.Contains("dockyard-test-no-such-context", e.Message);
