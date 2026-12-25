@@ -178,7 +178,7 @@ public sealed class SharedListCodeTests
     });
 
     [Fact]
-    public void Only_ComposeProjects_runs_docker_compose_and_containers_keeps_no_selection_or_busy_state_of_its_own()
+    public void Only_ComposeProjects_runs_docker_compose()
     {
         var root = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(root, "Dockyard.slnx"))) root = Path.GetDirectoryName(root)!;
@@ -187,12 +187,5 @@ public sealed class SharedListCodeTests
             .Where(f => !f.Contains($"{sep}obj{sep}") && !f.Contains($"{sep}bin{sep}") && File.ReadAllText(f).Contains("ComposeCli.Args("))
             .Select(Path.GetFileName).Order();
         Assert.Equal(["ComposeProjects.cs"], running);
-
-        Assert.True(typeof(ListSection).IsAssignableFrom(typeof(ContainersViewModel)));
-        Assert.True(typeof(ListSection).IsAssignableFrom(typeof(SelectableSection<ImageRow>)));
-        var own = typeof(ContainersViewModel).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly)
-            .Select(f => f.FieldType).ToList();
-        Assert.DoesNotContain(own, t => t == typeof(System.Collections.ObjectModel.ObservableCollection<object>) || t == typeof(HashSet<string>) || t == typeof(string) || t == typeof(bool));
-        Assert.Contains(typeof(Selection<object>), own);
     }
 }

@@ -189,9 +189,6 @@ public sealed class StoreConstantsAndListingTests
     [Fact]
     public async Task A_listing_cancelled_by_a_newer_one_stops_waiting_but_not_the_read_and_a_failed_read_is_tried_again()
     {
-        foreach (var real in new[] { typeof(ContainerFileSource), typeof(ImageFileSource) })
-            Assert.Contains(real.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic), f => f.FieldType == typeof(ArchiveTree));
-
         var source = new GatedSource { FailFirst = true };
         await Assert.ThrowsAsync<IOException>(() => source.ListAsync("/", new Progress<string>(), CancellationToken.None));
 

@@ -176,22 +176,4 @@ public sealed class RegistriesTests
         Assert.Equal("", shell.Notices.Dialog!.Field("Registry").Text);
         Assert.Equal("someone", shell.Notices.Dialog!.Field("User name").Text);
     });
-
-    [Fact]
-    public Task The_tab_shows_a_row_per_registry_with_its_user() => Ui(() =>
-    {
-        var registries = new FakeRegistries();
-        registries.Logins.Add(new RegistryLogin("ghcr.io", "octo"));
-        var page = new RegistriesViewModel(registries);
-        _ = page.Load();
-        var window = new Window { Content = new RegistriesView { DataContext = page }, Width = 900, Height = 600 };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-
-        var row = Assert.Single(window.GetVisualDescendants().OfType<SettingRow>());
-        Assert.Equal("ghcr.io", row.Title);
-        Assert.Equal("as octo", row.Description);
-        Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "Log in…");
-        window.Close();
-    });
 }

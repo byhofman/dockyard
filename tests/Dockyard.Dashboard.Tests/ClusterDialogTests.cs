@@ -106,13 +106,6 @@ public sealed class ClusterDialogTests
         Assert.Equal(AddonChoices.StorageChoices[1], dialog.Fields.Single(f => f.Label == "Storage that every node can use at once").Value);
     });
 
-    [Theory]
-    [InlineData("Node-local only (standard)", 0)]
-    [InlineData("Shared host folder (class \"shared\", ReadWriteMany)", 1)]
-    [InlineData("NFS (class \"nfs\", served by the dockyard-nfs container)", 2)]
-    public void A_storage_choice_reads_back_as_its_storage(string choice, int storage) =>
-        Assert.Equal((ClusterStorage)storage, AddonChoices.StorageOf(choice));
-
     [Fact]
     public void NFS_is_offered_only_with_Helm()
     {

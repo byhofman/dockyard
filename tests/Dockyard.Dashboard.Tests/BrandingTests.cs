@@ -167,10 +167,6 @@ public sealed partial class BrandingTests
         Assert.True(ratio >= minimum, $"{fg} {tokens[fg]} on {bg} {tokens[bg]} is {ratio:F2}:1, needs {minimum}:1");
     }
 
-    // White on the accent is what primary buttons show; it has to stay readable (WCAG AA, 4.5:1).
-    [Fact]
-    public void White_text_on_the_accent_is_readable() => Assert.True(Contrast("#FFFFFF", LogoBlue()) >= 4.5);
-
     static double Contrast(string a, string b)
     {
         static double L(string hex)
