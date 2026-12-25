@@ -9,11 +9,14 @@ namespace Dockyard.Hosts;
 
 // The Linux VM that runs the engine: its helper process, its images and the daemon.json it boots with.
 [SupportedOSPlatform("macos")]
-sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? helperAnswers = null)
+sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? helperAnswers = null, Func<string, Task<bool>>? control = null,
+    Func<bool>? setUp = null)
 {
     static readonly TimeSpan HelperPatience = TimeSpan.FromSeconds(60);
     readonly Func<bool> ping = ping ?? Ping;
     readonly Func<bool> helperAnswers = helperAnswers ?? HelperAnswers;
+    readonly Func<string, Task<bool>> control = control ?? SendControl;
+    readonly Func<bool> setUp = setUp ?? (() => File.Exists(MacLayout.VmConfig));
     Process? vm;
 
     public Task<bool> IsRunning() => Task.Run(ping);
@@ -27,7 +30,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
             // A helper that answers while its engine does not is starting or stopping, and holds the disk images either way.
             var until = DateTime.UtcNow + HelperPatience;
             // One that stopped its VM for being idle boots it again.
-            if (await Task.Run(helperAnswers)) await SendControl(VmControl.Start);
+            if (await Task.Run(helperAnswers)) await control(VmControl.Start);
             while (await Task.Run(helperAnswers) && DateTime.UtcNow < until)
             {
                 if (await Task.Run(ping)) return;
@@ -40,7 +43,7 @@ sealed class MacVm(ICommandRunner runner, Func<bool>? ping = null, Func<bool>? h
             if (vm is null || vm.HasExited)
             {
                 vm?.Dispose();
-                if (!File.Exists(MacLayout.VmConfig)) throw new InvalidOperationException("Dockyard is not set up yet; run the installer first");
+                if (!setUp()) throw new InvalidOperationException("Dockyard is not set up yet; run the installer first");
                 // Keeps vm.json on this app's kernel after the app moved, and the root image's modules matching that kernel after an update.
                 await Prepare(_ => { });
                 await WriteEngineConfig();

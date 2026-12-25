@@ -291,10 +291,12 @@ public sealed class MacInstallTests : IDisposable
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "macOS host");
         var runner = new FakeRunner();
         var polls = 0;
+        List<string> asked = [];
 
-        await new MacHost(runner, ping: () => ++polls > 3, helperAnswers: () => true).Start(EngineId.Linux);
+        await new MacVm(runner, ping: () => ++polls > 3, helperAnswers: () => true, control: c => { asked.Add(c); return Task.FromResult(true); }).Start();
 
         Assert.Empty(runner.Commands);
+        Assert.Equal([VmControl.Start], asked);
     }
 
     [Fact]
@@ -304,10 +306,10 @@ public sealed class MacInstallTests : IDisposable
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "macOS host");
         var runner = new FakeRunner();
         var answers = 3;
-        
 
-        // Past the wait, the host goes on to prepare and spawn; the home here has no install, which ends the attempt.
-        await Assert.ThrowsAnyAsync<Exception>(() => new MacHost(runner, ping: () => false, helperAnswers: () => answers-- > 0).Start(EngineId.Linux));
+        // Past the wait, the VM goes on to prepare and spawn; without an install that ends the attempt.
+        await Assert.ThrowsAnyAsync<InvalidOperationException>(() =>
+            new MacVm(runner, ping: () => false, helperAnswers: () => answers-- > 0, control: _ => Task.FromResult(true), setUp: () => false).Start());
 
         Assert.True(answers <= 0, "the helper was still answering when the start moved on");
         Assert.DoesNotContain(runner.Commands, c => c.Contains(" run "));
