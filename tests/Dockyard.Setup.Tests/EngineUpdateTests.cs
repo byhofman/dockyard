@@ -61,6 +61,9 @@ public sealed class EngineUpdateTests : IDisposable
             Caller = Component.Dashboard,
             HandOff = (exe, args, _, _) => { handedOff.Add(exe); return Task.FromResult(DockyardSetup.Ok); },
             AppExists = _ => true,
+            Errors = settings.Errors,
+            ClusterFolder = settings.ClusterFolder,
+            DashboardOpen = () => false,
         };
         setup.ExitRequested += () => exits++;
 

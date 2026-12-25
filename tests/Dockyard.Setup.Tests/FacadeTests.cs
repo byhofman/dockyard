@@ -209,6 +209,9 @@ public sealed class FacadeTests : IDisposable
                 return handOffEnds?.Task ?? Task.FromResult(DockyardSetup.Ok);
             },
             AppExists = present.Contains,
+            Errors = settings.Errors,
+            ClusterFolder = settings.ClusterFolder,
+            DashboardOpen = () => false,
         };
     }
 
@@ -336,7 +339,7 @@ public sealed class FacadeTests : IDisposable
     {
         var host = new FakeHost { Installed = true };
         List<IReadOnlyList<string>> handedOff = [];
-        var setup = new DockyardSetup(host, settings.Settings, ShellProfilesFor.Nothing) { Caller = null, HandOff = (_, args, _, _) => { handedOff.Add(args); return Task.FromResult(DockyardSetup.Ok); }, Errors = new ErrorLog(Path.Combine(Path.GetDirectoryName(settings.File)!, "setup-errors.log")) };
+        var setup = new DockyardSetup(host, settings.Settings, ShellProfilesFor.Nothing) { Caller = null, HandOff = (_, args, _, _) => { handedOff.Add(args); return Task.FromResult(DockyardSetup.Ok); }, Errors = settings.Errors, ClusterFolder = settings.ClusterFolder, DashboardOpen = () => false };
 
         await setup.Update(["DockyardCli", "Dashboard"], progress);
         await setup.Remove("tray", removeData: false, progress);
