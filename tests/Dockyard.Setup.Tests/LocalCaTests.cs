@@ -18,8 +18,6 @@ public sealed class LocalCaTests : IDisposable
         chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
         chain.ChainPolicy.CustomTrustStore.Add(root);
         chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-        // A chain that does not build makes macOS go looking for the missing issuer online, seconds per name.
-        chain.ChainPolicy.DisableCertificateDownloads = true;
         chain.ChainPolicy.VerificationFlags = X509VerificationFlags.NoFlag;
         return chain;
     }
@@ -30,7 +28,7 @@ public sealed class LocalCaTests : IDisposable
         var ca = LocalCa.Create(Now);
         var leaf = LocalCa.Leaf(ca, Now);
         using var root = X509Certificate2.CreateFromPem(ca.Certificate);
-        using var certificate = X509Certificate2.CreateFromPem(leaf.Certificate, leaf.Key);
+        using var certificate = X509Certificate2.CreateFromPem(leaf.Certificate);
         using var chain = ChainTrusting(root);
 
         Assert.True(chain.Build(certificate), string.Join(", ", chain.ChainStatus.Select(s => s.StatusInformation)));
@@ -44,7 +42,7 @@ public sealed class LocalCaTests : IDisposable
         var ca = LocalCa.Create(Now);
         var rogue = LocalCa.Leaf(ca, Now, ["www.example.com"]);
         using var root = X509Certificate2.CreateFromPem(ca.Certificate);
-        using var certificate = X509Certificate2.CreateFromPem(rogue.Certificate, rogue.Key);
+        using var certificate = X509Certificate2.CreateFromPem(rogue.Certificate);
         using var chain = ChainTrusting(root);
 
         Assert.False(chain.Build(certificate));
@@ -74,7 +72,7 @@ public sealed class LocalCaTests : IDisposable
         bool Validates(string name)
         {
             var leaf = LocalCa.Leaf(clusterCa, Now, [name]);
-            using var certificate = X509Certificate2.CreateFromPem(leaf.Certificate, leaf.Key);
+            using var certificate = X509Certificate2.CreateFromPem(leaf.Certificate);
             using var chain = ChainTrusting(root);
             chain.ChainPolicy.ExtraStore.Add(intermediate);
             return chain.Build(certificate);

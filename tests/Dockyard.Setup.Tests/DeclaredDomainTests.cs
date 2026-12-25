@@ -17,8 +17,6 @@ public sealed class DeclaredDomainTests
         chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
         chain.ChainPolicy.CustomTrustStore.Add(root);
         chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-        // A chain that does not build makes macOS go looking for the missing issuer online, seconds per name.
-        chain.ChainPolicy.DisableCertificateDownloads = true;
         if (intermediate is not null) chain.ChainPolicy.ExtraStore.Add(intermediate);
         return chain;
     }
@@ -28,7 +26,7 @@ public sealed class DeclaredDomainTests
         var leaf = LocalCa.Leaf(issuer, Now, [name]);
         using var trusted = X509Certificate2.CreateFromPem(root.Certificate);
         using var middle = intermediate is null ? null : X509Certificate2.CreateFromPem(intermediate.Certificate);
-        using var certificate = X509Certificate2.CreateFromPem(leaf.Certificate, leaf.Key);
+        using var certificate = X509Certificate2.CreateFromPem(leaf.Certificate);
         using var chain = ChainTrusting(trusted, middle);
         return chain.Build(certificate);
     }
