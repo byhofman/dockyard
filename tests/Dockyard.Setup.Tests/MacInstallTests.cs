@@ -199,14 +199,6 @@ public sealed class MacInstallTests : IDisposable
         Assert.Null(MacBundles.BundleVersion("<key>Other</key><string>1.2.3</string>"));
     }
 
-    [Fact]
-    public void A_dashboard_bundle_from_before_the_tray_had_its_own_is_one_to_replace()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix paths");
-        Assert.True(MacBundles.EmbedsTray(new HashSet<string>([BundleBase + "/Dockyard", BundleBase + "/Dockyard Dashboard"]).Contains, BundleBase));
-        Assert.False(MacBundles.EmbedsTray(new HashSet<string>([BundleBase + "/Dockyard Dashboard", BundleBase + "/dockyard-host"]).Contains, BundleBase));
-    }
-
     [Theory]
     [InlineData("/Applications/Dockyard Tray.app/Contents/MacOS/", "/Applications/Dockyard Tray.app")]
     [InlineData("/Applications/Dockyard.app/Contents/MacOS/", "/Users/a/Applications/Dockyard Tray.app")]

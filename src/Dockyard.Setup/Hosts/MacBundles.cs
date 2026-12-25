@@ -59,21 +59,10 @@ static class MacBundles
     public static bool IsInstalled(Func<string, bool> exists) =>
         exists(VmConfig) && exists(Docker) && ThisApp.EitherInstalled(exists, CliExe, Path.Combine(AppBase, DashboardName));
 
-    // Before the tray had a bundle of its own it was the dashboard's executable, named Dockyard; such a bundle is replaced
-    // whole, which also stops that tray.
-    public const string EmbeddedTrayName = "Dockyard";
-    public static bool EmbedsTray(Func<string, bool> exists, string appBase) => exists(Path.Combine(appBase, EmbeddedTrayName));
-
     public static string ProcessPattern(string executable) => ProcessPatterns.Executable(executable);
 
-    // A bundle's dashboard, and the tray of a bundle from before the tray had its own, but never its dockyard-host. With the
-    // whole command line to match, a space ends the name, so the old tray's bare "Dockyard" is asked for only where it is.
-    public static string BundleAppsPattern(string bundle, Func<string, bool> exists)
-    {
-        var macos = bundle + "/Contents/MacOS/";
-        string[] names = EmbedsTray(exists, macos) ? [DashboardName, EmbeddedTrayName] : [DashboardName];
-        return "^" + ProcessPatterns.Ere(macos) + "(" + string.Join('|', names.Select(ProcessPatterns.Ere)) + ")( |$)";
-    }
+    // A bundle's dashboard, but never its dockyard-host.
+    public static string BundleAppsPattern(string bundle) => ProcessPatterns.Executable(bundle + "/Contents/MacOS/" + DashboardName);
 
     public static string HelperWhere(Func<string, bool> exists, string appBase) =>
         exists(Path.Combine(appBase, "dockyard-host")) ? Path.Combine(appBase, "dockyard-host") : OwnHelper;

@@ -36,18 +36,17 @@ public sealed class MacUpdateTests
     [Fact]
     public void Swap_script_waits_for_the_tray_then_replaces_and_reopens()
     {
-        var script = MacScripts.SwapScript(4242, "/tmp/u/Dockyard.app", "/Users/me/Applications/Dockyard.app", _ => false);
+        var script = MacScripts.SwapScript(4242, "/tmp/u/Dockyard.app", "/Users/me/Applications/Dockyard.app");
         Assert.Contains("while kill -0 4242", script);
         Assert.Contains("mv '/tmp/u/Dockyard.app' '/Users/me/Applications/Dockyard.app'", script);
         Assert.Contains("open '/Users/me/Applications/Dockyard.app'\n", script);
     }
 
     [Fact]
-    public void Swap_script_stops_the_menu_bar_app_and_the_dashboard_of_the_old_bundle_but_not_the_engine()
+    public void Swap_script_stops_the_dashboard_of_the_old_bundle_but_not_the_engine()
     {
-        var oldTray = "/Users/me/Applications/Dockyard.app/Contents/MacOS/Dockyard";
-        var script = MacScripts.SwapScript(4242, "/tmp/u/Dockyard.app", "/Users/me/Applications/Dockyard.app", path => path == oldTray);
-        var stop = script.IndexOf("pkill -f '^/Users/me/Applications/Dockyard\\.app/Contents/MacOS/(Dockyard Dashboard|Dockyard)( |$)'", StringComparison.Ordinal);
+        var script = MacScripts.SwapScript(4242, "/tmp/u/Dockyard.app", "/Users/me/Applications/Dockyard.app");
+        var stop = script.IndexOf("pkill -f '^/Users/me/Applications/Dockyard\\.app/Contents/MacOS/Dockyard Dashboard( |$)'", StringComparison.Ordinal);
         Assert.True(stop > script.IndexOf("while kill -0", StringComparison.Ordinal));
         Assert.True(stop < script.IndexOf("mv ", StringComparison.Ordinal));
         Assert.DoesNotContain("dockyard-host", script);
@@ -64,16 +63,7 @@ public sealed class MacUpdateTests
     [InlineData("/Applications/Dockyard.app/Contents/MacOS/Dockyard Dashboard", false)]
     [InlineData("less /Users/me/Applications/Dockyard.app/Contents/MacOS/Dockyard Dashboard", false)]
     public void A_bundle_stops_its_dashboard_by_its_whole_name(string commandLine, bool stops) =>
-        Assert.Equal(stops, System.Text.RegularExpressions.Regex.IsMatch(commandLine, MacBundles.BundleAppsPattern("/Users/me/Applications/Dockyard.app", _ => false)));
-
-    [Theory]
-    [InlineData("/Users/me/Applications/Dockyard.app/Contents/MacOS/Dockyard", true)]
-    [InlineData("/Users/me/Applications/Dockyard.app/Contents/MacOS/Dockyard Dashboard", true)]
-    [InlineData("/Users/me/Applications/Dockyard.app/Contents/MacOS/dockyard-host", false)]
-    [InlineData("/Users/me/Applications/Dockyard.app/Contents/MacOS/DockyardX", false)]
-    public void A_bundle_from_before_the_tray_had_its_own_stops_that_tray_too(string commandLine, bool stops) =>
-        Assert.Equal(stops, System.Text.RegularExpressions.Regex.IsMatch(commandLine,
-            MacBundles.BundleAppsPattern("/Users/me/Applications/Dockyard.app", path => path == "/Users/me/Applications/Dockyard.app/Contents/MacOS/Dockyard")));
+        Assert.Equal(stops, System.Text.RegularExpressions.Regex.IsMatch(commandLine, MacBundles.BundleAppsPattern("/Users/me/Applications/Dockyard.app")));
 
     [Theory]
     [InlineData("/Applications/Dockyard Tray.app/Contents/MacOS/dockyard-tray", true)]
@@ -103,7 +93,7 @@ public sealed class MacUpdateTests
                 File.CreateSymbolicLink(Path.Combine(macos, name), "/bin/sh");
                 started.Add(System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(macos, name), ["-c", "read _"]) { RedirectStandardInput = true })!);
             }
-            var pgrep = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("pgrep", ["-f", MacBundles.BundleAppsPattern(bundle, File.Exists)]) { RedirectStandardOutput = true })!;
+            var pgrep = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("pgrep", ["-f", MacBundles.BundleAppsPattern(bundle)]) { RedirectStandardOutput = true })!;
             var found = (await pgrep.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken)).Split('\n', StringSplitOptions.RemoveEmptyEntries);
             await pgrep.WaitForExitAsync(TestContext.Current.CancellationToken);
 

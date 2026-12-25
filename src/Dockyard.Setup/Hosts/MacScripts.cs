@@ -54,10 +54,10 @@ static class MacScripts
 
     public const string RemovePathsEntry = "rm -f /etc/paths.d/dockyard; rm -rf /usr/local/dockyard";
 
-    public static string SwapScript(int pid, string newBundle, string bundle, Func<string, bool> exists) => $"""
+    public static string SwapScript(int pid, string newBundle, string bundle) => $"""
         #!/bin/sh
         while kill -0 {pid} 2>/dev/null; do sleep 0.2; done
-        pkill -f {Shell.ShQuote(BundleAppsPattern(bundle, exists))}
+        pkill -f {Shell.ShQuote(BundleAppsPattern(bundle))}
         rm -rf {Shell.ShQuote(bundle + ".old")}
         mv {Shell.ShQuote(bundle)} {Shell.ShQuote(bundle + ".old")} && mv {Shell.ShQuote(newBundle)} {Shell.ShQuote(bundle)} && rm -rf {Shell.ShQuote(bundle + ".old")}
         open {Shell.ShQuote(bundle)}

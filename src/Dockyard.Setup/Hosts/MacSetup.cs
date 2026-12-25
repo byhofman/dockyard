@@ -175,7 +175,7 @@ sealed class MacSetup(ICommandRunner runner, MacComponents components, MacVm vm,
         if (dashboard)
         {
             if (running is not null && Path.GetFileName(running) == MacLayout.BundleName && !RunsFromBundle) await components.PlaceBundle(log, running);
-            else if (!MacComponents.HasDashboard || MacComponents.EmbedsTray) await components.PlaceBundle(log, fromBundle: null);
+            else if (!MacComponents.HasDashboard) await components.PlaceBundle(log, fromBundle: null);
         }
         else await components.RemoveDashboard(log);
 

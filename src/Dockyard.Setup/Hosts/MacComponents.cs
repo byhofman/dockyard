@@ -16,7 +16,6 @@ sealed class MacComponents(ICommandRunner runner, HttpClient http, string? local
 
     public static bool HasDashboard => MacBundles.HasDashboardIn(MacBundles.AppBase);
     public static bool HasTray => File.Exists(MacBundles.InstalledExe);
-    public static bool EmbedsTray => MacBundles.EmbedsTray(File.Exists, MacBundles.AppBase);
 
     public async Task<SemVer?> Installed(Component component) => component switch
     {
@@ -55,11 +54,11 @@ sealed class MacComponents(ICommandRunner runner, HttpClient http, string? local
 
     // Puts Dockyard.app where it belongs: the bundle this process runs from (a disk image or a translocated copy), or the
     // dashboard's release. vm.json points at its engine parts, so it has to stay there. Nothing under ~/.dockyard is
-    // touched. Only that bundle's apps stop (in one from before the tray had its own, that tray too): its VM keeps running,
-    // and a Dockyard somewhere else is none of this setup's business.
+    // touched. Only that bundle's dashboard stops: its VM keeps running, and a Dockyard somewhere else is none of this
+    // setup's business.
     public Task PlaceBundle(Action<string> log, string? fromBundle, string? tag = null) =>
         Place(log, MacBundles.BundleLocation, ComponentIndex.DashboardComponent, MacReleases.BundleZip, MacLayout.BundleName, fromBundle, tag,
-            target => MacBundles.BundleAppsPattern(target, File.Exists));
+            MacBundles.BundleAppsPattern);
 
     // Dockyard Tray.app from the tray's release; the login item points at it.
     public Task PlaceTray(Action<string> log, string? tag = null) =>
@@ -108,7 +107,7 @@ sealed class MacComponents(ICommandRunner runner, HttpClient http, string? local
     public async Task RemoveDashboard(Action<string> log)
     {
         if (MacBundles.Bundle(MacBundles.AppBase + Path.DirectorySeparatorChar) is not { } bundle || !Directory.Exists(bundle)) return;
-        await runner.StopMatching(MacBundles.BundleAppsPattern(bundle, File.Exists));
+        await runner.StopMatching(MacBundles.BundleAppsPattern(bundle));
         Directory.Delete(bundle, recursive: true);
         log($"Removed the dashboard ({bundle})");
     }
@@ -132,7 +131,7 @@ sealed class MacComponents(ICommandRunner runner, HttpClient http, string? local
         var zip = await Releases.DownloadComponentAsset(ComponentIndex.DashboardComponent, MacReleases.BundleZip, dir, tag);
         await runner.Check("/usr/bin/ditto", "-x", "-k", zip, dir);
         var script = Path.Combine(dir, "swap.sh");
-        await File.WriteAllTextAsync(script, MacScripts.SwapScript(Environment.ProcessId, Path.Combine(dir, "Dockyard.app"), bundle, File.Exists));
+        await File.WriteAllTextAsync(script, MacScripts.SwapScript(Environment.ProcessId, Path.Combine(dir, "Dockyard.app"), bundle));
         Process.Start(new ProcessStartInfo("/bin/sh", [script]) { UseShellExecute = false })?.Dispose();
         log($"Replacing {bundle} and restarting");
     }
