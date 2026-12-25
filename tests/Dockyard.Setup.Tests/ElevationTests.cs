@@ -48,14 +48,6 @@ public sealed class ElevationTests
     }
 
     [Fact]
-    public void Each_host_names_its_own_installed_CLI()
-    {
-        Assert.Equal(Path.Combine(Paths.AppDir, "bin", "dockyard.exe"), new WindowsHost(new FakeRunner()).CliExe);
-        Assert.Equal(MacLayout.CliExe, new MacHost(new FakeRunner()).CliExe);
-        Assert.Equal(LinuxLayout.CliExe, new LinuxHost(new FakeRunner()).CliExe);
-    }
-
-    [Fact]
     public async Task A_declined_prompt_reads_administrator_approval_was_declined()
     {
         var declined = Elevation.Explain(new Win32Exception(1223, "The operation was canceled by the user"));

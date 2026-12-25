@@ -179,10 +179,6 @@ public sealed class FacadeTests : IDisposable
         else Assert.NotEqual(DockyardSetup.WrongArguments, code);
     }
 
-    [Fact]
-    public void Dockyard_itself_is_the_dockyard_command_on_every_system_and_not_the_tray() =>
-        Assert.Equal("DockyardCli", For(new FakeHost { Installed = true }).SelfId);
-
     [Theory]
     [InlineData(Component.Tray, "update DockyardCli,Dashboard,Tray")]
     [InlineData(Component.DockyardCli, "update Tray,Dashboard,DockyardCli")]

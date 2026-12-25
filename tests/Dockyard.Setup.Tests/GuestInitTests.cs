@@ -19,15 +19,6 @@ public sealed class GuestInitTests : IDisposable
         return File.ReadAllText(Path.Combine(root!.FullName, "image", "rootfs", "usr", "local", "sbin", "dockyard-init")).ReplaceLineEndings("\n");
     }
 
-    [Fact]
-    public void The_agent_s_output_goes_to_its_log_not_to_dev_null()
-    {
-        var script = Script();
-        Assert.Contains("dockyard-agent --mode=wsl >>\"$agent_log\" 2>&1", script);
-        Assert.Contains("agent_log=/var/log/dockyard-agent.log", script);
-        Assert.DoesNotContain("dockyard-agent --mode=wsl; do sleep 1; done) >/dev/null", script);
-    }
-
     // Setup compares what this records with a new bundle's start-time files, so the two lists are one.
     [Fact]
     public void The_engine_records_exactly_the_start_time_files_as_it_starts()

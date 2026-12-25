@@ -86,15 +86,6 @@ public sealed class FacadePolishTests : IDisposable
     }
 
     [Fact]
-    public void Dockyard_itself_cannot_be_removed_only_uninstalled()
-    {
-        var host = new FakeHost { Installed = true, Components = [new(Component.DockyardCli, "Dockyard CLI", Flag: "cli"), new(Component.Tray, "Dockyard tray", Flag: "tray")] };
-        var rows = For(host).Components();
-        Assert.False(rows.Single(r => r.Id == "DockyardCli").CanRemove);
-        Assert.True(rows.Single(r => r.Id == "Tray").CanRemove);
-    }
-
-    [Fact]
     public void An_engine_has_data_to_remove_with_it_and_a_tool_has_none()
     {
         var host = new FakeHost

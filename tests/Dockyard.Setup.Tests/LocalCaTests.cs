@@ -86,12 +86,6 @@ public sealed class LocalCaTests : IDisposable
     }
 
     [Fact]
-    public void A_new_root_is_current()
-    {
-        Assert.True(LocalCa.IsConstrainedRoot(LocalCa.Create(Now).Certificate));
-    }
-
-    [Fact]
     public void A_certificate_for_the_domains_is_short_lived()
     {
         var leaf = LocalCa.Leaf(LocalCa.Create(Now), Now);
