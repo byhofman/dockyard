@@ -93,8 +93,7 @@ public sealed class SelectionAndDialogTests
         {
             await gate.Task;
             throw new InvalidOperationException("the engine did not start");
-        })
-        { ShowError = m => toast = m };
+        }) { ShowError = m => toast = m };
         var running = slow.Confirm();
         Assert.True(slow.IsWorking);
         slow.HideCommand.Execute(null);
@@ -242,5 +241,4 @@ public sealed class SelectionAndDialogTests
 
         var withText = new Dialog("Name it", "", "Create", _ => Task.CompletedTask, fields: [new DialogField("Name"), DialogField.Check("Start it")]);
         Assert.False(withText.CanConfirm);
-    }
-}
+    }}

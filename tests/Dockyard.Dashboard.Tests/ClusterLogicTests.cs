@@ -13,10 +13,7 @@ public sealed class ClusterLogicTests
         var item = new ContainerItem(name + "-id");
         item.Update(new ContainerSummary
         {
-            Id = name + "-id",
-            Names = ["/" + name],
-            State = state,
-            Image = image,
+            Id = name + "-id", Names = ["/" + name], State = state, Image = image,
             Labels = new() { [KindClusters.ClusterLabel] = cluster, [KindClusters.RoleLabel] = role },
             Ports = apiPort is { } port ? [new PortMapping { IP = "127.0.0.1", PrivatePort = 6443, PublicPort = port, Type = "tcp" }] : [],
         });

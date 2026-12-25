@@ -55,10 +55,7 @@ public sealed class LoadBalancerTests
         var item = new ContainerItem($"{cluster}-{role}");
         item.Update(new ContainerSummary
         {
-            Id = $"{cluster}-{role}",
-            Names = [$"/{cluster}-{role}"],
-            State = state,
-            Image = "kindest/node:v1.37.0",
+            Id = $"{cluster}-{role}", Names = [$"/{cluster}-{role}"], State = state, Image = "kindest/node:v1.37.0",
             Labels = new() { [KindClusters.ClusterLabel] = cluster, [KindClusters.RoleLabel] = role },
         });
         return item;

@@ -142,9 +142,7 @@ static class ServiceConfig
                 tcpServices[key] = new JsonObject { ["loadBalancer"] = new JsonObject { ["servers"] = new JsonArray(new JsonObject { ["address"] = $"{https}:443" }) } };
                 tcpRouters[key] = new JsonObject
                 {
-                    ["rule"] = $"HostSNIRegexp(`{pattern}`)",
-                    ["entryPoints"] = Names(secure),
-                    ["service"] = key,
+                    ["rule"] = $"HostSNIRegexp(`{pattern}`)", ["entryPoints"] = Names(secure), ["service"] = key,
                     ["tls"] = new JsonObject { ["passthrough"] = true },
                 };
             }
@@ -163,9 +161,7 @@ static class ServiceConfig
                 tcpServices[key] = new JsonObject { ["loadBalancer"] = new JsonObject { ["servers"] = new JsonArray(new JsonObject { ["address"] = $"{https}:443" }) } };
                 tcpRouters[key] = new JsonObject
                 {
-                    ["rule"] = $"HostSNI(`{name}`)",
-                    ["entryPoints"] = Names(secure),
-                    ["service"] = key,
+                    ["rule"] = $"HostSNI(`{name}`)", ["entryPoints"] = Names(secure), ["service"] = key,
                     ["tls"] = new JsonObject { ["passthrough"] = true },
                 };
             }

@@ -16,10 +16,7 @@ public sealed class ClusterDialogTests
 
     static ContainerSummary Node(string cluster) => new()
     {
-        Id = $"{cluster}-id",
-        Names = [$"/{cluster}-control-plane"],
-        State = "running",
-        Image = "kindest/node:v1.37.0",
+        Id = $"{cluster}-id", Names = [$"/{cluster}-control-plane"], State = "running", Image = "kindest/node:v1.37.0",
         Labels = new() { [KindClusters.ClusterLabel] = cluster, [KindClusters.RoleLabel] = "control-plane" },
     };
 

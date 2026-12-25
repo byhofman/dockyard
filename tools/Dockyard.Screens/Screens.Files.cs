@@ -18,7 +18,7 @@ namespace Dockyard.Screens;
 // The image and volume files, drawn by the real views over fictive data.
 static partial class Screens
 {
-    public static readonly string[] FileNames = ["image-details", "image-scan", "image-files", "image-file-open", "volume-mac", "volume-windows", "volume-linux", "volume-files"];
+    public static readonly string[] FileNames = [ "image-details", "image-scan", "image-files", "image-file-open", "volume-mac", "volume-windows", "volume-linux", "volume-files" ];
 
     public static void RenderFile(string name, string folder)
     {

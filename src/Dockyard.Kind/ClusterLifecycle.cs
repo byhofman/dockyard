@@ -110,7 +110,7 @@ sealed class ClusterLifecycle(KindActions actions, string dockerContext, Func<Ta
         {
             Func<Task>? save = ClusterBackup.Pending(name) is null
                 ? async () => { Stage($"Saving what runs in {name}"); await backup.Save(running!, target); }
-            : null;
+                : null;
             await Remake(name, saved with { KubernetesVersion = target }, helm, onLine, save);
         }
         return await PutBack(name, onLine);

@@ -53,7 +53,7 @@ sealed class TrayMenu
     readonly List<TrayMenuItem> engines = [];
 
     // Every item in order, shown or not.
-    public IReadOnlyList<TrayMenuItem> Items => [update, afterUpdate, status, problem, tryAgain, toggle, .. engines, afterEngines, Containers, KubeContexts, ShellContexts, betweenBlocks, .. dashboardItems, beforeQuit, Quit];
+    public IReadOnlyList<TrayMenuItem> Items => [update, afterUpdate, status, problem, tryAgain, toggle,.. engines, afterEngines, Containers, KubeContexts, ShellContexts, betweenBlocks, .. dashboardItems, beforeQuit, Quit];
     public IReadOnlyList<TrayMenuItem> Visible => Items.Where(i => i.IsVisible).ToList();
     public TrayImage Icon { get; private set; } = new(TrayLevel.Stopped, null, false);
     public string Tooltip { get; private set; } = "Dockyard";
