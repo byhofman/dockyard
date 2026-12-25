@@ -23,15 +23,15 @@ public class HostPipeTests
                 leaving.Connect(200);
             }
             catch (TimeoutException) { }
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
         await using var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
-        await pipe.ConnectAsync(5000);
+        await pipe.ConnectAsync(5000, TestContext.Current.CancellationToken);
         using var reader = new StreamReader(pipe);
         await using var writer = new StreamWriter(pipe) { AutoFlush = true };
         await writer.WriteLineAsync("status");
-        Assert.Equal("echo status", await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("echo status", await reader.ReadLineAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.False(serving.IsFaulted);
 
         stop.Cancel();
@@ -45,7 +45,7 @@ public class HostPipeTests
         var name = $"dockyard-host-test-{Guid.NewGuid():N}";
         using var stop = new CancellationTokenSource();
         var serving = HostPipe.Serve(request => Task.FromResult("echo " + HostPipe.Wire(request)), stop.Token, name);
-        for (var i = 0; i < 50 && !LocalPipe.Exists(name); i++) await Task.Delay(20);
+        for (var i = 0; i < 50 && !LocalPipe.Exists(name); i++) await Task.Delay(20, TestContext.Current.CancellationToken);
 
         for (var i = 0; i < 20; i++)
         {
@@ -66,7 +66,7 @@ public class HostPipeTests
         var name = $"dockyard-host-test-{Guid.NewGuid():N}";
         using var stop = new CancellationTokenSource();
         var serving = HostPipe.Serve(request => Task.FromResult("echo " + HostPipe.Wire(request)), stop.Token, name);
-        for (var i = 0; i < 50 && !LocalPipe.Exists(name); i++) await Task.Delay(20);
+        for (var i = 0; i < 50 && !LocalPipe.Exists(name); i++) await Task.Delay(20, TestContext.Current.CancellationToken);
 
         var missing = 0;
         using var done = new CancellationTokenSource();
@@ -77,7 +77,7 @@ public class HostPipeTests
                 if (!LocalPipe.Exists(name)) Interlocked.Increment(ref missing);
                 await Task.Yield();
             }
-        });
+        }, TestContext.Current.CancellationToken);
         var answers = await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => Task.Run(async () =>
         {
             List<string?> got = [];

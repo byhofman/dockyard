@@ -61,6 +61,10 @@ public sealed class EngineUpdateTests : IDisposable
             Caller = Component.Dashboard,
             HandOff = (exe, args, _, _) => { handedOff.Add(exe); return Task.FromResult(DockyardSetup.Ok); },
             AppExists = _ => true,
+            Errors = settings.Errors,
+            ClusterFolder = settings.ClusterFolder,
+            DashboardOpen = () => false,
+            Kubeconfig = settings.Kubeconfig,
         };
         setup.ExitRequested += () => exits++;
 
@@ -72,12 +76,12 @@ public sealed class EngineUpdateTests : IDisposable
     }
 
     [Fact]
-    public void The_engine_s_installed_release_pins_what_is_downloaded_for_it()
+    public async Task The_engine_s_installed_release_pins_what_is_downloaded_for_it()
     {
         Component? asked = null;
         var installedOn = ComponentReleases.InstalledOn(c => { asked = c; return Task.FromResult<SemVer?>(new SemVer(0, 15, 0)); });
 
-        Assert.Equal(new SemVer(0, 15, 0), installedOn(ComponentIndex.EngineComponent).Result);
+        Assert.Equal(new SemVer(0, 15, 0), await installedOn(ComponentIndex.EngineComponent));
         Assert.Equal(Component.DockyardEngine, asked);
     }
 
@@ -124,7 +128,12 @@ public sealed class EngineUpdateTests : IDisposable
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("macos")]
-    MacComponents Mac() => new(ProcessRunner.Instance, new HttpClient(github, disposeHandler: false));
+    // Releases that know of no installed app and no prerelease choice, so nothing of this Mac's install or settings counts.
+    MacComponents Mac()
+    {
+        var http = new HttpClient(github, disposeHandler: false);
+        return new(ProcessRunner.Instance, http, releases: new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, null, http));
+    }
 
     [System.Runtime.Versioning.SupportedOSPlatform("macos")]
     [Fact]

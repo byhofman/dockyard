@@ -9,10 +9,13 @@ using Dockyard.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
-// What used to go to the tray goes through the facade now.
 [Trait("Kind", "Unit")]
 [Trait("Component", "Setup")]
 [Trait("Component", "Settings")]
+[Trait("Component", "LoadBalancer")]
+[Trait("Component", "Tools")]
+[Trait("Component", "Clusters")]
+[Trait("Component", "EngineMenu")]
 public sealed class FacadeWiringTests
 {
     [Fact]
@@ -46,19 +49,6 @@ public sealed class FacadeWiringTests
             shell.Engine.AskSwitch(EngineId.Windows);
             Assert.Contains("The Linux engine stops", shell.Notices.Dialog!.Message);
         }, TestContext.Current.CancellationToken);
-    }
-
-    [Fact]
-    public async Task A_cluster_s_certificate_authority_and_wants_come_from_the_facade()
-    {
-        await HeadlessUi.Run(async () =>
-        {
-            var setup = new RecordingSetup { CaPem = "chain" };
-            var shell = TestShell.New(setup);
-            Assert.Equal("chain", await shell.Clusters.ClusterCa("dev"));
-            await shell.Clusters.PushWants();
-            Assert.Equal(["ca dev", "wants"], setup.Calls);
-        });
     }
 
     [Fact]

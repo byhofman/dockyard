@@ -10,8 +10,7 @@ public sealed class FramedConnectionTests
     sealed class Bytes(byte[] incoming) : IConnection
     {
         public Stream Stream { get; } = new MemoryStream(incoming);
-        public bool ShutDown { get; private set; }
-        public void ShutdownSend() => ShutDown = true;
+        public void ShutdownSend() { }
         public void Dispose() => Stream.Dispose();
     }
 
@@ -64,16 +63,5 @@ public sealed class FramedConnectionTests
         using var connection = new FramedConnection(new Bytes([0x7f, 0xff, 0xff, 0xff, 1, 2, 3]));
 
         await Assert.ThrowsAsync<IOException>(() => connection.Stream.CopyToAsync(Stream.Null, ct));
-    }
-
-    [Fact]
-    public void Shutting_down_sends_on_the_connection_itself()
-    {
-        var inner = new Bytes([]);
-        using var connection = new FramedConnection(inner);
-
-        connection.ShutdownSend();
-
-        Assert.True(inner.ShutDown);
     }
 }

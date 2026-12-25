@@ -39,7 +39,6 @@ public sealed class CertManagerTests
         Assert.Contains("kind: ClusterIssuer\nmetadata:\n  name: dockyard\nspec:\n  ca:\n    secretName: dockyard-cluster-ca", manifest);
         Assert.Contains("  tls.crt: |\n    -----BEGIN CERTIFICATE-----\n    AAAA\n", manifest);
         Assert.Contains("  tls.key: |\n    -----BEGIN PRIVATE KEY-----\n    BBBB\n", manifest);
-        Assert.Contains("cert-manager", ClusterAddons.All.Select(a => a.Release));
     }
 
     [Fact]

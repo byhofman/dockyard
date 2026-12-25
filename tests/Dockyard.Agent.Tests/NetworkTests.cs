@@ -6,6 +6,7 @@ namespace Dockyard.Agent.Tests;
 
 [Trait("Kind", "Integration")]
 [Trait("Component", "Agent.Network")]
+[Trait("Component", "Agent.Ports")]
 public sealed class NetworkTests
 {
     static byte[] Query(string name, ushort type, byte id = 7)

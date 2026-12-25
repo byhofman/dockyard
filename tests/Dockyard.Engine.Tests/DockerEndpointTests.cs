@@ -4,6 +4,9 @@ namespace Dockyard.Engine.Tests;
 
 [Trait("Kind", "Unit")]
 [Trait("Component", "Engine.Transport")]
+[Trait("Component", "Engine.Client")]
+[Trait("Component", "Engine.Files")]
+[Trait("Component", "Engine.Importer")]
 public sealed class DockerEndpointTests
 {
     [Theory]

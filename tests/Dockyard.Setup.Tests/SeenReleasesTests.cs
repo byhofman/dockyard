@@ -4,6 +4,7 @@ namespace Dockyard.Setup.Tests;
 
 [Trait("Kind", "Unit")]
 [Trait("Component", "Tools")]
+[Trait("Component", "Updates")]
 public sealed class SeenReleasesTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-seen-tests").FullName;

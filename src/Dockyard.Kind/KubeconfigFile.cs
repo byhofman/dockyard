@@ -27,12 +27,12 @@ static class KubeconfigFile
     }
 
     // Runs change on the file's contents and writes them back if it says it changed something.
-    public static void Update(string path, Func<YamlMappingNode, bool> change)
+    public static void Update(string path, Func<YamlMappingNode, bool> change, TimeSpan? lockWait = null)
     {
         var target = Resolve(path);
         var dir = Path.GetDirectoryName(Path.GetFullPath(target))!;
         Directory.CreateDirectory(dir);
-        using var held = Lock(path);
+        using var held = Lock(path, lockWait ?? LockWait);
         var config = File.Exists(target) ? Parse(File.ReadAllText(target), path) : New();
         if (!change(config)) return;
         var text = Serialize(config);
@@ -72,10 +72,10 @@ static class KubeconfigFile
     }
 
     // The same lock file client-go and kind create, so none of the three writes over another.
-    static Held Lock(string path)
+    static Held Lock(string path, TimeSpan wait)
     {
         var lockPath = path + ".lock";
-        var until = DateTime.UtcNow + LockWait;
+        var until = DateTime.UtcNow + wait;
         while (true)
         {
             try

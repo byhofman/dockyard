@@ -260,7 +260,7 @@ public sealed class KubeconfigTests : IDisposable
     {
         System.IO.File.WriteAllText(File(), Users);
         System.IO.File.WriteAllText(File() + ".lock", "");
-        var error = Assert.Throws<IOException>(() => new HostKubeconfig([File()]).Add("dev", Kind("dev")));
+        var error = Assert.Throws<IOException>(() => new HostKubeconfig([File()], lockWait: TimeSpan.FromMilliseconds(300)).Add("dev", Kind("dev")));
         Assert.Contains(".lock", error.Message);
         Assert.Equal(Users, System.IO.File.ReadAllText(File()));
         Assert.True(System.IO.File.Exists(File() + ".lock"), "someone else's lock stays");

@@ -19,6 +19,7 @@ namespace Dockyard.Dashboard.Tests;
 // none resolved, decided once in DockerContext.ForCli.
 [Trait("Kind", "Unit")]
 [Trait("Kind", "Architecture")]
+[Trait("Kind", "Integration")]
 [Trait("Component", "CliContext")]
 public sealed class CliContextTests
 {

@@ -8,6 +8,7 @@ namespace Dockyard.Dashboard.Tests;
 
 [Trait("Kind", "Unit")]
 [Trait("Component", "Setup")]
+[Trait("Component", "Shell")]
 public sealed class SetupRunWithoutPlanTests
 {
     // A run that names only some steps lists those, in their order, and no row without a name.

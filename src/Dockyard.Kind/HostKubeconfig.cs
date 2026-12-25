@@ -2,7 +2,8 @@ namespace Dockyard.Kind;
 
 // The host's kubeconfig, which follows the clusters the dashboard creates and deletes. kind runs against a file of
 // its own, so the user's is only ever written here.
-sealed class HostKubeconfig(IReadOnlyList<string> paths)
+// lockWait is how long a change waits for kubectl or kind to let go of the file.
+sealed class HostKubeconfig(IReadOnlyList<string> paths, TimeSpan? lockWait = null)
 {
     public static HostKubeconfig FromEnvironment() => new(KubeconfigPaths.FromEnvironment());
 
@@ -17,7 +18,7 @@ sealed class HostKubeconfig(IReadOnlyList<string> paths)
         {
             KindKubeconfig.Merge(config, kind, cluster);
             return true;
-        });
+        }, lockWait);
         return path;
     }
 
@@ -25,7 +26,7 @@ sealed class HostKubeconfig(IReadOnlyList<string> paths)
     public void Remove(string cluster)
     {
         foreach (var path in paths.Where(File.Exists))
-            KubeconfigFile.Update(path, config => KindKubeconfig.Remove(config, cluster, name => ContextExists(name, path, config)));
+            KubeconfigFile.Update(path, config => KindKubeconfig.Remove(config, cluster, name => ContextExists(name, path, config)), lockWait);
     }
 
     // What kubectl sees across the files of the list: every context once, and the current one from the first file that names one.
@@ -125,7 +126,7 @@ sealed class HostKubeconfig(IReadOnlyList<string> paths)
             if (KindKubeconfig.Current(config) == context) return false;
             KindKubeconfig.Use(config, context);
             return true;
-        });
+        }, lockWait);
     }
 
     static bool HasCurrent(string path)

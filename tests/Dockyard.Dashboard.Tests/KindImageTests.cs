@@ -14,7 +14,7 @@ public sealed class KindImageTests
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "image", "versions.env"))) dir = dir.Parent;
         var pinned = File.ReadAllLines(Path.Combine(dir!.FullName, "image", "versions.env")).Single(l => l.StartsWith("KIND=", StringComparison.Ordinal))[5..];
 
-        Assert.Equal(pinned, KindImages.KindVersion);
+        Assert.Equal(KindImages.KindVersion, pinned);
         Assert.All(KindImages.All, i => Assert.Matches(@"^kindest/node:v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$", i.Reference));
         Assert.All(KindImages.All, i => Assert.Equal(i.Version, KindImages.VersionOf(i.Reference)));
     }

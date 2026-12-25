@@ -65,7 +65,7 @@ static class LocalCa
 
     public static PemPair Leaf(PemPair ca, DateTimeOffset now, string[]? names = null)
     {
-        using var authority = X509Certificate2.CreateFromPem(ca.Certificate, ca.Key);
+        using var authority = X509Certificate2.CreateFromPem(ca.Certificate);
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var request = new CertificateRequest($"CN=*.{Zone}", key, HashAlgorithmName.SHA256);
         var san = new SubjectAlternativeNameBuilder();
@@ -77,7 +77,7 @@ static class LocalCa
         request.CertificateExtensions.Add(X509AuthorityKeyIdentifierExtension.CreateFromCertificate(authority, includeKeyIdentifier: true, includeIssuerAndSerial: false));
         var serial = RandomNumberGenerator.GetBytes(16);
         serial[0] &= 0x7F;
-        using var issued = request.Create(authority, now.AddDays(-1), now + LeafLifetime, serial);
+        using var issued = Issue(request, authority, ca.Key, now.AddDays(-1), now + LeafLifetime, serial);
         return new PemPair(issued.ExportCertificatePem(), key.ExportPkcs8PrivateKeyPem());
     }
 
@@ -94,7 +94,7 @@ static class LocalCa
 
     static PemPair Intermediate(PemPair ca, string name, string subject, DateTimeOffset now)
     {
-        using var authority = X509Certificate2.CreateFromPem(ca.Certificate, ca.Key);
+        using var authority = X509Certificate2.CreateFromPem(ca.Certificate);
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var request = new CertificateRequest($"CN={subject}, O=Dockyard on this device", key, HashAlgorithmName.SHA256);
         request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, true, 0, true));
@@ -105,8 +105,23 @@ static class LocalCa
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid(ServerAuthOid)], false));
         var serial = RandomNumberGenerator.GetBytes(16);
         serial[0] &= 0x7F;
-        using var issued = request.Create(authority, now.AddDays(-1), now + ClusterCaLifetime, serial);
+        using var issued = Issue(request, authority, ca.Key, now.AddDays(-1), now + ClusterCaLifetime, serial);
         return new PemPair(issued.ExportCertificatePem(), key.ExportPkcs8PrivateKeyPem());
+    }
+
+    // Signs with the authority's key itself rather than a certificate that carries it: on macOS such a certificate goes
+    // through a keychain, which takes about a second each time.
+    static X509Certificate2 Issue(CertificateRequest request, X509Certificate2 authority, string authorityKey, DateTimeOffset notBefore, DateTimeOffset notAfter, byte[] serial)
+    {
+        if (notAfter > authority.NotAfter) throw new ArgumentException("The certificate would outlive its authority", nameof(notAfter));
+        if (notBefore < authority.NotBefore) throw new ArgumentException("The certificate would start before its authority", nameof(notBefore));
+        using var key = ECDsa.Create();
+        key.ImportFromPem(authorityKey);
+        // The key and ca.pem are kept apart (the key in the keychain or under DPAPI), so they can come apart; a certificate
+        // signed with the wrong key would never verify.
+        if (!key.ExportSubjectPublicKeyInfo().AsSpan().SequenceEqual(authority.PublicKey.ExportSubjectPublicKeyInfo()))
+            throw new CryptographicException("The certificate authority's key does not belong to its certificate");
+        return request.Create(authority.SubjectName, X509SignatureGenerator.CreateForECDsa(key), notBefore, notAfter, serial);
     }
 
     public static string CertificateFile(string directory) => Path.Combine(directory, "ca.pem");

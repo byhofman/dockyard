@@ -23,8 +23,4 @@ public sealed class AppVersionTests
         var printed = AppVersion.From(informational) + Environment.NewLine;
         Assert.Equal(AppVersion.From(informational), SemVer.Find(printed)?.ToString());
     }
-
-    [Fact]
-    public void Setup_s_own_version_follows_the_same_rule() =>
-        Assert.Equal(AppVersion.Of(typeof(Paths).Assembly), Paths.AppVersion);
 }

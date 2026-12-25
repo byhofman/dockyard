@@ -68,11 +68,11 @@ sealed class WslEngineRelay(IPAddress gate, string token, Func<bool>? asleep = n
                         return;
                     }
                 }
-                var (engine, framed) = await agent.Open(service, lifetime.Token);
+                var engine = await agent.Open(service, lifetime.Token);
                 using (engine)
                 {
-                    if (first is not null) await TcpRelay.Send(engine, first, framed, lifetime.Token);
-                    await TcpRelay.Carry(pipe, engine, framed, lifetime.Token);
+                    if (first is not null) await TcpRelay.Send(engine, first, lifetime.Token);
+                    await TcpRelay.Carry(pipe, engine, lifetime.Token);
                 }
             }
             catch (Exception e) when (e is SocketException or IOException or ObjectDisposedException or OperationCanceledException) { }

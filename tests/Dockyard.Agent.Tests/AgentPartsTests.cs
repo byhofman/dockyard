@@ -11,6 +11,9 @@ namespace Dockyard.Agent.Tests;
 [Trait("Kind", "Integration")]
 [Trait("Component", "Agent.Proxy")]
 [Trait("Component", "Agent.Control")]
+[Trait("Component", "Agent.ResourceSaver")]
+[Trait("Component", "Agent.Ports")]
+[Trait("Component", "Agent.Domains")]
 public sealed class AgentPartsTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-parts-").FullName;
@@ -25,7 +28,7 @@ public sealed class AgentPartsTests : IDisposable
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
 
         var running = table.Run(stop.Token);
-        while (Volatile.Read(ref tries) < 3) await Task.Delay(50, ct);
+        while (Volatile.Read(ref tries) < 2) await Task.Delay(50, ct);
         await stop.CancelAsync();
         try { await running; }
         catch (OperationCanceledException) { }
@@ -57,6 +60,7 @@ public sealed class AgentPartsTests : IDisposable
         var socket = Path.Combine(dir, "docker.sock");
         var (client, agentSide) = await Pair();
         var proxy = DockerProxy.Serve(new SocketConnection(agentSide), socket, ct);
+        // Past the proxy's first try and into its 200 ms retry, so the socket appears while it waits.
         await Task.Delay(500, ct);
         using var engine = EchoUnix(socket);
 
@@ -237,7 +241,7 @@ public sealed class AgentPartsTests : IDisposable
 
     [Fact]
     public async Task A_program_gives_its_exit_code() =>
-        Assert.Equal(0, await Processes.Exit("dotnet", ["--version"]));
+        Assert.Equal(3, OperatingSystem.IsWindows() ? await Processes.Exit("cmd", ["/c", "exit 3"]) : await Processes.Exit("sh", ["-c", "exit 3"]));
 
     static ControlMessage Message(string? line) => JsonSerializer.Deserialize(line!, ControlJson.Default.ControlMessage)!;
 

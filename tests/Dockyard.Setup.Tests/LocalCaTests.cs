@@ -1,5 +1,6 @@
 using System.Security.Cryptography.X509Certificates;
 using Dockyard.Core;
+using Dockyard.Tests.Shared;
 
 namespace Dockyard.Setup.Tests;
 
@@ -28,7 +29,7 @@ public sealed class LocalCaTests : IDisposable
         var ca = LocalCa.Create(Now);
         var leaf = LocalCa.Leaf(ca, Now);
         using var root = X509Certificate2.CreateFromPem(ca.Certificate);
-        using var certificate = X509Certificate2.CreateFromPem(leaf.Certificate, leaf.Key);
+        using var certificate = X509Certificate2.CreateFromPem(leaf.Certificate);
         using var chain = ChainTrusting(root);
 
         Assert.True(chain.Build(certificate), string.Join(", ", chain.ChainStatus.Select(s => s.StatusInformation)));
@@ -42,7 +43,7 @@ public sealed class LocalCaTests : IDisposable
         var ca = LocalCa.Create(Now);
         var rogue = LocalCa.Leaf(ca, Now, ["www.example.com"]);
         using var root = X509Certificate2.CreateFromPem(ca.Certificate);
-        using var certificate = X509Certificate2.CreateFromPem(rogue.Certificate, rogue.Key);
+        using var certificate = X509Certificate2.CreateFromPem(rogue.Certificate);
         using var chain = ChainTrusting(root);
 
         Assert.False(chain.Build(certificate));
@@ -72,7 +73,7 @@ public sealed class LocalCaTests : IDisposable
         bool Validates(string name)
         {
             var leaf = LocalCa.Leaf(clusterCa, Now, [name]);
-            using var certificate = X509Certificate2.CreateFromPem(leaf.Certificate, leaf.Key);
+            using var certificate = X509Certificate2.CreateFromPem(leaf.Certificate);
             using var chain = ChainTrusting(root);
             chain.ChainPolicy.ExtraStore.Add(intermediate);
             return chain.Build(certificate);
@@ -85,10 +86,15 @@ public sealed class LocalCaTests : IDisposable
         Assert.Equal(0, intermediate.Extensions.OfType<X509BasicConstraintsExtension>().Single().PathLengthConstraint);
     }
 
+    // The key lives in the keychain or under DPAPI and ca.pem in a folder, so the two can come apart.
     [Fact]
-    public void A_new_root_is_current()
+    public void A_key_that_is_not_the_ca_s_own_signs_nothing()
     {
-        Assert.True(LocalCa.IsConstrainedRoot(LocalCa.Create(Now).Certificate));
+        var ca = LocalCa.Create(Now);
+        var stray = ca with { Key = LocalCa.Create(Now).Key };
+
+        Assert.Throws<System.Security.Cryptography.CryptographicException>(() => LocalCa.Leaf(stray, Now));
+        Assert.Throws<System.Security.Cryptography.CryptographicException>(() => LocalCa.ClusterIntermediate(stray, "dev", Now));
     }
 
     [Fact]
@@ -100,6 +106,7 @@ public sealed class LocalCaTests : IDisposable
     }
 
     [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public async Task The_key_is_only_readable_by_its_owner_and_is_reused()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows goes by the folder's access list");
@@ -116,6 +123,7 @@ public sealed class LocalCaTests : IDisposable
     }
 
     [Fact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public async Task On_windows_the_file_holds_no_readable_key()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "DPAPI is Windows'");
@@ -123,7 +131,7 @@ public sealed class LocalCaTests : IDisposable
         var keys = new DpapiCaKey(folder);
         var first = await LocalCa.LoadOrCreate(folder, keys);
 
-        Assert.DoesNotContain("PRIVATE KEY", await File.ReadAllTextAsync(Path.Combine(folder, "ca.key.dpapi")));
+        Assert.DoesNotContain("PRIVATE KEY", await File.ReadAllTextAsync(Path.Combine(folder, "ca.key.dpapi"), TestContext.Current.CancellationToken));
         Assert.False(File.Exists(Path.Combine(folder, "ca.key")));
         Assert.Equal(first.Key, (await LocalCa.LoadOrCreate(folder, keys)).Key);
 
@@ -131,7 +139,7 @@ public sealed class LocalCaTests : IDisposable
         Assert.Null(await keys.Read());
     }
 
-    [Fact]
+    [OptInFact(OptIn.Keychain)]
     public async Task On_macos_the_key_is_in_the_keychain_and_no_file_holds_it()
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "The keychain is macOS'");

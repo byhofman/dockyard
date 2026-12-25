@@ -17,6 +17,8 @@ namespace Dockyard.Dashboard.Tests;
 [Trait("Component", "Settings")]
 [Trait("Component", "Clusters")]
 [Trait("Component", "Shell")]
+[Trait("Component", "Tools")]
+[Trait("Component", "Setup")]
 public sealed class PolishTests
 {
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;

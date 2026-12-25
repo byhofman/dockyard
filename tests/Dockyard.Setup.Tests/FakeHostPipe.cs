@@ -4,6 +4,7 @@ namespace Dockyard.Setup.Tests;
 
 // dockyard-host on a pipe of the test's own. Up only once the test starts it, as after setup replaced it; it starts the
 // engine in the fake distro when asked to attach or start, and stops it when asked to stop.
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 sealed class FakeHostPipe(FakeDistro distro) : IDisposable
 {
     readonly CancellationTokenSource stop = new();

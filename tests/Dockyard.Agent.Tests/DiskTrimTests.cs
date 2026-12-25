@@ -3,6 +3,7 @@ namespace Dockyard.Agent.Tests;
 /// <summary>When the agent trims the VM's disks, so space freed inside it goes back to the Mac.</summary>
 [Trait("Kind", "Unit")]
 [Trait("Component", "Agent.DiskTrim")]
+[Trait("Component", "Agent.ResourceSaver")]
 public sealed class DiskTrimTests
 {
     DateTime now = new(2026, 12, 10, 9, 0, 0, DateTimeKind.Utc);

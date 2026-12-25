@@ -48,34 +48,36 @@ public sealed class WindowsEngineTests : IDisposable
     Task Serve(Socket listener, Func<IPAddress, bool> isWindows, CancellationToken ct) =>
         WindowsEngine.Serve(listener, isWindows, () => Token, EngineSocket, api, ct);
 
-    static async Task<string> Exchange(int port, string request, CancellationToken ct, string header = $"{Token} engine\n")
+    // As dockyard-host asks: the token and the service, then the request in frames once the agent has taken it.
+    static async Task<string> Exchange(int port, string request, CancellationToken ct, string service = "engine")
     {
         using var client = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         await client.ConnectAsync(IPAddress.Loopback, port, ct);
-        await client.SendAsync(Encoding.ASCII.GetBytes(header + request), ct);
+        await client.SendAsync(Encoding.ASCII.GetBytes($"{Token} {service} {UpstreamFrames.Mark}\n"), ct);
+        var accepted = new byte[1];
+        if (await client.ReceiveAsync(accepted, ct) != 1 || accepted[0] != UpstreamFrames.Accepted) return "";
+        await client.SendAsync(Frame(request), ct);
+        await client.SendAsync(UpstreamFrames.End, ct);
+        return await ReadToEnd(client, ct);
+    }
+
+    // Whatever bytes Windows sends, with no header of dockyard-host's.
+    static async Task<string> Raw(int port, string bytes, CancellationToken ct)
+    {
+        using var client = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        await client.ConnectAsync(IPAddress.Loopback, port, ct);
+        await client.SendAsync(Encoding.ASCII.GetBytes(bytes), ct);
         client.Shutdown(SocketShutdown.Send);
+        return await ReadToEnd(client, ct);
+    }
+
+    static async Task<string> ReadToEnd(Socket client, CancellationToken ct)
+    {
         var reply = new MemoryStream();
         var buffer = new byte[1024];
         int n;
         while ((n = await client.ReceiveAsync(buffer, ct)) > 0) reply.Write(buffer, 0, n);
         return Encoding.ASCII.GetString(reply.ToArray());
-    }
-
-    [Fact]
-    public async Task What_the_engine_sends_after_the_client_half_closed_still_reaches_Windows()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), LinuxOnly.UnixSocketEnd);
-        var ct = TestContext.Current.CancellationToken;
-        var engine = FakeEngine(ct);
-        var (listener, port) = Listen();
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var serving = Serve(listener, IPAddress.IsLoopback, cts.Token);
-
-        Assert.Equal("output after 'POST /exec/1/start'", await Exchange(port, "POST /exec/1/start", ct));
-
-        await engine;
-        cts.Cancel();
-        await serving;
     }
 
     [Fact]
@@ -89,7 +91,7 @@ public sealed class WindowsEngineTests : IDisposable
         // Closing with the request still unread resets the connection on macOS and Windows and ends it on Linux; either
         // way nothing of the engine's comes back.
         string reply;
-        try { reply = await Exchange(port, "GET /_ping", ct); }
+        try { reply = await Raw(port, $"{Token} engine {UpstreamFrames.Mark}\nGET /_ping", ct); }
         catch (SocketException e) when (e.SocketErrorCode is SocketError.ConnectionReset or SocketError.ConnectionAborted) { reply = ""; }
         Assert.Equal("", reply);
 
@@ -99,8 +101,9 @@ public sealed class WindowsEngineTests : IDisposable
 
     [Theory]
     [InlineData("GET /_ping")]
-    [InlineData("ffffffffffffffffffffffffffffffff engine\nGET /_ping")]
+    [InlineData("ffffffffffffffffffffffffffffffff engine framed\nGET /_ping")]
     [InlineData("0123456789abcdef0123456789abcdef\nGET /_ping")]
+    [InlineData("0123456789abcdef0123456789abcdef engine\nGET /_ping")]
     public async Task Windows_without_the_token_gets_nothing(string request)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -109,7 +112,7 @@ public sealed class WindowsEngineTests : IDisposable
         var serving = Serve(listener, IPAddress.IsLoopback, cts.Token);
 
         string reply;
-        try { reply = await Exchange(port, request, ct, header: ""); }
+        try { reply = await Raw(port, request, ct); }
         catch (SocketException e) when (e.SocketErrorCode is SocketError.ConnectionReset or SocketError.ConnectionAborted) { reply = ""; }
         Assert.Equal("", reply);
 
@@ -125,7 +128,7 @@ public sealed class WindowsEngineTests : IDisposable
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var serving = Serve(listener, IPAddress.IsLoopback, cts.Token);
 
-        var reply = await Exchange(port, "{\"op\":\"nonsense\"}\n", ct, header: $"{Token} api\n");
+        var reply = await Exchange(port, "{\"op\":\"nonsense\"}\n", ct, service: "api");
 
         Assert.Contains("unknown request", reply);
         cts.Cancel();
@@ -135,9 +138,10 @@ public sealed class WindowsEngineTests : IDisposable
     [Theory]
     [InlineData(null, Token)]
     [InlineData("", Token)]
-    [InlineData(Token + " engine", null)]
-    [InlineData(Token + " engine", "")]
-    [InlineData(Token + " shell", Token)]
+    [InlineData(Token + " engine framed", null)]
+    [InlineData(Token + " engine framed", "")]
+    [InlineData(Token + " shell framed", Token)]
+    [InlineData(Token + " engine", Token)]
     [InlineData(Token + " engine extra", Token)]
     [InlineData(Token + " framed engine", Token)]
     [InlineData("ffffffffffffffffffffffffffffffff engine framed", Token)]
@@ -147,10 +151,8 @@ public sealed class WindowsEngineTests : IDisposable
     [Fact]
     public void The_right_token_admits_the_service_it_names()
     {
-        Assert.Equal(("engine", false), WindowsEngine.Admit($"{Token} engine", Token)!.Value);
-        Assert.Equal(("api", false), WindowsEngine.Admit($"{Token} api", Token)!.Value);
-        Assert.Equal(("engine", true), WindowsEngine.Admit($"{Token} engine framed", Token)!.Value);
-        Assert.Equal(("api", true), WindowsEngine.Admit($"{Token} api framed", Token)!.Value);
+        Assert.Equal("engine", WindowsEngine.Admit($"{Token} engine framed", Token));
+        Assert.Equal("api", WindowsEngine.Admit($"{Token} api framed", Token));
     }
 
     // #399: dockyard-host marks the end of what docker sends with the empty frame instead of a half-close, which Windows

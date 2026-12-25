@@ -9,6 +9,9 @@ sealed class TempSettings : IDisposable
     readonly string dir = Path.Combine(Path.GetTempPath(), "dockyard-tests-" + Guid.NewGuid().ToString("N"));
 
     public string File => Path.Combine(dir, "settings.json");
+    public string ClusterFolder => Path.Combine(dir, "clusters");
+    public ErrorLog Errors => new(Path.Combine(dir, "setup-errors.log"));
+    public Dockyard.Kind.HostKubeconfig Kubeconfig() => new([Path.Combine(dir, "kubeconfig")]);
     public Settings Settings { get; }
 
     public TempSettings() => Settings = Settings.Load(File);

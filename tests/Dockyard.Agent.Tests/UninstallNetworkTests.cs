@@ -7,6 +7,7 @@ namespace Dockyard.Agent.Tests;
 /// setup script matches them by what is Dockyard's own, so this runs it against the agent's own list.</summary>
 [Trait("Kind", "Integration")]
 [Trait("Component", "Agent.Network")]
+[Trait("Component", "Hosts.Linux")]
 public sealed class UninstallNetworkTests : IDisposable
 {
     readonly string dir = Path.Combine(Path.GetTempPath(), "dockyard-uninstall-" + Guid.NewGuid().ToString("N"));
@@ -37,6 +38,7 @@ public sealed class UninstallNetworkTests : IDisposable
     void Fake(string name, string body) =>
         File.WriteAllText(Path.Combine(dir, name), "#!/bin/sh\necho \"" + name + " $*\" >> \"$CALLS\"\n" + body);
 
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     async Task<List<string>> Uninstall(Dictionary<string, List<string>> listings)
     {
         foreach (var (table, lines) in listings)
@@ -61,7 +63,7 @@ public sealed class UninstallNetworkTests : IDisposable
     [Fact]
     public async Task Every_rule_and_address_the_agent_adds_on_a_host_is_removed_and_nothing_else()
     {
-        if (OperatingSystem.IsWindows()) return;
+        if (OperatingSystem.IsWindows()) { Assert.Skip("the script is Linux's"); return; }
         var added = NetworkRules.Commands().Concat(NetworkRules.HostCommands()).ToList();
         var listings = new Dictionary<string, List<string>>
         {
@@ -87,9 +89,9 @@ public sealed class UninstallNetworkTests : IDisposable
     }
 
     [Fact]
-    public async Task A_rule_left_twice_by_an_older_agent_is_removed_twice()
+    public async Task A_rule_listed_twice_is_removed_for_each_copy()
     {
-        if (OperatingSystem.IsWindows()) return;
+        if (OperatingSystem.IsWindows()) { Assert.Skip("the script is Linux's"); return; }
         var rule = Listed(NetworkRules.Commands().First(c => c.Contains("OUTPUT")));
 
         var calls = await Uninstall(new() { ["filter"] = [], ["nat"] = [rule, rule] });

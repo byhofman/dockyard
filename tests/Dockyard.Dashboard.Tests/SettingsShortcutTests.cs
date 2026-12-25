@@ -13,7 +13,7 @@ namespace Dockyard.Dashboard.Tests;
 [Trait("Component", "Shell")]
 public sealed class SettingsShortcutTests
 {
-    static ShellViewModel Shell() => new(new RecordingSetup(), new ToolCheck(_ => Task.FromResult(true)));
+    static ShellViewModel Shell() => TestShell.New(tools: new ToolCheck(_ => Task.FromResult(true)));
 
     [Fact]
     public async Task The_gear_opens_settings_and_closes_them_again_back_where_it_was()

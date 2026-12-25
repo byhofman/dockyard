@@ -135,7 +135,6 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, HttpClient h
 
     public Task StopDashboard() => runner.StopMatching(LinuxLayout.DashboardProcesses);
     public Task StopTray() => runner.StopMatching(LinuxLayout.TrayProcesses);
-    public Task StopEmbeddedTrays() => runner.StopMatching(LinuxLayout.EmbeddedTrays);
 
     public Task UpdateCli(Action<string> log, string? tag) => Place(log, App.Cli, tag);
     public Task UpdateDashboard(Action<string> log, string? tag) => Place(log, App.Dashboard, tag);
@@ -164,7 +163,6 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, HttpClient h
     // Puts the apps chosen in place and takes the others away; one running from where it is installed stays as it is.
     public async Task InstallApps(Action<string> log, bool cli, bool dashboard, bool tray)
     {
-        await StopEmbeddedTrays();
         var change = LinuxLayout.AppsToChange(ThisApp.Current, RunsFromInstallLocation, new(cli, HasCli), new(dashboard, HasDashboard), new(tray, HasTray));
         if (change.PlaceTray || change.RemoveTray) await StopTray();
         if (change.PlaceCli) await Place(log, App.Cli, tag: null);

@@ -55,10 +55,6 @@ static class LinuxLayout
         return installed.Where(f => !names.Contains(Path.GetFileName(f)));
     }
 
-    // The trays the two apps carried before the tray was a package of its own: one still running from them would run from
-    // files their new package or tarball no longer has.
-    public static string EmbeddedTrays => ProcessPatterns.Executable([.. new[] { PackageDir, DashboardPackageDir, HomeDir, DashboardHomeDir }.Select(dir => $"{dir}/{TrayName}")]);
-
     // Setup puts in place the apps chosen that are not there yet, and the app it runs as, from a download, brings its own
     // version along; an app left out goes.
     public static AppChanges AppsToChange(RunningApp running, bool runsFromInstall, AppChoice cli, AppChoice dashboard, AppChoice tray)

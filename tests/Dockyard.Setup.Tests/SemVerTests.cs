@@ -94,19 +94,15 @@ public sealed class SemVerTests
     }
 
     [Fact]
-    public void The_setting_is_off_by_default_and_saved_where_the_updates_read_it()
+    public async Task The_setting_is_off_by_default_and_saved_where_the_updates_read_it()
     {
-        var folder = Directory.CreateTempSubdirectory().FullName;
-        try
-        {
-            using var setup = new DockyardSetup(new FakeHost(), Settings.Load(Path.Combine(folder, "settings.json")));
+        using var settings = new TempSettings();
+        using var setup = Facade.For(new FakeHost(), settings);
 
-            Assert.Equal(SettingDefinitions.Off, setup.GetSetting(SettingDefinitions.IncludePrereleases));
-            setup.SetSetting(SettingDefinitions.IncludePrereleases, SettingDefinitions.On, new Progress<SetupProgress>()).GetAwaiter().GetResult();
-            Assert.Equal(SettingDefinitions.On, setup.GetSetting(SettingDefinitions.IncludePrereleases));
-            Assert.True(Settings.Load(Path.Combine(folder, "settings.json")).IncludePrereleases);
-            Assert.Contains(setup.SettingDefinitions, d => d is { Key: SettingDefinitions.IncludePrereleases, Kind: SettingKind.Toggle, Group: SettingDefinitions.ToolsGroup });
-        }
-        finally { Directory.Delete(folder, recursive: true); }
+        Assert.Equal(SettingDefinitions.Off, setup.GetSetting(SettingDefinitions.IncludePrereleases));
+        await setup.SetSetting(SettingDefinitions.IncludePrereleases, SettingDefinitions.On, new Progress<SetupProgress>());
+        Assert.Equal(SettingDefinitions.On, setup.GetSetting(SettingDefinitions.IncludePrereleases));
+        Assert.True(Settings.Load(settings.File).IncludePrereleases);
+        Assert.Contains(setup.SettingDefinitions, d => d is { Key: SettingDefinitions.IncludePrereleases, Kind: SettingKind.Toggle, Group: SettingDefinitions.ToolsGroup });
     }
 }

@@ -6,6 +6,7 @@ namespace Dockyard.Setup.Tests;
 
 [Trait("Kind", "Unit")]
 [Trait("Component", "Https")]
+[Trait("Component", "HostDns")]
 public sealed class DeclaredDomainTests
 {
     static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
@@ -25,7 +26,7 @@ public sealed class DeclaredDomainTests
         var leaf = LocalCa.Leaf(issuer, Now, [name]);
         using var trusted = X509Certificate2.CreateFromPem(root.Certificate);
         using var middle = intermediate is null ? null : X509Certificate2.CreateFromPem(intermediate.Certificate);
-        using var certificate = X509Certificate2.CreateFromPem(leaf.Certificate, leaf.Key);
+        using var certificate = X509Certificate2.CreateFromPem(leaf.Certificate);
         using var chain = ChainTrusting(trusted, middle);
         return chain.Build(certificate);
     }
@@ -121,7 +122,7 @@ public sealed class DeclaredDomainTests
     public async Task A_domain_that_exists_publicly_is_warned_about()
     {
         var dns = new FakeDns(true);
-        var check = await DeclaredDomains.CheckPublic("example.com", dns);
+        var check = await DeclaredDomains.CheckPublic("example.com", dns, TestContext.Current.CancellationToken);
 
         Assert.True(check.Exists);
         Assert.Contains("exists in public DNS", check.Warning);
@@ -131,9 +132,9 @@ public sealed class DeclaredDomainTests
     [Fact]
     public async Task A_domain_nobody_has_goes_without_a_word_and_one_that_could_not_be_checked_says_so()
     {
-        Assert.Equal(new PublicDomainCheck(false, null), await DeclaredDomains.CheckPublic("dev.example.com", new FakeDns(false)));
+        Assert.Equal(new PublicDomainCheck(false, null), await DeclaredDomains.CheckPublic("dev.example.com", new FakeDns(false), TestContext.Current.CancellationToken));
 
-        var unknown = await DeclaredDomains.CheckPublic("dev.example.com", new FakeDns(null));
+        var unknown = await DeclaredDomains.CheckPublic("dev.example.com", new FakeDns(null), TestContext.Current.CancellationToken);
         Assert.Null(unknown.Exists);
         Assert.Contains("could not be checked", unknown.Warning);
     }

@@ -289,7 +289,7 @@ route_domains() {
 }
 
 # The agent's addresses on lo and its rules outlive it until a reboot. They are found by what only Dockyard uses: its
-# address range, its loopback address, its chain and its ports. So an older agent's rules go too, and duplicates as well.
+# address range, its loopback address, its chain and its ports; a rule listed more than once is removed once for each copy.
 remove_network() {
   for address in 198.19.250.1 198.19.250.254; do
     ip addr del "$address/32" dev lo 2>/dev/null || true

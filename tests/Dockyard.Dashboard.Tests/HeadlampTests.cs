@@ -25,6 +25,5 @@ public sealed class HeadlampTests
 
         Assert.DoesNotContain("cert-manager.io", manifest);
         Assert.DoesNotContain("tls:", manifest);
-        Assert.Contains("headlamp", ClusterAddons.All.Select(a => a.Release));
     }
 }

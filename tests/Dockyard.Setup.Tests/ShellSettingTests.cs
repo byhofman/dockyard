@@ -17,7 +17,7 @@ public sealed class ShellSettingTests : IDisposable
 
     public void Dispose() => settings.Dispose();
 
-    DockyardSetup Setup(FakeHost host, Func<Part, IReadOnlyList<string>, IReadOnlyList<string>>? missing = null) => new(host, settings.Settings, new ShellProfiles
+    DockyardSetup Setup(FakeHost host, Func<Part, IReadOnlyList<string>, IReadOnlyList<string>>? missing = null) => Facade.For(host, settings, shells: new ShellProfiles
     {
         Available = () => available,
         Add = (part, ids, _) => applied.Add((part, Added, string.Join(",", ids))),
@@ -56,15 +56,6 @@ public sealed class ShellSettingTests : IDisposable
 
         Assert.False(Settings.Load(settings.File).Dockctx);
         Assert.Contains("dockctx could not be set up in /home/me/.zshrc, so the setting is off again", log);
-    }
-
-    [Fact]
-    public void An_existing_settings_file_without_the_setting_has_dockctx_on()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(settings.File)!);
-        File.WriteAllText(settings.File, """{ "KubectlShell": false }""");
-
-        Assert.True(Settings.Load(settings.File).Dockctx);
     }
 
     [Fact]

@@ -62,8 +62,8 @@ public sealed class ResourceSaverTests : IDisposable
         string[] keys = [SettingDefinitions.FreeMemoryWhenIdle, SettingDefinitions.StopEngineWhenIdle];
 
         Assert.Equal(keys, SettingDefinitions.For([Linux], vm: true).Select(d => d.Key).Where(keys.Contains));
-        Assert.Empty(SettingDefinitions.For([Linux], vm: false).Select(d => d.Key).Where(keys.Contains));
-        Assert.Empty(SettingDefinitions.For([], vm: true).Select(d => d.Key).Where(keys.Contains));
+        Assert.DoesNotContain(SettingDefinitions.For([Linux], vm: false).Select(d => d.Key), keys.Contains);
+        Assert.DoesNotContain(SettingDefinitions.For([], vm: true).Select(d => d.Key), keys.Contains);
         var stop = SettingDefinitions.For([Linux], vm: true).Single(d => d.Key == SettingDefinitions.StopEngineWhenIdle);
         Assert.Equal(SettingKind.Choice, stop.Kind);
         Assert.Equal(SettingDefinitions.Off, stop.Choices![0]);

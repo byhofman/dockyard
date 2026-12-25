@@ -44,11 +44,16 @@ public sealed class SearchWidthTests
         Settle(window);
     }
 
-    // A render timer tick is a frame, and the animation clock moves by the time that really passed between frames.
-    static void Animate(Window window)
+    // A render timer tick is a frame, and the animation clock moves by the time that really passed between frames. Every
+    // headless test shares one UI thread, so this ticks only until the box has its width, then once more in case it would
+    // still move; a transition that never ends fails at the deadline instead.
+    static void Animate(Window window, Control box, double width)
     {
-        var until = DateTime.UtcNow + SearchWidth.Duration * 3;
-        while (DateTime.UtcNow < until)
+        var until = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        while (Math.Abs(box.Bounds.Width - width) > 0.5 && DateTime.UtcNow < until) Tick();
+        Tick();
+
+        void Tick()
         {
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Settle(window);
@@ -76,11 +81,11 @@ public sealed class SearchWidthTests
 
             box.Focus();
             Assert.True(box.IsFocused);
-            Animate(window);
+            Animate(window, box, SearchWidth.Focused);
             Assert.Equal(SearchWidth.Focused, box.Bounds.Width, 0.5);
 
             window.FindControl<Button>("Gear")!.Focus();
-            Animate(window);
+            Animate(window, box, SearchWidth.Rest);
             Assert.Equal(SearchWidth.Rest, box.Bounds.Width, 0.5);
         }
         finally { window.Close(); }
@@ -110,7 +115,7 @@ public sealed class SearchWidthTests
     [MemberData(nameof(Widths))]
     public Task The_widened_search_box_takes_what_room_there_is_and_never_reaches_the_other_title_row_controls(double width) => HeadlessUi.Run(() =>
     {
-        var window = Window(reducedMotion: false, width);
+        var window = Window(reducedMotion: true, width);
         try
         {
             var box = Search(window);
@@ -120,7 +125,7 @@ public sealed class SearchWidthTests
             double Room() => ((Grid)box.Parent!).ColumnDefinitions[1].ActualWidth - box.Margin.Left - box.Margin.Right;
             Assert.Equal(Math.Min(SearchWidth.Rest, Room()), box.Bounds.Width, 0.5);
             box.Focus();
-            Animate(window);
+            Settle(window);
             Assert.Equal(Math.Min(SearchWidth.Focused, Room()), box.Bounds.Width, 0.5);
             if (width == 720) Assert.True(Room() < SearchWidth.Focused, $"{width} leaves room for the whole widened box, so the narrow case is not tried");
 

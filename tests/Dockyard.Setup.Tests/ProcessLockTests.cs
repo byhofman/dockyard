@@ -1,7 +1,8 @@
 namespace Dockyard.Setup.Tests;
 
 [Trait("Kind", "Unit")]
-[Trait("Component", "Setup")]
+[Trait("Component", "BackgroundDuties")]
+[Trait("Component", "TrayInstance")]
 public sealed class ProcessLockTests
 {
     [Fact]

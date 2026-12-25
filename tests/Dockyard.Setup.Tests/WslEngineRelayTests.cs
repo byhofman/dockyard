@@ -43,49 +43,6 @@ public sealed class WslEngineRelayTests : IDisposable
         Assert.Matches("^[0-9a-f]{64}$", WslEngineGate.Token(file));
     }
 
-    // docker exec: the client half-closes once it has nothing to send, and only then does the engine write the output.
-    // Unframed, for an agent from before frames.
-    [Fact]
-    public async Task What_the_engine_sends_after_the_client_is_done_sending_comes_through()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        using var engineListener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-        engineListener.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-        engineListener.Listen(4);
-        var answering = Task.Run(async () =>
-        {
-            using var c = await engineListener.AcceptAsync(ct);
-            var request = new MemoryStream();
-            var buffer = new byte[1024];
-            int n;
-            while ((n = await c.ReceiveAsync(buffer, ct)) > 0) request.Write(buffer, 0, n);
-            await c.SendAsync(Encoding.ASCII.GetBytes($"output after '{Encoding.ASCII.GetString(request.ToArray())}'"), ct);
-            c.Shutdown(SocketShutdown.Send);
-        }, ct);
-
-        using var clientListener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-        clientListener.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-        clientListener.Listen(1);
-        using var client = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-        await client.ConnectAsync((IPEndPoint)clientListener.LocalEndPoint!, ct);
-        using var relayed = await clientListener.AcceptAsync(ct);
-        using var engine = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-        await engine.ConnectAsync((IPEndPoint)engineListener.LocalEndPoint!, ct);
-        var carrying = TcpRelay.Carry(new NetworkStream(relayed), engine, framed: false, ct);
-
-        await client.SendAsync(Encoding.ASCII.GetBytes("POST /exec/1/start"), ct);
-        client.Shutdown(SocketShutdown.Send);
-        await carrying;
-        relayed.Shutdown(SocketShutdown.Send);
-        var reply = new MemoryStream();
-        var buf = new byte[1024];
-        int read;
-        while ((read = await client.ReceiveAsync(buf, ct)) > 0) reply.Write(buf, 0, read);
-
-        Assert.Equal("output after 'POST /exec/1/start'", Encoding.ASCII.GetString(reply.ToArray()));
-        await answering;
-    }
-
     // #399: Windows ends a half-closed TCP connection that has heard nothing for 120 seconds (FIN_WAIT_2), and with it what
     // docker run or exec still had to print. So the end of what the client sends is the empty frame, and the connection
     // to the agent stays open both ways however long the engine is quiet; the quiet here is short, the rule is the same.
@@ -101,7 +58,7 @@ public sealed class WslEngineRelayTests : IDisposable
         using var engine = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         await engine.ConnectAsync((IPEndPoint)agentListener.LocalEndPoint!, ct);
         using var agent = await agentListener.AcceptAsync(ct);
-        var carrying = TcpRelay.Carry(new NetworkStream(relayed), engine, framed: true, ct);
+        var carrying = TcpRelay.Carry(new NetworkStream(relayed), engine, ct);
 
         await client.SendAsync(Encoding.ASCII.GetBytes("POST /exec/1/start"), ct);
         client.Shutdown(SocketShutdown.Send);
@@ -129,7 +86,7 @@ public sealed class WslEngineRelayTests : IDisposable
         using var agent = await agentListener.AcceptAsync(ct);
         var data = Enumerable.Range(0, UpstreamFrames.MaxPayload * 2 + 10).Select(i => (byte)('a' + i % 26)).ToArray();
 
-        var sending = TcpRelay.Send(engine, data, framed: true, ct);
+        var sending = TcpRelay.Send(engine, data, ct);
         var lengths = new List<int>();
         var received = new MemoryStream();
         while (received.Length < data.Length)
@@ -149,33 +106,12 @@ public sealed class WslEngineRelayTests : IDisposable
     {
         var ct = TestContext.Current.CancellationToken;
         using var listener = Listener();
-        var headers = FakeAgent(listener, takesFrames: true, count: 1, ct);
+        var headers = FakeAgent(listener, ct);
         var dialer = new AgentDialer(IPAddress.Loopback, "secret", ((IPEndPoint)listener.LocalEndPoint!).Port);
 
-        var (engine, framed) = await dialer.Open("engine", ct);
-        engine.Dispose();
+        using var engine = await dialer.Open("engine", ct);
 
-        Assert.True(framed);
         Assert.Equal(["secret engine framed"], await headers);
-    }
-
-    // An app update keeps the running engine's agent, which closes on a header it does not know.
-    [Fact]
-    public async Task An_agent_from_before_frames_gets_the_plain_header_from_then_on()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        using var listener = Listener();
-        var headers = FakeAgent(listener, takesFrames: false, count: 3, ct);
-        var dialer = new AgentDialer(IPAddress.Loopback, "secret", ((IPEndPoint)listener.LocalEndPoint!).Port);
-
-        var (first, firstFramed) = await dialer.Open("engine", ct);
-        first.Dispose();
-        var (second, secondFramed) = await dialer.Open("api", ct);
-        second.Dispose();
-
-        Assert.False(firstFramed);
-        Assert.False(secondFramed);
-        Assert.Equal(["secret engine framed", "secret engine", "secret api"], await headers);
     }
 
     static Socket Listener()
@@ -186,19 +122,19 @@ public sealed class WslEngineRelayTests : IDisposable
         return listener;
     }
 
-    // Answers a framed header with Accepted, or, as an agent from before frames, closes on it; returns the headers it saw.
-    static Task<List<string>> FakeAgent(Socket listener, bool takesFrames, int count, CancellationToken ct) =>
+    // Answers a framed header with Accepted; returns the header it saw.
+    static Task<List<string>> FakeAgent(Socket listener, CancellationToken ct) =>
         Task.Run(async () =>
         {
             var seen = new List<string>();
-            while (seen.Count < count)
+            while (seen.Count < 1)
             {
                 using var connection = await listener.AcceptAsync(ct);
                 var header = new StringBuilder();
                 var one = new byte[1];
                 while (await connection.ReceiveAsync(one, ct) == 1 && one[0] != '\n') header.Append((char)one[0]);
                 seen.Add(header.ToString());
-                if (header.ToString().EndsWith(" " + UpstreamFrames.Mark) && takesFrames) await connection.SendAsync(new[] { UpstreamFrames.Accepted }, ct);
+                if (header.ToString().EndsWith(" " + UpstreamFrames.Mark)) await connection.SendAsync(new[] { UpstreamFrames.Accepted }, ct);
             }
             return seen;
         }, ct);

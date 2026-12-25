@@ -129,7 +129,7 @@ sealed class FakeHost : IEngineHost
     }
 
     public int TrayServicesStarted;
-    public string? TrayServicesWarning;
+    public string? TrayServicesWarning { get; init; }
     public void StartTrayServices(Action<string> warn)
     {
         Interlocked.Increment(ref TrayServicesStarted);

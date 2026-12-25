@@ -81,6 +81,6 @@ public sealed class DaemonJsonSchemaTests
     public void Every_example_has_the_type_its_key_takes()
     {
         foreach (var key in DaemonJsonSchema.Keys)
-            Assert.Empty(DaemonJsonSchema.Check(EngineId.Linux, $"{{ \"{key.Name}\": {key.Example} }}").Where(i => i.Severity == DaemonJsonSchema.Severity.Error));
+            Assert.DoesNotContain(DaemonJsonSchema.Check(EngineId.Linux, $"{{ \"{key.Name}\": {key.Example} }}"), i => i.Severity == DaemonJsonSchema.Severity.Error);
     }
 }

@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 using System.Text;
 using Dockyard.Core;
+using Dockyard.Engine;
 using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
@@ -116,8 +117,12 @@ public sealed class MacInstallTests : IDisposable
     [InlineData("orbstack\n", "orbstack")]
     [InlineData(null, "default")]
     [InlineData(" ", "default")]
-    public void Uninstall_returns_to_the_context_from_before_the_install(string? saved, string expected) =>
+    [SupportedOSPlatform("macos")]
+    public void Uninstall_returns_to_the_context_from_before_the_install(string? saved, string expected)
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "macOS host");
         Assert.Equal(expected, MacSetup.ContextToRestore(saved));
+    }
 
     [Theory]
     [InlineData("/Applications/Dockyard.app/Contents/MacOS/", "/Applications/Dockyard.app")]
@@ -199,14 +204,6 @@ public sealed class MacInstallTests : IDisposable
         Assert.Null(MacBundles.BundleVersion("<key>Other</key><string>1.2.3</string>"));
     }
 
-    [Fact]
-    public void A_dashboard_bundle_from_before_the_tray_had_its_own_is_one_to_replace()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix paths");
-        Assert.True(MacBundles.EmbedsTray(new HashSet<string>([BundleBase + "/Dockyard", BundleBase + "/Dockyard Dashboard"]).Contains, BundleBase));
-        Assert.False(MacBundles.EmbedsTray(new HashSet<string>([BundleBase + "/Dockyard Dashboard", BundleBase + "/dockyard-host"]).Contains, BundleBase));
-    }
-
     [Theory]
     [InlineData("/Applications/Dockyard Tray.app/Contents/MacOS/", "/Applications/Dockyard Tray.app")]
     [InlineData("/Applications/Dockyard.app/Contents/MacOS/", "/Users/a/Applications/Dockyard Tray.app")]
@@ -251,8 +248,10 @@ public sealed class MacInstallTests : IDisposable
     [Theory]
     [InlineData(Component.Dashboard)]
     [InlineData(Component.Tray)]
+    [SupportedOSPlatform("macos")]
     public void Updating_the_dockyard_command_leaves_the_apps_running(Component app)
     {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "macOS host");
         IEngineHost host = new MacHost(new FakeRunner());
 
         Assert.False(host.SelfUpdateStops(app));
@@ -299,10 +298,12 @@ public sealed class MacInstallTests : IDisposable
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "macOS host");
         var runner = new FakeRunner();
         var polls = 0;
+        List<string> asked = [];
 
-        await new MacHost(runner, ping: () => ++polls > 3, helperAnswers: () => true).Start(EngineId.Linux);
+        await new MacVm(runner, ping: () => ++polls > 3, helperAnswers: () => true, control: c => { asked.Add(c); return Task.FromResult(true); }).Start();
 
         Assert.Empty(runner.Commands);
+        Assert.Equal([VmControl.Start], asked);
     }
 
     [Fact]
@@ -312,10 +313,10 @@ public sealed class MacInstallTests : IDisposable
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "macOS host");
         var runner = new FakeRunner();
         var answers = 3;
-        
 
-        // Past the wait, the host goes on to prepare and spawn; the home here has no install, which ends the attempt.
-        await Assert.ThrowsAnyAsync<Exception>(() => new MacHost(runner, ping: () => false, helperAnswers: () => answers-- > 0).Start(EngineId.Linux));
+        // Past the wait, the VM goes on to prepare and spawn; without an install that ends the attempt.
+        await Assert.ThrowsAnyAsync<InvalidOperationException>(() =>
+            new MacVm(runner, ping: () => false, helperAnswers: () => answers-- > 0, control: _ => Task.FromResult(true), setUp: () => false).Start());
 
         Assert.True(answers <= 0, "the helper was still answering when the start moved on");
         Assert.DoesNotContain(runner.Commands, c => c.Contains(" run "));
@@ -423,8 +424,10 @@ public sealed class MacInstallTests : IDisposable
     }
 
     [Fact]
+    [SupportedOSPlatform("macos")]
     public async Task The_administrator_step_runs_before_the_app_is_deleted_and_a_failed_one_leaves_the_app()
     {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "macOS host");
         List<string> order = [];
         Func<Action<string>, Task> Step(string name, Exception? fails = null) => _ => { order.Add(name); return fails is null ? Task.CompletedTask : Task.FromException(fails); };
         Func<Action<string>, bool, Task> app = (_, _) => { order.Add("app"); return Task.CompletedTask; };

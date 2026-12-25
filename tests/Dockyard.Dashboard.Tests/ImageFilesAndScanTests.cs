@@ -61,7 +61,7 @@ public sealed class ImageFilesAndScanTests
         {
             List<IReadOnlyList<string>> calls = [];
             var opened = new List<string>();
-            var vm = ScannableImages(new ShellViewModel { UrlOpener = opened.Add }, calls);
+            var vm = ScannableImages(new ShellViewModel(new RecordingSetup(), TestShell.Tools(), TestShell.Registries()) { UrlOpener = opened.Add }, calls);
             vm.ScanCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
 

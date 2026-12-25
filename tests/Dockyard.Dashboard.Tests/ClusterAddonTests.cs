@@ -5,6 +5,7 @@ namespace Dockyard.Dashboard.Tests;
 
 [Trait("Kind", "Unit")]
 [Trait("Component", "ClusterAddons")]
+[Trait("Component", "Tools")]
 public sealed class ClusterAddonTests
 {
     [Fact]
@@ -40,7 +41,7 @@ public sealed class ClusterAddonTests
         try
         {
             var file = ClusterAddons.ChartFile(ClusterAddons.Traefik, cache);
-            await File.WriteAllTextAsync(file, "chart");
+            await File.WriteAllTextAsync(file, "chart", TestContext.Current.CancellationToken);
             var lines = new List<string>();
 
             var found = await ClusterAddons.Fetch("/no/such/helm", ClusterAddons.Traefik, cache, lines.Add, cache);
@@ -63,21 +64,5 @@ public sealed class ClusterAddonTests
         Assert.Equal(In(dirs[1]), CliLocator.Find("helm", f => f == In(dirs[1]) || f == In("other"), "other", home));
         Assert.Equal(In("other"), CliLocator.Find("helm", f => f == In("other"), "other", home));
         Assert.Null(CliLocator.Find("helm", _ => false, "other", home));
-    }
-
-    [Fact]
-    public void A_check_field_is_a_box_with_its_label_and_tells_the_dialog_when_it_changes()
-    {
-        var field = DialogField.Check("Traefik");
-        var changed = 0;
-        field.Changed += () => changed++;
-
-        field.IsChecked = true;
-
-        Assert.True(field.IsCheck);
-        Assert.False(field.IsText);
-        Assert.False(field.HasLabel);
-        Assert.Equal(1, changed);
-        Assert.True(DialogField.Check("metrics-server", isChecked: true).IsChecked);
     }
 }

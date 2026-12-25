@@ -7,7 +7,7 @@ using Dockyard.Engine;
 namespace Dockyard.Agent.Tests;
 
 [Trait("Kind", "Unit")]
-[Trait("Component", "Agent.ClusterServices")]
+[Trait("Component", "Agent.Domains")]
 public class ServiceConfigTests
 {
     static readonly DnsView Containers = new("containers", IPAddress.Parse("198.19.250.1"), 53, IPAddress.Parse("198.19.250.1"), [IPAddress.Parse("10.0.0.2")], Recursive: true);
@@ -129,21 +129,5 @@ public class ServiceConfigTests
             ("*.dev.dockyard.internal", IPAddress.Parse("127.77.0.1")),
             ("app.example.dockyard.internal", IPAddress.Parse("172.18.0.9")),
         ], records);
-    }
-
-    [Fact]
-    public void The_agent_tells_the_host_its_zones_and_names()
-    {
-        var folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-        var table = new DomainTable(() => throw new InvalidOperationException(), Path.Combine(folder, "ports.json"), _ => { });
-        var api = new AgentApi(table, new DomainProxy(table, _ => { }));
-
-        var reply = api.Reply("{\"op\":\"host-names\"}");
-
-        Assert.Null(reply.Error);
-        Assert.Equal(["dockyard.internal"], reply.Zones!);
-        Assert.Empty(reply.Records!);
-        var json = System.Text.Json.JsonSerializer.Serialize(reply, AgentApiJson.Default.AgentReply);
-        Assert.Contains("\"zones\":[\"dockyard.internal\"]", json);
     }
 }

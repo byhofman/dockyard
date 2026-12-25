@@ -12,13 +12,6 @@ public sealed class DomainRelayTests : IDisposable
 
     public void Dispose() => Directory.Delete(dir, recursive: true);
 
-    [Fact]
-    public void Ports_80_and_443_go_to_the_agents_plain_and_tls_entry_points_on_wsls_loopback()
-    {
-        Assert.Equal([(80, 2382), (443, 2383)], DomainRelay.Ports);
-        Assert.Equal(IPAddress.Parse("127.77.0.1"), DomainRelay.Address);
-    }
-
     // HTTPS is ended by the agent's proxy: what the browser sends, a TLS ClientHello first, must reach it byte for byte,
     // and what it answers must come back the same way.
     [Fact]

@@ -8,7 +8,7 @@ namespace Dockyard.Engine;
 public static class UpstreamFrames
 {
     public const string Mark = "framed";
-    // The agent's answer to a framed header; an agent from before frames closes the connection instead.
+    // The agent's answer to a framed header.
     public const byte Accepted = (byte)'+';
     public const int HeaderSize = 4;
     public const int MaxPayload = 64 * 1024;
