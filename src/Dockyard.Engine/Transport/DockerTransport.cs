@@ -7,10 +7,12 @@ public static class DockerTransport
 {
     static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
 
-    public static HttpMessageHandler CreateHandler(DockerEndpoint endpoint) => new SocketsHttpHandler
+    public static HttpMessageHandler CreateHandler(DockerEndpoint endpoint) => CreateHandler(endpoint, ConnectTimeout);
+
+    internal static HttpMessageHandler CreateHandler(DockerEndpoint endpoint, TimeSpan connectTimeout) => new SocketsHttpHandler
     {
         ConnectCallback = (_, ct) => Connect(endpoint, ct),
-        ConnectTimeout = ConnectTimeout,
+        ConnectTimeout = connectTimeout,
         PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30),
         UseProxy = false,
         AutomaticDecompression = System.Net.DecompressionMethods.None,
