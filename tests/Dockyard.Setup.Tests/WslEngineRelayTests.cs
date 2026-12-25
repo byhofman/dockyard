@@ -63,7 +63,7 @@ public sealed class WslEngineRelayTests : IDisposable
         await client.SendAsync(Encoding.ASCII.GetBytes("POST /exec/1/start"), ct);
         client.Shutdown(SocketShutdown.Send);
         var request = await ReadFrames(agent, ct);
-        await Task.Delay(100, ct);
+        await Task.Delay(TimeSpan.FromSeconds(2), ct);
 
         Assert.Equal("POST /exec/1/start", request);
         Assert.False(agent.Poll(0, SelectMode.SelectRead), "the agent's side saw the end of the connection");

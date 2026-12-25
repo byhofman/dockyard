@@ -60,7 +60,8 @@ public sealed class AgentPartsTests : IDisposable
         var socket = Path.Combine(dir, "docker.sock");
         var (client, agentSide) = await Pair();
         var proxy = DockerProxy.Serve(new SocketConnection(agentSide), socket, ct);
-        await Task.Delay(50, ct);
+        // Past the proxy's first try and into its 200 ms retry, so the socket appears while it waits.
+        await Task.Delay(500, ct);
         using var engine = EchoUnix(socket);
 
         await client.SendAsync("GET /_ping HTTP/1.1\r\n\r\n"u8.ToArray(), ct);
