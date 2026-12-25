@@ -38,6 +38,7 @@ public sealed class UninstallNetworkTests : IDisposable
     void Fake(string name, string body) =>
         File.WriteAllText(Path.Combine(dir, name), "#!/bin/sh\necho \"" + name + " $*\" >> \"$CALLS\"\n" + body);
 
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     async Task<List<string>> Uninstall(Dictionary<string, List<string>> listings)
     {
         foreach (var (table, lines) in listings)

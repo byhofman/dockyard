@@ -13,12 +13,11 @@ public sealed class ResourceSaverTests : IDisposable
     const string Token = "0123456789abcdef0123456789abcdef";
     DateTime now = new(2026, 11, 30, 9, 0, 0, DateTimeKind.Utc);
     int freed;
-    bool containers;
     readonly string dir = Directory.CreateTempSubdirectory("dy-rs").FullName;
 
     public void Dispose() => Directory.Delete(dir, recursive: true);
 
-    ResourceSaver Saver(TimeSpan? freeAfter = null) => new(() => now, _ => Task.FromResult(containers), () => { freed++; return Task.CompletedTask; }, _ => { })
+    ResourceSaver Saver(TimeSpan? freeAfter = null) => new(() => now, _ => Task.FromResult(false), () => { freed++; return Task.CompletedTask; }, _ => { })
     {
         FreeAfter = freeAfter ?? TimeSpan.FromMinutes(5),
     };

@@ -41,7 +41,7 @@ public sealed class ClusterAddonTests
         try
         {
             var file = ClusterAddons.ChartFile(ClusterAddons.Traefik, cache);
-            await File.WriteAllTextAsync(file, "chart");
+            await File.WriteAllTextAsync(file, "chart", TestContext.Current.CancellationToken);
             var lines = new List<string>();
 
             var found = await ClusterAddons.Fetch("/no/such/helm", ClusterAddons.Traefik, cache, lines.Add, cache);

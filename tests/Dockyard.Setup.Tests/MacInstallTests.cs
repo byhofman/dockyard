@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 using System.Text;
 using Dockyard.Core;
+using Dockyard.Engine;
 using Dockyard.Hosts;
 
 namespace Dockyard.Setup.Tests;
@@ -116,6 +117,7 @@ public sealed class MacInstallTests : IDisposable
     [InlineData("orbstack\n", "orbstack")]
     [InlineData(null, "default")]
     [InlineData(" ", "default")]
+    [SupportedOSPlatform("macos")]
     public void Uninstall_returns_to_the_context_from_before_the_install(string? saved, string expected) =>
         Assert.Equal(expected, MacSetup.ContextToRestore(saved));
 
@@ -243,6 +245,7 @@ public sealed class MacInstallTests : IDisposable
     [Theory]
     [InlineData(Component.Dashboard)]
     [InlineData(Component.Tray)]
+    [SupportedOSPlatform("macos")]
     public void Updating_the_dockyard_command_leaves_the_apps_running(Component app)
     {
         IEngineHost host = new MacHost(new FakeRunner());
@@ -417,6 +420,7 @@ public sealed class MacInstallTests : IDisposable
     }
 
     [Fact]
+    [SupportedOSPlatform("macos")]
     public async Task The_administrator_step_runs_before_the_app_is_deleted_and_a_failed_one_leaves_the_app()
     {
         List<string> order = [];

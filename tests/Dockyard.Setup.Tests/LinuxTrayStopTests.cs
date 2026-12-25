@@ -22,6 +22,7 @@ public sealed class LinuxTrayStopTests
         Assert.Matches(LinuxLayout.TrayProcesses, LinuxLayout.TrayHomeDir + "/dockyard-tray --background");
 
     [Fact]
+    [System.Runtime.Versioning.SupportedOSPlatform("linux")]
     public async Task Stopping_the_tray_asks_pgrep_for_the_installed_tray_only()
     {
         var runner = new FakeRunner().Returns("", exitCode: 1);

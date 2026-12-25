@@ -6,6 +6,7 @@ namespace Dockyard.Setup.Tests;
 
 // The dockyard distro as wsl.exe shows it: whether it runs, whether dockerd runs in it, and dockyard-update refusing a
 // running dockerd as the real script does.
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 sealed class FakeDistro : ICommandRunner
 {
     public bool Booted { get; set; } = true;

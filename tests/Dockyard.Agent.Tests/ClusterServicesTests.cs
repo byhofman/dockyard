@@ -103,7 +103,7 @@ public sealed class ClusterServicesTests : IDisposable
 
         engine.Find("dev-control-plane")!.State = "running";
         await services.Reconcile(Ct);
-        engine.Remove("dev-control-plane");
+        engine.Drop("dev-control-plane");
         await services.Reconcile(Ct);
         Assert.Null(engine.Find(KindForwarder.Prefix + "dev"));
     }
@@ -183,7 +183,7 @@ public sealed class ClusterServicesTests : IDisposable
         Assert.Equal("running", engine.Find(KindNfsServer.ContainerName)?.State);
         Assert.True(engine.Specs[KindNfsServer.ContainerName].Privileged);
 
-        engine.Remove(KindNfsServer.ContainerName);
+        engine.Drop(KindNfsServer.ContainerName);
         await services.Reconcile(Ct);
         Assert.Equal("running", engine.Find(KindNfsServer.ContainerName)?.State);
 
@@ -284,7 +284,7 @@ public sealed class ClusterServicesTests : IDisposable
 
         public ContainerSummary? Find(string name) => containers.FirstOrDefault(c => c.Names.Contains("/" + name));
         public void Add(ContainerSummary c) => containers.Add(c);
-        public void Remove(string name) => containers.RemoveAll(c => c.Names.Contains("/" + name));
+        public void Drop(string name) => containers.RemoveAll(c => c.Names.Contains("/" + name));
 
         public void Node(string cluster) => Add(new ContainerSummary
         {

@@ -96,6 +96,7 @@ public sealed class LocalCaTests : IDisposable
     }
 
     [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public async Task The_key_is_only_readable_by_its_owner_and_is_reused()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows goes by the folder's access list");
@@ -112,6 +113,7 @@ public sealed class LocalCaTests : IDisposable
     }
 
     [Fact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public async Task On_windows_the_file_holds_no_readable_key()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "DPAPI is Windows'");
@@ -119,7 +121,7 @@ public sealed class LocalCaTests : IDisposable
         var keys = new DpapiCaKey(folder);
         var first = await LocalCa.LoadOrCreate(folder, keys);
 
-        Assert.DoesNotContain("PRIVATE KEY", await File.ReadAllTextAsync(Path.Combine(folder, "ca.key.dpapi")));
+        Assert.DoesNotContain("PRIVATE KEY", await File.ReadAllTextAsync(Path.Combine(folder, "ca.key.dpapi"), TestContext.Current.CancellationToken));
         Assert.False(File.Exists(Path.Combine(folder, "ca.key")));
         Assert.Equal(first.Key, (await LocalCa.LoadOrCreate(folder, keys)).Key);
 

@@ -94,13 +94,13 @@ public sealed class SemVerTests
     }
 
     [Fact]
-    public void The_setting_is_off_by_default_and_saved_where_the_updates_read_it()
+    public async Task The_setting_is_off_by_default_and_saved_where_the_updates_read_it()
     {
         using var settings = new TempSettings();
         using var setup = Facade.For(new FakeHost(), settings);
 
         Assert.Equal(SettingDefinitions.Off, setup.GetSetting(SettingDefinitions.IncludePrereleases));
-        setup.SetSetting(SettingDefinitions.IncludePrereleases, SettingDefinitions.On, new Progress<SetupProgress>()).GetAwaiter().GetResult();
+        await setup.SetSetting(SettingDefinitions.IncludePrereleases, SettingDefinitions.On, new Progress<SetupProgress>());
         Assert.Equal(SettingDefinitions.On, setup.GetSetting(SettingDefinitions.IncludePrereleases));
         Assert.True(Settings.Load(settings.File).IncludePrereleases);
         Assert.Contains(setup.SettingDefinitions, d => d is { Key: SettingDefinitions.IncludePrereleases, Kind: SettingKind.Toggle, Group: SettingDefinitions.ToolsGroup });

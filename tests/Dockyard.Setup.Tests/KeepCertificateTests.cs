@@ -91,7 +91,7 @@ public sealed class KeepCertificateTests
         Directory.CreateDirectory(host.CaDirectory);
         try
         {
-            await File.WriteAllTextAsync(LocalCa.CertificateFile(host.CaDirectory), "");
+            await File.WriteAllTextAsync(LocalCa.CertificateFile(host.CaDirectory), "", TestContext.Current.CancellationToken);
             List<string> lines = [];
             var keeping = Https.KeepCertificateCurrent(agent.Client, host, () => new Settings { HttpsEnabled = true }, lines.Add, TimeSpan.FromMilliseconds(10), ct.Token);
 

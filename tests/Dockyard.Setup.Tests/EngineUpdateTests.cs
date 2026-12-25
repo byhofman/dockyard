@@ -75,12 +75,12 @@ public sealed class EngineUpdateTests : IDisposable
     }
 
     [Fact]
-    public void The_engine_s_installed_release_pins_what_is_downloaded_for_it()
+    public async Task The_engine_s_installed_release_pins_what_is_downloaded_for_it()
     {
         Component? asked = null;
         var installedOn = ComponentReleases.InstalledOn(c => { asked = c; return Task.FromResult<SemVer?>(new SemVer(0, 15, 0)); });
 
-        Assert.Equal(new SemVer(0, 15, 0), installedOn(ComponentIndex.EngineComponent).Result);
+        Assert.Equal(new SemVer(0, 15, 0), await installedOn(ComponentIndex.EngineComponent));
         Assert.Equal(Component.DockyardEngine, asked);
     }
 

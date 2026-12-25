@@ -23,7 +23,7 @@ public sealed class LocalPipeTests
 
         Assert.True(LocalPipe.TrySend(name, "boom"));
         Assert.True(LocalPipe.TrySend(name, "show"));
-        for (var i = 0; i < 250 && (Count(handled) == 0 || Count(logged) == 0); i++) await Task.Delay(20);
+        for (var i = 0; i < 250 && (Count(handled) == 0 || Count(logged) == 0); i++) await Task.Delay(20, TestContext.Current.CancellationToken);
 
         lock (handled) Assert.Equal(["show"], handled);
         lock (logged)
@@ -46,7 +46,7 @@ public sealed class LocalPipeTests
         const int clients = 6, lines = 40;
         var sent = await Task.WhenAll(Enumerable.Range(0, clients).Select(c => Task.Run(() =>
             Enumerable.Range(0, lines).Select(i => (Line: $"{c}-{i}", Sent: LocalPipe.TrySend(name, $"{c}-{i}", 5000))).ToList())));
-        for (var i = 0; i < 500 && Count(handled) < clients * lines; i++) await Task.Delay(20);
+        for (var i = 0; i < 500 && Count(handled) < clients * lines; i++) await Task.Delay(20, TestContext.Current.CancellationToken);
 
         var all = sent.SelectMany(s => s).ToList();
         Assert.Empty(all.Where(s => !s.Sent).Select(s => s.Line));
@@ -63,7 +63,7 @@ public sealed class LocalPipeTests
         await Listening(name);
 
         Assert.True(LocalPipe.TrySend(name, "show"));
-        for (var i = 0; i < 250 && Count(handled) == 0; i++) await Task.Delay(20);
+        for (var i = 0; i < 250 && Count(handled) == 0; i++) await Task.Delay(20, TestContext.Current.CancellationToken);
 
         lock (handled) Assert.Equal(["show"], handled);
     }
@@ -125,7 +125,7 @@ public sealed class LocalPipeTests
 
         for (var i = 0; i < 20; i++) Assert.True(LocalPipe.Exists(name));
         Assert.True(LocalPipe.TrySend(name, "show"));
-        for (var i = 0; i < 250 && Count(handled) == 0; i++) await Task.Delay(20);
+        for (var i = 0; i < 250 && Count(handled) == 0; i++) await Task.Delay(20, TestContext.Current.CancellationToken);
 
         lock (handled) Assert.Equal(["show"], handled);
     }
