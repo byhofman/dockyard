@@ -45,11 +45,15 @@ public sealed class SearchWidthTests
     }
 
     // A render timer tick is a frame, and the animation clock moves by the time that really passed between frames. Every
-    // headless test shares one UI thread, so this waits no longer than the transition needs.
-    static void Animate(Window window)
+    // headless test shares one UI thread, so this ticks only until the box has its width, then once more in case it would
+    // still move; a transition that never ends fails at the deadline instead.
+    static void Animate(Window window, Control box, double width)
     {
-        var until = DateTime.UtcNow + SearchWidth.Duration * 1.5;
-        while (DateTime.UtcNow < until)
+        var until = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        while (Math.Abs(box.Bounds.Width - width) > 0.5 && DateTime.UtcNow < until) Tick();
+        Tick();
+
+        void Tick()
         {
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Settle(window);
@@ -77,11 +81,11 @@ public sealed class SearchWidthTests
 
             box.Focus();
             Assert.True(box.IsFocused);
-            Animate(window);
+            Animate(window, box, SearchWidth.Focused);
             Assert.Equal(SearchWidth.Focused, box.Bounds.Width, 0.5);
 
             window.FindControl<Button>("Gear")!.Focus();
-            Animate(window);
+            Animate(window, box, SearchWidth.Rest);
             Assert.Equal(SearchWidth.Rest, box.Bounds.Width, 0.5);
         }
         finally { window.Close(); }
