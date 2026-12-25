@@ -12,6 +12,10 @@ namespace Dockyard.Dashboard.Tests;
 [Trait("Kind", "Unit")]
 [Trait("Component", "Setup")]
 [Trait("Component", "Settings")]
+[Trait("Component", "LoadBalancer")]
+[Trait("Component", "Tools")]
+[Trait("Component", "Clusters")]
+[Trait("Component", "EngineMenu")]
 public sealed class FacadeWiringTests
 {
     [Fact]

@@ -39,7 +39,7 @@ The dashboard's screens are not tests: `dotnet run --project tools/Dockyard.Scre
 |---|---|
 | Dashboard | `Builds`, `CliContext`, `ClusterAddons`, `ClusterLifecycle`, `ClusterStorage`, `Clusters`, `CodeEditor`, `Compose`, `Containers`, `Controls`, `Dialogs`, `Domains`, `EngineMenu`, `ExternalEdit`, `Failures`, `FileBrowser`, `GlobalSearch`, `HeaderRow`, `Images`, `Kubeconfig`, `ListSort`, `LoadBalancer`, `Logs`, `Networks`, `Notices`, `PanelLayout`, `PathLinks`, `Registries`, `ReportIssue`, `Selection`, `Settings`, `Setup`, `Shell`, `Store`, `Theme`, `Tools`, `Volumes` |
 | Setup | `BackgroundDuties`, `ClusterWants`, `ComponentIds`, `ComponentRules`, `DashboardChoice`, `Elevation`, `EngineConfig`, `EngineUpdate`, `Failures`, `HostDns`, `Hosts.Linux`, `Hosts.Mac`, `Hosts.Windows`, `Https`, `Kubeconfig`, `Pipes`, `Registries`, `ReportIssue`, `ResourceSaver`, `Settings`, `Setup`, `ShellProfiles`, `Tools`, `Tray`, `TrayInstance`, `Updates` |
-| Agent | `Agent.ClusterServices`, `Agent.Control`, `Agent.DiskTrim`, `Agent.Domains`, `Agent.NameServices`, `Agent.Network`, `Agent.Paths`, `Agent.Ports`, `Agent.Proxy`, `Agent.ResourceSaver`, `Agent.SwiftContract`, `Agent.WindowsEngine`, `Agent.Wire` |
+| Agent | `Agent.ClusterServices`, `Agent.Control`, `Agent.DiskTrim`, `Agent.Domains`, `Agent.NameServices`, `Agent.Network`, `Agent.Paths`, `Agent.Ports`, `Agent.Proxy`, `Agent.ResourceSaver`, `Agent.SwiftContract`, `Agent.WindowsEngine`, `Agent.Wire`, `Hosts.Linux` |
 | Engine | `Engine.Client`, `Engine.Contexts`, `Engine.Failures`, `Engine.Files`, `Engine.Importer`, `Engine.Logs`, `Engine.Scanner`, `Engine.Transport` |
 | Cli | `Cli`, `Cli.Clusters`, `Cli.Contexts`, `ReportIssue`, `Settings`, `Setup` |
 | Tray | `Tray` |
@@ -47,7 +47,7 @@ The dashboard's screens are not tests: `dotnet run --project tools/Dockyard.Scre
 
 A component is a part of the app that can be tested on its own, named as the code names it. Rules over the whole codebase (layering, one type per file, the docs and script layout) and the tests of the test helpers are `Kind=Architecture` or `Unit` with no component, and run with the full suite.
 
-A component that spans projects (`Settings`, `ReportIssue`, `Kubeconfig`, `Failures`) runs across them with
+A component that spans projects (`Settings`, `ReportIssue`, `Kubeconfig`, `Failures`, `Hosts.Linux`) runs across them with
 `dotnet test --solution Dockyard.slnx --filter-trait "Component=Settings"`.
 
 Tests that must not run at the same time share a named collection (`[Collection(...)]`), such as the install tests'

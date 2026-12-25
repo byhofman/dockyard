@@ -11,6 +11,9 @@ namespace Dockyard.Agent.Tests;
 [Trait("Kind", "Integration")]
 [Trait("Component", "Agent.Proxy")]
 [Trait("Component", "Agent.Control")]
+[Trait("Component", "Agent.ResourceSaver")]
+[Trait("Component", "Agent.Ports")]
+[Trait("Component", "Agent.Domains")]
 public sealed class AgentPartsTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("dockyard-parts-").FullName;

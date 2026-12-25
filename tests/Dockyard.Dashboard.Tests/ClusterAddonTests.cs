@@ -5,6 +5,7 @@ namespace Dockyard.Dashboard.Tests;
 
 [Trait("Kind", "Unit")]
 [Trait("Component", "ClusterAddons")]
+[Trait("Component", "Tools")]
 public sealed class ClusterAddonTests
 {
     [Fact]

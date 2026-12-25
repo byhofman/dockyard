@@ -18,6 +18,7 @@ namespace Dockyard.Dashboard.Tests;
 [Trait("Kind", "Ui")]
 [Trait("Component", "Selection")]
 [Trait("Component", "Dialogs")]
+[Trait("Component", "Clusters")]
 public sealed class SelectionAndDialogTests
 {
     static Task Ui(Action test) =>

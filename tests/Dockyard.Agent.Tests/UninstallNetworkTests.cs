@@ -7,6 +7,7 @@ namespace Dockyard.Agent.Tests;
 /// setup script matches them by what is Dockyard's own, so this runs it against the agent's own list.</summary>
 [Trait("Kind", "Integration")]
 [Trait("Component", "Agent.Network")]
+[Trait("Component", "Hosts.Linux")]
 public sealed class UninstallNetworkTests : IDisposable
 {
     readonly string dir = Path.Combine(Path.GetTempPath(), "dockyard-uninstall-" + Guid.NewGuid().ToString("N"));
