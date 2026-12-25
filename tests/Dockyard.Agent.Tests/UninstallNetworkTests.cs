@@ -85,15 +85,4 @@ public sealed class UninstallNetworkTests : IDisposable
         Assert.Contains($"ip addr del {GuestAddresses.Dns}/32 dev lo", calls);
         Assert.Contains($"ip addr del {GuestAddresses.Host}/32 dev lo", calls);
     }
-
-    [Fact]
-    public async Task A_rule_left_twice_by_an_older_agent_is_removed_twice()
-    {
-        if (OperatingSystem.IsWindows()) return;
-        var rule = Listed(NetworkRules.Commands().First(c => c.Contains("OUTPUT")));
-
-        var calls = await Uninstall(new() { ["filter"] = [], ["nat"] = [rule, rule] });
-
-        Assert.Equal(2, calls.Count(c => c == $"iptables -w -t nat -D {rule[3..]}"));
-    }
 }

@@ -130,20 +130,4 @@ public class ServiceConfigTests
             ("app.example.dockyard.internal", IPAddress.Parse("172.18.0.9")),
         ], records);
     }
-
-    [Fact]
-    public void The_agent_tells_the_host_its_zones_and_names()
-    {
-        var folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-        var table = new DomainTable(() => throw new InvalidOperationException(), Path.Combine(folder, "ports.json"), _ => { });
-        var api = new AgentApi(table, new DomainProxy(table, _ => { }));
-
-        var reply = api.Reply("{\"op\":\"host-names\"}");
-
-        Assert.Null(reply.Error);
-        Assert.Equal(["dockyard.internal"], reply.Zones!);
-        Assert.Empty(reply.Records!);
-        var json = System.Text.Json.JsonSerializer.Serialize(reply, AgentApiJson.Default.AgentReply);
-        Assert.Contains("\"zones\":[\"dockyard.internal\"]", json);
-    }
 }

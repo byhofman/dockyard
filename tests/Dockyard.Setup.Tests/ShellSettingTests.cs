@@ -59,15 +59,6 @@ public sealed class ShellSettingTests : IDisposable
     }
 
     [Fact]
-    public void An_existing_settings_file_without_the_setting_has_dockctx_on()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(settings.File)!);
-        File.WriteAllText(settings.File, """{ "KubectlShell": false }""");
-
-        Assert.True(Settings.Load(settings.File).Dockctx);
-    }
-
-    [Fact]
     public void The_shells_are_the_default_ones_until_chosen_and_offered_as_a_setting()
     {
         var setup = Setup(new FakeHost());

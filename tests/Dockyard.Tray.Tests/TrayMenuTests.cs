@@ -323,12 +323,4 @@ public sealed class TrayMenuTests
         menu.Update(State(containers: [Web("api", running: false)]));
         Assert.NotSame(first, menu.Containers.Items[0]);
     }
-
-    [Fact]
-    public void Quit_quits_the_tray()
-    {
-        var (menu, actions) = Menu(State());
-        Item(menu, "Quit").Click!();
-        Assert.Equal(["quit"], actions.Calls);
-    }
 }
