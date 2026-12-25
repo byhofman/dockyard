@@ -114,8 +114,13 @@ static class LocalCa
     static X509Certificate2 Issue(CertificateRequest request, X509Certificate2 authority, string authorityKey, DateTimeOffset notBefore, DateTimeOffset notAfter, byte[] serial)
     {
         if (notAfter > authority.NotAfter) throw new ArgumentException("The certificate would outlive its authority", nameof(notAfter));
+        if (notBefore < authority.NotBefore) throw new ArgumentException("The certificate would start before its authority", nameof(notBefore));
         using var key = ECDsa.Create();
         key.ImportFromPem(authorityKey);
+        // The key and ca.pem are kept apart (the key in the keychain or under DPAPI), so they can come apart; a certificate
+        // signed with the wrong key would never verify.
+        if (!key.ExportSubjectPublicKeyInfo().AsSpan().SequenceEqual(authority.PublicKey.ExportSubjectPublicKeyInfo()))
+            throw new CryptographicException("The certificate authority's key does not belong to its certificate");
         return request.Create(authority.SubjectName, X509SignatureGenerator.CreateForECDsa(key), notBefore, notAfter, serial);
     }
 

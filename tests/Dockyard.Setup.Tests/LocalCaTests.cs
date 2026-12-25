@@ -85,6 +85,17 @@ public sealed class LocalCaTests : IDisposable
         Assert.Equal(0, intermediate.Extensions.OfType<X509BasicConstraintsExtension>().Single().PathLengthConstraint);
     }
 
+    // The key lives in the keychain or under DPAPI and ca.pem in a folder, so the two can come apart.
+    [Fact]
+    public void A_key_that_is_not_the_ca_s_own_signs_nothing()
+    {
+        var ca = LocalCa.Create(Now);
+        var stray = ca with { Key = LocalCa.Create(Now).Key };
+
+        Assert.Throws<System.Security.Cryptography.CryptographicException>(() => LocalCa.Leaf(stray, Now));
+        Assert.Throws<System.Security.Cryptography.CryptographicException>(() => LocalCa.ClusterIntermediate(stray, "dev", Now));
+    }
+
     [Fact]
     public void A_certificate_for_the_domains_is_short_lived()
     {
