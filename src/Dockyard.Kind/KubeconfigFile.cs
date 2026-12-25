@@ -8,7 +8,7 @@ namespace Dockyard.Kind;
 static class KubeconfigFile
 {
     public const string BackupSuffix = ".dockyard-backup";
-    static readonly TimeSpan LockWait = TimeSpan.FromSeconds(5);
+    internal static TimeSpan LockWait { get; set; } = TimeSpan.FromSeconds(5);
 
     public static YamlMappingNode Read(string path)
     {

@@ -17,6 +17,8 @@ public sealed class DeclaredDomainTests
         chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
         chain.ChainPolicy.CustomTrustStore.Add(root);
         chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        // A chain that does not build makes macOS go looking for the missing issuer online, seconds per name.
+        chain.ChainPolicy.DisableCertificateDownloads = true;
         if (intermediate is not null) chain.ChainPolicy.ExtraStore.Add(intermediate);
         return chain;
     }
