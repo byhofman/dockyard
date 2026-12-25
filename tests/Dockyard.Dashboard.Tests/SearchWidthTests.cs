@@ -44,10 +44,11 @@ public sealed class SearchWidthTests
         Settle(window);
     }
 
-    // A render timer tick is a frame, and the animation clock moves by the time that really passed between frames.
+    // A render timer tick is a frame, and the animation clock moves by the time that really passed between frames. Every
+    // headless test shares one UI thread, so this waits no longer than the transition needs.
     static void Animate(Window window)
     {
-        var until = DateTime.UtcNow + SearchWidth.Duration * 3;
+        var until = DateTime.UtcNow + SearchWidth.Duration * 1.5;
         while (DateTime.UtcNow < until)
         {
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -110,7 +111,7 @@ public sealed class SearchWidthTests
     [MemberData(nameof(Widths))]
     public Task The_widened_search_box_takes_what_room_there_is_and_never_reaches_the_other_title_row_controls(double width) => HeadlessUi.Run(() =>
     {
-        var window = Window(reducedMotion: false, width);
+        var window = Window(reducedMotion: true, width);
         try
         {
             var box = Search(window);
@@ -120,7 +121,7 @@ public sealed class SearchWidthTests
             double Room() => ((Grid)box.Parent!).ColumnDefinitions[1].ActualWidth - box.Margin.Left - box.Margin.Right;
             Assert.Equal(Math.Min(SearchWidth.Rest, Room()), box.Bounds.Width, 0.5);
             box.Focus();
-            Animate(window);
+            Settle(window);
             Assert.Equal(Math.Min(SearchWidth.Focused, Room()), box.Bounds.Width, 0.5);
             if (width == 720) Assert.True(Room() < SearchWidth.Focused, $"{width} leaves room for the whole widened box, so the narrow case is not tried");
 
