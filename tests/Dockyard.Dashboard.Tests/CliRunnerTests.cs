@@ -4,7 +4,6 @@ using Dockyard.Tests.Shared;
 
 namespace Dockyard.Dashboard.Tests;
 
-[Trait("Kind", "RealCli")]
 [Trait("Component", "CliContext")]
 public sealed class CliRunnerTests
 {

@@ -1,5 +1,6 @@
 using System.Security.Cryptography.X509Certificates;
 using Dockyard.Core;
+using Dockyard.Tests.Shared;
 
 namespace Dockyard.Setup.Tests;
 
@@ -138,7 +139,7 @@ public sealed class LocalCaTests : IDisposable
         Assert.Null(await keys.Read());
     }
 
-    [Fact]
+    [OptInFact(OptIn.Keychain)]
     public async Task On_macos_the_key_is_in_the_keychain_and_no_file_holds_it()
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "The keychain is macOS'");
