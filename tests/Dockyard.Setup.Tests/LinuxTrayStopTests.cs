@@ -25,6 +25,7 @@ public sealed class LinuxTrayStopTests
     [System.Runtime.Versioning.SupportedOSPlatform("linux")]
     public async Task Stopping_the_tray_asks_pgrep_for_the_installed_tray_only()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Linux host");
         var runner = new FakeRunner().Returns("", exitCode: 1);
 
         await new LinuxComponents(runner, new LinuxRoot(runner), new HttpClient()).StopTray();

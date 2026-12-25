@@ -118,8 +118,11 @@ public sealed class MacInstallTests : IDisposable
     [InlineData(null, "default")]
     [InlineData(" ", "default")]
     [SupportedOSPlatform("macos")]
-    public void Uninstall_returns_to_the_context_from_before_the_install(string? saved, string expected) =>
+    public void Uninstall_returns_to_the_context_from_before_the_install(string? saved, string expected)
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "macOS host");
         Assert.Equal(expected, MacSetup.ContextToRestore(saved));
+    }
 
     [Theory]
     [InlineData("/Applications/Dockyard.app/Contents/MacOS/", "/Applications/Dockyard.app")]
@@ -248,6 +251,7 @@ public sealed class MacInstallTests : IDisposable
     [SupportedOSPlatform("macos")]
     public void Updating_the_dockyard_command_leaves_the_apps_running(Component app)
     {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "macOS host");
         IEngineHost host = new MacHost(new FakeRunner());
 
         Assert.False(host.SelfUpdateStops(app));
@@ -423,6 +427,7 @@ public sealed class MacInstallTests : IDisposable
     [SupportedOSPlatform("macos")]
     public async Task The_administrator_step_runs_before_the_app_is_deleted_and_a_failed_one_leaves_the_app()
     {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "macOS host");
         List<string> order = [];
         Func<Action<string>, Task> Step(string name, Exception? fails = null) => _ => { order.Add(name); return fails is null ? Task.CompletedTask : Task.FromException(fails); };
         Func<Action<string>, bool, Task> app = (_, _) => { order.Add("app"); return Task.CompletedTask; };
