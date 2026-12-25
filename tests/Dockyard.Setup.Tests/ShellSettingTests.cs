@@ -17,7 +17,7 @@ public sealed class ShellSettingTests : IDisposable
 
     public void Dispose() => settings.Dispose();
 
-    DockyardSetup Setup(FakeHost host, Func<Part, IReadOnlyList<string>, IReadOnlyList<string>>? missing = null) => new(host, settings.Settings, new ShellProfiles
+    DockyardSetup Setup(FakeHost host, Func<Part, IReadOnlyList<string>, IReadOnlyList<string>>? missing = null) => Facade.For(host, settings, shells: new ShellProfiles
     {
         Available = () => available,
         Add = (part, ids, _) => applied.Add((part, Added, string.Join(",", ids))),

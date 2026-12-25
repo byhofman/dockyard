@@ -23,7 +23,7 @@ public sealed class DashboardPresenceTests : IDisposable
 
     public void Dispose() => settings.Dispose();
 
-    DockyardSetup For(FakeHost host) => new(host, settings.Settings, ShellProfilesFor.Nothing) { Caller = null, Errors = settings.Errors, ClusterFolder = settings.ClusterFolder, DashboardOpen = () => false };
+    DockyardSetup For(FakeHost host) => new(host, settings.Settings, ShellProfilesFor.Nothing) { Caller = null, Errors = settings.Errors, ClusterFolder = settings.ClusterFolder, DashboardOpen = () => false, Kubeconfig = settings.Kubeconfig };
 
     [Theory]
     [InlineData(true)]

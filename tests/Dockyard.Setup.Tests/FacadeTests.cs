@@ -212,6 +212,7 @@ public sealed class FacadeTests : IDisposable
             Errors = settings.Errors,
             ClusterFolder = settings.ClusterFolder,
             DashboardOpen = () => false,
+            Kubeconfig = settings.Kubeconfig,
         };
     }
 
@@ -339,7 +340,7 @@ public sealed class FacadeTests : IDisposable
     {
         var host = new FakeHost { Installed = true };
         List<IReadOnlyList<string>> handedOff = [];
-        var setup = new DockyardSetup(host, settings.Settings, ShellProfilesFor.Nothing) { Caller = null, HandOff = (_, args, _, _) => { handedOff.Add(args); return Task.FromResult(DockyardSetup.Ok); }, Errors = settings.Errors, ClusterFolder = settings.ClusterFolder, DashboardOpen = () => false };
+        var setup = new DockyardSetup(host, settings.Settings, ShellProfilesFor.Nothing) { Caller = null, HandOff = (_, args, _, _) => { handedOff.Add(args); return Task.FromResult(DockyardSetup.Ok); }, Errors = settings.Errors, ClusterFolder = settings.ClusterFolder, DashboardOpen = () => false, Kubeconfig = settings.Kubeconfig };
 
         await setup.Update(["DockyardCli", "Dashboard"], progress);
         await setup.Remove("tray", removeData: false, progress);

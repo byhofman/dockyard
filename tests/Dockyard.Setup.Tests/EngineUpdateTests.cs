@@ -64,6 +64,7 @@ public sealed class EngineUpdateTests : IDisposable
             Errors = settings.Errors,
             ClusterFolder = settings.ClusterFolder,
             DashboardOpen = () => false,
+            Kubeconfig = settings.Kubeconfig,
         };
         setup.ExitRequested += () => exits++;
 
@@ -127,7 +128,12 @@ public sealed class EngineUpdateTests : IDisposable
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("macos")]
-    MacComponents Mac() => new(ProcessRunner.Instance, new HttpClient(github, disposeHandler: false));
+    // Releases that know of no installed app and no prerelease choice, so nothing of this Mac's install or settings counts.
+    MacComponents Mac()
+    {
+        var http = new HttpClient(github, disposeHandler: false);
+        return new(ProcessRunner.Instance, http, releases: new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, null, http));
+    }
 
     [System.Runtime.Versioning.SupportedOSPlatform("macos")]
     [Fact]

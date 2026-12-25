@@ -8,9 +8,9 @@ namespace Dockyard.Hosts;
 // the dashboard and dockyard-host, Dockyard Tray.app with the tray), dockyard-host for a CLI without the dashboard, the VM
 // files from the engine's release, and the docker CLI and its plugins where no Homebrew brings them.
 [SupportedOSPlatform("macos")]
-sealed class MacComponents(ICommandRunner runner, HttpClient http, string? localAssets = null)
+sealed class MacComponents(ICommandRunner runner, HttpClient http, string? localAssets = null, ComponentReleases? releases = null)
 {
-    ComponentReleases? releases;
+    ComponentReleases? releases = releases;
     ComponentReleases Releases => releases ??= ComponentReleases.For(Installed, localAssets, http);
     public PinnedDownloads Downloader { get; } = new(http);
 

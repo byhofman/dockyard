@@ -6,7 +6,7 @@ namespace Dockyard.Dashboard.Features.Resources;
 // it until the vulnerability database learns more, and a rebuilt image is a new id without one.
 sealed class ImageScans(string folder)
 {
-    public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dockyard", "scans");
+    public static string DefaultFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dockyard", "scans");
 
     public (ScanReport Report, DateTimeOffset At)? Load(string imageId, string image)
     {
