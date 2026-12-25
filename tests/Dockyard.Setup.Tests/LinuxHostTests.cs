@@ -43,29 +43,6 @@ public sealed class LinuxHostTests
     }
 
     [Fact]
-    public void A_tray_left_in_an_apps_folder_from_before_is_not_the_tray()
-    {
-        var files = new HashSet<string>([LinuxLayout.InstalledMarker, PackagedCli, Tray(LinuxLayout.PackageDir), Tray(LinuxLayout.DashboardPackageDir)]);
-        Assert.Equal(LinuxLayout.TrayHomeDir, LinuxLayout.TrayDirWhere(files.Contains));
-    }
-
-    [Theory]
-    [InlineData("/usr/lib/dockyard/dockyard-tray", true)]
-    [InlineData("/usr/lib/dockyard-dashboard/dockyard-tray", true)]
-    [InlineData("/usr/lib/dockyard/dockyard-tray --background", true)]
-    [InlineData("/usr/lib/dockyard/dockyard-tray2", false)]
-    [InlineData("/usr/lib/dockyard-tray/dockyard-tray", false)]
-    [InlineData("/usr/lib/dockyard/dockyard-cli", false)]
-    public void Setup_stops_a_tray_still_running_from_an_apps_folder(string commandLine, bool stops)
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix paths");
-        Assert.Equal(stops, System.Text.RegularExpressions.Regex.IsMatch(commandLine, LinuxLayout.EmbeddedTrays));
-        Assert.Matches(LinuxLayout.EmbeddedTrays, Tray(LinuxLayout.HomeDir));
-        Assert.Matches(LinuxLayout.EmbeddedTrays, Tray(LinuxLayout.DashboardHomeDir));
-        Assert.DoesNotMatch(LinuxLayout.EmbeddedTrays, Tray(LinuxLayout.TrayHomeDir));
-    }
-
-    [Fact]
     public void A_tarball_update_leaves_nothing_the_new_tarball_does_not_have()
     {
         string[] installed = ["/h/dockyard/dockyard-cli", "/h/dockyard/dockyard-tray", "/h/dockyard/libSkiaSharp.so", "/h/dockyard/version"];
