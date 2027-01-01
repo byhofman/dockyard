@@ -99,7 +99,8 @@ static class Fictive
         ComponentRow Row(string id, string title, string group, string? at, string? newest, string source, string? required, string? needs, string? flag, bool canRemove = false, bool engine = false) =>
             new(id, title, group, installed ? at : null, installed ? newest : null, source, required, needs, flag,
                 CanAdd: installed && at is null && flag is not null, CanRemove: installed && canRemove && at is not null,
-                CanUpdate: installed && at is not null && newest is not null && at != newest) {
+                CanUpdate: installed && at is not null && newest is not null && at != newest)
+                {
                     Default = !installed || at is not null, HoldsContainers = engine,
                     NoVersionBecause = source == brew ? "Homebrew installs only its newest version." : engine ? "It comes with the Dockyard engine: choose that one's version instead." : null,
                 };
@@ -126,7 +127,7 @@ static class Fictive
             new(id, title, group, at, newest, source, required, needs, flag, CanAdd: false, CanRemove: required is null, CanUpdate: at != newest)
             {
                 Default = true, HoldsContainers = engine,
-                NoVersionBecause = engine ? Dockyard.Core.VersionChoice.DockerBuilds : null,
+                NoVersionBecause = engine ? "Docker publishes no checksums for its builds, so Dockyard brings only the version it was released with." : null,
                 Target = id == "Kubectl" ? at : null,
             };
         return

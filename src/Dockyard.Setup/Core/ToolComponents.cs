@@ -65,9 +65,10 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
     public async Task<bool> FromPackageManager(Action<string> log, CliTool tool, bool onlyIfChanged = true)
     {
         if (!Carries(tool) || !await packages!.IsAvailable()) return false;
+        SemVer? before = null;
         try
         {
-            var before = await packages.Installed(tool);
+            before = await packages.Installed(tool);
             // A held version is installed when it is not the one there, older or newer; otherwise only a newer one.
             var held = target?.Invoke(tool);
             if (!onlyIfChanged || before is null || (held ?? await packages.Available(tool)) is not { } wanted || (held is null ? wanted > before : wanted != before))
@@ -78,7 +79,7 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
             return true;
         }
         // Asked for that version, not for whichever one works: only Dockyard's copy of the same version stands in for it.
-        catch (InvalidOperationException e) when (!onlyIfChanged && target?.Invoke(tool) is { } held && (dockyard.Pinned(tool)?.Version != held || await packages.Installed(tool) is not null))
+        catch (InvalidOperationException e) when (!onlyIfChanged && target?.Invoke(tool) is { } held && (before is not null || dockyard.Pinned(tool)?.Version != held))
         {
             throw new InvalidOperationException($"{tool.Title} {held} could not be installed: {e.Message}", e);
         }
