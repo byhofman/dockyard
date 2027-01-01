@@ -24,16 +24,21 @@ sealed partial record BackupPlan(IReadOnlyList<BackupEntry> Entries, IReadOnlyLi
         ClusterAddons.All.Append(NfsStorage.Driver).Select(a => (a.Release, a.Namespace));
 
     // From every object the cluster lists, what to make again and in which step. Objects a controller owns come back from
-    // their owner, Helm's from their release; a claim is kept even when owned, since its volume holds the data.
+    // their owner, Helm's from their release's manifest; a claim is kept even when owned, since its volume holds the data.
+    // What the manifest does not name one by one (a List, a document YamlDotNet refuses, an object an earlier revision
+    // left behind) is saved as it runs.
     public static BackupPlan From(IReadOnlyList<JsonObject> objects, IEnumerable<(string Release, string Namespace)> addonReleases)
     {
         var addons = addonReleases.ToHashSet();
+        var addonNamespaces = addons.Select(a => a.Namespace).ToHashSet();
         var revisions = objects.Where(HelmRelease.IsReleaseSecret).Select(o => (Secret: o, Release: HelmRelease.FromSecret(o)))
             .Where(r => r.Release is not null).ToList();
         var known = revisions.Select(r => (r.Release!.Name, r.Release.Namespace)).ToHashSet();
         var notes = new List<string>();
         var entries = new List<BackupEntry>();
         var releases = new List<HelmRelease>();
+        var inManifest = new HashSet<(string Release, string ReleaseNamespace, string Kind, string Name, string? Namespace)>();
+        var undeployed = new HashSet<(string, string)>();
         foreach (var group in revisions.GroupBy(r => (r.Release!.Name, r.Release.Namespace)))
         {
             if (addons.Contains(group.Key)) continue;
@@ -41,6 +46,7 @@ sealed partial record BackupPlan(IReadOnlyList<BackupEntry> Entries, IReadOnlyLi
             if (deployed.Release is not { } release)
             {
                 notes.Add($"Helm release {group.Key.Namespace}/{group.Key.Name} has no deployed revision and is not made again");
+                undeployed.Add(group.Key);
                 continue;
             }
             releases.Add(release);
@@ -48,7 +54,13 @@ sealed partial record BackupPlan(IReadOnlyList<BackupEntry> Entries, IReadOnlyLi
                 entries.Add(Entry(RestoreStep.HelmReleases, secret));
             foreach (var document in Documents(release.Manifest))
             {
-                if (Identify(document) is not var (kind, ns, name)) continue;
+                if (Identify(document) is not var (kind, ns, name))
+                {
+                    notes.Add($"Helm release {release.Namespace}/{release.Name}: {Source(document)} does not name one object, so what it made is saved as it runs; a Pod of its own is not made again");
+                    continue;
+                }
+                inManifest.Add((release.Name, release.Namespace, kind, name, ns ?? release.Namespace));
+                inManifest.Add((release.Name, release.Namespace, kind, name, null));
                 entries.Add(new BackupEntry(kind == "CustomResourceDefinition" ? RestoreStep.Crds : RestoreStep.HelmReleases, kind, ns ?? release.Namespace, name, document, Yaml: true, Manager: "helm"));
             }
         }
@@ -59,14 +71,29 @@ sealed partial record BackupPlan(IReadOnlyList<BackupEntry> Entries, IReadOnlyLi
         foreach (var o in objects)
         {
             var (kind, ns, name) = (Kind(o), Namespace(o), Name(o));
-            if (HelmRelease.IsReleaseSecret(o) || Skip(o, kind, ns, name, known, selectors)) continue;
+            if (HelmRelease.IsReleaseSecret(o))
+            {
+                if (HelmRelease.FromSecret(o) is not null) continue;
+                notes.Add($"Helm's Secret {ns}/{name} could not be read and is saved as it is; its objects are saved as they run");
+            }
+            var owner = ReleaseOf(o) is { } r && known.Contains(r) ? r : ((string Name, string Namespace)?)null;
+            if (owner is { } release)
+            {
+                if (addons.Contains(release) || undeployed.Contains(release)) continue;
+                if (inManifest.Contains((release.Name, release.Namespace, kind, name, ns)))
+                {
+                    if (kind == "PersistentVolume" && NodeLocal(o) is { } own) volumes.Add(own);
+                    continue;
+                }
+            }
+            if (Skip(o, kind, ns, name, owner is not null, addonNamespaces, selectors)) continue;
             if (kind == "Job" && Finished(o))
             {
                 notes.Add($"Job {ns}/{name} had finished and is not run again");
                 continue;
             }
             if (kind == "PersistentVolume" && NodeLocal(o) is { } volume) volumes.Add(volume);
-            entries.Add(Entry(StepOf(kind, ns), o));
+            entries.Add(Entry(StepOf(kind, ns), o) is var entry && owner is not null ? entry with { Manager = "helm" } : entry);
         }
         return new BackupPlan(Order(entries), releases, volumes, notes);
     }
@@ -80,13 +107,19 @@ sealed partial record BackupPlan(IReadOnlyList<BackupEntry> Entries, IReadOnlyLi
     static string? Annotation(JsonObject o, string key) => (string?)o["metadata"]?["annotations"]?[key];
     static string? Label(JsonObject o, string key) => (string?)o["metadata"]?["labels"]?[key];
 
-    static bool Skip(JsonObject o, string kind, string? ns, string name, HashSet<(string, string)> releases, HashSet<(string?, string)> selectors)
+    static (string Name, string Namespace)? ReleaseOf(JsonObject o) =>
+        Annotation(o, "meta.helm.sh/release-name") is { } release ? (release, Annotation(o, "meta.helm.sh/release-namespace") ?? "") : null;
+
+    static string Source(string document) =>
+        document.Split('\n').FirstOrDefault(l => l.StartsWith("# Source: ", StringComparison.Ordinal))?[10..].Trim() ?? "a document of its manifest";
+
+    static bool Skip(JsonObject o, string kind, string? ns, string name, bool ofRelease, HashSet<string> addonNamespaces, HashSet<(string?, string)> selectors)
     {
-        if (ns is not null && SystemNamespaces.Contains(ns)) return true;
+        if (ns is not null && SystemNamespaces.Contains(ns) && !ofRelease) return true;
         if (Dockyard.Contains((kind, ns, name))) return true;
         if (kind != "PersistentVolumeClaim" && o["metadata"]?["ownerReferences"] is JsonArray { Count: > 0 }) return true;
-        if (Annotation(o, "meta.helm.sh/release-name") is { } release && releases.Contains((release, Annotation(o, "meta.helm.sh/release-namespace") ?? ""))) return true;
-        if (Annotation(o, "helm.sh/hook") is not null) return true;
+        // Helm keeps no record of what a hook made, so it is saved as it runs, but for what an add-on's hooks made.
+        if (Annotation(o, "helm.sh/hook") is not null && ns is not null && addonNamespaces.Contains(ns)) return true;
         return kind switch
         {
             "Namespace" => name == "default" || SystemNamespaces.Contains(name),

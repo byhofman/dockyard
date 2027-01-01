@@ -2,6 +2,16 @@
 
 Non-obvious choices, newest first.
 
+## 2027-01-01: An upgrade saves as it runs what a Helm release made outside the objects its manifest names
+
+Adds to the 2026-11-30 upgrade entry. Every object with a release's annotation was left out, as if the manifest brought it
+back, but a chart may render a `kind: List`, a document YamlDotNet refuses (a repeated key, which Helm accepts), or leave
+an object behind with `helm.sh/resource-policy: keep`. Those were lost without a word. Now only what the manifest names
+one by one is left out; the rest is saved from the cluster under the field manager `helm`, and a document that names no
+single object is noted. Passing a List on as it is would put its CRDs in the wrong step, and `kubectl -n` refuses items of
+another namespace. What a hook made is saved too, since Helm keeps no record of it, except in an add-on's namespace. The
+files of a node-local volume a chart makes itself are copied like any other.
+
 ## 2027-01-01: A component can be held at a version wherever its source has more than one
 
 #472. The chosen version is what the component's "latest" is while it is held, so the check, the update and setup need no

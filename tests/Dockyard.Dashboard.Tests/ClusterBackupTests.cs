@@ -120,6 +120,73 @@ public sealed class ClusterBackupTests
         Assert.Contains(helm, e => e.Yaml && e.Kind == "Deployment" && e.Namespace == "shop" && e.Name == "hello" && e.Manager == "helm" && e.Content.Contains("replicas: 2"));
     }
 
+    static JsonObject Release(string name, string manifest)
+    {
+        using var packed = new MemoryStream();
+        using (var gzip = new System.IO.Compression.GZipStream(packed, System.IO.Compression.CompressionMode.Compress, leaveOpen: true))
+            gzip.Write(System.Text.Encoding.UTF8.GetBytes(new JsonObject
+            {
+                ["name"] = name, ["namespace"] = "shop", ["version"] = 1, ["info"] = new JsonObject { ["status"] = "deployed" }, ["manifest"] = manifest,
+            }.ToJsonString()));
+        var release = Convert.ToBase64String(System.Text.Encoding.ASCII.GetBytes(Convert.ToBase64String(packed.ToArray())));
+        return Json($$"""{"apiVersion":"v1","kind":"Secret","type":"helm.sh/release.v1","metadata":{"name":"sh.helm.release.v1.{{name}}.v1","namespace":"shop"},"data":{"release":"{{release}}"}}""");
+    }
+
+    static JsonObject OfRelease(string kind, string name, string? ns, string rest = "")
+    {
+        var o = Json($$"""{"kind":"{{kind}}","metadata":{"name":"{{name}}","annotations":{"meta.helm.sh/release-name":"app","meta.helm.sh/release-namespace":"shop"}}{{rest}}}""");
+        if (ns is not null) o["metadata"]!["namespace"] = ns;
+        return o;
+    }
+
+    [Fact]
+    public void What_a_release_made_outside_the_objects_its_manifest_names_is_saved_as_it_runs()
+    {
+        const string volume = ""","spec":{"hostPath":{"path":"/data/own"},"nodeAffinity":{"required":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"kubernetes.io/hostname","operator":"In","values":["dev-worker"]}]}]}}}""";
+        var secret = Release("app", """
+            ---
+            # Source: app/templates/config.yaml
+            kind: ConfigMap
+            metadata:
+              name: named
+            ---
+            # Source: app/templates/volume.yaml
+            kind: PersistentVolume
+            metadata:
+              name: own
+            ---
+            # Source: app/templates/monitors.yaml
+            kind: List
+            items:
+            - kind: ConfigMap
+              metadata:
+                name: listed
+            ---
+            # Source: app/templates/twice.yaml
+            kind: Deployment
+            metadata:
+              name: twice
+              labels:
+                app: a
+                app: a
+            """);
+        var broken = Json("""{"kind":"Secret","type":"helm.sh/release.v1","metadata":{"name":"sh.helm.release.v1.lost.v1","namespace":"shop"},"data":{"release":"bm9uc2Vuc2U="}}""");
+        var hook = Json("""{"kind":"Secret","metadata":{"name":"from-hook","namespace":"shop","annotations":{"helm.sh/hook":"pre-install"}}}""");
+        var addonHook = Json("""{"kind":"Role","metadata":{"name":"check","namespace":"traefik","annotations":{"helm.sh/hook":"post-install"}}}""");
+        var plan = BackupPlan.From(
+            [secret, OfRelease("ConfigMap", "named", "shop"), OfRelease("PersistentVolume", "own", null, volume), OfRelease("ConfigMap", "listed", "shop"), OfRelease("RoleBinding", "listed", "kube-system"),
+             OfRelease("Deployment", "twice", "shop"), OfRelease("Secret", "kept-from-before", "shop"), broken, hook, addonHook], BackupPlan.AddonReleases);
+
+        Assert.Equal(["ConfigMap shop/listed", "Deployment shop/twice", "RoleBinding kube-system/listed", "Secret shop/from-hook", "Secret shop/kept-from-before", "Secret shop/sh.helm.release.v1.lost.v1"],
+            plan.Entries.Where(e => e.Step == RestoreStep.Namespaced).Select(e => e.Title).Order(StringComparer.Ordinal));
+        Assert.Equal("helm", plan.Entries.Single(e => e.Title == "ConfigMap shop/listed").Manager);
+        Assert.Single(plan.Entries, e => e.Name == "named");
+        Assert.Equal([new NodeVolume("own", "dev-worker", "/data/own")], plan.Volumes);
+        Assert.Contains(plan.Notes, n => n.Contains("app/templates/monitors.yaml"));
+        Assert.Contains(plan.Notes, n => n.Contains("app/templates/twice.yaml"));
+        Assert.Contains(plan.Notes, n => n.Contains("sh.helm.release.v1.lost.v1"));
+    }
+
     [Fact]
     public void A_manifest_is_split_into_its_documents()
     {
