@@ -67,16 +67,18 @@ sealed class ComponentRowView : Grid
     readonly Button update = Action("Update", "update");
     readonly Button add = Action("Add", null);
     // Quiet, and always there rather than on hover, so a keyboard and a touch screen reach it as well.
-    readonly Button remove = Action("Remove", "ghost");
+    readonly Button remove = Action("Remove", "ghost", LastWidth);
     const double NarrowWidth = 640;
+    // Remove and Required stand in the same place, so what is before them lines up from row to row.
+    const double LastWidth = 78;
     readonly Button hold = Action("Version…", "ghost");
-    readonly Button required = new() { Focusable = true, MinWidth = 78 };
+    readonly Button required = new() { Focusable = true, MinWidth = LastWidth };
     readonly StackPanel busy = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 0) };
     readonly TextBlock busyText = new() { VerticalAlignment = VerticalAlignment.Center };
 
-    static Button Action(string text, string? style)
+    static Button Action(string text, string? style, double minWidth = 72)
     {
-        var b = new Button { Content = text, MinWidth = 72, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var b = new Button { Content = text, MinWidth = minWidth, HorizontalContentAlignment = HorizontalAlignment.Center };
         b.Classes.Add("compact");
         if (style is not null) b.Classes.AddRange(style.Split(' '));
         return b;

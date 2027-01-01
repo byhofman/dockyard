@@ -529,7 +529,7 @@
             <ProgressBar IsIndeterminate="{Binding IsIndeterminate}" Value="{Binding Percent}" Maximum="100" />
             <TextBlock Classes="muted small" Text="{Binding Progress}" TextWrapping="Wrap" />
           </StackPanel>
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0">
           <StackPanel Spacing="12" Margin="0,0,12,0">
           <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding HasMessage}" />
           <ItemsControl ItemsSource="{Binding Fields}" IsEnabled="{Binding IsIdle}">
