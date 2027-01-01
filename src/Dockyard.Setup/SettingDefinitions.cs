@@ -111,7 +111,7 @@ public static class SettingDefinitions
             SettingKind.Toggle, null, LinuxEngineOnly: false, NeedsAdmin: false, ToolsGroup),
             s => s.IncludePrereleases, (s, on) => s.IncludePrereleases = on));
         all.Add(Minutes(new(UpdateCooldown, "Wait before offering updates",
-            "Offers a new release only once this computer has known of it this long, so others find a bad one first. Update now takes it without the wait, as naming it in dockyard update does.",
+            "Offers a release only once this computer has known of it this long, so others find a bad one first. Update now takes it without the wait.",
             SettingKind.Choice, UpdateCooldownChoices.Select(c => c.Value).ToList(), LinuxEngineOnly: false, NeedsAdmin: false, ToolsGroup,
             ChoiceTitles: UpdateCooldownChoices.Select(c => c.Title).ToList()),
             s => s.UpdateCooldownDays, (s, days) => s.UpdateCooldownDays = days));
