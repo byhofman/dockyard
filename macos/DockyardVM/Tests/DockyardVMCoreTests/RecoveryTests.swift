@@ -54,6 +54,23 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(health.check(problem: "no ping", now: start + 150), .restart("not answering for 120 seconds: no ping"))
     }
 
+    func testABootThatNeverReachesTheAgentIsReportedAndThenRestarted() {
+        XCTAssertEqual(BootHealth.check(bootedAt: start, now: start + 89), .booting)
+        XCTAssertEqual(BootHealth.check(bootedAt: start, now: start + 90), .late("did not answer within 90 seconds of booting"))
+        XCTAssertEqual(BootHealth.check(bootedAt: start, now: start + 180), .restart("it did not answer within 180 seconds of booting"))
+    }
+
+    func testAnEngineStartedByHandThatHangsWhileBootingIsStartedAgain() {
+        var recovery = EngineRecovery(time: { _ in "09:00" })
+        recovery.clear()
+        recovery.unhealthy("did not answer within 90 seconds of booting", since: start)
+        XCTAssertTrue(recovery.wire.hasPrefix(VmControl.recoveryUnhealthy + " "))
+        XCTAssertEqual(recovery.lost("it did not answer within 180 seconds of booting", at: start + 180), 0)
+        XCTAssertTrue(recovery.isStarting)
+        recovery.started()
+        XCTAssertEqual(recovery.state, .restarted)
+    }
+
     func testAnAgentThatStaysSilentIsAProblem() {
         XCTAssertNil(EngineHealth.silence(lastHeard: start, now: start + 10))
         XCTAssertEqual(EngineHealth.silence(lastHeard: start, now: start + 50), "the agent in the VM has sent nothing for 50 seconds")

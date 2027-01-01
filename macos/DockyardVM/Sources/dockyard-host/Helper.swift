@@ -69,6 +69,7 @@ final class Helper {
             // A Mac that slept heard nothing from the guest meanwhile, which says nothing about its health.
             self?.health.reset()
             self?.machine?.lastHeard = Date()
+            self?.machine?.bootedAt = Date()
         }
         if let text = try? String(contentsOfFile: lostMarker, encoding: .utf8) {
             let modified = (try? FileManager.default.attributesOfItem(atPath: lostMarker)[.modificationDate] as? Date) ?? Date()
@@ -101,11 +102,12 @@ final class Helper {
         machine.onIdle = { [weak self] idle in DispatchQueue.main.async { self?.idle(idle) } }
         machine.onStop = { [unowned self] code, lost in self.stopped(code, lost: lost) }
         self.machine = machine
-        machine.start { [unowned self] in self.waitForEngine(machine, until: Date().addingTimeInterval(90)) }
+        machine.start { [unowned self] in self.waitForEngine(machine) }
     }
 
-    /// The agent takes docker connections once it listens; one before that would only be closed.
-    func waitForEngine(_ machine: Machine, until: Date) {
+    /// The agent takes docker connections once it listens; one before that would only be closed. How long that may take is
+    /// for the health check to say: a guest that crashed while booting can leave a connection without any answer.
+    func waitForEngine(_ machine: Machine) {
         machine.connector(VsockPort.docker) { fd in
             DispatchQueue.main.async {
                 if let fd { close(fd) }
@@ -115,16 +117,14 @@ final class Helper {
                     self.gate.asleep = false
                     self.health.reset()
                     machine.lastHeard = Date()
+                    self.recovery.answers()
                     if self.recovery.isStarting {
                         self.recovery.started()
                         log(self.recovery.text)
                     }
                     self.release(nil)
-                } else if Date() < until {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.waitForEngine(machine, until: until) }
                 } else {
-                    self.release("The Linux engine did not answer within 90 seconds")
-                    if self.recovery.isStarting { machine.kill("it did not answer within 90 seconds of booting") }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.waitForEngine(machine) }
                 }
             }
         }
@@ -258,7 +258,10 @@ final class Helper {
             machine.kill("the Linux kernel panicked (\(panic))")
             return
         }
-        guard ready else { return }
+        guard ready else {
+            judgeBoot(machine)
+            return
+        }
         let silence = EngineHealth.silence(lastHeard: machine.lastHeard, now: Date())
         machine.connector(VsockPort.docker) { fd in
             DispatchQueue.global().async {
@@ -266,6 +269,16 @@ final class Helper {
                 if let fd { close(fd) }
                 DispatchQueue.main.async { self.judge(machine, problem: problem ?? silence) }
             }
+        }
+    }
+
+    func judgeBoot(_ machine: Machine) {
+        switch BootHealth.check(bootedAt: machine.bootedAt, now: Date()) {
+        case .booting: break
+        case .late(let problem):
+            release("The Linux engine \(problem)")
+            recovery.unhealthy(problem, since: machine.bootedAt)
+        case .restart(let reason): machine.kill(reason)
         }
     }
 
