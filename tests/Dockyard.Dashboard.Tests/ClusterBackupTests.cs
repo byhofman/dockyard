@@ -129,12 +129,12 @@ public sealed class ClusterBackupTests
                 ["name"] = name, ["namespace"] = "shop", ["version"] = 1, ["info"] = new JsonObject { ["status"] = "deployed" }, ["manifest"] = manifest,
             }.ToJsonString()));
         var release = Convert.ToBase64String(System.Text.Encoding.ASCII.GetBytes(Convert.ToBase64String(packed.ToArray())));
-        return Json($$"""{"apiVersion":"v1","kind":"Secret","type":"helm.sh/release.v1","metadata":{"name":"sh.helm.release.v1.{{name}}.v1","namespace":"shop"},"data":{"release":"{{release}}"}}""");
+        return Json($$$"""{"apiVersion":"v1","kind":"Secret","type":"helm.sh/release.v1","metadata":{"name":"sh.helm.release.v1.{{{name}}}.v1","namespace":"shop"},"data":{"release":"{{{release}}}"}}""");
     }
 
     static JsonObject OfRelease(string kind, string name, string? ns, string rest = "")
     {
-        var o = Json($$"""{"kind":"{{kind}}","metadata":{"name":"{{name}}","annotations":{"meta.helm.sh/release-name":"app","meta.helm.sh/release-namespace":"shop"}}{{rest}}}""");
+        var o = Json($$$"""{"kind":"{{{kind}}}","metadata":{"name":"{{{name}}}","annotations":{"meta.helm.sh/release-name":"app","meta.helm.sh/release-namespace":"shop"}}{{{rest}}}}""");
         if (ns is not null) o["metadata"]!["namespace"] = ns;
         return o;
     }

@@ -180,6 +180,7 @@ public sealed class LinuxHostTests
         Assert.StartsWith("[Desktop Entry]\nType=Application", entry);
     }
 
+#pragma warning disable CA1416
     [Theory]
     [InlineData("dockyard-0.16.0-1.x86_64.rpm", "0.16.0", false)]
     [InlineData("dockyard-0.17.0-1.x86_64.rpm", "0.16.0", false)]
@@ -206,6 +207,7 @@ public sealed class LinuxHostTests
         Assert.Null(LinuxPackages.Newest(Tools.Kubectl, null));
         Assert.Equal(new SemVer(3, 0, 0), LinuxPackages.Newest(Tools.Helm, new(3, 0, 0)));
     }
+#pragma warning restore CA1416
 
     [Fact]
     public void Setup_script_is_embedded_with_the_polkit_rule()

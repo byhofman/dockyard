@@ -928,6 +928,8 @@ version in the item is the CLI's, known after the tray's own check; from the sha
 
 ## 2026-11-30: Settings keep the sidebar, as its last entry
 
+Superseded in part by 2026-12-02, "The gear is the only way into Settings": the sidebar entry is gone.
+
 Audit findings styling-39, usability-13/21. This replaces #241's Settings that covered the whole window and closed back to
 where you were. **Settings** is an entry of its own at the foot of the sidebar, apart from the sections and not one of
 them; it shows selected while open, and choosing a section leaves it, so there is no close button. The gear in the title
@@ -936,6 +938,8 @@ goes while Settings are open, since it does not search them. Tools is the **Upda
 dockyard.internal settings and your own domains share one **Domains** tab.
 
 ## 2026-11-30: .NET's own error texts stay in the dashboard and the tray
+
+Superseded in part since 2026-12-01: no project sets `UseSystemResourceKeys` any more, the guest agent included; `PlainErrorRuleTests` checks it.
 
 Audit finding usability-06. The dashboard and the tray were published with `UseSystemResourceKeys`, so a timeout reached
 the screen as `net_http_connect_timedout`. The 2026-11-07 entry already turned it off for the app and the wizard for this
@@ -1007,7 +1011,7 @@ signed bundle is never modified after install.
 ## 2026-11-30: A declared domain gets a root CA of its own, constrained to it, approved once
 
 #214 (DOK-43). A domain of the user's own, such as `dev.example.com`, that kind clusters publish to through external-dns
-and Dockyard answers for, declared with `dockyard domain add` or under **Settings › Declared domains**.
+and Dockyard answers for, declared with `dockyard domain add` or under **Settings › Domains**.
 
 - **A root per domain, not Dockyard's root widened.** The local CA's constraint names `dockyard.internal` and is what
   the 2026-11-06 entries rest on. Each declared domain gets a root of its own (`Dockyard CA for <domain>`), constrained
@@ -1027,7 +1031,7 @@ and Dockyard answers for, declared with `dockyard domain add` or under **Setting
 - **Checked against public DNS before any approval.** An SOA or NS record at exactly that name, asked of this
   computer's DNS servers and then 1.1.1.1 and 8.8.8.8, means the domain exists publicly, and declaring it would hide
   the real one on this computer and in every container. The command line refuses without `--even-if-public`; the
-  dashboard's dialog turns into **Declare anyway**. A domain nobody could check is declared with a warning. A
+  dashboard's dialog turns into **Add anyway**. A domain nobody could check is declared with a warning. A
   subdomain of a domain that exists, the usual case, is not warned about. Names under `.local`, `localhost`, `.arpa`,
   `.onion` and `dockyard.internal`, and one overlapping a declared domain, are refused.
 - **The agent answers it authoritatively**, as a zone of its own in dockyard-dns for each view, holding only what
@@ -1071,7 +1075,7 @@ volume with its claim, class, size, access modes and status, and the claims stil
 - **The database is updated in a step of its own** (`grype db update`), then the scan runs with auto-update off. Seen on the owner's laptop: a scan that had to download the database first exited 0 with no output at all, and the same scan right after gave the report.
 - **Grype pulls an image that is not on the engine** (it reads `docker:<name>` through the engine, which pulls), so `dockyard image scan nginx:1.29` works without a pull first. A failure shows Grype's own `ERROR` line.
 - **One row per package and id:** Grype lists a match once per way it matched (by distro and by CPE, say). A CVE links to NVD, a GHSA to GitHub's advisories, anything else to Grype's https data source when it has one.
-- **A scan is kept per image id** (2026-11-30): the dashboard saves Grype's report under `%APPDATA%Dockyardscans<id>.json` and shows it again on the image's Scan tab with when it was made. The id is the content's hash, so the report stays true for that image until the database learns more; *Scan again* replaces it, and a rebuilt image starts without one.
+- **A scan is kept per image id** (2026-11-30): the dashboard saves Grype's report under `<app data>/Dockyard/scans/<id>.json` and shows it again on the image's Scan tab with when it was made. The id is the content's hash, so the report stays true for that image until the database learns more; *Scan again* replaces it, and a rebuilt image starts without one.
 - **Linux engine only:** the Windows engine cannot run Grype's Linux image, and Grype does not read Windows packages anyway, so Scan is off there and the command uses the Linux engine as `dockyard cluster` does.
 - **`--fail-on <severity>` exits 3**, so CI tells findings apart from a scan that failed (1) and wrong arguments (2). `--severity` only shortens the list; the counts stay complete.
 
@@ -1096,7 +1100,7 @@ block is wanted at all.
 DOK-71, #224; supersedes the data loss in the 2026-11-26 upgrade entry. The cluster is still made again, since kind has no upgrade in place, but first its own state is saved to `<app data>/Dockyard/upgrades/<cluster>`, all of it through `docker exec` on the nodes (`ClusterShell`), so nothing on this computer needs kubectl or a route to the cluster:
 
 - **What is saved:** every object of every kind that can be listed and created, outside `kube-system`, `kube-public`, `kube-node-lease` and kind's `local-path-storage`, without what the API server sets (uid, resourceVersion, status, managedFields, a Service's clusterIP, a PV's claimRef uid, a Job's generated selector). Left out: what a controller owns (it makes it again), events, leases, endpoint slices, nodes, kind's and Kubernetes' own RBAC and priority classes, finished Jobs (listed: they would run again), and what Dockyard's add-ons bring, their Helm releases and the objects they make outside Helm, since the definition brings those back. A claim is kept even when a StatefulSet owns it: its volume holds the data.
-- **Helm releases** are read from Helm's own Secrets (chart, version, values and the rendered manifest) and go back as those Secrets plus their manifest, not by installing the chart again: Helm keeps no repository, a chart could be gone or offline, and values a template drew at random (a generated password) would change and no longer match the data on the volume. `helm list` and `helm upgrade` then work as before. Objects Helm owns are left out of the plain objects.
+- **Helm releases** are read from Helm's own Secrets (chart, version, values and the rendered manifest) and go back as those Secrets plus their manifest, not by installing the chart again: Helm keeps no repository, a chart could be gone or offline, and values a template drew at random (a generated password) would change and no longer match the data on the volume. `helm list` and `helm upgrade` then work as before. Objects Helm owns are left out of the plain objects, apart from those its manifest does not name (2027-01-01).
 - **Node-local volumes** (kind's `standard` class and other hostPath or local PVs) are folders inside node containers and go with them. The containers on their nodes are stopped first (kubelet, then crictl), so a database's files are copied as it left them, and each folder is copied out with tar, owners and modes included. Files on the shared host folder and on dockyard-nfs live on the engine, outside the nodes, and are not copied: the PV objects pointing at them are made again and find them as they were.
 - **Putting back** goes in steps: volume files first, before any claim exists; then CRDs, waiting until they are established; namespaces, PVs and other cluster-wide objects; claims, bound to their old PVs by name; Helm releases; the other objects; and admission webhooks and policies last, so they judge nothing before their own pods run. Objects are made with `kubectl create`, so what the new cluster already has, from kind or the add-ons, stays as it is. The exception is what was applied server side: a Helm release's manifest (Helm 4 applies server side as `helm`) and objects a GitOps controller applied go back with `kubectl apply --server-side` under that same field manager, because under `kubectl-create` the next `helm upgrade` or sync fails on conflicting fields (seen with Helm 4.3). What fails is tried again every 15 seconds while that helps, and what still does not apply is listed.
 - **The saved state stays until everything went back.** An upgrade that failed half way, or put back only part, goes on from it when it is run again (`dockyard cluster upgrade`, Upgrade… or making a lost cluster again), rather than saving the new, empty cluster over it. Putting back again is safe because it only creates.
@@ -1137,6 +1141,8 @@ changes the user's `.wslconfig`, so `autoMemoryReclaim` is not an option; the en
   the tray's polling is not); a timer in the tray or the dashboard (neither has to run, 2026-11-25).
 
 ## 2026-11-30: The tray is its own download on every OS
+
+Superseded in part by 2026-12-15, "An engine release reaches every install by itself; the apps carry no engine". The separate tray still holds.
 
 #144, owner 2026-11-27 ("a seperate tray would make it easier to understand because each os has the same approach"). On
 macOS the tray was `Dockyard.app`'s executable and came with the dashboard's release (a CLI-only install got a tray-only
@@ -1222,6 +1228,8 @@ and reached the internet.
 
 ## 2026-11-27: Components release on their own, found through `components.json`
 
+Superseded in part by 2026-12-15, "An engine release reaches every install by itself; the apps carry no engine": no app carries the guest bundle.
+
 From docs/design/components-and-releases.md (accepted 2026-11-25: "one binary is wrong"), deleted with the move to issues.
 
 - **Four components**, each its own version and tag: the CLI (`cli/v…`), the tray (`tray/v…`), the dashboard (`dashboard/v…`) and the engine image (`engine/v…`); `v<version>` releases all four in the order engine, tray, dashboard, CLI. A release carries only its component's assets and its own `SHA256SUMS`. Dockyard's own service containers are pinned by digest in `Dockyard.Setup`, not released.
@@ -1245,7 +1253,7 @@ From docs/design/dockyard-services.md, deleted with the move to issues. Owner: "
 Owner 2026-11-27 ("the convention is version with a v* prefix"; the CLI keeps the latest badge). The release skill now writes the notes into the annotated tag and never creates the Release itself; vaultbar v0.6.0 failed when it did.
 
 - **Tags:** `cli/v<version>`, `tray/v<version>`, `dashboard/v<version>`, `engine/v<version>`, and `v<version>` for all four. Releases before 0.10 keep their old `cli/0.9.0` tags; `components.json` names each entry's tag, so the updater and the one-liners follow either, but `DOCKYARD_VERSION` now only reaches `v` tags, and an install from before 0.10 that fetches its installed release's assets (`ReleaseTag` without an index tag) finds them again only once that component is on 0.10. No compatibility shim: v0.
-- **A single component** publishes through `upsert-release@v4`: a draft until its assets are on it, the tag's message as notes, then public. A `v` tag still goes through `scripts/release-component.sh`, which needs per-component asset lists and the index update in between.
+- **A single component** publishes through `upsert-release` (now the repository's own copy in `.github/actions`): a draft until its assets are on it, the tag's message as notes, then public. A `v` tag still goes through `scripts/release-component.sh`, which needs per-component asset lists and the index update in between.
 - **Latest:** GitHub has one latest release per repository. The CLI's keeps it (`latest: 'false'` for the others), since the gitops download probe follows `releases/latest`; a version with a `-` suffix is a prerelease and never latest.
 - **Reruns:** a component release that is already published keeps its notes and flags and only gets its assets replaced, checked and indexed; it used to be skipped, which would have left a Release made first by hand without assets.
 
@@ -1260,6 +1268,8 @@ DOK-83, owner 2026-11-27 ("40 minutes is way to long for a release!"; "change it
 - **Caveats:** a CI runner is a throwaway machine, so the Windows firewall is switched off for the `host.docker.internal` test only when `GITHUB_ACTIONS` is set. Booting the macOS VM needs a Mac that can (`DOCKYARD_INSTALL_BOOT=1`), and the steps that change system files on a Mac need `DOCKYARD_INSTALL_ADMIN=1`.
 
 ## 2026-11-26: The CLI is the core; the Toolbox is gone, and the tray and the dashboard are components
+
+Superseded in part by 2026-11-27, "Neither the CLI nor the dashboard is the core", and for the packages by 2026-11-30, "The tray is its own download on every OS". The Toolbox is still gone.
 
 DOK-59, DOK-60 and DOK-41, owner 2026-11-26 (the CLI is the core; the tray is a tiny process of its own and CLI + tray is a whole install; the dashboard gets Tools and Settings; `dockyard setup` asks; logic lives in one library; no compatibility). The Toolbox (`src/Dockyard`) was installer, manager window and tray in one program, so an engine-only install still carried a window, every rule lived next to a view model, and the `dockyard` command handed its work to whatever Toolbox ran. What moved where:
 
@@ -1295,9 +1305,13 @@ DOK-20, owner 2026-11-24 ("you can make it fit right?"). As the 2026-11-13 entry
 
 ## 2026-11-24: Setup hands its --assets folder to the installed app
 
+Superseded by 2026-11-26, "The CLI is the core; the Toolbox is gone": the tray's pipe went with it. `--assets` is given to setup itself.
+
 Since the one window, setup on an install of the same or a newer version hands over to the installed app's window. That app was not started with `--assets`, so **Add** downloaded the dashboard from the GitHub release, which a tag's end-to-end run does not have yet (it publishes after the tests), and the v0.8.0 build failed there. The Settings command on the tray's pipe now carries setup's folder (`settings <full path>`), and the tray uses it for installs and updates from then on. The pipe is for this user alone and the folder was given to setup explicitly, so nothing new is trusted.
 
 ## 2026-11-24: Shared storage for kind is a folder on the engine, chosen per cluster when it is made
+
+Superseded in part: load balancers are a choice per cluster, for which dockyard-agent runs the provider while a running cluster wants one, and NFS is the second storage choice.
 
 DOK-35, owner 2026-11-24 ("storage enablement should be per kind cluster"). The plan was an NFS server container with the NFS CSI driver; it needed NFS in the engine's kernel, unverified on the Mac VM.
 
@@ -1321,6 +1335,8 @@ Closing the dashboard's window hides it; it stays connected, so opening it from 
 
 ## 2026-11-24: Setup only installs or updates; the installed app's window manages, and the tray finds updates itself
 
+Superseded in part by 2026-11-26, "The CLI is the core; the Toolbox is gone" (setup has no window), and 2026-11-30, "The tray's Update Dockyard item opens the updates rather than running them". The six-hour check and the retry after 30 minutes still hold.
+
 Owner feedback (2026-11-24): three UIs felt like too many, the tray should notice and install updates itself, and show what it updates to. Setup and the tray were already one exe and one window, in two modes, but both showed the full manage view, so running the downloaded exe again gave a second window managing the same install.
 
 - **Setup on an install as new as itself hands over:** it opens the installed app's window (through the tray's pipe, or by starting the tray) and exits. Only on an older install does it open, with just **Update to <version>**. A branch build is 0.0.0, which installs over any release, so it hands over only to an install of itself. `--setup` still opens it. If the installed window does not come up within 20 s, setup opens as before.
@@ -1330,6 +1346,8 @@ Owner feedback (2026-11-24): three UIs felt like too many, the tray should notic
 - **Window titles differ:** "Dockyard Setup" and "Dockyard" (the dashboard, since 2026-11-30; the process and file stay "Dockyard Dashboard").
 
 ## 2026-11-23: kind's LoadBalancer services get an address through cloud-provider-kind in a container
+
+Superseded in part: dockyard-agent runs the provider, not the dashboard, and each cluster has its own choice. The pinned container still holds.
 
 DOK-34, owner 2026-11-23. kind has no load balancer of its own, so a `type: LoadBalancer` service stayed pending.
 
@@ -1359,6 +1377,8 @@ Owner feedback round (2026-11-23): no multi-select or bulk actions; deleting fro
 - **Rows have readable names** for UI Automation and screen readers (they read as the record's `ToString` before).
 ## 2026-11-23: The tray and wizard are published ReadyToRun
 
+Superseded: the wizard went on 2026-11-26, and the tray is published with native AOT.
+
 The owner found the wizard and the tray window slow to open. Measured on the owner's Windows laptop, from process start to window: the dashboard (native AOT) 0.3 s, the wizard 2.2 to 4.7 s. Trimming takes the precompiled code out of the runtime's own assemblies, so the single-file app JIT-compiled CoreLib and Avalonia on every launch.
 
 - **`PublishReadyToRun`:** 0.75 to 1.1 s to the window (1.8 s the first time, while Defender scans the new file). The Windows exe grows from 42 to 69 MB, next to the 125 MB engine image the wizard downloads anyway. Private memory with the window open is unchanged (46 → 43 MB).
@@ -1381,7 +1401,7 @@ The owner's rule for every byhofman app (2026-11-20): "Dotted divider remove tha
 
 DOK-27, the November restyle round (owner: "polish, the same as Vaultbar got"). This supersedes 2026-11-15's "the logo's blue as the accent, nothing more". The accent stays the deep end of the logo container's gradient (`#1B74C9`). The logo now also shows in four more places. The light stop (`#5DB7FF`) is the dark theme's links and brand icons. The crane's colour, `#8CCAF7` on the dark icon and `#1B5E9E` on the light one, is the selected sidebar item's text and icon. A running compose project's icon is the brand blue. The tray's running icon is `#2E86DA`, a blue on the container's gradient, in place of Docker's `#2496ED`. Selection is a brand-tinted wash with weight, never an outline. The wizard's active engine card loses its accent border for the same wash.
 
-The wizard and the tray window were dark-only (`RequestedThemeVariant="Dark"`). They now follow the system theme like the dashboard, with the same tokens, so the two apps look like one product in either theme. All colours are tokens in the two `App.axaml` files. `BrandingTests` checks four things: the logo ties, AA for every text and surface pair in both themes, 3:1 for icons, and that no view has a colour literal. `TrayIconTests` checks that the tray colours stand out at 3:1 on a light and a dark menu bar. See `docs/design/restyle-2026-11.md`.
+The wizard and the tray window were dark-only (`RequestedThemeVariant="Dark"`). They now follow the system theme like the dashboard, with the same tokens, so the two apps look like one product in either theme. All colours are tokens in the two `App.axaml` files. `BrandingTests` checks four things: the logo ties, AA for every text and surface pair in both themes, 3:1 for icons, and that no view has a colour literal. `TrayIconTests` checks that the tray colours stand out at 3:1 on a light and a dark menu bar. The wizard and the tray window went on 2026-11-26.
 
 ## 2026-11-17: An image's files come from a container of it that never runs, read once into a tree
 
@@ -1445,6 +1465,8 @@ DOK-28. Creating a cluster in the dashboard puts its context, cluster and user (
 
 ## 2026-11-13: DOK-20 stays open: macOS asks a person before any trust setting goes
 
+Superseded by 2026-11-24, "On macOS the trust setting goes where a person can approve it".
+
 Tried in the refactor pass: the user's setting with `security remove-trusted-cert`, the system's by exporting the admin trust settings as root, deleting our SHA-1 entry with PlistBuddy and importing them back. The macOS end-to-end run hung at uninstall and was cancelled after 12 minutes, as `remove-trusted-cert` did before: macOS waits for an authorization dialog for trust-setting changes, also as root and without a screen. So the change was taken back. What is left is removing it only where a person can answer the dialog (the tray window and the wizard window), which needs uninstall to know whether it runs silent; the entry left after a silent uninstall names a certificate and key that are already gone.
 
 ## 2026-11-13: Security audit (feedback round 1): every download pinned, the Linux engine behind this user's pipe
@@ -1452,7 +1474,7 @@ Tried in the refactor pass: the user's setting with `security remove-trusted-cer
 The owner asked for a full audit. What changed and why:
 
 - **Every third-party binary is pinned with its SHA-256,** in `image/versions.env` and `image/versions.sha256`, which the image build reads too: Docker's static builds (they publish no checksums), Compose, Buildx, the credential helpers and kind. Before, all but kind followed upstream's newest release after 14 days without any check, and the image build piped `wget` into `tar`. A Dockyard release moves the versions; the pins are the newest stable releases at least 14 days old, for Defender's prevalence rule. Updates on a Linux host still come from Docker's signed repository; the pin only says when one is offered.
-- **The Linux engine on Windows is no longer an open TCP port.** `tcp://127.0.0.1:2375` reached root on the engine, and through it the user's files on C:, for every user of the PC and for any web page by DNS rebinding. dockerd now listens on its unix socket only; dockyard-agent serves it to Windows, with mirrored networking on loopback and with NAT on WSL's address for its gateway alone, and only after the connection names a 256-bit token. The tray makes the token once in `%LOCALAPPDATA%\Dockyard\engine.token`, writes it to the distro (`/etc/dockyard/windows.token`, root only) before each engine start, and serves `\\.\pipe\dockyard_linux` and `dockyard_linux_agent` for the current user alone. The pipes are message mode, as dockerd's own: docker's half-close on a pipe is an empty message, which the relay passes on, so exec and attach keep their output. The agent API (2379) moved behind the same token. The engine on Windows now always needs the tray, which it did with NAT networking already. A program that took the pipe name first makes the engine not start, rather than being used.
+- **The Linux engine on Windows is no longer an open TCP port.** `tcp://127.0.0.1:2375` reached root on the engine, and through it the user's files on C:, for every user of the PC and for any web page by DNS rebinding. dockerd now listens on its unix socket only; dockyard-agent serves it to Windows, with mirrored networking on loopback and with NAT on WSL's address for its gateway alone, and only after the connection names a 256-bit token. The tray (since 2026-11-25 dockyard-host, with or without a tray) makes the token once in `%LOCALAPPDATA%\Dockyard\engine.token`, writes it to the distro (`/etc/dockyard/windows.token`, root only) before each engine start, and serves `\\.\pipe\dockyard_linux` and `dockyard_linux_agent` for the current user alone. The pipes are message mode, as dockerd's own: docker's half-close on a pipe is an empty message, which the relay passes on, so exec and attach keep their output. The agent API (2379) moved behind the same token. The engine on Windows now always needs the tray, which it did with NAT networking already. A program that took the pipe name first makes the engine not start, rather than being used.
 - **WSL interop is off in the engine's distro.** Nothing there starts Windows programs, and with it on a privileged container could run any .exe as the user, DPAPI included.
 - **host.docker.internal refuses Docker's and Dockyard's own ports on every platform** (2353, 2354, 2375 to 2383, and 15353 on the Mac), not only 2375 and 2378 on WSL.
 - **Files next to the installer are no longer taken by themselves.** The installer usually sits in Downloads, where any web page can leave a `dockyard-linux-9.9.9-x86_64.tar.gz`, which was imported as the engine or installed as root. `--assets <folder>` asks for it; the end-to-end tests and `install.ps1 -Build` pass it. The tray's own update still installs the dashboard from the folder it downloaded and checked it into.
@@ -1467,6 +1489,8 @@ Not changed, on purpose: `alpine` and the .NET SDK image are official images by 
 
 ## 2026-11-12: With WSL's NAT networking, Dockyard carries 127.0.0.1:2375 itself
 
+Superseded by 2026-11-13, "Security audit (feedback round 1)": no TCP port is opened; the engine is reached through a pipe and a token.
+
 kind on the Windows runner failed at "Writing configuration": it reads a file through `docker exec`, and the output arrived empty. Every `docker exec`, `docker attach` and `docker run` without `-d` printed nothing from Windows, while the same exec inside WSL, also over TCP on its own `127.0.0.1:2375`, worked. The listener on Windows' `127.0.0.1:2375` was `wslrelay`, WSL's localhost relay for NAT networking. The docker CLI half-closes the connection once stdin is done, and the engine only writes the output after that; the relay loses what comes after the half-close. Pulls and other plain requests were never affected, which is why nothing caught it.
 
 - **dockerd no longer listens on WSL's loopback with NAT networking,** so `wslrelay` does not take the port. dockyard-agent serves the engine on WSL's own address, port 2375, and accepts only the default gateway, which is Windows. A container reaching that address is refused, like `host.docker.internal:2375` already was.
@@ -1476,6 +1500,8 @@ kind on the Windows runner failed at "Writing configuration": it reads a file th
 - **Tests:** the agent's listener and the Windows relay each pass an exchange where the engine answers only after the client half-closed, and the Windows end-to-end run now checks `docker exec`, an attached `docker run` and stdin through `docker exec -i`, and starts the engine through the tray as a user does.
 
 ## 2026-11-12: kind is pinned with its checksums, installed by default, and the dashboard reads clusters from the engine
+
+Superseded in part: `dockyard cluster` exists, kubectl and Helm are components, and since 2026-11-13 every download is pinned.
 
 `DOK-22`, the owner's "basic kind support" (feedback round 1).
 
@@ -1500,6 +1526,8 @@ kind on the Windows runner failed at "Writing configuration": it reads a file th
 `DOK-18`. Every `MainViewModel` loaded and saved the real `settings.json`, so the wizard and component tests, which xUnit runs in parallel, read and wrote one file at the same time. On Windows a write while another test reads it fails with a sharing violation, `Run` turned that into the status line, and the row never updated, which is why only Windows failed. The tests also changed the settings of whoever ran them. `Settings` now remembers the file it was loaded from and saves there, and the view model takes one; the app passes none and gets the user's file as before, and each test gets its own in a temporary folder. Nothing in the app changes how or where it saves.
 
 ## 2026-11-07: Releases are read from github.com, not the API
+
+Superseded in part: the tools are pinned in the repository since 2026-11-13, and Dockyard's own parts come from `components.json` since 2026-11-27. Not using the API still holds.
 
 Anonymous API calls are limited to 60 an hour per address, shared by everyone behind one office network or VPN, and an install or update failed on it. Nothing in Dockyard calls the API now.
 
@@ -1534,6 +1562,8 @@ A privileged container on the engine's Linux can read `/Users` on a Mac and `/mn
 
 ## 2026-11-06: Any component can be removed, except what the rest stands on
 
+Superseded in part by 2026-11-27, "Neither the CLI nor the dashboard is the core": either app can go as long as one stays. docs/reference.md has the current table.
+
 The owner asked for every component to be a row with Add and Remove, in the wizard and with `--with` and `--without`.
 
 | Required | Why |
@@ -1551,11 +1581,15 @@ The owner asked for every component to be a row with Add and Remove, in the wiza
 
 ## 2026-11-06: The dashboard's version is shown and updated on its own, and the release stays one
 
+Superseded by 2026-11-27, "Components release on their own, found through `components.json`".
+
 The dashboard has its own row with versions and **Update**, and one can be newer than the app. It is still built from the same tag: separate release trains would mean a second tag series and asset set for something the same commit always builds. On Linux its package depends on the exact version of the app's, so updating it updates both, and the row says so.
 
 The installed version comes from the file on Windows, and from `--version` on macOS and Linux. A dashboard from before this has no `--version` and would open its window, so it is never asked: it came with the app's version.
 
 ## 2026-11-06: The process is called Dockyard Dashboard, and only the published file changed name
+
+Superseded in part: on Windows and Linux the file and process are `dockyard-dashboard`; the older names are no longer looked for since 2026-11-26.
 
 What Task Manager's Details tab, Activity Monitor and `ps` show comes from the file name, and Task Manager's Processes tab from the file description, so both changed. The assembly stays `Dockyard.Dashboard`, since `avares://` addresses go by assembly name and a space would have to survive all of them. The release asset also stays `Dockyard.Dashboard.zip`: scripts and trays already out there ask for it by name.
 
@@ -1564,6 +1598,8 @@ What Task Manager's Details tab, Activity Monitor and `ps` show comes from the f
 - **A v0.2.1 tray updating itself** runs the old installer code, which unpacks the new name next to the old file. The tray finds either, and the next wizard run removes the old file, because the tray cannot write to Program Files by itself.
 - **Defender exclusions go by path,** so an app update now also adds the new path.
 ## 2026-11-06: The local CA's key stays on the host, and only for dockyard.test
+
+Superseded in part by the entries of 2026-11-25: the domain is `dockyard.internal`, and the path length is 1 because each cluster gets an intermediate.
 
 `DOK-16`. A CA in the trust store is a risk to everything the browser trusts, so it is built to be worth little if taken:
 
@@ -1575,6 +1611,8 @@ What Task Manager's Details tab, Activity Monitor and `ps` show comes from the f
 - **Where the key is:** see the entry on keeping it off the shares.
 
 ## 2026-11-06: Domains resolve per place, and no port 80 is taken on the host
+
+Superseded in part by 2026-11-25, "Container names move to dockyard.internal, without an alias": read `dockyard.internal` for `dockyard.test`.
 
 `*.dockyard.test` (`.test` is reserved, so it can never be a real name) is answered by the agent, which also proxies HTTP by `Host` header to the container. The name resolves to something different from each place, because no single address works from all of them:
 
@@ -1634,6 +1672,8 @@ On macOS and in WSL the app renders the engine's `daemon.json` at every start (m
 
 ## 2026-11-06: Host and name services live in dockyard-agent, on addresses only the engine's Linux has
 
+Superseded in part by 2026-12-15, "An engine release reaches every install by itself; the apps carry no engine": the agent comes from the engine's release. The addresses still hold.
+
 `host.docker.internal` works without `--add-host` by making the agent the DNS server of every container (daemon.json `dns`), which also gives one place for domains later. The other options were dnsmasq, one more process and config file for no gain, or `--add-host` at each `docker run`, which is not automatic.
 
 - **198.19.250.1 (DNS) and .254 (the host)** sit on `lo` inside the engine's Linux. They are in the benchmark range, and nothing outside that Linux ever sees them, so they cannot clash with a VPN.
@@ -1650,6 +1690,8 @@ On a locked Mac, Avalonia's native code aborts at startup with error -6661, so n
 Uninstall removes every bundle with Dockyard's id that it can find (where the login item points, both Applications folders, `.new` and `.old` leftovers), because the wizard from a one-liner only knew `~/Applications`. A bundle with another id is never touched.
 
 ## 2026-11-05: The wizard owns the install, the one-liners only fetch it
+
+Superseded by 2026-11-26, "The CLI is the core; the Toolbox is gone": there is no wizard, the options are `--with` and `--without`, and the file is `dockyard-windows-x64.exe`.
 
 The owner found install logic in `install.ps1` and manual steps in the README. All install logic is now in `Dockyard` itself, one binary with three faces: the wizard window, `--silent`, and the tray. The scripts download it, check `SHA256SUMS` and launch it, passing their arguments through.
 
@@ -1704,9 +1746,13 @@ The owner chose `.internal`, the name space ICANN reserved for private use, over
 
 ## 2026-11-25: All installation logic is in the Toolbox; the one-liners only fetch it
 
+Superseded by 2026-11-26, "The CLI is the core; the Toolbox is gone": the logic is in the library `Dockyard.Setup`.
+
 The owner: the Toolbox is meant for installing all components and features, and the scripts the one-liners download stay minimal. Each script finds the release, downloads the Toolbox, checks it against `SHA256SUMS` and starts it with its arguments. `install.ps1` lost `-Build` (`gh run download` and `--assets` do the same by hand), the `-EngineOnly` and `-NoStart` aliases, the clean-up of earlier downloads and the Defender exclusion it added when the Toolbox was blocked; it now says how to allow it. DNS routing rules and trusting the CA stay in the Toolbox's setup, not in dockyard-host, which only runs what has to run while the engine does.
 
 ## 2026-11-27: Neither the CLI nor the dashboard is the core; each app packages and installs on its own
+
+Superseded in part by 2026-11-30, "The tray is its own download on every OS", and 2026-12-15, "An engine release reaches every install by itself; the apps carry no engine".
 
 DOK-79 and DOK-78. The owner: "dockyard cli is NOT the core and can be uninstalled/installed seperate from dashboard and vice versa". This replaces DOK-59's CLI as the core component. Both apps are a presentation layer over `Dockyard.Setup`, and either runs the whole setup, silently too: `dockyard setup --silent` and `dockyard-dashboard --setup --silent` take the same arguments, and `--without cli` / `--with cli` add or remove the command. That is what DOK-78 needs, so packagers can later take either app; winget and Homebrew are not done (nothing is published there yet).
 
