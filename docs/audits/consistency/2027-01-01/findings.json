@@ -1,0 +1,1646 @@
+{
+ "schemaVersion": 1,
+ "lens": "consistency",
+ "repo": "byhofman/dockyard",
+ "date": "2027-01-01",
+ "range": {
+  "from": null,
+  "to": "cc029407097bee16f4962a7c0c3a1caac209d261"
+ },
+ "findings": [
+  {
+   "id": "consistency-2027-01-01-01",
+   "fingerprint": "change:readme-proposition#capability-claims/licence",
+   "title": "README says Dockyard is MIT, its licence is GPL 3.0",
+   "item": "change:readme-proposition",
+   "check": "capability-claims",
+   "severity": "high",
+   "effort": "S",
+   "description": "README.md calls Dockyard MIT twice. LICENSE is the GNU GPL version 3, GitHub shows GPL-3.0, and the Linux packages and the winget manifest say GPL-3.0-only. Somebody who reuses the code on the README's word breaks the licence it is really under. The same words were in the README before the range; the rewrite repeated them. docs/decisions.md has no entry on the licence.",
+   "expected": "What the README claims is what ships.",
+   "improvement": "Say GPL-3.0 in both README lines, or, if MIT is what is meant, change LICENSE, the three package files and packaging/winget/render.ps1 together. Which of the two is the owner's choice.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "README.md",
+     "line": 9,
+     "note": "free and open source (MIT)"
+    },
+    {
+     "type": "file",
+     "file": "README.md",
+     "line": 134,
+     "note": "MIT. The dashboard icons are"
+    },
+    {
+     "type": "file",
+     "file": "LICENSE",
+     "line": 1,
+     "note": "GNU GENERAL PUBLIC LICENSE"
+    },
+    {
+     "type": "file",
+     "file": "packaging/linux/dockyard.yaml",
+     "line": 12,
+     "note": "license: GPL-3.0-only"
+    },
+    {
+     "type": "file",
+     "file": "packaging/winget/render.ps1",
+     "line": 63,
+     "note": "License: GPL-3.0-only"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "survived",
+    "note": "Judged on origin/main (7077e0d): README.md:9 'free and open source (MIT)' and README.md:134 'MIT.', while LICENSE is GPL version 3, packaging/linux/dockyard.yaml:12, dockyard-tray.yaml:12, dockyard-dashboard.yaml:11 and packaging/winget/render.ps1:63 say GPL-3.0-only, and GitHub reports GPL-3.0. docs/decisions.md there has no entry on the licence. The other MIT mentions are third-party icons and are right. High by the lens: the reader is told something false. Already corrected on this branch (README.md:9 and 134, commit 7ba0968), so it closes when the branch merges."
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-02",
+   "fingerprint": "change:install-mac-sh-removed#sibling-apps/gitops-probe",
+   "title": "The download monitoring still asks for files that are gone",
+   "item": "change:install-mac-sh-removed",
+   "check": "sibling-apps",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The download probes, kept in another repository, still ask for install-mac.sh and Dockyard.exe. Both answered 404 on 2027-01-01, so a real outage is hard to tell apart.",
+   "expected": "A sibling that reads Dockyard's public addresses uses the ones that exist.",
+   "improvement": "Filed as byhofman/gitops#447.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "scripts/check-release-assets.sh",
+     "line": 15,
+     "note": "dockyard-windows-x64.exe"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 859,
+     "note": "install-mac.sh is gone"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "survived",
+    "note": "Both addresses answer 404; medium, since no user is affected."
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-03",
+   "fingerprint": "change:setup-log-removed#docs-in-step/setup-page",
+   "title": "The reference still says the Setup page shows its log",
+   "item": "change:setup-log-removed",
+   "check": "docs-in-step",
+   "severity": "medium",
+   "effort": "S",
+   "description": "docs/reference.md describes Setup as step by step, with its log. Since 2026-12-08 the page has only the steps and, after a failure, a link to the activity log, so a reader with a failed setup looks for a log that is not there.",
+   "expected": "The reference describes the screen as it is.",
+   "improvement": "Say that Setup shows each step and that its lines are in the activity log.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 169,
+     "note": "step by step, with its log."
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 116,
+     "note": "never its log"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/SetupView.axaml",
+     "line": 112,
+     "note": "Show in Activity"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-04",
+   "fingerprint": "change:tools-page-renamed#old-term-sweep/open-dashboard-help",
+   "title": "dockyard setup --help still calls the page Tools",
+   "item": "change:tools-page-renamed",
+   "check": "old-term-sweep",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The help of --open-dashboard says \"Open the dashboard at Tools when done\". No page has that name: it is Settings > Updates & components, as docs/reference.md says of the same option. Four comments use the old name too. The section id tools stays on purpose (docs/decisions.md:773).",
+   "expected": "Nothing the user reads uses the old name.",
+   "improvement": "Use \"Settings > Updates & components\" in the description and correct the comments.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Cli/SetupCommands/SetupSettings.cs",
+     "line": 59,
+     "note": "Open the dashboard at Tools when done"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 52,
+     "note": "Open the dashboard at Settings › Updates & components when done."
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/SetupRequest.cs",
+     "line": 18,
+     "note": "Open the dashboard at Tools when done."
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Core/UserSetup.cs",
+     "line": 114,
+     "note": "opens the dashboard at Tools"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Cli/SetupCommands/ComponentListCommand.cs",
+     "line": 19,
+     "note": "As the dashboard's Tools says it"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Controls/ToolNotice.cs",
+     "line": 8,
+     "note": "a missing tool and Tools"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-05",
+   "fingerprint": "change:update-cooldown#docs-in-step",
+   "title": "The setting that delays updates is in no document",
+   "item": "change:update-cooldown",
+   "check": "docs-in-step",
+   "severity": "medium",
+   "effort": "S",
+   "description": "\"Wait before offering updates\" (update-cooldown: off, 1, 3, 7, 14 or 30 days) holds a new release back from Update all and dockyard update. git grep for cooldown in README.md, docs/reference.md and docs/decisions.md finds nothing, while docs/reference.md:117 says those two bring everything and explains the prerelease setting beside it. With the setting on, that sentence is not true, and that naming a component skips the wait is only in the setting's description.",
+   "expected": "A new setting is in the reference next to the ones it stands beside.",
+   "improvement": "Add a sentence to docs/reference.md:117 with the setting, its key, its default (off) and that dockyard update <component> skips the wait.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 117,
+     "note": "brings everything, Dockyard itself last"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/SettingDefinitions.cs",
+     "line": 113,
+     "note": "Wait before offering updates"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/DockyardSetup.cs",
+     "line": 231,
+     "note": "UpdateCooldownDays"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-06",
+   "fingerprint": "decision:2026-11-30-the-tray-is-its-own-download-on#decision-still-followed",
+   "title": "Dockyard.app no longer holds the VM files, and the entry does not say so",
+   "item": "decision:2026-11-30-the-tray-is-its-own-download-on",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The entry describes Dockyard.app as the dashboard next to dockyard-host and the VM files, with the engine's parts moved to ~/.dockyard when the dashboard goes. Since 2026-12-15 the apps carry no engine: the VM files come from the engine's release. The separate tray still holds. A reader who plans a bundle change from this entry designs for a payload that is gone.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1158,
+     "note": "alone:** its executable is `Dockyard Dashboard`, next to `dockyard-host` and the"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 68,
+     "note": "## 2026-12-15: An engine release reaches every install by itself; the apps carry no engine"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 373,
+     "note": "which reaches `Dockyard.Setup` through their publish. Neither app carries the engine: the engine's release has the WSL image, the guest bundle (`dockyard-guest-<version>-x86_64.tar.gz`, what an update lays over a WSL dis"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-07",
+   "fingerprint": "decision:2026-11-27-components-release-on-their-own-found-through#decision-still-followed/payloads",
+   "title": "\"Each app carries its own payloads\" was reversed on 2026-12-15 without a mark",
+   "item": "decision:2026-11-27-components-release-on-their-own-found-through",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The entry, which the reference sends its readers to, says each app is built with -p:GuestBundle and can set up the engine alone. Since 2026-12-15 no app carries the engine and only -p:HostExe is left in the release workflow. Someone who follows the reference's link builds with a property that does nothing and expects an offline engine setup that does not exist.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1228,
+     "note": "- **Each app carries its own payloads** (`-p:GuestBundle`, `-p:HostExe`) and installs into its own folder, so the CLI and the dashboard share no file and either can set up the engine alone."
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 68,
+     "note": "## 2026-12-15: An engine release reaches every install by itself; the apps carry no engine"
+    },
+    {
+     "type": "file",
+     "file": ".github/workflows/release.yml",
+     "line": 71,
+     "note": "-o out/cli -p:Version=${{ needs.plan.outputs.version }} -p:HostExe=\"$PWD/out/host/dockyard-host.exe\" -warnaserror"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 373,
+     "note": "latest. The CLI's release is the one marked latest. See [decisions.md](decisions.md), \"Components release on their own\"."
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-08",
+   "fingerprint": "decision:2026-11-27-components-release-on-their-own-found-through#decision-still-followed/latest-on-older-line",
+   "title": "A CLI fix on an older line takes the \"latest\" badge when released from its own tag",
+   "item": "decision:2026-11-27-components-release-on-their-own-found-through",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The rule is that the CLI's release is marked latest only when it is the highest stable one. release-component.sh checks that, but only v tags go through it. A cli/v tag passes latest: true for any CLI release, and the action applies it without comparing versions. A 0.15.1 released after 0.16.0 would become releases/latest, which the website's download buttons and the gitops probes follow, so visitors would download the older version.",
+   "expected": "The rule of the decision holds on both release paths.",
+   "improvement": "Work out \"newest\" once (the index already knows it) and pass it to the action as latest.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1230,
+     "note": "so a fix released on an older line never replaces it, and the CLI's release is marked latest only when it is that one. A prerelease newer than it goes in the entry's `prerelease`, which only installs with **Include prere"
+    },
+    {
+     "type": "file",
+     "file": ".github/workflows/release.yml",
+     "line": 349,
+     "note": "latest: ${{ needs.plan.outputs.component == 'cli' }}"
+    },
+    {
+     "type": "file",
+     "file": ".github/actions/upsert-release/action.yml",
+     "line": 156,
+     "note": "flags=(--prerelease=false \"--latest=${LATEST}\")"
+    },
+    {
+     "type": "file",
+     "file": "scripts/release-component.sh",
+     "line": 38,
+     "note": "if [ \"$component\" = cli ] && [ \"$newest\" = true ]; then flags=\"--prerelease=false --latest\"; else flags=\"--prerelease=false --latest=false\"; fi ;;"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-09",
+   "fingerprint": "decision:2026-11-27-install-tests-run-on-demand-as-a#docs-in-step/release-runs-setup",
+   "title": "The reference says a CLI release runs dockyard setup for real; it does not",
+   "item": "decision:2026-11-27-install-tests-run-on-demand-as-a",
+   "check": "docs-in-step",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The reference says the build workflow \"also runs dockyard setup --silent for real on Windows, macOS and Linux\" for the CLI. This decision took that out of the release: it builds, unit-tests and publishes, and nothing more, and release.yml has no such step. Whoever cuts a release from the reference believes the install was tried on three systems when nobody did.",
+   "expected": "README, docs/reference.md and the decisions agree with each other and with the code.",
+   "improvement": "Drop the parenthesis and say the install tests are run by hand before a release.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 373,
+     "note": "workflow builds and tests only what that component needs (the CLI also runs `dockyard setup --silent` for real on Windows, macOS and Linux), publishes the release from a draft once all its assets are there, and records i"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1254,
+     "note": "VM test, none of which tell a release whether it builds. Now a release builds, unit-tests and publishes, and nothing more."
+    },
+    {
+     "type": "file",
+     "file": "tests/README.md",
+     "line": 15,
+     "note": "dotnet test --solution Dockyard.slnx --filter-not-trait \"Category=Install\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-10",
+   "fingerprint": "decision:2026-11-26-the-cli-is-the-core-the-toolbox#decision-still-followed",
+   "title": "\"The CLI is the core\" was overturned the next day, and the entry does not say so",
+   "item": "decision:2026-11-26-the-cli-is-the-core-the-toolbox",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The title and the \"required component\" bullet were replaced on 2026-11-27: either app can go and neither is the core. The Releases bullet (one Linux package with command and tray, one macOS bundle) was replaced by the separate tray of 2026-11-30. The replacing entry sits hundreds of lines lower, out of date order (code-2027-01-01-86), so a reader going down the file meets the old rule as the newest word on it.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1267,
+     "note": "- **Front ends:** `dockyard` is the required component and, installed, the elevated worker on Windows (`--machine-*`); `dockyard-tray` is an icon and a menu with no window; the dashboard is the only window, with Setup, T"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1711,
+     "note": "seperate from dashboard and vice versa\". This replaces DOK-59's CLI as the core component. Both apps are a presentation layer over `Dockyard.Setup`, and either runs the whole setup, silently too: `dockyard setup --silent"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 102,
+     "note": "setup; see [The dockyard command](#the-dockyard-command). One of the two apps has to stay |"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-11",
+   "fingerprint": "decision:2026-11-24-shared-storage-for-kind-is-a-folder#decision-still-followed",
+   "title": "The entry still says load balancers are one switch and storage is never NFS",
+   "item": "decision:2026-11-24-shared-storage-for-kind-is-a-folder",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The bullet \"Load balancers stay one switch for all clusters\" no longer holds: each cluster has its own, and the agent runs the provider when a running cluster wants it. The entry also says \"no NFS at all\", while NFS is now the second storage choice. No later entry records either change, so the file gives a reason why something cannot be done that the product does.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Mark both parts as replaced and add the entry that is missing: load balancer and NFS per cluster, and what happens to other clusters while the provider runs.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1309,
+     "note": "- **Load balancers stay one switch for all clusters:** cloud-provider-kind has no setting to leave a cluster out (checked in its `--help` and its controller, which serves every cluster `kind` lists, without leader electi"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Agent/ClusterServices.cs",
+     "line": 94,
+     "note": "() => Keep(KindCloudProvider.Spec, running.Any(w => w.LoadBalancer) ? ServiceWant.Run : ServiceWant.Remove, containers, ct)) is { } providerError) errors.Add(providerError);"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 210,
+     "note": "one container for every cluster whose load balancer is on (per cluster, on by default). A cluster's **Load balancer** tab shows each service's load balancer IP and its ports as `http://127.0.0.1:<port>` links that work f"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 214,
+     "note": "one folder on the engine, with a button that opens it), or **NFS** (an `nfs` StorageClass through the NFS CSI driver, served by a `dockyard-nfs` container that every cluster with NFS shares). Both are ReadWriteMany with"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-12",
+   "fingerprint": "decision:2026-11-24-setup-only-installs-or-updates-the-installed#decision-still-followed",
+   "title": "The setup window and its hand-over are gone, and the entry still describes them as the rule",
+   "item": "decision:2026-11-24-setup-only-installs-or-updates-the-installed",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "Setup has no window since 2026-11-26, and the tray's pipe and --setup hand-over went with it. The menu item no longer \"updates everything\" but opens the updates (2026-11-30). Only the six-hour check and the 30-minute retry still hold. Nothing in the entry says which half is current.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1326,
+     "note": "- **Setup on an install as new as itself hands over:** it opens the installed app's window (through the tray's pipe, or by starting the tray) and exits. Only on an older install does it open, with just **Update to <versi"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1328,
+     "note": "Dockyard to <version>** item at the top of the menu, which opens the window and updates everything that has an update."
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1262,
+     "note": "## 2026-11-26: The CLI is the core; the Toolbox is gone, and the tray and the dashboard are components"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/BackgroundDuties.cs",
+     "line": 12,
+     "note": "public static Timing Default { get; } = new(TimeSpan.FromHours(6), TimeSpan.FromMinutes(30), TimeSpan.FromSeconds(10));"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-13",
+   "fingerprint": "decision:2026-11-23-kinds-loadbalancer-services-get-an-address-through#decision-still-followed",
+   "title": "Who starts the cloud provider, and its switch and label, changed without a mark",
+   "item": "decision:2026-11-23-kinds-loadbalancer-services-get-an-address-through",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The entry says the dashboard starts the provider while a Load balancers switch in Clusters is on, and that the label dockyard.helper hides it. Now the agent keeps it, whenever a running cluster wants a load balancer, and it is a dockyard.service the list can show. Someone debugging a missing load balancer from this entry looks at the dashboard, which has no part in it any more.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1336,
+     "note": "`dockyard.helper` so the container list leaves it out. The dashboard starts it while the engine has kind clusters and the **Load balancers** switch in Clusters is on (the default), and removes it when the last cluster go"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Agent/ClusterServices.cs",
+     "line": 94,
+     "note": "if (await Step(KindCloudProvider.Name, () => Keep(KindCloudProvider.Spec, running.Any(w => w.LoadBalancer) ? ServiceWant.Run : ServiceWant.Remove, containers, ct)) is { } providerError) errors.Add(providerError);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Engine/ContainerLabels.cs",
+     "line": 10,
+     "note": "public const string Service = \"dockyard.service\";"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 210,
+     "note": "one container for every cluster whose load balancer is on (per cluster, on by default). A cluster's **Load balancer** tab shows each service's load balancer IP and its ports as `http://127.0.0.1:<port>` links that work f"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-14",
+   "fingerprint": "decision:2026-11-23-the-tray-and-wizard-are-published-readytorun#decision-still-followed",
+   "title": "The tray is native AOT now, which this entry lists as rejected",
+   "item": "decision:2026-11-23-the-tray-and-wizard-are-published-readytorun",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The entry chooses ReadyToRun for the tray and wizard and rejects native AOT. The wizard is gone, the tray is published with PublishAot, and PublishReadyToRun is in no project. The rejection reads as a standing reason against what the build does, and no entry records the switch.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1365,
+     "note": "- **Rejected, native AOT as for the dashboard:** Avalonia's Skia, HarfBuzz and ANGLE libraries then sit next to the exe, and the one-liners download the wizard as one file."
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Tray/Dockyard.Tray.csproj",
+     "line": 15,
+     "note": "<PublishAot>true</PublishAot>"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 373,
+     "note": "The tray and the dashboard are native AOT builds and need the platform's C++ tools. The CLI's and the dashboard's Windows builds embed `dockyard-host.exe` through `-p:HostExe=<dockyard-host.exe>`, which reaches `Dockyard"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-15",
+   "fingerprint": "decision:2026-11-12-with-wsls-nat-networking-dockyard-carries-127#decision-still-followed",
+   "title": "The 127.0.0.1:2375 relay was replaced a day later, and the entry does not say so",
+   "item": "decision:2026-11-12-with-wsls-nat-networking-dockyard-carries-127",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The entry says the tray listens on 127.0.0.1:2375 and relays to the engine. The security audit of 2026-11-13 closed that port for good: the engine is reached by a pipe with a token. Nothing here says so. A reader could take an open TCP port for the design and bring it back, or tell a user to set DOCKER_HOST to it.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1473,
+     "note": "- **The tray, or the wizard while it runs the engine, listens on `127.0.0.1:2375` and relays to it,** passing half-closes on. The endpoint, contexts and `.testcontainers.properties` stay as they are."
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1455,
+     "note": "- **The Linux engine on Windows is no longer an open TCP port.** `tcp://127.0.0.1:2375` reached root on the engine, and through it the user's files on C:, for every user of the PC and for any web page by DNS rebinding. d"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 88,
+     "note": "you can read. Tools that need `DOCKER_HOST` use that pipe. There is no TCP port, because every user of the PC and any web page could reach it."
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-16",
+   "fingerprint": "decision:2026-11-12-kind-is-pinned-with-its-checksums-installed#decision-still-followed",
+   "title": "Four of the kind entry's rules are reversed, and only one is marked",
+   "item": "decision:2026-11-12-kind-is-pinned-with-its-checksums-installed",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The entry says Dockyard has no command of its own for kind, that kubectl is not installed, and that kind is pinned unlike Compose and Buildx. There is a dockyard cluster command, kubectl and Helm are components, and every download is pinned since 2026-11-13. Only the kubeconfig bullet carries a note, which makes the rest look current.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1485,
+     "note": "- **The CLI is kind.** Dockyard has no command of its own to wrap, and a wrapper would only rename kind's verbs. kind follows the docker context; on Windows that has to be `linux`."
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1487,
+     "note": "Nothing else of the user's Kubernetes setup is touched. kubectl is not installed: the owner asked for kind, and any kubectl works with the context."
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1482,
+     "note": "- **Pinned, unlike Compose and Buildx.** Those follow upstream's newest release after 14 days and are downloaded without a checksum; kind publishes its checksums next to the binary, so only a hash reviewed into `Kind.cs`"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 107,
+     "note": "| kubectl, Helm | Optional | The Kubernetes command line, and the charts a cluster's add-ons are |"
+    },
+    {
+     "type": "file",
+     "file": "README.md",
+     "line": 90,
+     "note": "dockyard cluster create dev --workers 2 --addons metrics-server,traefik,cert-manager --storage nfs"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-17",
+   "fingerprint": "decision:2026-11-07-releases-are-read-from-github-com-not#decision-still-followed",
+   "title": "The releases.atom feed and the 14-day wait are gone, and the entry does not say so",
+   "item": "decision:2026-11-07-releases-are-read-from-github-com-not",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The entry says Compose, Buildx and the credential helpers are found through releases.atom and Dockyard through the releases/latest redirect. Since 2026-11-13 the tools are pinned in the repository, and since 2026-11-27 Dockyard's parts come from components.json. Only \"never the API\" still holds. Someone fixing an update check starts from a mechanism that is not in the code.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1507,
+     "note": "- **Compose, Buildx and the credential helpers:** `releases.atom` gives the tags and dates the 14-day wait needs, which the redirect cannot. It shows the last 10 releases and has no prerelease flag, so a tag with a suffi"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1454,
+     "note": "- **Every third-party binary is pinned with its SHA-256,** in `image/versions.env` and `image/versions.sha256`, which the image build reads too: Docker's static builds (they publish no checksums), Compose, Buildx, the cr"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1229,
+     "note": "- **`components.json` on the fixed `index` release** names each component's newest tag, read from github.com, never the API: `releases/latest` names one release only, and the API's 60 anonymous calls an hour are shared b"
+    },
+    {
+     "type": "file",
+     "file": "image/versions.env",
+     "line": 6,
+     "note": "KIND=0.33.0"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-18",
+   "fingerprint": "decision:2026-11-06-any-component-can-be-removed-except-what#decision-still-followed",
+   "title": "The table of required components has a row that no longer holds",
+   "item": "decision:2026-11-06-any-component-can-be-removed-except-what",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The table says Dockyard itself is required and goes only through Uninstall. Since 2026-11-27 there are two apps and either can be removed as long as one stays, and a \"Dockyard engine\" row was added. The reference has the current table. Someone checking --without against this entry finds a rule the command does not follow.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1541,
+     "note": "| Dockyard | It runs everything; Uninstall is how it goes |"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1709,
+     "note": "## 2026-11-27: Neither the CLI nor the dashboard is the core; each app packages and installs on its own"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 102,
+     "note": "setup; see [The dockyard command](#the-dockyard-command). One of the two apps has to stay |"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 111,
+     "note": "| Dockyard engine | Required | Dockyard's part of the engine, from the engine's own releases: the macOS VM's image, the WSL distro's start script and agent, the agent next to Docker on Linux. Goes with the Linux engine o"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-19",
+   "fingerprint": "decision:2026-11-06-the-dashboards-version-is-shown-and-updated#decision-still-followed",
+   "title": "\"The release stays one\" was reversed on 2026-11-27 without a mark",
+   "item": "decision:2026-11-06-the-dashboards-version-is-shown-and-updated",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The entry rejects a second tag series for the dashboard and ties its Linux package to the app's exact version. Each component now has its own tags and release, and the packages do not depend on each other. The title is the opposite of how Dockyard is released.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1554,
+     "note": "and **Update**, and one can be newer than the app. It is still built from the same tag: separate release trains would mean a second tag series and asset set for something the same commit always builds. On Linux its packa"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1223,
+     "note": "## 2026-11-27: Components release on their own, found through `components.json`"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 373,
+     "note": "a Linux host's agent comes from) and the Mac's VM files. Each component is released from a tag of its own, `cli/v<version>`, `tray/v<version>`, `dashboard/v<version>` or `engine/v<version>`, or all four at once from `v<v"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-20",
+   "fingerprint": "decision:2026-11-06-the-local-cas-key-stays-on-the#decision-still-followed",
+   "title": "The CA is limited to dockyard.internal with one level below it, not dockyard.test with none",
+   "item": "decision:2026-11-06-the-local-cas-key-stays-on-the",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The entry gives the limits of the certificate users are asked to trust: dockyard.test and path length 0. The code makes dockyard.internal and path length 1, because each cluster gets an intermediate (2026-11-25). Someone who judges from this entry what they trust, or checks the certificate against it, finds a different one.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1570,
+     "note": "- **Name constrained, as a critical extension,** to `dockyard.test`, with path length 0. macOS, Windows, Chrome and Firefox all enforce this; a stolen key cannot sign `www.bank.com`."
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Core/LocalCa.cs",
+     "line": 35,
+     "note": "request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, true, 1, true));"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Engine/AgentProtocol/DomainNames.cs",
+     "line": 7,
+     "note": "public const string Zone = \"dockyard.internal\";"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1240,
+     "note": "- **`.internal`, not `.test`**; the root CA allows one level below it, and each cluster gets an intermediate constrained to `<cluster>.dockyard.internal` for cert-manager's `dockyard` ClusterIssuer."
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-21",
+   "fingerprint": "decision:2026-11-06-host-and-name-services-live-in-dockyard#decision-still-followed",
+   "title": "\"Dockyard.exe embeds a tarball of the agent\" is two designs old",
+   "item": "decision:2026-11-06-host-and-name-services-live-in-dockyard",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The entry says the app carries the agent for WSL and lays it over the distro before each start. Since 2026-12-15 the agent comes from the engine's own release as a guest bundle and no app carries it. An agent fix would, by this entry, need an app release. The addresses and the rules around them still hold.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1642,
+     "note": "the agent, since the image is only imported once.** `Dockyard.exe` embeds a tarball of the agent and scripts and lays it over the distro before each start when its hash changed; `dockyard-update` still only replaces Dock"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 72,
+     "note": "dashboard, the new copy puts its engine part in place\"): the engine's part no longer ships inside"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 373,
+     "note": "which reaches `Dockyard.Setup` through their publish. Neither app carries the engine: the engine's release has the WSL image, the guest bundle (`dockyard-guest-<version>-x86_64.tar.gz`, what an update lays over a WSL dis"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Engine/AgentProtocol/GuestAddresses.cs",
+     "line": 9,
+     "note": "public const string HostAddress = \"198.19.250.254\";"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-22",
+   "fingerprint": "decision:2026-11-05-the-wizard-owns-the-install-the-one#decision-still-followed",
+   "title": "The wizard, its flags and the Dockyard.exe download are gone, and the entry still sets them as rules",
+   "item": "decision:2026-11-05-the-wizard-owns-the-install-the-one",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The entry puts the install in a wizard window with --dashboard and --no-dashboard, and says Downloads\\Dockyard.exe \"stays\" the Windows path. The wizard went on 2026-11-26, the options are --with and --without, and the file is dockyard-windows-x64.exe. Someone who allows the path from this entry in Defender allows a file that is never there.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1659,
+     "note": "- **`Downloads\\Dockyard.exe` stays the Windows download path:** a Defender ASR exclusion goes by path, and machines that already excluded this one should keep working."
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1656,
+     "note": "- **Rerun:** without `--dashboard` or `--no-dashboard` an existing install keeps what it has. A skipped dashboard must not come back by itself."
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Core/Paths.cs",
+     "line": 34,
+     "note": "OneLinerExe = Path.Combine(UserProfile, \"Downloads\", \"dockyard-windows-x64.exe\");"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 45,
+     "note": "| `--without <names>` | Leave them out, or remove them, also when the package manager brought them. Asking for a required one or for the last engine exits 2 and changes nothing. With `--remove-data`, an engine's images g"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-23",
+   "fingerprint": "decision:2026-11-25-all-installation-logic-is-in-the-toolbox#decision-still-followed",
+   "title": "The Toolbox was removed a day later, and the entry still makes it the home of all install logic",
+   "item": "decision:2026-11-25-all-installation-logic-is-in-the-toolbox",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The title and text put every install step in the Toolbox. On 2026-11-26 the Toolbox went and the logic moved to the library Dockyard.Setup, used by the command and the dashboard. The entry sits among the 2026-11-27 ones near the end of the file, after the entry that replaced it, so it reads as the later word.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1705,
+     "note": "## 2026-11-25: All installation logic is in the Toolbox; the one-liners only fetch it"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1266,
+     "note": "call it and show its progress, so a rule exists once. The Toolbox's own pieces went with it: its window and view models, `Core/Cli.cs` (the command handed to a running Toolbox over a pipe), `TrayLink` and the tray's pipe"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1266,
+     "note": "and updates, the settings and the background duties are in `Dockyard.Setup` behind the facade `DockyardSetup`. The CLI, the tray and the dashboard only parse input, call it and show its progress, so a rule exists once. T"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-24",
+   "fingerprint": "decision:2026-11-27-neither-the-cli-nor-the-dashboard-is#decision-still-followed",
+   "title": "Two of its build rules are replaced: a tray per app, and the engine embedded in both",
+   "item": "decision:2026-11-27-neither-the-cli-nor-the-dashboard-is",
+   "check": "decision-still-followed",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The title still holds, but \"each with its own tray and libraries\" was replaced on 2026-11-30 by one tray package, and \"both Windows publishes embed the guest and the host\" on 2026-12-15 by an engine that no app carries. Neither is marked, so the packaging rules next to the one current rule are wrong.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1714,
+     "note": "`/usr/lib/dockyard` and `/usr/lib/dockyard-dashboard`, each with its own tray and libraries. Sharing the tray's libraries was what made `dockyard-dashboard` depend on `dockyard`; two copies of two small libraries cost le"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1716,
+     "note": "- **Both Windows publishes embed the guest and the host** (`-p:GuestBundle`, `-p:HostExe`), so the dashboard can install the engine alone."
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1148,
+     "note": "- **One copy per machine, from the tray's own release (`tray/v…`):** `Dockyard.Tray.zip` on Windows as before,"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 373,
+     "note": "which reaches `Dockyard.Setup` through their publish. Neither app carries the engine: the engine's release has the WSL image, the guest bundle (`dockyard-guest-<version>-x86_64.tar.gz`, what an update lays over a WSL dis"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-25",
+   "fingerprint": "decision:2026-12-01-dockyard-host-tells-the-wsl-agent-a-client-is#decision-still-followed/plain-header-fallback",
+   "title": "The decision on framed connections still promises the plain header for an older agent",
+   "item": "decision:2026-12-01-dockyard-host-tells-the-wsl-agent-a-client-is",
+   "check": "decision-still-followed",
+   "severity": "low",
+   "effort": "S",
+   "description": "The entry says dockyard-host uses the plain header for an engine whose agent is from before frames. fe6ad76 and 523c3af (#482) removed that: dockyard-host always sends frames and the agent admits nothing else. The entry has no note of it, so a reader debugging an old agent expects a fallback that is gone.",
+   "expected": "An entry that no longer holds names what replaced it.",
+   "improvement": "Add a line under the bullet: removed on 2026-12-25 (#482).",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 320,
+     "note": "then uses the plain header"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Agent/WindowsEngine.cs",
+     "line": 78,
+     "note": "framed"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-26",
+   "fingerprint": "decision:2026-12-01-each-host-has-its-own-componentreleases-nothing-about-update#decision-still-followed/updates-class",
+   "title": "The ComponentReleases decision describes an Updates class a later entry removed",
+   "item": "decision:2026-12-01-each-host-has-its-own-componentreleases-nothing-about-update",
+   "check": "decision-still-followed",
+   "severity": "low",
+   "effort": "S",
+   "description": "The entry says Updates keeps the stateless parts and Updates.Http stays the one shared HttpClient. The later entry of the same day says Updates is gone and each host owns its client, which is what the code does (git grep '\\bUpdates\\.(Http|Installed|ReleaseTag)' in src: 0 hits). The earlier entry does not point to it.",
+   "expected": "A superseded decision names its replacement.",
+   "improvement": "Add \"Superseded in part by: Updates is split by job\" under the heading.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 719,
+     "note": "`Updates.Http` stays the one shared"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 605,
+     "note": "Updates is split by job"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-27",
+   "fingerprint": "decision:2026-12-01-setup-stops-a-linux-tray-by-its-whole-path#decision-still-followed/embedded-trays",
+   "title": "The Linux tray decision names EmbeddedTrays, which is removed",
+   "item": "decision:2026-12-01-setup-stops-a-linux-tray-by-its-whole-path",
+   "check": "decision-still-followed",
+   "severity": "low",
+   "effort": "S",
+   "description": "The entry says EmbeddedTrays uses the same pattern helper. 5f15476 (#482) removed that search; git grep EmbeddedTray in src and tests finds nothing.",
+   "expected": "An entry that no longer holds names what replaced it.",
+   "improvement": "Add a note that #482 removed it.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 549,
+     "note": "`EmbeddedTrays`"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Hosts/LinuxComponents.cs",
+     "line": 150,
+     "note": "LinuxLayout.TrayProcesses"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-28",
+   "fingerprint": "change:install-mac-sh-removed#docs-in-step/mac-e2e-header",
+   "title": "The Mac end-to-end script tells you to install with an option that is gone",
+   "item": "change:install-mac-sh-removed",
+   "check": "docs-in-step",
+   "severity": "low",
+   "effort": "S",
+   "description": "The header says to run it after ./Dockyard --install from the unpacked folder. git grep for --install in src finds only calls of helm, wsl.exe and softwareupdate; setup is dockyard setup or install.sh. Who follows the header cannot prepare the Mac for the check.",
+   "expected": "Instructions in the repo name commands that exist.",
+   "improvement": "Say to run it after dockyard setup, with the folder that holds the command.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "scripts/mac-e2e.sh",
+     "line": 3,
+     "note": "./Dockyard --install"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-29",
+   "fingerprint": "decision:2026-12-10-the-mac-s-engine-looks-after-itself-health-check#decision-still-followed/kernel-command-line",
+   "title": "The Mac recovery decision still says the panic settings stay off the kernel command line",
+   "item": "decision:2026-12-10-the-mac-s-engine-looks-after-itself-health-check",
+   "check": "decision-still-followed",
+   "severity": "low",
+   "effort": "S",
+   "description": "The entry of 2026-12-10 says the panic settings are set by dockyard-vm-init rather than the kernel command line, because vm.json keeps the command line of the install that wrote it. Since 2027-01-01 (#478) they are on the command line too, added at boot so that an old vm.json gets them. The older entry has no note of it, and it stands at the end of the file, far from the newer one, so a reader takes the rejected route for the current one.",
+   "expected": "An entry that no longer holds names what replaced it.",
+   "improvement": "Add to the bullet: also on the command line since 2027-01-01 (#478).",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1736,
+     "note": "set by dockyard-vm-init rather than the kernel command line"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 43,
+     "note": "The kernel panics from its first instruction"
+    },
+    {
+     "type": "file",
+     "file": "macos/DockyardVM/Sources/DockyardVMCore/VMSettings.swift",
+     "line": 57,
+     "note": "oops=panic"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-30",
+   "fingerprint": "decision:2026-11-30-settings-keep-the-sidebar-as-its-last#decision-still-followed",
+   "title": "The Settings sidebar entry was removed two days later, and the entry does not say so",
+   "item": "decision:2026-11-30-settings-keep-the-sidebar-as-its-last",
+   "check": "decision-still-followed",
+   "severity": "low",
+   "effort": "S",
+   "description": "The entry says Settings is the sidebar's last entry and the gear a shortcut. The 2026-12-02 entry took the sidebar entry away, and the code selects nothing in the sidebar while Settings are open. Only the newer entry says it replaces this one, so a reader who lands here by its title builds or tests a sidebar entry that is gone.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 932,
+     "note": "where you were. **Settings** is an entry of its own at the foot of the sidebar, apart from the sections and not one of"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 197,
+     "note": "## 2026-12-02: The gear is the only way into Settings"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/ShellViewModel.cs",
+     "line": 96,
+     "note": "// Nothing is selected in the sidebar while Settings are open."
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-31",
+   "fingerprint": "decision:2026-11-30-nets-own-error-texts-stay-in-the#decision-still-followed",
+   "title": "\"The guest agent keeps the setting\" is no longer true and is not marked",
+   "item": "decision:2026-11-30-nets-own-error-texts-stay-in-the",
+   "check": "decision-still-followed",
+   "severity": "low",
+   "effort": "S",
+   "description": "The entry ends with the guest agent keeping UseSystemResourceKeys. Since 2026-12-01 no project may set it, and a test fails when one does, so someone who follows this entry for the agent breaks that test.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 944,
+     "note": "`EngineUnavailableException` whatever the transport threw. The guest agent keeps the setting: nothing it says reaches"
+    },
+    {
+     "type": "file",
+     "file": "tests/Dockyard.Setup.Tests/PlainErrorRuleTests.cs",
+     "line": 48,
+     "note": "public void No_project_replaces_dotnets_error_texts_with_resource_keys()"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-32",
+   "fingerprint": "decision:2026-11-30-remove-unused-means-the-same-everywhere-and#docs-in-step",
+   "title": "The comment on DiskKind still names the button \"Clean everything\"",
+   "item": "decision:2026-11-30-remove-unused-means-the-same-everywhere-and",
+   "check": "docs-in-step",
+   "severity": "low",
+   "effort": "S",
+   "description": "The button is \"Remove all unused…\" since this decision. The comment that explains the order of removal still calls it by the old name, so a search for the button does not find the code that sets its order.",
+   "expected": "README, docs/reference.md and the decisions agree with each other and with the code.",
+   "improvement": "Say \"Remove all unused\" in the comment.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/DiskKind.cs",
+     "line": 3,
+     "note": "// What the disk screen measures and prunes, in the order Clean everything removes them: stopped containers first, so the"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 163,
+     "note": "df` per category; **Remove unused…** per category or **Remove all unused…**."
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-33",
+   "fingerprint": "decision:2026-11-30-a-declared-domain-gets-a-root-ca#docs-in-step",
+   "title": "The entry names a Settings page and a button the dashboard does not have",
+   "item": "decision:2026-11-30-a-declared-domain-gets-a-root-ca",
+   "check": "docs-in-step",
+   "severity": "low",
+   "effort": "S",
+   "description": "The entry sends the reader to \"Settings › Declared domains\" and a \"Declare anyway\" button. The page is \"Settings › Domains\" and the button \"Add anyway\"; the reference has the right names. Someone who checks the dashboard against the decision looks for the wrong words.",
+   "expected": "README, docs/reference.md and the decisions agree with each other and with the code.",
+   "improvement": "Use the names on screen in the entry.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1010,
+     "note": "answers for, declared with `dockyard domain add` or under **Settings › Declared domains**."
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1030,
+     "note": "dashboard's dialog turns into **Declare anyway**. A domain nobody could check is declared with a warning. A"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/DomainsViewModel.cs",
+     "line": 64,
+     "note": "d.ConfirmText = \"Add anyway\";"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 212,
+     "note": "`dockyard domain add dev.example.com`, or **Add domain…** under **Settings › Domains**, lets clusters publish to `dev.example.com` as they do to `dockyard.internal`: external-dns takes Ingress hosts under it, Dockyard an"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-34",
+   "fingerprint": "decision:2026-11-30-images-are-scanned-by-grype-in-a#docs-in-step",
+   "title": "The path of the saved scans is mangled in the entry",
+   "item": "decision:2026-11-30-images-are-scanned-by-grype-in-a",
+   "check": "docs-in-step",
+   "severity": "low",
+   "effort": "S",
+   "description": "The entry gives the folder as \"%APPDATA%Dockyardscans<id>.json\": the backslashes are lost. The code uses <application data>/Dockyard/scans. Someone who looks for a saved report with the path from the decision finds nothing.",
+   "expected": "README, docs/reference.md and the decisions agree with each other and with the code.",
+   "improvement": "Write the path as `<app data>/Dockyard/scans/<id>.json`, which holds on every OS.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1074,
+     "note": "(2026-11-30): the dashboard saves Grype's report under `%APPDATA%Dockyardscans<id>.json` and shows it again on the image's Scan tab with when it was made. The id is the content's hash, so the report stays true for that i"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/ImageScans.cs",
+     "line": 9,
+     "note": "\"Dockyard\", \"scans\");"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-35",
+   "fingerprint": "decision:2026-11-30-an-upgrade-saves-what-runs-in-the#decision-still-followed",
+   "title": "The entry says objects Helm owns are left out, which 2027-01-01 changed",
+   "item": "decision:2026-11-30-an-upgrade-saves-what-runs-in-the",
+   "check": "decision-still-followed",
+   "severity": "low",
+   "effort": "S",
+   "description": "\"Objects Helm owns are left out of the plain objects\" was the rule that lost what a release made outside its manifest. The code now saves those as they run, by the 2027-01-01 entry that \"adds to\" this one. This entry has no pointer, so a reader of the older text takes the old behaviour for the intended one. (The defect itself was code-2027-01-01-01.)",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Point from that sentence to the 2027-01-01 entry.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1099,
+     "note": "`helm list` and `helm upgrade` then work as before. Objects Helm owns are left out of the plain objects."
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 7,
+     "note": "Adds to the 2026-11-30 upgrade entry. Every object with a release's annotation was left out, as if the manifest brought it"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Kind/BackupPlan.cs",
+     "line": 29,
+     "note": "// left behind) is saved as it runs."
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-36",
+   "fingerprint": "decision:2026-11-30-an-idle-engine-gives-its-memory-back#docs-in-step",
+   "title": "The entry and the reference say .wslconfig is never changed, but setup adds a line to it",
+   "item": "decision:2026-11-30-an-idle-engine-gives-its-memory-back",
+   "check": "docs-in-step",
+   "severity": "low",
+   "effort": "S",
+   "description": "The entry says Dockyard never changes the user's .wslconfig and the reference repeats \"Your .wslconfig is left alone\". Setup writes networkingMode=mirrored there when it is unset, as the 2026-11-05 entry decided and the reference's own Windows section says. Someone who wonders why WSL's networking changed is told by the same page that Dockyard did not touch the file.",
+   "expected": "README, docs/reference.md and the decisions agree with each other and with the code.",
+   "improvement": "Say that the memory settings in .wslconfig are left alone.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1108,
+     "note": "changes the user's `.wslconfig`, so `autoMemoryReclaim` is not an option; the engine does it itself."
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 181,
+     "note": "page cache, so `vmmemWSL` or the Mac's VM shrinks again. Your `.wslconfig` is left alone. **Stop the engine when idle** (off by default) also stops it after 30 minutes to 4 hours; the next docker command starts it again"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Core/WslConfig.cs",
+     "line": 7,
+     "note": "public const string MirroredLine = \"networkingMode=mirrored # added by Dockyard\";"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-37",
+   "fingerprint": "decision:2026-11-27-component-tags-carry-a-v-releases-publish#docs-in-step",
+   "title": "The entry says releases publish through pipeline-templates, but the action is a copy in this repository",
+   "item": "decision:2026-11-27-component-tags-carry-a-v-releases-publish",
+   "check": "docs-in-step",
+   "severity": "low",
+   "effort": "S",
+   "description": "Title and text say a component publishes through upsert-release@v4 of pipeline-templates. The workflow uses ./.github/actions/upsert-release. Someone who fixes the shared action expects Dockyard to get the fix, and it does not.",
+   "expected": "README, docs/reference.md and the decisions agree with each other and with the code.",
+   "improvement": "Say in the entry that the repository keeps its own copy, and why.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1248,
+     "note": "- **A single component** publishes through `upsert-release@v4`: a draft until its assets are on it, the tag's message as notes, then public. A `v` tag still goes through `scripts/release-component.sh`, which needs per-co"
+    },
+    {
+     "type": "file",
+     "file": ".github/workflows/release.yml",
+     "line": 344,
+     "note": "uses: ./.github/actions/upsert-release"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-38",
+   "fingerprint": "decision:2026-11-27-install-tests-run-on-demand-as-a#docs-in-step/screenshot-leftover",
+   "title": "The release workflow still removes screenshots of a setup test it no longer runs",
+   "item": "decision:2026-11-27-install-tests-run-on-demand-as-a",
+   "check": "docs-in-step",
+   "severity": "low",
+   "effort": "S",
+   "description": "A comment speaks of \"the setup test's screenshots\" and a step deletes dist/*.png. The setup test left this workflow with the decision, so the step has nothing to do and tells a reader the test is still there.",
+   "expected": "README, docs/reference.md and the decisions agree with each other and with the code.",
+   "improvement": "Remove both lines.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": ".github/workflows/release.yml",
+     "line": 323,
+     "note": "# The setup test's screenshots are for looking at in the run, not for the release."
+    },
+    {
+     "type": "file",
+     "file": ".github/workflows/release.yml",
+     "line": 324,
+     "note": "- run: rm -f dist/*.png"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-39",
+   "fingerprint": "decision:2026-11-24-setup-hands-its-assets-folder-to-the#decision-still-followed",
+   "title": "The tray pipe that carried --assets is gone, and the entry still describes it",
+   "item": "decision:2026-11-24-setup-hands-its-assets-folder-to-the",
+   "check": "decision-still-followed",
+   "severity": "low",
+   "effort": "S",
+   "description": "The entry says the Settings command on the tray's pipe carries setup's folder. That pipe and its commands went with the Toolbox on 2026-11-26. --assets still works, given to setup itself. A reader who traces how the folder reaches the app looks for a command that does not exist.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1298,
+     "note": "after the tests), and the v0.8.0 build failed there. The Settings command on the tray's pipe now carries setup's folder (`settings <full path>`), and the tray uses it for installs and updates from then on. The pipe is fo"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1266,
+     "note": "(the command handed to a running Toolbox over a pipe), `TrayLink` and the tray's pipe commands (`TrayCommand`), and `SetupOptions` (its `--silent`/`--dashboard` parser; `dockyard setup` has its own options)."
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-40",
+   "fingerprint": "decision:2026-11-19-the-logos-colours-carry-the-accent-and#docs-in-step",
+   "title": "The entry points to a design document that does not exist",
+   "item": "decision:2026-11-19-the-logos-colours-carry-the-accent-and",
+   "check": "docs-in-step",
+   "severity": "low",
+   "effort": "S",
+   "description": "\"See docs/design/restyle-2026-11.md\": there is no docs/design folder. It also speaks of two App.axaml files and a wizard and tray window; one is left. The reasons behind the colours cannot be looked up where the entry says.",
+   "expected": "README, docs/reference.md and the decisions agree with each other and with the code.",
+   "improvement": "Remove the link, and say that the wizard and tray window went on 2026-11-26.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1384,
+     "note": "colours stand out at 3:1 on a light and a dark menu bar. See `docs/design/restyle-2026-11.md`."
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1384,
+     "note": "so the two apps look like one product in either theme. All colours are tokens in the two `App.axaml` files. `BrandingTests` checks four things: the logo ties, AA for every text and surface pair in both themes, 3:1 for ic"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-41",
+   "fingerprint": "decision:2026-11-13-dok-20-stays-open-macos-asks-a#decision-still-followed",
+   "title": "\"DOK-20 stays open\" was solved on 2026-11-24, and the entry does not say so",
+   "item": "decision:2026-11-13-dok-20-stays-open-macos-asks-a",
+   "check": "decision-still-followed",
+   "severity": "low",
+   "effort": "S",
+   "description": "The entry ends with the trust setting staying behind on macOS. The 2026-11-24 entry solved it where a person can approve, and MacTrust does so. Only the newer entry names the older, so this title reads as an open problem.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1446,
+     "note": "## 2026-11-13: DOK-20 stays open: macOS asks a person before any trust setting goes"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1292,
+     "note": "## 2026-11-24: On macOS the trust setting goes where a person can approve it"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Hosts/MacTrust.cs",
+     "line": 12,
+     "note": "// A window: the login keychain, for which macOS asks the user's own approval. Silent: only what sudo allows unasked."
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-42",
+   "fingerprint": "decision:2026-11-13-security-audit-feedback-round-1-every-download#decision-still-followed/token-owner",
+   "title": "The audit entry says the tray makes the engine's token and must run; that is dockyard-host now",
+   "item": "decision:2026-11-13-security-audit-feedback-round-1-every-download",
+   "check": "decision-still-followed",
+   "severity": "low",
+   "effort": "S",
+   "description": "The entry says the tray makes the token before each engine start and that the engine on Windows always needs the tray. Since 2026-11-25 dockyard-host does both, and the tray is optional. A reader concludes that removing the tray breaks the Linux engine. The other limits of the entry that were read hold: src/Dockyard.Agent/Lines.cs:8, the serverAuth limit in LocalCa.cs, no interop in the distro.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Name dockyard-host in the bullet, with the date it took over.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1455,
+     "note": "and only after the connection names a 256-bit token. The tray makes the token once in `%LOCALAPPDATA%\\Dockyard\\engine.token`, writes it to the distro (`/etc/dockyard/windows.token`, root only) before each engine start, a"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Host/WslEngineHost.cs",
+     "line": 97,
+     "note": "var candidate = new WslEngineRelay(address, WslEngineGate.Token(WslPaths.EngineTokenFile), () => asleep, Wake);"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1233,
+     "note": "## 2026-11-25: The installer hosts nothing; services are containers, OS integration is dockyard-host"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 88,
+     "note": "a small background process of yours that starts at logon, keeps it running and serves it on a named pipe only you can open, and passes it to the distro with a secret only you can read. Tools that need `DOCKER_HOST` use t"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-43",
+   "fingerprint": "decision:2026-11-06-the-process-is-called-dockyard-dashboard-and#decision-still-followed",
+   "title": "The process is called dockyard-dashboard now, not Dockyard Dashboard",
+   "item": "decision:2026-11-06-the-process-is-called-dockyard-dashboard-and",
+   "check": "decision-still-followed",
+   "severity": "low",
+   "effort": "S",
+   "description": "The entry names the file and process \"Dockyard Dashboard\" and keeps finding the older names. The build renames the file to dockyard-dashboard on Windows and Linux; the old name is left only inside the macOS app, and old names are no longer looked for (2026-11-26). Someone who writes a process match from this entry matches nothing.",
+   "expected": "A superseded decision is marked with what replaced it, and nothing follows the old one.",
+   "improvement": "Add one line under the heading that names the entry that replaced it and the part that still holds, as line 238 and the 2026-11-15 brand entry do.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1558,
+     "note": "## 2026-11-06: The process is called Dockyard Dashboard, and only the published file changed name"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Dockyard.Dashboard.csproj",
+     "line": 61,
+     "note": "DestinationFiles=\"$(PublishDir)dockyard-dashboard$(NativeExtension)\" />"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 152,
+     "note": "Its process is called `dockyard-dashboard` in Task Manager, Activity Monitor and `ps` (`Dockyard Dashboard` inside the macOS app)."
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "consistency-2027-01-01-44",
+   "fingerprint": "decision:2026-11-06-domains-resolve-per-place-and-no-port#docs-in-step",
+   "title": "The entry still names the domain *.dockyard.test",
+   "item": "decision:2026-11-06-domains-resolve-per-place-and-no-port",
+   "check": "docs-in-step",
+   "severity": "low",
+   "effort": "S",
+   "description": "Its table was kept up to date on 2026-11-29 and 2026-11-30, but the first line and the naming rule still say dockyard.test, which stopped answering on 2026-11-25. Because the table is current, a reader takes the domain for current too.",
+   "expected": "README, docs/reference.md and the decisions agree with each other and with the code.",
+   "improvement": "Write dockyard.internal and point to the 2026-11-25 entry.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1579,
+     "note": "`*.dockyard.test` (`.test` is reserved, so it can never be a real name) is answered by the agent, which also proxies HTTP by `Host` header to the container. The name resolves to something different from each place, becau"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1588,
+     "note": "- **Names are flat, `project-service.dockyard.test`, not `service.project.dockyard.test`.** A wildcard certificate covers one label, so deeper names would need a certificate per project and the CA key online."
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1703,
+     "note": "for private use, over `.test`, which is meant for testing. `*.dockyard.test` stops answering in 0.9.0: no alias. Setup takes out the old NRPT rule on Windows and `/etc/resolver/dockyard.test` on macOS, and the local CA i"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Engine/AgentProtocol/DomainNames.cs",
+     "line": 7,
+     "note": "public const string Zone = \"dockyard.internal\";"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  }
+ ]
+}

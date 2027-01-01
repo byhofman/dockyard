@@ -1,0 +1,942 @@
+{
+ "schemaVersion": 1,
+ "lens": "operations",
+ "repo": "byhofman/dockyard",
+ "date": "2027-01-01",
+ "mode": "full",
+ "range": {
+  "from": null,
+  "to": "cc029407097bee16f4962a7c0c3a1caac209d261"
+ },
+ "items": [
+  {
+   "id": "app:dockyard",
+   "kind": "app",
+   "label": "Dockyard as a whole",
+   "checks": [
+    {
+     "check": "secret-history-scan",
+     "status": "blocked",
+     "reason": "gitleaks is not installed on this computer (which gitleaks finds nothing), and nothing may be installed for the audit."
+    }
+   ]
+  },
+  {
+   "id": "service:dockyard-host",
+   "kind": "service",
+   "label": "dockyard-host on Windows",
+   "checks": [
+    {
+     "check": "golden-signal-metrics",
+     "status": "n/a",
+     "reason": "A program on the user's own computer: it sends no metrics anywhere, and there is no server to send them to."
+    },
+    {
+     "check": "alerts-on-symptoms",
+     "status": "n/a",
+     "reason": "Nobody is on call for one user's computer. What takes its place is the message in the tray and dashboard; failures that stay silent are in the code lens (code-2027-01-01-20, -24, -57, -89)."
+    },
+    {
+     "check": "security-events-logged",
+     "status": "n/a",
+     "reason": "There is no sign-in and there are no roles. Its pipe or socket is open to this user only, which the operating system enforces."
+    },
+    {
+     "check": "inbound-dedup",
+     "status": "n/a",
+     "reason": "It receives no webhooks or queued messages; a request asks for a state (start, stop, domains on), so asking twice gives the same result."
+    },
+    {
+     "check": "logs-no-secrets-or-pii",
+     "status": "checked",
+     "basis": "git grep for Log calls with password, token, secret, proxy or username finds no value in src/Dockyard.Host; what it logs are states and messages (src/Dockyard.Host/WslEngineHost.cs:196)."
+    },
+    {
+     "check": "logs-structured-correlated",
+     "status": "finding",
+     "findings": [
+      "operations-2027-01-01-02"
+     ]
+    },
+    {
+     "check": "liveness-process-only",
+     "status": "finding",
+     "findings": [
+      "operations-2027-01-01-03"
+     ]
+    },
+    {
+     "check": "readiness-and-startup-probes",
+     "status": "checked",
+     "basis": "It attaches to a running engine before it serves its pipe (src/Dockyard.Host/Program.cs:20), and a start waits for the engine to answer for at most 90 s (src/Dockyard.Host/WslEngineHost.cs:122)."
+    },
+    {
+     "check": "graceful-shutdown",
+     "status": "checked",
+     "basis": "Ending leaves the engine running on purpose and the next one attaches to it (src/Dockyard.Host/WslEngineHost.cs:271)."
+    }
+   ]
+  },
+  {
+   "id": "service:dockyard-agent",
+   "kind": "service",
+   "label": "dockyard-agent next to the engine",
+   "checks": [
+    {
+     "check": "golden-signal-metrics",
+     "status": "n/a",
+     "reason": "A program on the user's own computer: it sends no metrics anywhere, and there is no server to send them to."
+    },
+    {
+     "check": "alerts-on-symptoms",
+     "status": "n/a",
+     "reason": "Nobody is on call for one user's computer. What takes its place is the message in the tray and dashboard; failures that stay silent are in the code lens (code-2027-01-01-20, -24, -57, -89)."
+    },
+    {
+     "check": "security-events-logged",
+     "status": "n/a",
+     "reason": "There is no sign-in and there are no roles. Its pipe or socket is open to this user only, which the operating system enforces."
+    },
+    {
+     "check": "inbound-dedup",
+     "status": "n/a",
+     "reason": "It receives no webhooks or queued messages; a request asks for a state (start, stop, domains on), so asking twice gives the same result."
+    },
+    {
+     "check": "logs-no-secrets-or-pii",
+     "status": "checked",
+     "basis": "git grep for log calls with password, token, secret, proxy or username in src/Dockyard.Agent finds two, a certificate's end date and a port: src/Dockyard.Agent/DomainProxy.cs:20 and src/Dockyard.Agent/HostProxy.cs:18."
+    },
+    {
+     "check": "logs-structured-correlated",
+     "status": "finding",
+     "findings": [
+      "operations-2027-01-01-04"
+     ]
+    },
+    {
+     "check": "liveness-process-only",
+     "status": "checked",
+     "basis": "A part that fails ends the process, and init or the loop around it starts it again (src/Dockyard.Agent/Program.cs:87; image/vm/etc/inittab respawns it). The limit systemd puts on that is raised on manifest:systemd-units."
+    },
+    {
+     "check": "readiness-and-startup-probes",
+     "status": "checked",
+     "basis": "It waits for dockerd before it picks who answers for names, up to 60 s, and answers itself meanwhile (src/Dockyard.Agent/NameServices.cs:9)."
+    },
+    {
+     "check": "graceful-shutdown",
+     "status": "checked",
+     "basis": "Ctrl+C and the end of the process cancel every loop (src/Dockyard.Agent/Program.cs:12)."
+    }
+   ]
+  },
+  {
+   "id": "service:macos-helper",
+   "kind": "service",
+   "label": "dockyard-host on the Mac, which runs the VM",
+   "checks": [
+    {
+     "check": "golden-signal-metrics",
+     "status": "n/a",
+     "reason": "A program on the user's own computer: it sends no metrics anywhere, and there is no server to send them to."
+    },
+    {
+     "check": "alerts-on-symptoms",
+     "status": "n/a",
+     "reason": "Nobody is on call for one user's computer. What takes its place is the message in the tray and dashboard; failures that stay silent are in the code lens (code-2027-01-01-20, -24, -57, -89)."
+    },
+    {
+     "check": "security-events-logged",
+     "status": "n/a",
+     "reason": "There is no sign-in and there are no roles. Its pipe or socket is open to this user only, which the operating system enforces."
+    },
+    {
+     "check": "inbound-dedup",
+     "status": "n/a",
+     "reason": "It receives no webhooks or queued messages; a request asks for a state (start, stop, domains on), so asking twice gives the same result."
+    },
+    {
+     "check": "logs-no-secrets-or-pii",
+     "status": "checked",
+     "basis": "The log calls read in macos/DockyardVM/Sources name states, ports and reasons (for example macos/DockyardVM/Sources/dockyard-host/Machine.swift:168); no setting or environment value is written."
+    },
+    {
+     "check": "logs-structured-correlated",
+     "status": "finding",
+     "findings": [
+      "operations-2027-01-01-13"
+     ]
+    },
+    {
+     "check": "liveness-process-only",
+     "status": "checked",
+     "basis": "launchd starts it again unless it ended on purpose (src/Dockyard.Setup/Hosts/MacLaunchd.cs:25)."
+    },
+    {
+     "check": "readiness-and-startup-probes",
+     "status": "checked",
+     "basis": "It waits for the engine after a boot and then checks it at a fixed interval, with limited restarts (macos/DockyardVM/Sources/dockyard-host/Helper.swift:105, macos/DockyardVM/Sources/dockyard-host/Helper.swift:245)."
+    },
+    {
+     "check": "graceful-shutdown",
+     "status": "checked",
+     "basis": "SIGTERM stops the guest and forces it after 20 s (macos/DockyardVM/Sources/dockyard-host/Machine.swift:166); that launchd may not wait that long is raised on manifest:launchd-plists."
+    }
+   ]
+  },
+  {
+   "id": "service:tray",
+   "kind": "service",
+   "label": "The tray",
+   "checks": [
+    {
+     "check": "golden-signal-metrics",
+     "status": "n/a",
+     "reason": "A program on the user's own computer: it sends no metrics anywhere, and there is no server to send them to."
+    },
+    {
+     "check": "alerts-on-symptoms",
+     "status": "n/a",
+     "reason": "Nobody is on call for one user's computer. What takes its place is the message in the tray and dashboard; failures that stay silent are in the code lens (code-2027-01-01-20, -24, -57, -89)."
+    },
+    {
+     "check": "security-events-logged",
+     "status": "n/a",
+     "reason": "There is no sign-in and there are no roles. Its pipe or socket is open to this user only, which the operating system enforces."
+    },
+    {
+     "check": "inbound-dedup",
+     "status": "n/a",
+     "reason": "It receives no webhooks or queued messages; a request asks for a state (start, stop, domains on), so asking twice gives the same result."
+    },
+    {
+     "check": "logs-no-secrets-or-pii",
+     "status": "checked",
+     "basis": "git grep for log calls with password, token, secret, proxy or username finds none in src/Dockyard.Tray. An exception's own text in a log is code-2027-01-01-25."
+    },
+    {
+     "check": "logs-structured-correlated",
+     "status": "checked",
+     "basis": "Errors go to one file per app, under 1 MB with the one before kept (src/Dockyard.Setup/Core/ErrorLog.cs:7)."
+    },
+    {
+     "check": "liveness-process-only",
+     "status": "n/a",
+     "reason": "An app the user can quit: it starts at logon and is not meant to come back after Quit. The engine does not need it."
+    },
+    {
+     "check": "readiness-and-startup-probes",
+     "status": "checked",
+     "basis": "It reads each engine's state before it shows it; one it cannot ask looking stopped is code-2027-01-01-20 (src/Dockyard.Tray/TrayController.cs)."
+    },
+    {
+     "check": "graceful-shutdown",
+     "status": "checked",
+     "basis": "Quitting cancels the duties and lets go of what the setup holds (src/Dockyard.Tray/TrayApp.cs:28, src/Dockyard.Tray/TrayApp.cs:30); the engine keeps running."
+    }
+   ]
+  },
+  {
+   "id": "job:background-duties",
+   "kind": "job",
+   "label": "The background duties of the tray or the dashboard",
+   "checks": [
+    {
+     "check": "golden-signal-metrics",
+     "status": "n/a",
+     "reason": "A program on the user's own computer: it sends no metrics anywhere, and there is no server to send them to."
+    },
+    {
+     "check": "alerts-on-symptoms",
+     "status": "n/a",
+     "reason": "Nobody is on call for one user's computer. What takes its place is the message in the tray and dashboard; failures that stay silent are in the code lens (code-2027-01-01-20, -24, -57, -89)."
+    },
+    {
+     "check": "logs-no-secrets-or-pii",
+     "status": "checked",
+     "basis": "The same grep over src/Dockyard.Setup finds messages about a proxy's port and a declined sudo, no values."
+    },
+    {
+     "check": "logs-structured-correlated",
+     "status": "checked",
+     "basis": "Each warning names the duty and goes to the app's error log (src/Dockyard.Setup/BackgroundDuties.cs:64)."
+    },
+    {
+     "check": "liveness-process-only",
+     "status": "checked",
+     "basis": "Each duty is a loop of its own that goes on after a failure (src/Dockyard.Setup/BackgroundDuties.cs:96); a settings folder that cannot be written ending them is code-2027-01-01-99."
+    },
+    {
+     "check": "graceful-shutdown",
+     "status": "checked",
+     "basis": "Cancelled and awaited (src/Dockyard.Setup/BackgroundDuties.cs:70)."
+    },
+    {
+     "check": "retries-bounded-single-layer",
+     "status": "checked",
+     "basis": "Certificate and domains are offered again every 10 s, logged once per stretch of failures (src/Dockyard.Setup/Hosts/Https.cs:112)."
+    },
+    {
+     "check": "jobs-reentrant",
+     "status": "checked",
+     "basis": "One app holds them at a time and hands them over (src/Dockyard.Setup/BackgroundDuties.cs:46, src/Dockyard.Setup/ProcessLock.cs; ProcessLockTests, BackgroundDutiesTests)."
+    }
+   ]
+  },
+  {
+   "id": "job:update-checks",
+   "kind": "job",
+   "label": "Looking for updates",
+   "checks": [
+    {
+     "check": "golden-signal-metrics",
+     "status": "n/a",
+     "reason": "A program on the user's own computer: it sends no metrics anywhere, and there is no server to send them to."
+    },
+    {
+     "check": "alerts-on-symptoms",
+     "status": "n/a",
+     "reason": "Nobody is on call for one user's computer. What takes its place is the message in the tray and dashboard; failures that stay silent are in the code lens (code-2027-01-01-20, -24, -57, -89)."
+    },
+    {
+     "check": "logs-no-secrets-or-pii",
+     "status": "checked",
+     "basis": "The same grep over src/Dockyard.Setup finds messages about a proxy's port and a declined sudo, no values."
+    },
+    {
+     "check": "logs-structured-correlated",
+     "status": "checked",
+     "basis": "A failed look is reported as such (src/Dockyard.Setup/BackgroundDuties.cs:113)."
+    },
+    {
+     "check": "liveness-process-only",
+     "status": "checked",
+     "basis": "A look that fails is tried again later (src/Dockyard.Setup/BackgroundDuties.cs:112). A look that never ends is raised on integration:package-managers."
+    },
+    {
+     "check": "graceful-shutdown",
+     "status": "checked",
+     "basis": "The loop stops when cancelled (src/Dockyard.Setup/BackgroundDuties.cs:109); the tray does not wait for it when it quits (src/Dockyard.Tray/TrayApp.cs:46)."
+    },
+    {
+     "check": "retries-bounded-single-layer",
+     "status": "checked",
+     "basis": "Every 6 hours, after a failure after 30 minutes (src/Dockyard.Setup/BackgroundDuties.cs:12)."
+    },
+    {
+     "check": "jobs-reentrant",
+     "status": "checked",
+     "basis": "A look only reads versions and writes what it found (src/Dockyard.Setup/DockyardSetup.cs:198), so looking twice gives the same."
+    }
+   ]
+  },
+  {
+   "id": "job:idle-memory",
+   "kind": "job",
+   "label": "Giving memory back and stopping an idle engine",
+   "checks": [
+    {
+     "check": "golden-signal-metrics",
+     "status": "n/a",
+     "reason": "A program on the user's own computer: it sends no metrics anywhere, and there is no server to send them to."
+    },
+    {
+     "check": "alerts-on-symptoms",
+     "status": "n/a",
+     "reason": "Nobody is on call for one user's computer. What takes its place is the message in the tray and dashboard; failures that stay silent are in the code lens (code-2027-01-01-20, -24, -57, -89)."
+    },
+    {
+     "check": "logs-no-secrets-or-pii",
+     "status": "checked",
+     "basis": "Logs the idle minutes and what it does (src/Dockyard.Host/WslEngineHost.cs:220)."
+    },
+    {
+     "check": "logs-structured-correlated",
+     "status": "checked",
+     "basis": "Goes to host.log and the agent's log; what is missing in those is raised on the two services. Failures are logged once per stretch (src/Dockyard.Host/WslEngineHost.cs:208)."
+    },
+    {
+     "check": "liveness-process-only",
+     "status": "checked",
+     "basis": "Any failure is caught and the next round goes on (src/Dockyard.Host/WslEngineHost.cs:223)."
+    },
+    {
+     "check": "graceful-shutdown",
+     "status": "checked",
+     "basis": "Its waits take the cancellation (src/Dockyard.Host/WslEngineHost.cs:211)."
+    },
+    {
+     "check": "retries-bounded-single-layer",
+     "status": "checked",
+     "basis": "One try each 30 s on Windows and 15 s in the agent (src/Dockyard.Host/WslEngineHost.cs:25, src/Dockyard.Agent/ResourceSaver.cs:12). Giving memory back failing silently is code-2027-01-01-89."
+    },
+    {
+     "check": "jobs-reentrant",
+     "status": "checked",
+     "basis": "Takes the same lock as start and stop, and skips an engine that already sleeps (src/Dockyard.Host/WslEngineHost.cs:215; ResourceSaverTests)."
+    }
+   ]
+  },
+  {
+   "id": "job:engine-watch",
+   "kind": "job",
+   "label": "Watching the engine and bringing it back",
+   "checks": [
+    {
+     "check": "golden-signal-metrics",
+     "status": "n/a",
+     "reason": "A program on the user's own computer: it sends no metrics anywhere, and there is no server to send them to."
+    },
+    {
+     "check": "alerts-on-symptoms",
+     "status": "n/a",
+     "reason": "Nobody is on call for one user's computer. What takes its place is the message in the tray and dashboard; failures that stay silent are in the code lens (code-2027-01-01-20, -24, -57, -89)."
+    },
+    {
+     "check": "logs-no-secrets-or-pii",
+     "status": "checked",
+     "basis": "Logs the exception's message (src/Dockyard.Host/WslEngineHost.cs:240); wsl.exe's own error text is dropped, code-2027-01-01-56."
+    },
+    {
+     "check": "logs-structured-correlated",
+     "status": "checked",
+     "basis": "Each step of a recovery is a line in host.log (docs/decisions.md, 2026-12-02, dockyard-host starts the Linux engine again); the file's own faults are raised on service:dockyard-host."
+    },
+    {
+     "check": "liveness-process-only",
+     "status": "checked",
+     "basis": "Goes on after the failures it lists; ending on any other is code-2027-01-01-57 (src/Dockyard.Host/WslEngineHost.cs:240)."
+    },
+    {
+     "check": "graceful-shutdown",
+     "status": "checked",
+     "basis": "Its waits take the cancellation (src/Dockyard.Host/WslEngineHost.cs:234)."
+    },
+    {
+     "check": "retries-bounded-single-layer",
+     "status": "checked",
+     "basis": "Tries again after 30 s and 2 minutes and then gives up (src/Dockyard.Setup/Core/EngineWatch.cs:13; EngineWatchTests)."
+    },
+    {
+     "check": "jobs-reentrant",
+     "status": "checked",
+     "basis": "One host per user holds a mutex (src/Dockyard.Host/Program.cs:15), and the watch takes the same lock as start and stop."
+    }
+   ]
+  },
+  {
+   "id": "integration:github-releases",
+   "kind": "integration",
+   "label": "Dockyard's and other tools' releases on GitHub",
+   "checks": [
+    {
+     "check": "golden-signal-metrics",
+     "status": "n/a",
+     "reason": "A program on the user's own computer: it sends no metrics anywhere, and there is no server to send them to."
+    },
+    {
+     "check": "inbound-dedup",
+     "status": "n/a",
+     "reason": "Only outgoing calls: nothing is delivered to Dockyard."
+    },
+    {
+     "check": "logs-no-secrets-or-pii",
+     "status": "checked",
+     "basis": "Downloads are anonymous: no token is sent, and a failure names the address and the status (src/Dockyard.Setup/Core/Downloads.cs:26)."
+    },
+    {
+     "check": "outbound-timeouts",
+     "status": "finding",
+     "findings": [
+      "operations-2027-01-01-05"
+     ]
+    },
+    {
+     "check": "retries-bounded-single-layer",
+     "status": "checked",
+     "basis": "At most three tries with 2 and 4 s between them, and what is not found fails at once (src/Dockyard.Setup/Core/Downloads.cs:43)."
+    },
+    {
+     "check": "unsafe-calls-idempotent",
+     "status": "checked",
+     "basis": "Only reads; a file is moved into place when it is whole (src/Dockyard.Setup/Core/Downloads.cs:58) and checked against its SHA-256 (src/Dockyard.Setup/Core/Checksums.cs, PinnedDownloads.cs)."
+    }
+   ]
+  },
+  {
+   "id": "integration:package-managers",
+   "kind": "integration",
+   "label": "winget, Homebrew, apt and dnf",
+   "checks": [
+    {
+     "check": "golden-signal-metrics",
+     "status": "n/a",
+     "reason": "A program on the user's own computer: it sends no metrics anywhere, and there is no server to send them to."
+    },
+    {
+     "check": "inbound-dedup",
+     "status": "n/a",
+     "reason": "Only outgoing calls: nothing is delivered to Dockyard."
+    },
+    {
+     "check": "logs-no-secrets-or-pii",
+     "status": "checked",
+     "basis": "The commands hold package names and versions only (src/Dockyard.Setup/Core/Winget.cs, Homebrew.cs)."
+    },
+    {
+     "check": "outbound-timeouts",
+     "status": "finding",
+     "findings": [
+      "operations-2027-01-01-06"
+     ]
+    },
+    {
+     "check": "retries-bounded-single-layer",
+     "status": "checked",
+     "basis": "Dockyard does not repeat a failed install itself; the next update check looks again after 30 minutes (src/Dockyard.Setup/BackgroundDuties.cs:12)."
+    },
+    {
+     "check": "unsafe-calls-idempotent",
+     "status": "checked",
+     "basis": "Nothing to upgrade, already installed and not installed count as done (src/Dockyard.Setup/Core/Winget.cs:10). A failed dnf install reported as done is code-2027-01-01-23."
+    }
+   ]
+  },
+  {
+   "id": "integration:registries",
+   "kind": "integration",
+   "label": "Logging in to container registries",
+   "checks": [
+    {
+     "check": "golden-signal-metrics",
+     "status": "n/a",
+     "reason": "A program on the user's own computer: it sends no metrics anywhere, and there is no server to send them to."
+    },
+    {
+     "check": "inbound-dedup",
+     "status": "n/a",
+     "reason": "Only outgoing calls: nothing is delivered to Dockyard."
+    },
+    {
+     "check": "logs-no-secrets-or-pii",
+     "status": "checked",
+     "basis": "The password goes over stdin, not in the arguments, and is not logged (src/Dockyard.Dashboard/Features/Setup/Registries.cs:111)."
+    },
+    {
+     "check": "outbound-timeouts",
+     "status": "finding",
+     "findings": [
+      "operations-2027-01-01-14"
+     ]
+    },
+    {
+     "check": "retries-bounded-single-layer",
+     "status": "checked",
+     "basis": "A failed login stays in the dialog for the user to try again; nothing repeats it by itself (src/Dockyard.Dashboard/Features/Setup/RegistriesViewModel.cs, AskLogin)."
+    },
+    {
+     "check": "unsafe-calls-idempotent",
+     "status": "checked",
+     "basis": "Logging in or out twice leaves the same login; docker keeps one per registry."
+    }
+   ]
+  },
+  {
+   "id": "integration:grype",
+   "kind": "integration",
+   "label": "The Grype vulnerability scan",
+   "checks": [
+    {
+     "check": "golden-signal-metrics",
+     "status": "n/a",
+     "reason": "A program on the user's own computer: it sends no metrics anywhere, and there is no server to send them to."
+    },
+    {
+     "check": "inbound-dedup",
+     "status": "n/a",
+     "reason": "Only outgoing calls: nothing is delivered to Dockyard."
+    },
+    {
+     "check": "logs-no-secrets-or-pii",
+     "status": "checked",
+     "basis": "The scan's arguments are the image and the context; its report is kept per image on this computer (src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs:211)."
+    },
+    {
+     "check": "outbound-timeouts",
+     "status": "finding",
+     "findings": [
+      "operations-2027-01-01-07"
+     ]
+    },
+    {
+     "check": "retries-bounded-single-layer",
+     "status": "checked",
+     "basis": "A failure is shown and the user scans again (src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs:202)."
+    },
+    {
+     "check": "unsafe-calls-idempotent",
+     "status": "checked",
+     "basis": "A scan only reads the image, and the database update replaces the database in its own volume (src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs:197)."
+    }
+   ]
+  },
+  {
+   "id": "integration:helm-repositories",
+   "kind": "integration",
+   "label": "Helm chart repositories",
+   "checks": [
+    {
+     "check": "golden-signal-metrics",
+     "status": "n/a",
+     "reason": "A program on the user's own computer: it sends no metrics anywhere, and there is no server to send them to."
+    },
+    {
+     "check": "inbound-dedup",
+     "status": "n/a",
+     "reason": "Only outgoing calls: nothing is delivered to Dockyard."
+    },
+    {
+     "check": "logs-no-secrets-or-pii",
+     "status": "checked",
+     "basis": "Public repositories without a login; the lines are helm's own progress (src/Dockyard.Kind/ClusterAddons.cs:75)."
+    },
+    {
+     "check": "outbound-timeouts",
+     "status": "finding",
+     "findings": [
+      "operations-2027-01-01-15"
+     ]
+    },
+    {
+     "check": "retries-bounded-single-layer",
+     "status": "checked",
+     "basis": "One try; a failure stays in the dialog to retry (docs/decisions.md, 2026-11-23)."
+    },
+    {
+     "check": "unsafe-calls-idempotent",
+     "status": "checked",
+     "basis": "helm upgrade --install gives the same result twice, from a pinned chart (src/Dockyard.Kind/ClusterAddons.cs:59)."
+    }
+   ]
+  },
+  {
+   "id": "integration:wsl",
+   "kind": "integration",
+   "label": "wsl.exe",
+   "checks": [
+    {
+     "check": "golden-signal-metrics",
+     "status": "n/a",
+     "reason": "A program on the user's own computer: it sends no metrics anywhere, and there is no server to send them to."
+    },
+    {
+     "check": "inbound-dedup",
+     "status": "n/a",
+     "reason": "Only outgoing calls: nothing is delivered to Dockyard."
+    },
+    {
+     "check": "logs-no-secrets-or-pii",
+     "status": "checked",
+     "basis": "Only Dockyard's own messages are logged; the output of wsl.exe is read for a state (src/Dockyard.Host/WslEngineHost.cs:260)."
+    },
+    {
+     "check": "outbound-timeouts",
+     "status": "finding",
+     "findings": [
+      "operations-2027-01-01-01"
+     ]
+    },
+    {
+     "check": "retries-bounded-single-layer",
+     "status": "checked",
+     "basis": "Only the watch tries again, with a growing wait (src/Dockyard.Setup/Core/EngineWatch.cs:13)."
+    },
+    {
+     "check": "unsafe-calls-idempotent",
+     "status": "checked",
+     "basis": "A second start keeps the running engine (image/rootfs/usr/local/sbin/dockyard-init:8), and stopping a stopped one is done at once (src/Shared/WslPaths.cs:12)."
+    }
+   ]
+  },
+  {
+   "id": "config:settings-json",
+   "kind": "config",
+   "label": "settings.json",
+   "checks": [
+    {
+     "check": "config-out-of-code",
+     "status": "checked",
+     "basis": "Every setting is a definition with a title and a default (src/Dockyard.Setup/SettingDefinitions.cs:64) over one file (src/Dockyard.Setup/Core/Settings.cs). Falling back to defaults on a read error is code-2027-01-01-02."
+    },
+    {
+     "check": "config-parity",
+     "status": "checked",
+     "basis": "The Swift helper reads the same file with the same keys and defaults, generated from one contract (macos/DockyardVM/Sources/DockyardVMCore/IdleSettings.swift:33)."
+    },
+    {
+     "check": "secrets-from-vault",
+     "status": "checked",
+     "basis": "Holds no secrets: the properties of src/Dockyard.Setup/Core/Settings.cs are switches, versions and names; CA keys go to the system's key store."
+    }
+   ]
+  },
+  {
+   "id": "config:daemon-json",
+   "kind": "config",
+   "label": "daemon.json",
+   "checks": [
+    {
+     "check": "config-out-of-code",
+     "status": "checked",
+     "basis": "The user's own daemon.json settings are kept and edited against a schema (src/Dockyard.Setup/Core/DaemonJsonSchema.cs, EngineSettings.cs)."
+    },
+    {
+     "check": "config-parity",
+     "status": "checked",
+     "basis": "One renderer writes the engine's file for each system (src/Dockyard.Setup/Core/EngineConfig.cs:49; DaemonJsonTests, EngineSettingsTests)."
+    },
+    {
+     "check": "secrets-from-vault",
+     "status": "n/a",
+     "reason": "dockerd's settings for one user's engine; Dockyard writes no secret of its own in it."
+    }
+   ]
+  },
+  {
+   "id": "config:vm-json",
+   "kind": "config",
+   "label": "vm.json",
+   "checks": [
+    {
+     "check": "config-out-of-code",
+     "status": "checked",
+     "basis": "Processors, memory, disk and paths of the VM are in the file, which the app writes and the helper reads (src/Dockyard.Setup/Hosts/MacVm.cs). Falling back to defaults is code-2027-01-01-11."
+    },
+    {
+     "check": "config-parity",
+     "status": "checked",
+     "basis": "One writer and one reader: src/Dockyard.Setup/Hosts/MacVm.cs:151 hands the path to the helper."
+    },
+    {
+     "check": "secrets-from-vault",
+     "status": "n/a",
+     "reason": "Sizes and paths only."
+    }
+   ]
+  },
+  {
+   "id": "config:environment-variables",
+   "kind": "config",
+   "label": "Environment variables",
+   "checks": [
+    {
+     "check": "config-out-of-code",
+     "status": "checked",
+     "basis": "git grep DOCKYARD_ finds the ones a user sets in docs/reference.md (DOCKYARD_CONTEXT, DOCKYARD_VERSION); DOCKYARD_TCP, DOCKYARD_REOPEN and DOCKYARD_TRACE_STARTUP are between Dockyard's own parts and for measuring."
+    },
+    {
+     "check": "config-parity",
+     "status": "checked",
+     "basis": "None is required: every one has a default, for example image/rootfs/usr/local/sbin/dockyard-init:6."
+    },
+    {
+     "check": "secrets-from-vault",
+     "status": "checked",
+     "basis": "None of them holds a secret, and helm and kind get only paths and a context."
+    }
+   ]
+  },
+  {
+   "id": "manifest:release-workflows",
+   "kind": "manifest",
+   "label": "The release workflows",
+   "checks": [
+    {
+     "check": "liveness-process-only",
+     "status": "n/a",
+     "reason": "A build, not a running service."
+    },
+    {
+     "check": "readiness-and-startup-probes",
+     "status": "n/a",
+     "reason": "A build, not a running service."
+    },
+    {
+     "check": "graceful-shutdown",
+     "status": "n/a",
+     "reason": "A build, not a running service."
+    },
+    {
+     "check": "config-parity",
+     "status": "checked",
+     "basis": "Tests and releases go through one workflow, which the install tests call too (.github/workflows/release.yml:12)."
+    },
+    {
+     "check": "secrets-from-vault",
+     "status": "checked",
+     "basis": "Signing secrets are GitHub Actions secrets, and empty unless a tag was pushed (.github/workflows/release.yml:247); the token can only read except in the release job."
+    },
+    {
+     "check": "images-pinned-in-step",
+     "status": "finding",
+     "findings": [
+      "operations-2027-01-01-08",
+      "operations-2027-01-01-09",
+      "operations-2027-01-01-16",
+      "operations-2027-01-01-17"
+     ]
+    },
+    {
+     "check": "gitops-reconciled",
+     "status": "checked",
+     "basis": "Nothing is deployed: a release is published from its tag and components.json is written from the same run (.github/workflows/release.yml:356). The download probe is in the owner's gitops repository."
+    }
+   ]
+  },
+  {
+   "id": "manifest:image",
+   "kind": "manifest",
+   "label": "The engine image",
+   "checks": [
+    {
+     "check": "liveness-process-only",
+     "status": "checked",
+     "basis": "In the VM inittab respawns dockerd and the agent (image/vm/etc/inittab); in WSL dockyard-host watches the engine (src/Dockyard.Host/WslEngineHost.cs:230)."
+    },
+    {
+     "check": "readiness-and-startup-probes",
+     "status": "checked",
+     "basis": "Starting waits for what it needs, such as an address, with a limit (image/vm/usr/local/sbin/dockyard-vm-init:92)."
+    },
+    {
+     "check": "graceful-shutdown",
+     "status": "checked",
+     "basis": "dockerd gets SIGTERM and time to stop: 20 s in the VM and 30 s in WSL (image/vm/usr/local/sbin/dockyard-vm-init:8, src/Shared/WslPaths.cs:12)."
+    },
+    {
+     "check": "config-parity",
+     "status": "checked",
+     "basis": "The image and the apps take their versions from one list (image/versions.env:2, src/Dockyard.Setup/Core/PinnedDownloads.cs)."
+    },
+    {
+     "check": "secrets-from-vault",
+     "status": "n/a",
+     "reason": "The image holds no secrets and its build takes none."
+    },
+    {
+     "check": "images-pinned-in-step",
+     "status": "checked",
+     "basis": "Downloads are checked against image/versions.sha256 and service images are named by digest (src/Dockyard.Agent/Services.cs:14). alpine by tag is a decision (docs/decisions.md:1466)."
+    },
+    {
+     "check": "gitops-reconciled",
+     "status": "n/a",
+     "reason": "It is installed by setup on one computer; there is no cluster to reconcile."
+    }
+   ]
+  },
+  {
+   "id": "manifest:systemd-units",
+   "kind": "manifest",
+   "label": "The systemd unit on a Linux host",
+   "checks": [
+    {
+     "check": "liveness-process-only",
+     "status": "finding",
+     "findings": [
+      "operations-2027-01-01-10"
+     ]
+    },
+    {
+     "check": "readiness-and-startup-probes",
+     "status": "checked",
+     "basis": "Starts after docker.service and ends with it (src/Dockyard.Setup/Hosts/setup-linux.sh:303); the agent itself waits for dockerd (src/Dockyard.Agent/NameServices.cs:9)."
+    },
+    {
+     "check": "graceful-shutdown",
+     "status": "checked",
+     "basis": "systemd's SIGTERM reaches the agent's ProcessExit handler, which cancels its loops (src/Dockyard.Agent/Program.cs:13)."
+    },
+    {
+     "check": "config-parity",
+     "status": "checked",
+     "basis": "One unit for every distribution, written by setup (src/Dockyard.Setup/Hosts/setup-linux.sh:300)."
+    },
+    {
+     "check": "secrets-from-vault",
+     "status": "n/a",
+     "reason": "The unit has no environment and no secrets."
+    },
+    {
+     "check": "images-pinned-in-step",
+     "status": "checked",
+     "basis": "It runs the agent setup installed with it, whose version is written next to it (src/Dockyard.Setup/Hosts/setup-linux.sh:298)."
+    },
+    {
+     "check": "gitops-reconciled",
+     "status": "n/a",
+     "reason": "Written by setup on one computer; running setup again writes it again."
+    }
+   ]
+  },
+  {
+   "id": "manifest:launchd-plists",
+   "kind": "manifest",
+   "label": "The launchd plists on a Mac",
+   "checks": [
+    {
+     "check": "liveness-process-only",
+     "status": "checked",
+     "basis": "Started again unless it ended successfully (src/Dockyard.Setup/Hosts/MacLaunchd.cs:27)."
+    },
+    {
+     "check": "readiness-and-startup-probes",
+     "status": "checked",
+     "basis": "The helper waits for the engine itself (macos/DockyardVM/Sources/dockyard-host/Helper.swift:105); a changed job is loaded after the old one is gone (src/Dockyard.Setup/Hosts/MacLaunchd.cs:38)."
+    },
+    {
+     "check": "graceful-shutdown",
+     "status": "finding",
+     "findings": [
+      "operations-2027-01-01-11"
+     ]
+    },
+    {
+     "check": "config-parity",
+     "status": "checked",
+     "basis": "One function writes the plist for every install, with the path of vm.json (src/Dockyard.Setup/Hosts/MacLaunchd.cs:9; MacHostAgentTests)."
+    },
+    {
+     "check": "secrets-from-vault",
+     "status": "n/a",
+     "reason": "The plists hold paths only."
+    },
+    {
+     "check": "images-pinned-in-step",
+     "status": "checked",
+     "basis": "The plist names the helper of the installed app, and a moved helper restarts the engine (src/Dockyard.Setup/Hosts/MacSetup.cs:39)."
+    },
+    {
+     "check": "gitops-reconciled",
+     "status": "n/a",
+     "reason": "Written by setup on one computer; running setup again writes it again."
+    }
+   ]
+  },
+  {
+   "id": "flag:setting-definitions",
+   "kind": "flag",
+   "label": "The setting definitions",
+   "checks": [
+    {
+     "check": "flags-owned-and-expiring",
+     "status": "finding",
+     "findings": [
+      "operations-2027-01-01-12"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,768 @@
+{
+ "schemaVersion": 1,
+ "lens": "gaps",
+ "repo": "byhofman/dockyard",
+ "date": "2027-01-01",
+ "range": {
+  "from": null,
+  "to": "cc029407097bee16f4962a7c0c3a1caac209d261"
+ },
+ "findings": [
+  {
+   "id": "gaps-2027-01-01-01",
+   "fingerprint": "entity:container#edit/unsaved-file-lost",
+   "title": "An edited file is thrown away when another file or folder is opened",
+   "item": "entity:container",
+   "check": "edit",
+   "severity": "medium",
+   "effort": "M",
+   "description": "In the file browser of a container or a volume, picking another file, going up or to another folder, refreshing, or closing the file replaces the edited text at once. HasChanges is known but only switches Save on. What was typed is gone without a question and cannot be brought back.",
+   "expected": "Typed input is never lost: leaving an edited file asks to save or discard it.",
+   "improvement": "Ask to save or discard before Selected, Go and CloseFile replace a file with HasChanges, and hold the move until it is answered.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Files/FileBrowserViewModel.cs",
+     "line": 59,
+     "note": "CloseFileCommand = new Command(() => { Selected = null; return Task.CompletedTask; });"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Files/FileBrowserViewModel.cs",
+     "line": 138,
+     "note": "else if (value is not null) _ = Open(value);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Files/FileBrowserViewModel.cs",
+     "line": 95,
+     "note": "public bool HasChanges => text is not null && text != savedText;"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-02",
+   "fingerprint": "entity:container#state-empty/filtered",
+   "title": "A search without a match says there are no containers yet",
+   "item": "entity:container",
+   "check": "state-empty",
+   "severity": "medium",
+   "effort": "S",
+   "description": "IsEmpty looks at the rows that are shown, which the search has already filtered. With containers on the engine and a search that matches none of them, the list says \"No containers yet. Start a compose project from its file\" and offers to make a cluster. The user is told their containers do not exist. Compose projects and clusters are in the same list.",
+   "expected": "An empty state caused by a filter says it is filtered and offers to clear it.",
+   "improvement": "Keep the empty state for a store without items, and show \"Nothing matches\" with Clear search when the filter hides everything.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs",
+     "line": 112,
+     "note": "public bool IsEmpty => Session.IsConnected && Store.Rows.Count == 0;"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+     "line": 223,
+     "note": "Text=\"No containers yet. Start a compose project from its file, or make a Kubernetes cluster. Containers started with docker run show up here too.\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Store/ContainerStore.cs",
+     "line": 116,
+     "note": "var rows = BuildRows(items.Values, filter, recents, collapsed, showSystem, order);"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-03",
+   "fingerprint": "entity:compose-project#edit/unsaved-lost",
+   "title": "An edited compose file is thrown away when its panel closes or another row is picked",
+   "item": "entity:compose-project",
+   "check": "edit",
+   "severity": "medium",
+   "effort": "M",
+   "description": "The compose editor knows when its text differs from the file, but only for Save, Revert and the file list. Closing the panel, picking another row, a search that hides the project, or the engine going down disposes the panel with the edited text, without a question. Save and apply after an engine restart is no longer possible either.",
+   "expected": "Typed input is never lost: leaving an edited file asks to save or discard it.",
+   "improvement": "Ask before the panel closes or changes while IsDirty, and keep the panel when the filter hides the row or the engine goes down, as is done for an open container.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ComposeDetailViewModel.cs",
+     "line": 143,
+     "note": "public bool IsDirty => file is not null && file.IsChangedBy(FileText);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs",
+     "line": 297,
+     "note": "detail?.Dispose();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs",
+     "line": 282,
+     "note": "public void CloseDetail() => SelectedRow = null;"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-04",
+   "fingerprint": "entity:compose-project#restore/gone-after-down",
+   "title": "A project started outside Dockyard is gone from the list after Remove containers",
+   "item": "entity:compose-project",
+   "check": "restore",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The dialog promises that Up makes the containers again from the compose file. Dockyard only remembers the file of a project that was opened or given a file in the dashboard. One started with docker compose up in a terminal is known by its containers' labels alone, so once they are removed the project is no longer listed and there is no Up to press.",
+   "expected": "What the dialog promises afterwards is there afterwards.",
+   "improvement": "Remember the project's compose file before taking it down.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ComposeProjects.cs",
+     "line": 88,
+     "note": "\"Stops and removes the project's containers and networks (docker compose down). Its volumes and images stay unless you tick them here, and Up makes the containers again from the compose file.\","
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs",
+     "line": 287,
+     "note": "Compose.Remember(path, name);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Store/ComposeCatalog.cs",
+     "line": 29,
+     "note": "foreach (var recent in recents)"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-05",
+   "fingerprint": "entity:compose-project#undo-shared/external-edit",
+   "title": "Saving a compose file overwrites what another editor saved meanwhile",
+   "item": "entity:compose-project",
+   "check": "undo-shared",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The file is read once when its tab opens and written back whole on Save, without a look at whether it changed on disk. A compose file is usually open in an editor or changed by git as well, so a Save here silently takes those changes back.",
+   "expected": "A save notices that the thing changed since it was read and says so.",
+   "improvement": "Compare the file on disk with the text that was loaded before writing, and offer to load it again or overwrite.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ComposeFile.cs",
+     "line": 37,
+     "note": "File.WriteAllText(Path, crlf ? lf.Replace(\"\\n\", \"\\r\\n\") : lf, new UTF8Encoding(bom));"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ComposeFile.cs",
+     "line": 26,
+     "note": "var bytes = File.ReadAllBytes(path);"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-06",
+   "fingerprint": "entity:cluster#edit/cli-load-balancer",
+   "title": "The command cannot change a cluster's load balancer or start and stop a cluster",
+   "item": "entity:cluster",
+   "check": "edit",
+   "severity": "medium",
+   "effort": "M",
+   "description": "The dashboard changes a cluster's load balancer and ports and starts and stops a cluster. dockyard cluster edit takes only add-ons and storage, and there is no cluster start or stop. The reference says everything the dashboard does has a command, so a script or a machine without a desktop ends up making the cluster again or stopping its nodes by hand.",
+   "expected": "What the dashboard can change, the command can change, as the reference promises.",
+   "improvement": "Add the load balancer and its ports to cluster edit, and cluster start and stop, over the same code the dashboard uses.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Cli/ClusterCommands/ClusterEditCommand.cs",
+     "line": 12,
+     "note": "await new Clusters(Console.WriteLine).Edit(s.Name, addons, storage);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs",
+     "line": 55,
+     "note": "LoadBalancerCommand = new Command(() => { if (Selected is { } c) AskLoadBalancer(c); return Task.CompletedTask; }, () => IsIdle && Selected is not null);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs",
+     "line": 53,
+     "note": "ToggleCommand = new Command(() => Selected is { } c ? Toggle(c) : Task.CompletedTask, () => IsIdle && Selected is not null);"
+    },
+    {
+     "type": "file",
+     "file": "docs/reference.md",
+     "line": 37,
+     "note": "Everything the dashboard does has a command (see [The dockyard command](#the-dockyard-command)). Without `--with` and `--without`, a new install gets everything and an existing install keeps what it has."
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-07",
+   "fingerprint": "entity:image#state-empty/filtered",
+   "title": "The images list is blank when the search or the filter lets nothing through",
+   "item": "entity:image",
+   "check": "state-empty",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The empty state looks at all images, not at what is shown. When the search or the In use and Unused filter matches none, the table has no rows and no text, so the screen looks as if it failed to load or as if the images are gone.",
+   "expected": "An empty list caused by a filter says it is filtered and offers to clear it.",
+   "improvement": "One shared \"Nothing matches\" state with Clear search in SelectableSection, shown when there are items and none is shown.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Sections/SelectableSection.cs",
+     "line": 58,
+     "note": "public override bool IsEmpty => Loaded && !All.Any();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Sections/SelectableSection.cs",
+     "line": 68,
+     "note": "protected override void ApplyFilter() => ReplaceRows(Ordered(All.Where(r => Shows(r) && Matches(Filter, Words(r)))));"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml",
+     "line": 92,
+     "note": "<ctl:EmptyState IsVisible=\"{Binding IsEmpty}\" Icon=\"IconImages\" Title=\"No images yet\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-08",
+   "fingerprint": "entity:volume#state-empty/filtered",
+   "title": "The volumes list is blank when the search or the filter lets nothing through",
+   "item": "entity:volume",
+   "check": "state-empty",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The empty state looks at all volumes, not at what is shown. When the search or the In use and Unused filter matches none, the table has no rows and no text, so the screen looks as if it failed to load or as if the volumes are gone.",
+   "expected": "An empty list caused by a filter says it is filtered and offers to clear it.",
+   "improvement": "One shared \"Nothing matches\" state with Clear search in SelectableSection, shown when there are items and none is shown.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Sections/SelectableSection.cs",
+     "line": 58,
+     "note": "public override bool IsEmpty => Loaded && !All.Any();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Sections/SelectableSection.cs",
+     "line": 68,
+     "note": "protected override void ApplyFilter() => ReplaceRows(Ordered(All.Where(r => Shows(r) && Matches(Filter, Words(r)))));"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml",
+     "line": 75,
+     "note": "<ctl:EmptyState IsVisible=\"{Binding IsEmpty}\" Icon=\"IconVolumes\" Title=\"No volumes yet\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-09",
+   "fingerprint": "entity:network#undo-destructive/disconnect",
+   "title": "Disconnecting a container from a network happens at once and cannot be fully taken back",
+   "item": "entity:network",
+   "check": "undo-destructive",
+   "severity": "medium",
+   "effort": "S",
+   "description": "Disconnect runs on one click, without a question or an Undo. A running container loses its connections, and for a Compose service also the service name other containers reach it by. Connecting it again sends only the container, so its aliases and fixed address do not come back: the project stays broken until it is made again.",
+   "expected": "An action that loses something asks first, or can be undone in full.",
+   "improvement": "Read the endpoint's aliases and address before disconnecting, show a toast with Undo and connect again with them.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/NetworksViewModel.cs",
+     "line": 35,
+     "note": "DisconnectCommand = new Command<NetworkMember>(m => Selected is { } n"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/NetworksViewModel.cs",
+     "line": 36,
+     "note": "? Run($\"Disconnecting {m.Name}\", async c => { await c.DisconnectNetworkAsync(n.Id, m.ContainerId); await LoadMembers(n); })"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Engine/Api/DockerClient.Networks.cs",
+     "line": 22,
+     "note": "Body(new NetworkConnectRequest { Container = container }, NetworkJson.Default.NetworkConnectRequest), ct);"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-10",
+   "fingerprint": "entity:network#state-empty/filtered",
+   "title": "The networks list is blank when the search or the filter lets nothing through",
+   "item": "entity:network",
+   "check": "state-empty",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The empty state looks at all networks, not at what is shown. When the search matches none, the table has no rows and no text, so the screen looks as if it failed to load or as if the networks are gone.",
+   "expected": "An empty list caused by a filter says it is filtered and offers to clear it.",
+   "improvement": "One shared \"Nothing matches\" state with Clear search in SelectableSection, shown when there are items and none is shown.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Sections/SelectableSection.cs",
+     "line": 58,
+     "note": "public override bool IsEmpty => Loaded && !All.Any();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Sections/SelectableSection.cs",
+     "line": 68,
+     "note": "protected override void ApplyFilter() => ReplaceRows(Ordered(All.Where(r => Shows(r) && Matches(Filter, Words(r)))));"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml",
+     "line": 25,
+     "note": "<ctl:ProblemNotice Text=\"{Binding LoadError}\" Command=\"{Binding RetryCommand}\" IsVisible=\"{Binding HasLoadError}\" />"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-11",
+   "fingerprint": "entity:domain#read/trust-state",
+   "title": "A domain whose certificate authority was not trusted looks like any other",
+   "item": "entity:domain",
+   "check": "read",
+   "severity": "medium",
+   "effort": "S",
+   "description": "When the trust question is declined, the domain is added and one log line says browsers will warn and that removing and adding it asks again. After that neither the Domains page nor dockyard domain ls shows it: both give the name and the issuer. Browsers warn about every site under the domain and nothing in Dockyard says why, or offers to ask again.",
+   "expected": "The state that decides whether a thing works is visible on it, with the way to fix it.",
+   "improvement": "Show \"not trusted on this computer\" on the domain and in domain ls, with Trust… to ask again.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Hosts/DomainDeclaration.cs",
+     "line": 33,
+     "note": "log($\"The certificate authority for {domain} was not added to this computer's trust store, so browsers warn about HTTPS under it. Removing the domain and declaring it again asks again.\");"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/DomainItem.cs",
+     "line": 8,
+     "note": "public string Detail => $\"ClusterIssuer {CertManager.DomainIssuerName(domain)} in clusters with cert-manager\";"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Cli/DomainCommands/DomainListCommand.cs",
+     "line": 11,
+     "note": "var list = new CliList(\"DOMAIN\", \"ISSUER\");"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-12",
+   "fingerprint": "entity:container#create",
+   "title": "A container cannot be made from the dashboard or the dockyard command",
+   "item": "entity:container",
+   "check": "create",
+   "severity": "low",
+   "effort": "L",
+   "description": "The containers list offers a compose file and a new cluster, and its empty state points at docker run. Neither the dashboard nor the dockyard command makes a single container, so someone without the docker command line at hand has no way to run an image they pulled, other than a throwaway terminal.",
+   "expected": "A thing the app lists can be made in the app, or a decision says where it is made instead.",
+   "improvement": "New capability: a Run… action on an image, with name, ports and volumes.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+     "line": 223,
+     "note": "Text=\"No containers yet. Start a compose project from its file, or make a Kubernetes cluster. Containers started with docker run show up here too.\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs",
+     "line": 29,
+     "note": "TerminalCommand = new Command(() => OpenTerminal(Selected), () => Selected is not null);"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-13",
+   "fingerprint": "entity:container#edit",
+   "title": "A container's name, restart policy and limits cannot be changed",
+   "item": "entity:container",
+   "check": "edit",
+   "severity": "low",
+   "effort": "M",
+   "description": "The engine can rename a container and change its restart policy and limits without making it again. Dockyard offers none of it in the dashboard or the command, so the change needs docker rename or docker update.",
+   "expected": "Every field the user can change has an edit, or a decision says it is left to docker.",
+   "improvement": "New capability: rename and restart policy in the container's detail.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs",
+     "line": 61,
+     "note": "RestartPickedCommand = new Command(() => Restart(PickedContainers), () => PickedContainers.Count > 0);"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-14",
+   "fingerprint": "entity:container#export-portable",
+   "title": "Only one file at a time can be taken out of a container",
+   "item": "entity:container",
+   "check": "export-portable",
+   "severity": "low",
+   "effort": "M",
+   "description": "Download works on one picked file. A folder, or the container as a whole, cannot be saved from the dashboard, while a volume can. Getting a build's output folder out needs docker cp.",
+   "expected": "The user can take their data out in a form other tools read.",
+   "improvement": "New capability: Export… on a folder, with the code that exports a volume.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Files/FileBrowserViewModel.cs",
+     "line": 97,
+     "note": "public bool CanDownload => SelectedFile is not null;"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs",
+     "line": 181,
+     "note": "public async Task Export(string parent)"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-15",
+   "fingerprint": "entity:compose-project#search/not-running",
+   "title": "The search box does not find a recent project without containers",
+   "item": "entity:compose-project",
+   "check": "search",
+   "severity": "low",
+   "effort": "S",
+   "description": "The list shows recent projects that have no containers, but the search across sections builds its rows without the recent ones. Searching by name from another section finds nothing for a project that is down, which is when one looks for it to start it.",
+   "expected": "Search finds everything the list shows.",
+   "improvement": "Give Find the same recent projects the list has.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs",
+     "line": 263,
+     "note": "public IEnumerable<SearchResult> Find(string text) => ContainerStore.BuildRows(Store.Items, text).Select(r => r switch"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Store/ContainerStore.cs",
+     "line": 125,
+     "note": "IEnumerable<RecentCompose>? recents = null, IReadOnlySet<string>? collapsed = null, bool showSystem = true,"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-16",
+   "fingerprint": "entity:cluster#edit/cli-definition-ignored",
+   "title": "cluster recreate refuses a given definition when Dockyard has none of its own",
+   "item": "entity:cluster",
+   "check": "edit",
+   "severity": "low",
+   "effort": "S",
+   "description": "Recreate first looks up the saved definition and throws when there is none, before it looks at the definition that was passed. A cluster made with kind itself can therefore not be made again with a definition the user wrote, and the message sends them to the dashboard.",
+   "expected": "A definition the user gives is enough.",
+   "improvement": "Use the given definition when there is no saved one.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Cli/Clusters.cs",
+     "line": 135,
+     "note": "var saved = ClusterDefinitions.Load(name) ?? ClusterDefinitions.Load(name, ClusterLifecycle.LostFolder)"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Cli/Clusters.cs",
+     "line": 137,
+     "note": "definition ??= saved.Yaml;"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-17",
+   "fingerprint": "entity:cluster#delete/delete-key",
+   "title": "The Delete key does nothing on a cluster, while its button says it does",
+   "item": "entity:cluster",
+   "check": "delete",
+   "severity": "low",
+   "effort": "S",
+   "description": "The detail's button has the tooltip \"Delete (Del)\", and the decision of 2026-11-23 says Delete on the list asks the same dialog. The list's key handler deals with a project and a container and returns for a cluster row. DeleteRowCommand, which would do it, is bound nowhere.",
+   "expected": "A shortcut the screen names works.",
+   "improvement": "Send Delete on a cluster row to DeleteRowCommand.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml",
+     "line": 39,
+     "note": "<Button Classes=\"danger\" Command=\"{Binding DeleteCommand}\" ToolTip.Tip=\"Delete (Del)\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml.cs",
+     "line": 90,
+     "note": "if (vm.Selected is not { } item) return;"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs",
+     "line": 35,
+     "note": "DeleteRowCommand = new Command<KindCluster>(c => { AskDelete([c]); return Task.CompletedTask; }, _ => CanRunKind);"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-18",
+   "fingerprint": "entity:cluster#bulk-select",
+   "title": "Several picked clusters can be started and stopped but not deleted",
+   "item": "entity:cluster",
+   "check": "bulk-select",
+   "severity": "low",
+   "effort": "S",
+   "description": "The decision of 2026-11-23 lists clusters among the lists where several can be picked, with remove or delete in the bar. The bar's Remove works on containers only and is off for a pick of clusters, although AskDelete already takes several.",
+   "expected": "The bar offers what the decision says it does.",
+   "improvement": "Let the bar's Remove hand picked clusters to AskDelete.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs",
+     "line": 62,
+     "note": "RemovePickedCommand = new Command(() => { AskRemove(PickedContainers); return Task.CompletedTask; }, () => PickedContainers.Count > 0);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs",
+     "line": 448,
+     "note": "var message = clusters.Count == 1 ? \"Its nodes, everything in it and its context in the kubeconfig go.\" : \"Their nodes, everything in them and their contexts in the kubeconfig go.\";"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1354,
+     "note": "- **Selection:** every list (containers, images, volumes, networks, clusters) picks rows the way Explorer and Finder do: click for one, Ctrl/Cmd+click to add one, Shift+click for a range, Ctrl+A for all, plus a checkbox "
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-19",
+   "fingerprint": "entity:cluster#export-portable",
+   "title": "What runs in a cluster can only be saved as part of an upgrade",
+   "item": "entity:cluster",
+   "check": "export-portable",
+   "severity": "low",
+   "effort": "L",
+   "description": "The definition can be printed and copied, but the workloads in the cluster cannot be saved to a file the user keeps. Dockyard has the code: an upgrade saves them and puts them back. Before deleting a cluster or moving to another computer, the user has to do it with kubectl.",
+   "expected": "The user can take their data out in a form other tools read.",
+   "improvement": "New capability: save a cluster's objects to a folder, over the backup the upgrade uses.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Cli/Clusters.cs",
+     "line": 143,
+     "note": "// kind has no upgrade in place: what runs in the cluster is saved, the cluster is made again on the newer image and it"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Cli/Clusters.cs",
+     "line": 236,
+     "note": "public void Definition(string name) =>"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-20",
+   "fingerprint": "entity:image#edit",
+   "title": "An image cannot be tagged or pushed",
+   "item": "entity:image",
+   "check": "edit",
+   "severity": "low",
+   "effort": "M",
+   "description": "The dashboard keeps registry logins and pulls images, but gives an image no other name and pushes none. Someone who logs in to a registry in Settings still needs the docker command to publish what they built.",
+   "expected": "Every field the user can change has an edit, or a decision says it is left to docker.",
+   "improvement": "New capability: Tag… and Push… on an image.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs",
+     "line": 25,
+     "note": "PullCommand = new Command(() => { AskPull(); return Task.CompletedTask; });"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/RegistriesViewModel.cs",
+     "line": 21,
+     "note": "LoginCommand = new Command(() => { AskLogin(null); return Task.CompletedTask; });"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-21",
+   "fingerprint": "entity:image#export-portable",
+   "title": "An image cannot be saved to a file or loaded from one",
+   "item": "entity:image",
+   "check": "export-portable",
+   "severity": "low",
+   "effort": "M",
+   "description": "There is no docker save or docker load in the dashboard or the command, so moving an image to a computer without the registry needs the docker command.",
+   "expected": "The user can take their data out in a form other tools read.",
+   "improvement": "New capability: Save… and Load… for an image archive.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs",
+     "line": 31,
+     "note": "LoadCommand = new Command(() => { Load(Picked); return Task.CompletedTask; }, () => CanLoad(Picked));"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-22",
+   "fingerprint": "entity:volume#create",
+   "title": "A volume cannot be made from the dashboard",
+   "item": "entity:volume",
+   "check": "create",
+   "severity": "low",
+   "effort": "S",
+   "description": "Networks have a Create dialog and volumes do not; the dashboard only lists volumes that containers or docker made. Filling a volume before its first container uses it needs docker volume create.",
+   "expected": "A thing the app lists can be made in the app, or a decision says where it is made instead.",
+   "improvement": "New capability: Create… with a name, as networks have.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs",
+     "line": 20,
+     "note": "RemoveCommand = new Command(() => { AskRemove(Picked); return Task.CompletedTask; }, () => Picked.Any(v => v.CanRemove));"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/NetworksViewModel.cs",
+     "line": 33,
+     "note": "CreateCommand = new Command(() => { AskCreate(); return Task.CompletedTask; });"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "gaps-2027-01-01-23",
+   "fingerprint": "entity:network#create/options",
+   "title": "The network drivers offered include ones that need options the dialog does not have",
+   "item": "entity:network",
+   "check": "create",
+   "severity": "low",
+   "effort": "M",
+   "description": "Create asks for a name and a driver only, and the request holds nothing else. A subnet, a gateway or the parent interface that macvlan and ipvlan work with cannot be given, so such a network can be picked but not set up as wanted.",
+   "expected": "A choice that is offered can be completed.",
+   "improvement": "New capability: subnet, gateway and parent interface as optional fields, shown for the drivers that use them.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/NetworksViewModel.cs",
+     "line": 143,
+     "note": "var driver = new DialogField(\"Driver\", choices: Drivers);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Engine/Api/DockerClient.Networks.cs",
+     "line": 13,
+     "note": "var body = Body(new NetworkCreateRequest { Name = name, Driver = driver }, NetworkJson.Default.NetworkCreateRequest);"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  }
+ ]
+}

@@ -1,0 +1,644 @@
+{
+ "schemaVersion": 1,
+ "lens": "operations",
+ "repo": "byhofman/dockyard",
+ "date": "2027-01-01",
+ "range": {
+  "from": null,
+  "to": "cc029407097bee16f4962a7c0c3a1caac209d261"
+ },
+ "findings": [
+  {
+   "id": "operations-2027-01-01-01",
+   "fingerprint": "integration:wsl#outbound-timeouts",
+   "title": "One wsl.exe that hangs blocks every start, stop and status of the Linux engine",
+   "item": "integration:wsl",
+   "check": "outbound-timeouts",
+   "severity": "high",
+   "effort": "S",
+   "description": "dockyard-host runs wsl.exe without a limit, while holding the lock that requests, the idle check, the watch and waking the engine all take. When WSL hangs, the call does not return and the lock is never released. The tray and the dashboard can then no longer start, stop or ask the engine, a docker command does not wake it, and the watch meant to recover it waits behind the same lock. Only ending dockyard-host helps, and nothing says so.",
+   "expected": "Every outgoing call has a limit.",
+   "improvement": "Give Run a limit that ends the process and fails with \"WSL did not answer\", so the lock is released and the watch can act.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Host/WslEngineHost.cs",
+     "line": 267,
+     "note": "await process.WaitForExitAsync();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Host/WslEngineHost.cs",
+     "line": 36,
+     "note": "await gate.WaitAsync();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Host/WslEngineHost.cs",
+     "line": 64,
+     "note": "async Task<bool> IEngineLink.DistroRuns() => DistroRunning(await Run(\"wsl.exe\", \"-l\", \"--running\", \"-q\"));"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Host/WslEngineHost.cs",
+     "line": 192,
+     "note": "await gate.WaitAsync(ct);"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "survived",
+    "note": "Checked by reading, not by hanging WSL. src/Dockyard.Host/WslEngineHost.cs:260-269 Run has no limit or token, and Handle (36), Wake (192), WatchIdle (212) and WatchEngine (235) all wait on the gate it is called under. Start's 90 s deadline (122) is only read between Attach calls, so a hung wsl.exe passes it. Callers do have limits: HostPipe.Ask gives up after 5, 30, 60 or 120 s (src/Dockyard.Setup/Hosts/WslEngine.cs:16-35), but that ends the client's wait only, not the host's. EnsureHost (50-57) takes a listening pipe for a healthy host and does not replace it. The watch is behind the same gate. Setup does kill and replace dockyard-host (src/Dockyard.Setup/Core/MachineApps.cs:145), as does logoff; nothing does it automatically. Overstated: 'nothing says so' - start and stop fail with 'dockyard-host did not answer' (HostPipe.cs:35), though status then reads as stopped. wsl.exe is only called when the engine does not answer, or to attach, start or stop, so a healthy attached engine keeps serving. A docker command is held only when the engine sleeps for being idle. A fix must: (1) fail with an exception, never with empty output, which DistroRunning reads as 'distro gone' and the watch then restarts; (2) use a type every caller catches: TimeoutException is caught in Handle (50) but not in IEngineLink.Start (74) or WatchEngine (240), where it would end the watch for good, nor in Wake, nor around host.Attach() in Program.cs:20, where it would end dockyard-host at start; (3) give the stop script its own limit above its 30 s (src/Shared/WslPaths.cs:12), and let Stop still release and end keepAlive when that limit passes; (4) not wait without limit for redirected output after the kill, in case a child keeps the pipe open; (5) drop queued requests whose client has left, or an old stop runs once the gate frees; (6) leave the keep-alive process (116) without a limit. The slow wsl.exe --import is not in this path: it is in src/Dockyard.Setup/Core/WslDistro.cs:29 and needs a long limit or none, as do the distro's Docker update and guest bundle."
+   }
+  },
+  {
+   "id": "operations-2027-01-01-02",
+   "fingerprint": "service:dockyard-host#logs-structured-correlated",
+   "title": "host.log on Windows loses its whole history at 1 MB and has no time zone",
+   "item": "service:dockyard-host",
+   "check": "logs-structured-correlated",
+   "severity": "medium",
+   "effort": "S",
+   "description": "When host.log passes one megabyte it is deleted, without keeping the file before it, which is what Dockyard's error log does. A watch or idle check that logs often therefore erases the lines that show how the trouble began. The times are local without an offset, so they cannot be put next to the engine's log or read across a clock change.",
+   "expected": "A log can be put in order with the logs next to it and keeps what came before.",
+   "improvement": "Write UTC times as on the Mac and keep one older file, by using the code ErrorLog has for it.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Host/Program.cs",
+     "line": 38,
+     "note": "if (File.Exists(LogFile) && new FileInfo(LogFile).Length > 1_000_000) File.Delete(LogFile);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Host/Program.cs",
+     "line": 39,
+     "note": "File.AppendAllText(LogFile, $\"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {line}{Environment.NewLine}\");"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Core/ErrorLog.cs",
+     "line": 7,
+     "note": "// the one before as <file>.1. Writing never throws: a log that cannot be written must not become the failure."
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1765,
+     "note": "- **host.log lines carry a UTC timestamp**, without which none of the above can be put in order."
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "operations-2027-01-01-03",
+   "fingerprint": "service:dockyard-host#liveness-process-only/nothing-restarts-it",
+   "title": "Nothing starts dockyard-host again on Windows when it ends",
+   "item": "service:dockyard-host",
+   "check": "liveness-process-only",
+   "severity": "medium",
+   "effort": "M",
+   "description": "dockyard-host starts at logon and once when the tray starts. On the Mac launchd keeps it running and on Linux systemd does; on Windows nothing does. If it crashes, the docker pipe, the published ports on 127.0.0.1, the container domains and the recovery of a lost engine are gone until someone presses Start or logs on again, while the engine itself still runs.",
+   "expected": "A service that stops comes back by itself on every system.",
+   "improvement": "Let the tray's background duties look whether the host's pipe listens and start it again, with a limit on how often.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Hosts/WindowsTrayServices.cs",
+     "line": 16,
+     "note": "if (Started) return;"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Hosts/WindowsTrayServices.cs",
+     "line": 30,
+     "note": "if (!await WslEngine.EnsureHost(pipe))"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Hosts/MacLaunchd.cs",
+     "line": 25,
+     "note": "<key>KeepAlive</key>"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "operations-2027-01-01-04",
+   "fingerprint": "service:dockyard-agent#logs-structured-correlated",
+   "title": "The agent's log lines have no time",
+   "item": "service:dockyard-agent",
+   "check": "logs-structured-correlated",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The agent writes its name and the text, without a time. On a Linux host journald adds one. In WSL the lines go to a file and on the Mac to the VM's console log, where nothing does. When names stop resolving or ports drop, the agent's lines cannot be put next to host.log, which was given times for exactly that reason.",
+   "expected": "Lines of parts that work together can be put in order.",
+   "improvement": "Put a UTC time in front of each line, except under systemd.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Agent/Program.cs",
+     "line": 9,
+     "note": "Action<string> log = line => Console.Error.WriteLine($\"dockyard-agent: {line}\");"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1765,
+     "note": "- **host.log lines carry a UTC timestamp**, without which none of the above can be put in order."
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "operations-2027-01-01-05",
+   "fingerprint": "integration:github-releases#outbound-timeouts/stalled-download",
+   "title": "A download that stalls hangs setup or an update for good",
+   "item": "integration:github-releases",
+   "check": "outbound-timeouts",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The client's five minutes end when the headers arrive, because the file is read with ResponseHeadersRead. The copy to disk has no limit and no cancellation. A connection that stays open without sending, as behind some proxies and after a sleep, leaves the install or update at \"Downloading\" until the app is ended. The retry that is there never starts, since nothing fails.",
+   "expected": "Every outgoing call has a limit, including the reading of its answer.",
+   "improvement": "Give up when no byte arrives for a minute, so that the existing retry takes over.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Core/Downloads.cs",
+     "line": 10,
+     "note": "var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Core/Downloads.cs",
+     "line": 37,
+     "note": "using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Core/Downloads.cs",
+     "line": 57,
+     "note": "await using (var file = System.IO.File.Create(partial)) await content.CopyToAsync(file);"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "operations-2027-01-01-06",
+   "fingerprint": "integration:package-managers#outbound-timeouts",
+   "title": "A package manager that hangs stops the update checks without a word",
+   "item": "integration:package-managers",
+   "check": "outbound-timeouts",
+   "severity": "medium",
+   "effort": "S",
+   "description": "Every call to winget, Homebrew, apt and dnf waits for the process to end, without a limit. The update check waits for all components together. One winget that hangs, for example on a source it cannot reach or a question it asks, means the check never ends: no failure is reported, no later check starts and no update is offered until Dockyard restarts. A variant with a limit exists and is used for two other commands.",
+   "expected": "Every outgoing call has a limit.",
+   "improvement": "Use RunWithin for the questions to a package manager (available, version, latest), and a longer limit for installing.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Core/Shell.cs",
+     "line": 57,
+     "note": "await p.WaitForExitAsync();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Core/Winget.cs",
+     "line": 45,
+     "note": "try { return (await runner.Run(Exe, \"--version\")).ExitCode == 0; }"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/DockyardSetup.cs",
+     "line": 194,
+     "note": "var checks = await Task.WhenAll(targets.Select(c => Task.Run(() => CheckOne(c), ct)));"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/BackgroundDuties.cs",
+     "line": 105,
+     "note": "var checks = await setup.Check(null, skipStoppedEngines: true, ct);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Core/ICommandRunner.cs",
+     "line": 7,
+     "note": "Task<Core.ShellResult> RunWithin(TimeSpan limit, string file, params string[] args) => Run(file, args);"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "survived",
+    "note": "src/Dockyard.Setup/Core/Shell.cs:51-58 has no limit. The update check reaches it through ToolComponents.Latest to Winget.Available (Winget.cs:73), Homebrew.Available (28) and LinuxPackages.Available (32). DockyardSetup.Check waits with Task.WhenAll, and its token only stops tasks that have not started, so BackgroundDuties.LookForUpdates (105) never returns or reports. Nothing else ends it. One more consequence: RunHolding's finally (71) waits for that loop, so a dashboard with a hung check never hands the duties lock to a tray that starts later, and the certificate loop has been cancelled by then. Re-rated from high, against the lens's general line for a missing timeout: only the background check is lost until that process restarts; engines and containers are untouched, and a check by hand or by the command is a separate call, which hangs only if the package manager still does. Overstated: a question from winget is unlikely, since search, show and install pass --accept-source-agreements and --disable-interactivity. The quoted Winget.IsAvailable is not on the update check's path, and apt-cache policy reads local data. No hang was reproduced. A fix must: (1) turn the limit's exit code -1 into an error: Available would otherwise return null, which counts as a good check and waits six hours, and HasVersion (77) would answer true for any version; IsAvailable answering false makes setup put Dockyard's copy in place; (2) cover the version questions to the tools and the wsl.exe questions in the same check, which hang it the same way; (3) not kill an install on a short limit: winget, brew, apt and dnf can be slow for good reasons (large download, brew updating itself, another install holding the lock, an administrator prompt), and a kill halfway can leave a package without its link or dpkg half configured. Use a generous limit or a Cancel there, and RestoreLink after it; (4) keep ICommandRunner.RunWithin's default in mind, which ignores the limit for a runner that does not implement it."
+   }
+  },
+  {
+   "id": "operations-2027-01-01-07",
+   "fingerprint": "integration:grype#outbound-timeouts",
+   "title": "A vulnerability scan that hangs cannot be stopped or started again",
+   "item": "integration:grype",
+   "check": "outbound-timeouts",
+   "severity": "medium",
+   "effort": "S",
+   "description": "Updating Grype's database and scanning run as containers without a limit or a cancel. While one runs, Scan returns at once. If the database download stalls, the tab keeps saying it is scanning and that image cannot be scanned until the dashboard restarts; the container is left running. This is a medium and not the lens's high because the user starts it and nothing else waits for it.",
+   "expected": "Every outgoing call has a limit, and a long one can be cancelled.",
+   "improvement": "Add Cancel to the scan, which ends the container, and a limit on the database download.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs",
+     "line": 193,
+     "note": "if (scan.IsScanning) return;"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs",
+     "line": 199,
+     "note": "(exit, _, error) = await Docker(VulnerabilityScanner.UpdateArgs(context));"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Common/CliRunner.cs",
+     "line": 54,
+     "note": "await process.WaitForExitAsync();"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "operations-2027-01-01-08",
+   "fingerprint": "manifest:release-workflows#images-pinned-in-step/older-cli-latest",
+   "title": "A fix on an older CLI line takes GitHub's latest release",
+   "item": "manifest:release-workflows",
+   "check": "images-pinned-in-step",
+   "severity": "medium",
+   "effort": "S",
+   "description": "A release of one component marks every stable CLI release as the latest. The script for a release of all components first looks whether the version is the newest, and the decision of 2026-11-25 says latest goes only to the newest. Releasing cli/v0.15.1 after 0.16.0 makes releases/latest point at the older one, which the download probe follows and visitors download.",
+   "expected": "What is marked latest is the newest stable version.",
+   "improvement": "Use the newest check of release-component.sh for both ways.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": ".github/workflows/release.yml",
+     "line": 349,
+     "note": "latest: ${{ needs.plan.outputs.component == 'cli' }}"
+    },
+    {
+     "type": "file",
+     "file": "scripts/release-component.sh",
+     "line": 38,
+     "note": "if [ \"$component\" = cli ] && [ \"$newest\" = true ]; then flags=\"--prerelease=false --latest\"; else flags=\"--prerelease=false --latest=false\"; fi ;;"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1230,
+     "note": "- **Newest by semver, prereleases apart** (#132): a component's entry is its highest stable release by semver, so a fix released on an older line never replaces it, and the CLI's release is marked latest only when it is "
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "operations-2027-01-01-09",
+   "fingerprint": "manifest:release-workflows#images-pinned-in-step/release-cancelled",
+   "title": "Of several component tags pushed together, one may never be released",
+   "item": "manifest:release-workflows",
+   "check": "images-pinned-in-step",
+   "severity": "medium",
+   "effort": "S",
+   "description": "Each tag starts its own run, and their release jobs share one concurrency group. By GitHub's documentation a group keeps one running and one waiting job, and a new one cancels the one that waits, also with cancel-in-progress off. Three tags pushed at once, as cli, tray and dashboard v0.16.0 on one commit, can so lose one: its tag exists and its release does not. This was not seen to happen; it follows from the settings.",
+   "expected": "Every release that is tagged is published, or its failure is seen.",
+   "improvement": "Publish with a retry on a changed index in place of the group, or check after a release that every tag has one.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": ".github/workflows/release.yml",
+     "line": 312,
+     "note": "group: component-index"
+    },
+    {
+     "type": "file",
+     "file": ".github/workflows/release.yml",
+     "line": 313,
+     "note": "cancel-in-progress: false"
+    },
+    {
+     "type": "file",
+     "file": ".github/workflows/release.yml",
+     "line": 9,
+     "note": "tags: ['cli/v*', 'tray/v*', 'dashboard/v*', 'engine/v*', 'v*']"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "operations-2027-01-01-10",
+   "fingerprint": "manifest:systemd-units#liveness-process-only/start-limit",
+   "title": "An agent that fails a few times quickly stays down on a Linux host",
+   "item": "manifest:systemd-units",
+   "check": "liveness-process-only",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The unit restarts on failure but sets no wait and no limit, so systemd's own apply: by default a tenth of a second between tries and five starts in ten seconds. The agent ends the process when a part fails. A port that is taken for a moment, or a fault right at the start, uses up the five tries in a second, and systemd then leaves the unit failed. Containers use the agent for DNS, so none of them resolves a name until someone restarts the unit. In WSL and in the Mac's VM the agent is started again forever.",
+   "expected": "A service keeps being restarted, with a wait that prevents a busy loop.",
+   "improvement": "Set RestartSec=2 and StartLimitIntervalSec=0 in the unit.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Hosts/setup-linux.sh",
+     "line": 309,
+     "note": "Restart=on-failure"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Agent/Program.cs",
+     "line": 87,
+     "note": "// One service failing must end the process, so that init or the loop around it brings all of them back and the reason"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Core/EngineConfig.cs",
+     "line": 49,
+     "note": "config[\"dns\"] = new JsonArray(DnsAddress);"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "operations-2027-01-01-11",
+   "fingerprint": "manifest:launchd-plists#graceful-shutdown/exit-timeout",
+   "title": "At logout macOS may end the VM while the engine is still stopping",
+   "item": "manifest:launchd-plists",
+   "check": "graceful-shutdown",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The plist sets no ExitTimeOut, so launchd's own applies, 20 s by its documentation. The VM gives dockerd up to 20 s to stop its containers and only then syncs the disk, and the helper waits 20 s before it forces the guest. With containers that need their time, such as a database, all three end together and launchd kills the VM before the disk is synced. What was not written is lost, and the next start has to repair the disk.",
+   "expected": "The one that ends a service waits longer than the service needs to stop.",
+   "improvement": "Set ExitTimeOut to 40 in the plist, and let the helper wait a little longer than the guest.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Hosts/MacLaunchd.cs",
+     "line": 25,
+     "note": "<key>KeepAlive</key>"
+    },
+    {
+     "type": "file",
+     "file": "macos/DockyardVM/Sources/dockyard-host/Machine.swift",
+     "line": 166,
+     "note": "DispatchQueue.main.asyncAfter(deadline: .now() + 20) {"
+    },
+    {
+     "type": "file",
+     "file": "image/vm/usr/local/sbin/dockyard-vm-init",
+     "line": 8,
+     "note": "i=0; while pidof dockerd >/dev/null && [ $i -lt 100 ]; do sleep 0.2; i=$((i + 1)); done"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "operations-2027-01-01-12",
+   "fingerprint": "flag:setting-definitions#flags-owned-and-expiring/prereleases-cannot-install",
+   "title": "Include prereleases offers versions whose files Dockyard does not recognise",
+   "item": "flag:setting-definitions",
+   "check": "flags-owned-and-expiring",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The setting promises betas of Dockyard's own parts. Most files are found by a name with digits and dots only, and a prerelease has a suffix such as 0.17.0-beta.1 in its name. With the setting on, the newer prerelease wins from the newest stable version, its file is not found, and the component then shows no update at all, not even the stable one. This holds for the engine image, the VM, the Linux packages and the Mac apps; the Windows apps have no version in their file names and do work. No prerelease has been tagged yet, so nobody has met it.",
+   "expected": "A setting that is offered works; what is not finished is not offered.",
+   "improvement": "Allow a suffix in the asset patterns, in one shared piece, and test each pattern with a prerelease's file name. Look at the package names too, where the packaging tool may write the suffix differently.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/SettingDefinitions.cs",
+     "line": 109,
+     "note": "all.Add(Toggle(new(IncludePrereleases, \"Include prereleases\","
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Core/ComponentIndex.cs",
+     "line": 15,
+     "note": "public const string ImageAsset = @\"^dockyard-linux-[\\d.]+-x86_64\\.tar\\.gz$\";"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Hosts/MacReleases.cs",
+     "line": 17,
+     "note": "public const string BundleZip = @\"^Dockyard-[\\d.]+-macos\\.zip$\";"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Hosts/LinuxLayout.cs",
+     "line": 81,
+     "note": "public const string Tarball = @\"^Dockyard-[\\d.]+-linux-x64\\.tar\\.gz$\";"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Core/ComponentReleases.cs",
+     "line": 53,
+     "note": "return Checksums.Names(sums).FirstOrDefault(n => Regex.IsMatch(n, assetPattern)) is { } asset"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "operations-2027-01-01-13",
+   "fingerprint": "service:macos-helper#logs-structured-correlated/host-log-grows",
+   "title": "host.log and gvproxy.log on the Mac are never cut back",
+   "item": "service:macos-helper",
+   "check": "logs-structured-correlated",
+   "severity": "low",
+   "effort": "S",
+   "description": "launchd appends the helper's output to ~/.dockyard/logs/host.log and the network helper writes gvproxy.log. Only the console logs are rotated. Both files grow for as long as Dockyard is installed, and a fault that repeats fills the disk.",
+   "expected": "A log has a limit.",
+   "improvement": "Rotate both where the console logs are rotated, at the start of the helper.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Hosts/MacLayout.cs",
+     "line": 67,
+     "note": "public static string HostLog => Path.Combine(Home, \".dockyard\", \"logs\", \"host.log\");"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Hosts/MacLaunchd.cs",
+     "line": 30,
+     "note": "<key>StandardErrorPath</key>"
+    },
+    {
+     "type": "file",
+     "file": "macos/DockyardVM/Sources/dockyard-host/Machine.swift",
+     "line": 85,
+     "note": "ConsoleLogs.rotate(settings.consoleLog)"
+    },
+    {
+     "type": "file",
+     "file": "macos/DockyardVM/Sources/dockyard-host/GuestNetwork.swift",
+     "line": 23,
+     "note": "let logFile = (settings.consoleLog as NSString).deletingLastPathComponent + \"/gvproxy.log\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "operations-2027-01-01-14",
+   "fingerprint": "integration:registries#outbound-timeouts/login",
+   "title": "Logging in to a registry has no limit and cannot be cancelled",
+   "item": "integration:registries",
+   "check": "outbound-timeouts",
+   "severity": "low",
+   "effort": "S",
+   "description": "docker login runs with CancellationToken.None and without a limit, although the method takes one. Against a registry that accepts the connection and does not answer, the dialog keeps saying it is logging in for as long as docker waits. How long docker itself waits was not tried. Asking a credential helper does have a limit of 10 s.",
+   "expected": "Every outgoing call has a limit.",
+   "improvement": "Pass a token with a limit of a minute and say the registry did not answer.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/Registries.cs",
+     "line": 111,
+     "note": "var (exit, output) = await CliRunner.Capture(args, password, CancellationToken.None);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/Registries.cs",
+     "line": 98,
+     "note": "if (!process.WaitForExit(10_000))"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "operations-2027-01-01-15",
+   "fingerprint": "integration:helm-repositories#outbound-timeouts",
+   "title": "Downloading a chart has no limit of Dockyard's own",
+   "item": "integration:helm-repositories",
+   "check": "outbound-timeouts",
+   "severity": "low",
+   "effort": "S",
+   "description": "helm pull runs until it ends by itself, and the dialog has Hide but no Cancel. While it runs no other cluster action can start. What limit helm has of its own was not tried. It is a low because a chart is downloaded once and then kept.",
+   "expected": "Every outgoing call has a limit.",
+   "improvement": "Give CliProcess.Run a limit and use it for the download.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Kind/ClusterAddons.cs",
+     "line": 52,
+     "note": "\"pull\", addon.Chart, \"--repo\", addon.Repo, \"--version\", addon.Version, \"--destination\", destination,"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Kind/CliProcess.cs",
+     "line": 38,
+     "note": "await process.WaitForExitAsync();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs",
+     "line": 456,
+     "note": "// A hidden dialog still runs: until it ends no other cluster action starts, on this cluster or any."
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "operations-2027-01-01-16",
+   "fingerprint": "manifest:release-workflows#images-pinned-in-step/package-channels",
+   "title": "The scripts for winget and for a package repository are used by nothing",
+   "item": "manifest:release-workflows",
+   "check": "images-pinned-in-step",
+   "severity": "low",
+   "effort": "S",
+   "description": "render.ps1 says CI updates the winget package with every release and build-repo.sh makes signed apt and dnf repositories. No workflow calls either, so those channels do not follow a release, and someone who reads the script believes they do.",
+   "expected": "Every channel gets the version that was released, or the script is gone.",
+   "improvement": "Call them from the release job or remove them.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "packaging/winget/render.ps1",
+     "line": 7,
+     "note": "The first submission is manual (wingetcreate submit <dir>); later releases are updated by CI with wingetcreate update."
+    },
+    {
+     "type": "file",
+     "file": "packaging/linux/build-repo.sh",
+     "line": 2,
+     "note": "# build-repo.sh <packages-dir> <out-dir>: apt and dnf repositories for the .deb/.rpm files, signed with the"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "operations-2027-01-01-17",
+   "fingerprint": "manifest:release-workflows#images-pinned-in-step/pins-not-updated",
+   "title": "The pinned actions get no updates, though the decision says they do",
+   "item": "manifest:release-workflows",
+   "check": "images-pinned-in-step",
+   "severity": "low",
+   "effort": "S",
+   "description": "The decision says Dependabot keeps the pins current. Its configuration was taken out later and nothing took its place, so the actions and the packaging image stay at the commit they were pinned to, fixes included, until someone looks.",
+   "expected": "A pin has an owner that renews it.",
+   "improvement": "Turn Dependabot on again for GitHub Actions only, grouped and monthly, or change the decision to say who renews the pins and when.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1464,
+     "note": "- **CI:** actions pinned to commits, read-only token except for publishing the release, `goreleaser/nfpm` pinned by digest, Dependabot to keep the pins current."
+    },
+    {
+     "type": "file",
+     "file": ".github/workflows/release.yml",
+     "line": 53,
+     "note": "- uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  }
+ ]
+}
