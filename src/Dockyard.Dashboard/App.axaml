@@ -686,7 +686,11 @@
       <Setter Property="CornerRadius" Value="{StaticResource RadiusM}" />
     </Style>
     <!-- A solid hairline between the rows of a card, none above the first. -->
-    <Style Selector="ItemsControl.hairlines > ContentPresenter:nth-child(n+2), StackPanel.hairlines > Border:nth-child(n+2)">
+    <Style Selector="ItemsControl.hairlines > ContentPresenter:nth-child(n+2)">
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+    <Style Selector="StackPanel.hairlines > Border:nth-child(n+2)">
       <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
       <Setter Property="BorderThickness" Value="0,1,0,0" />
     </Style>
