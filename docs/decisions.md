@@ -318,7 +318,7 @@ every 30 seconds kept it alive, but the engine's stream has nothing to fill a ga
   timer.
 - **An agent from before frames** closes on the three-part header (an app update keeps a running engine's agent until the
   engine starts again). dockyard-host then uses the plain header for that engine until it starts again; the bug stays
-  until then.
+  until then. Removed since (#482): dockyard-host always sends frames.
 - **Rejected:** keep-alives (they did not help, measured); changing `TcpFinWait2Delay` (machine-wide, needs admin, and
   Dockyard does not change Windows' TCP settings for everyone).
 
@@ -548,7 +548,7 @@ such as a copy elsewhere, and not the installed tray when it was started with ar
 matches `/usr/lib/dockyard-tray/dockyard-tray` or the tarball's `~/.local/lib/dockyard-tray/dockyard-tray`, then a space
 or the end, through `ProcessPatterns.Executable`; `EmbeddedTrays` (the trays the apps carried before) uses it too
 instead of .NET's `Regex.Escape`, which pgrep's POSIX expressions do not read the same way. A test fails when a file
-under src passes `StopMatching` a pattern written by hand.
+under src passes `StopMatching` a pattern written by hand. `EmbeddedTrays` is gone since (#482).
 
 ## 2026-12-01: MacLayout holds only paths; the Mac's other jobs have a class each
 
@@ -715,7 +715,7 @@ an instance made with what is installed, whether prereleases count and the `--as
   `HostFactory.Create(assets)`, and the CLI's and the dashboard's factories take it, instead of a static the app set
   first. `Elevation.Run` passes it on explicitly; the steps that download nothing pass none.
 - **Prereleases** are read from settings.json at each check, as the hosts read the download source.
-- `Updates` keeps what is stateless: titles, Windows' version probes, the index parser, `RequirementsMet`, `ReleaseTag`.
+- (Superseded the same day by "Updates is split by job".) `Updates` keeps what is stateless: titles, Windows' version probes, the index parser, `RequirementsMet`, `ReleaseTag`.
   `Updates.Http` stays the one shared `HttpClient` for pinned tool downloads (no setup writes it; only `PinnedTests`
   swap it, alone in their collection); `ComponentReleases` takes its own client, so its tests run in parallel.
 - A test reflects over `Updates`, `ComponentReleases` and `DockyardSetup` for any settable static, and checks that
@@ -1734,7 +1734,8 @@ lost with the next boot's console log, and a prune freed space the Mac never got
   minutes also gives up, since restarting a crash loop forever would hide it.
 - **The guest kernel panics on an oops or a soft lockup and resets 10 s later** (`panic_on_oops`, `softlockup_panic`,
   `panic=10`), set by dockyard-vm-init rather than the kernel command line, because vm.json keeps the command line of the
-  install that wrote it. Virtualization.framework does not reset an arm64 Linux guest: it sits at "Rebooting in 10
+  install that wrote it. Since 2027-01-01 (#478) they are on the command line as well, added at each boot.
+  Virtualization.framework does not reset an arm64 Linux guest: it sits at "Rebooting in 10
   seconds" for good. So the helper reads each run's console log at every health check and stops the VM as soon as it
   shows `Kernel panic - not syncing`; on a test VM the engine answered again 9 s after a panic. A guest that stops by
   itself goes through the same restart.
