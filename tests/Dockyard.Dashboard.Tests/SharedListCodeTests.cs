@@ -177,6 +177,50 @@ public sealed class SharedListCodeTests
         Assert.Contains("docker compose down failed for shop: no such image: shop/api", dialog.Error);
     });
 
+    static (ComposeProjects Compose, List<IReadOnlyList<string>> Calls, ComposeProject Project) WithFile(string file, Func<IReadOnlyList<string>, (int Exit, string Line)> answer)
+    {
+        List<IReadOnlyList<string>> calls = [];
+        var compose = new ComposeProjects(Fictive.Session("linux", "unix:///nonexistent.sock"), new ActivityLog(), TestSettings.New(), _ => { }, (args, onLine, _) =>
+        {
+            calls.Add(args);
+            var (exit, line) = answer(args);
+            onLine(line);
+            return Task.FromResult(exit);
+        });
+        return (compose, calls, new ComposeProject("audit-real", null, [file], []));
+    }
+
+    [Fact]
+    public async Task Down_finds_the_containers_by_name_when_the_file_does_not_load_here()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            const string problem = "invalid spec: :/docker-entrypoint-initdb.d:ro: empty section between colons";
+            var (compose, calls, project) = WithFile(file, args => args.Contains("-f") ? (1, problem) : (0, "Container audit-real-db-1  Removed"));
+            await compose.Run(project, "Removing the containers of", ["down", "--volumes"]);
+            Assert.Equal(["--context", "linux", "compose", "-p", "audit-real", "down", "--volumes"], calls[^1]);
+
+            await Assert.ThrowsAsync<ComposeFailedException>(() => compose.Run(project, "Starting", ["up", "-d"]));
+            Assert.Contains("-f", calls[^1]);
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public async Task A_down_that_fails_with_a_file_that_loads_is_not_tried_another_way()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            var (compose, calls, project) = WithFile(file, args => args.Contains("config") ? (0, "") : (1, "network shop is in use"));
+            var failed = await Assert.ThrowsAsync<ComposeFailedException>(() => compose.Run(project, "Removing the containers of", ["down"]));
+            Assert.Contains("network shop is in use", failed.Message);
+            Assert.All(calls, c => Assert.Contains("-f", c));
+        }
+        finally { File.Delete(file); }
+    }
+
     [Fact]
     public void Only_ComposeProjects_runs_docker_compose()
     {
