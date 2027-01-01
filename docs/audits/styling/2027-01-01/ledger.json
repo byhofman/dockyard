@@ -1,0 +1,2843 @@
+{
+ "schemaVersion": 1,
+ "lens": "styling",
+ "repo": "byhofman/dockyard",
+ "date": "2027-01-01",
+ "mode": "full",
+ "range": {
+  "from": null,
+  "to": "6ca851da4969355cb3ab949c138c9ad8b7d64ba6"
+ },
+ "items": [
+  {
+   "id": "screen:containers",
+   "kind": "screen",
+   "label": "Containers",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml read in full: it uses the shared parts and classes of App.axaml (HeaderRow, RowLabel, StatusDot, SortHeader, ToolNotice, EmptyState)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-02"
+     ]
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-01"
+     ]
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. PanelLayout keeps 600 px for the list and the detail at its own width, so a wider window only widens the name column"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "Names trim with a tooltip through RowLabel, the state at MaxWidth 220 with the full status as tooltip (ContainersView.axaml:197-198), the empty text at MaxWidth 460"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures containers, -sorted, -no-kind, -logs); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against Images, Volumes, Networks and Builds: same header, check boxes, sort row and selection bar; PanelLayout gives all five one detail"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "n/a",
+     "reason": "No editor on this screen"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml and pictures containers, -sorted, -no-kind, -logs on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "checked",
+     "basis": "Judged from pictures containers, -sorted, -no-kind, -logs; the Impeccable command was not run. One clear first action, quiet secondary ones, and headings that group the page"
+    }
+   ]
+  },
+  {
+   "id": "screen:containers/container",
+   "kind": "screen",
+   "label": "Container detail (Logs, Files, Inspect, Stats)",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml read in full: it uses the shared parts and classes of App.axaml (LogsPane, FilesView, Sparkline)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "blocked",
+     "reason": "No picture of this state at 720x480, and clipping can only be seen in a running app"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. PanelLayout keeps 600 px for the list and the detail at its own width, so a wider window only widens the name column"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "Read from ContainerDetailView.axaml: values wrap in the 420 px panel and names trim with a tooltip"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "No picture of this state; from code: every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml uses DynamicResource only (git grep StaticResource with a colour token: none)"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px); this state itself is not pictured"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against compose and cluster from code: same header, plain first action, tabs and LogsPane"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "checked",
+     "basis": "FilesView and its preview, as in Images; from code"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "blocked",
+     "reason": "No picture of this state, so hierarchy and balance cannot be judged"
+    }
+   ]
+  },
+  {
+   "id": "screen:containers/compose",
+   "kind": "screen",
+   "label": "Compose project detail (Services, Compose file, Logs)",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml read in full: it uses the shared parts and classes of App.axaml (LogsPane, ToolNotice, CodeEditor)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "checked",
+     "basis": "720x480, the minimum window: the panel lies over the list and its buttons fit one line (pictures containers-compose-logs (Logs tab only), light and dark)"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. PanelLayout keeps 600 px for the list and the detail at its own width, so a wider window only widens the name column"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "The location trims at its start with the full path as tooltip (ComposeDetailView.axaml:19); the notice wraps"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures containers-compose-logs (Logs tab only)); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against cluster: same order of header, actions and tabs, same logs pane (containers-compose-logs, containers-cluster-logs)"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "checked",
+     "basis": "CodeEditor: frame with hover and focus, line numbers with their own margin, colours per token (settings-engine-file shows it in both themes)"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml and pictures containers-compose-logs (Logs tab only) on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-15"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "screen:containers/cluster",
+   "kind": "screen",
+   "label": "Cluster detail (Access, Load balancer, Storage, Definition, Logs)",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml read in full: it uses the shared parts and classes of App.axaml (LogsPane, PortLinks, CodeEditor)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "checked",
+     "basis": "720x480, the minimum window: the panel lies over the list, its six buttons wrap, and the body scrolls (pictures containers-cluster, -addons, -create, -logs, -storage, light and dark)"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. PanelLayout keeps 600 px for the list and the detail at its own width, so a wider window only widens the name column"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-09"
+     ]
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures containers-cluster, -addons, -create, -logs, -storage); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against compose: same order of header, actions and tabs, same logs pane"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "checked",
+     "basis": "CodeEditor: frame with hover and focus, line numbers with their own margin, colours per token (settings-engine-file shows it in both themes)"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-09"
+     ]
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "checked",
+     "basis": "Judged from pictures containers-cluster, -addons, -create, -logs, -storage; the Impeccable command was not run. One clear first action, quiet secondary ones, and headings that group the page"
+    }
+   ]
+  },
+  {
+   "id": "screen:images",
+   "kind": "screen",
+   "label": "Images",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml read in full: it uses the shared parts and classes of App.axaml (HeaderRow, RowLabel, UsageFilterBar, SortHeader, FilesView)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-04"
+     ]
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "checked",
+     "basis": "720x480, the minimum window: the panel lies over the list; the list alone at 720 is not pictured, its columns are Auto with minimums (pictures images, -scan, -sorted, image-details, image-files, image-file-open, image-scan, light and dark)"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. PanelLayout keeps 600 px for the list and the detail at its own width, so a wider window only widens the name column"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "The digest wraps and names trim with a tooltip (images, image-details)"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures images, -scan, -sorted, image-details, image-files, image-file-open, image-scan); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against Volumes: same header, filter and Details and Files tabs; the same width (420)"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "checked",
+     "basis": "A file opens in a framed mono box with its name, size and actions above it (image-file-open)"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml and pictures images, -scan, -sorted, image-details, image-files, image-file-open, image-scan on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "checked",
+     "basis": "Judged from pictures images, -scan, -sorted, image-details, image-files, image-file-open, image-scan; the Impeccable command was not run. One clear first action, quiet secondary ones, and headings that group the page"
+    }
+   ]
+  },
+  {
+   "id": "screen:volumes",
+   "kind": "screen",
+   "label": "Volumes",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml read in full: it uses the shared parts and classes of App.axaml (HeaderRow, RowLabel, UsageFilterBar, FilesView)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "checked",
+     "basis": "720x480, the minimum window: the panel lies over the list and the mountpoint fits one line (pictures volumes, volume-files, volume-linux, volume-mac, volume-windows, light and dark)"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. PanelLayout keeps 600 px for the list and the detail at its own width, so a wider window only widens the name column"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "The mountpoint wraps and names trim with a tooltip (volumes)"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures volumes, volume-files, volume-linux, volume-mac, volume-windows); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-19"
+     ]
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against Images: same header, filter and Details and Files tabs; the same width (420)"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "checked",
+     "basis": "A file opens in a framed mono box with its name, size and actions above it (image-file-open)"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml and pictures volumes, volume-files, volume-linux, volume-mac, volume-windows on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "checked",
+     "basis": "Judged from pictures volumes, volume-files, volume-linux, volume-mac, volume-windows; the Impeccable command was not run. One clear first action, quiet secondary ones, and headings that group the page"
+    }
+   ]
+  },
+  {
+   "id": "screen:networks",
+   "kind": "screen",
+   "label": "Networks",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml read in full: it uses the shared parts and classes of App.axaml (HeaderRow, RowLabel, SortHeader)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "checked",
+     "basis": "720x480, the minimum window: the panel lies over the list and the connect row keeps its button (pictures networks, light and dark)"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. PanelLayout keeps 600 px for the list and the detail at its own width, so a wider window only widens the name column"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "Names trim with a tooltip through RowLabel (networks)"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures networks); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against Volumes: same header, rows and detail; no filter, as there is nothing to split by size"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "n/a",
+     "reason": "No editor on this screen"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml and pictures networks on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "checked",
+     "basis": "Judged from pictures networks; the Impeccable command was not run. One clear first action, quiet secondary ones, and headings that group the page"
+    }
+   ]
+  },
+  {
+   "id": "screen:builds",
+   "kind": "screen",
+   "label": "Builds",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Builds/BuildsView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-11"
+     ]
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Builds/BuildsView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Features/Builds/BuildsView.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "checked",
+     "basis": "720x480, the minimum window: all four columns and the row action fit (pictures builds (list only), light and dark)"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. PanelLayout keeps 600 px for the list and the detail at its own width, so a wider window only widens the name column"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "Names trim with a tooltip (BuildsView.axaml:80)"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures builds (list only)); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Builds/BuildsView.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-11"
+     ]
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Builds/BuildsView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "n/a",
+     "reason": "No editor on this screen"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Builds/BuildsView.axaml and pictures builds (list only) on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "checked",
+     "basis": "Judged from pictures builds (list only); the Impeccable command was not run. One clear first action, quiet secondary ones, and headings that group the page"
+    }
+   ]
+  },
+  {
+   "id": "screen:disk",
+   "kind": "screen",
+   "label": "Disk",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Resources/DiskView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Resources/DiskView.axaml read in full: it uses the shared parts and classes of App.axaml (HeaderRow, ProblemNotice, Border.card)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Resources/DiskView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Features/Resources/DiskView.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "checked",
+     "basis": "720x480, the minimum window: legend, link and button fit one line; the page scrolls (pictures disk, light and dark)"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. The page is capped at 1080 (App.axaml, StackPanel.page)"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "Only short labels; the page is capped at 1080"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures disk); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Resources/DiskView.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "The one page of cards in the main sections; same title block and toolbar as the lists"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Resources/DiskView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "n/a",
+     "reason": "No editor on this screen"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Resources/DiskView.axaml and pictures disk on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-14"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "screen:settings",
+   "kind": "screen",
+   "label": "Settings (gear)",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml read in full: it uses the shared parts and classes of App.axaml (SettingRow, SettingEditor, hairlines, cardrow)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "checked",
+     "basis": "720x480, the minimum window: all six tabs fit one line and the text wraps before the switch (pictures settings-default, settings-approving, light and dark)"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. The page is capped at 1080 (App.axaml, StackPanel.page) and the text column at 680 (SettingRow.cs:51), so a wider window only adds margin"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "Descriptions are capped at 680 px (SettingRow.cs:51), about 110 characters of 12 px text; component texts are single sentences"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures settings-default, settings-approving); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against the other settings tabs: same title, tabs, section headings, cards and row padding"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "n/a",
+     "reason": "No editor on this screen"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml and pictures settings-default, settings-approving on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "checked",
+     "basis": "Judged from pictures settings-default, settings-approving; the Impeccable command was not run. One clear first action, quiet secondary ones, and headings that group the page"
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/engine",
+   "kind": "screen",
+   "label": "Settings › Engine",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml read in full: it uses the shared parts and classes of App.axaml (SettingRow, SettingEditor, hairlines, cardrow)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-17"
+     ]
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. The page is capped at 1080 (App.axaml, StackPanel.page) and the text column at 680 (SettingRow.cs:51), so a wider window only adds margin"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "Descriptions are capped at 680 px (SettingRow.cs:51), about 110 characters of 12 px text; component texts are single sentences"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures settings-engine-file (the daemon.json dialog)); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "The dialog's ring on Apply is visible in settings-engine-file; the order and visibility through the tab itself need a running app"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against the other settings tabs: same title, tabs, section headings, cards and row padding"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "checked",
+     "basis": "CodeEditor: frame with hover and focus, line numbers with their own margin, colours per token (settings-engine-file shows it in both themes)"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml and pictures settings-engine-file (the daemon.json dialog) on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "checked",
+     "basis": "Judged from pictures settings-engine-file (the daemon.json dialog); the Impeccable command was not run. One clear first action, quiet secondary ones, and headings that group the page"
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/shell",
+   "kind": "screen",
+   "label": "Settings › Shell",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml read in full: it uses the shared parts and classes of App.axaml (SettingRow, SettingEditor, hairlines, cardrow)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "blocked",
+     "reason": "No picture of this state at 720x480, and clipping can only be seen in a running app"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. The page is capped at 1080 (App.axaml, StackPanel.page) and the text column at 680 (SettingRow.cs:51), so a wider window only adds margin"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "Descriptions are capped at 680 px (SettingRow.cs:51), about 110 characters of 12 px text; component texts are single sentences"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "No picture of this state; from code: every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml uses DynamicResource only (git grep StaticResource with a colour token: none)"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px); this state itself is not pictured"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against the other settings tabs: same title, tabs, section headings, cards and row padding"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "n/a",
+     "reason": "No editor on this screen"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "blocked",
+     "reason": "No picture of this state, so hierarchy and balance cannot be judged"
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/domains-https",
+   "kind": "screen",
+   "label": "Settings › Domains & HTTPS",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml read in full: it uses the shared parts and classes of App.axaml (SettingRow, SettingEditor, hairlines, cardrow)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "checked",
+     "basis": "720x480, the minimum window: the badges wrap to a second line and the switch keeps its place (pictures settings-default, settings-approving, light and dark)"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. The page is capped at 1080 (App.axaml, StackPanel.page) and the text column at 680 (SettingRow.cs:51), so a wider window only adds margin"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "Descriptions are capped at 680 px (SettingRow.cs:51), about 110 characters of 12 px text; component texts are single sentences"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures settings-default, settings-approving); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against the other settings tabs: same title, tabs, section headings, cards and row padding"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "n/a",
+     "reason": "No editor on this screen"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml and pictures settings-default, settings-approving on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "checked",
+     "basis": "Judged from pictures settings-default, settings-approving; the Impeccable command was not run. One clear first action, quiet secondary ones, and headings that group the page"
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/declared-domains",
+   "kind": "screen",
+   "label": "Settings › Declared domains",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml read in full: it uses the shared parts and classes of App.axaml (SettingRow, EmptyState, hairlines)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "checked",
+     "basis": "720x480, the minimum window: the hint wraps beside its button and the page scrolls; the empty text below is reached by scrolling (pictures settings-default (empty list), light and dark)"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. The page is capped at 1080 (App.axaml, StackPanel.page) and the text column at 680 (SettingRow.cs:51), so a wider window only adds margin"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "The hint runs about 140 characters in two lines at 1240 beside its button; the earlier finding concerned the setting descriptions, which are capped. Two lines of help do not hinder reading"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures settings-default (empty list)); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against the other settings tabs: same title, tabs, section headings, cards and row padding"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "n/a",
+     "reason": "No editor on this screen"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml and pictures settings-default (empty list) on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "checked",
+     "basis": "Judged from pictures settings-default (empty list); the Impeccable command was not run. One clear first action, quiet secondary ones, and headings that group the page"
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/registries",
+   "kind": "screen",
+   "label": "Settings › Registries",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Setup/RegistriesView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Setup/RegistriesView.axaml read in full: it uses the shared parts and classes of App.axaml (SettingRow, EmptyState, hairlines)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Setup/RegistriesView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Features/Setup/RegistriesView.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "checked",
+     "basis": "720x480, the minimum window: the hint wraps and both row buttons fit (pictures settings-registries, settings-login, light and dark)"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. The page is capped at 1080 (App.axaml, StackPanel.page) and the text column at 680 (SettingRow.cs:51), so a wider window only adds margin"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "The hint is one line at 1240 and wraps at 720"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures settings-registries, settings-login); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Setup/RegistriesView.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against the other settings tabs: same title, tabs, section headings, cards and row padding"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Setup/RegistriesView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "n/a",
+     "reason": "No editor on this screen"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Setup/RegistriesView.axaml and pictures settings-registries, settings-login on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "checked",
+     "basis": "Judged from pictures settings-registries, settings-login; the Impeccable command was not run. One clear first action, quiet secondary ones, and headings that group the page"
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/tools",
+   "kind": "screen",
+   "label": "Settings › Tools",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Setup/ToolsView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-12"
+     ]
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-13"
+     ]
+    },
+    {
+     "check": "contrast-text",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-04"
+     ]
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "checked",
+     "basis": "720x480, the minimum window: ComponentRowView.Fit puts Version and Remove under the text below 640 px and nothing is cut; the dialogs fit (pictures tools-default, -focus, -held, -hold, -no-version, -remove, -uninstall, -updating, -version, -windows, light and dark)"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. The page is capped at 1080 (App.axaml, StackPanel.page) and the text column at 680 (SettingRow.cs:51), so a wider window only adds margin"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "Descriptions are capped at 680 px (SettingRow.cs:51), about 110 characters of 12 px text; component texts are single sentences"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures tools-default, -focus, -held, -hold, -no-version, -remove, -uninstall, -updating, -version, -windows); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Setup/ToolsView.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "checked",
+     "basis": "tools-focus shows a 2 px ring on Remove in both themes, scrolled fully into view at 720x480; the dialogs show it on Cancel, Close or Set"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against the other settings tabs: same title, tabs, section headings, cards and row padding"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Setup/ToolsView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "n/a",
+     "reason": "No editor on this screen"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Setup/ToolsView.axaml and pictures tools-default, -focus, -held, -hold, -no-version, -remove, -uninstall, -updating, -version, -windows on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "checked",
+     "basis": "Judged from pictures tools-default, -focus, -held, -hold, -no-version, -remove, -uninstall, -updating, -version, -windows; the Impeccable command was not run. One clear first action, quiet secondary ones, and headings that group the page"
+    }
+   ]
+  },
+  {
+   "id": "screen:setup",
+   "kind": "screen",
+   "label": "Setup (first run / reopened)",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Features/Setup/SetupView.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Setup/SetupView.axaml read in full: it uses the shared parts and classes of App.axaml (ComponentRowView, notice bad, hairlines)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Features/Setup/SetupView.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Features/Setup/SetupView.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-16"
+     ]
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. SetupView.axaml:48 and 99 cap the page at 760, centred"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "The page is 760 wide, about 115 characters of 12 px for the intro, in two lines (setup-before)"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures setup-before, -error, -first-run, -installing, -reopened); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Features/Setup/SetupView.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against Updates & components: same cards, groups and ComponentRowView, with a check box in place of the buttons"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Features/Setup/SetupView.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "n/a",
+     "reason": "No editor on this screen"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Features/Setup/SetupView.axaml and pictures setup-before, -error, -first-run, -installing, -reopened on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "checked",
+     "basis": "Judged from pictures setup-before, -error, -first-run, -installing, -reopened; the Impeccable command was not run. One clear first action, quiet secondary ones, and headings that group the page"
+    }
+   ]
+  },
+  {
+   "id": "screen:shell/search",
+   "kind": "screen",
+   "label": "Global search",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Shell/MainWindow.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Shell/MainWindow.axaml read in full: it uses the shared parts and classes of App.axaml (ListBox.search, Border.searchmenu)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Shell/MainWindow.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Shell/MainWindow.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "blocked",
+     "reason": "No picture of this state at 720x480, and clipping can only be seen in a running app"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "The menu takes the width of the search box (MainWindow.axaml:230), which SearchWidth caps; from code, 1440 is not pictured"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "Results trim (MainWindow.axaml:160-200)"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "No picture of this state; from code: every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Shell/MainWindow.axaml uses DynamicResource only (git grep StaticResource with a colour token: none)"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px); this state itself is not pictured"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "The only search menu; its rows use the same icon and label order as the sidebar"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Shell/MainWindow.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "n/a",
+     "reason": "No editor on this screen"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Shell/MainWindow.axaml on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "blocked",
+     "reason": "No picture of this state, so hierarchy and balance cannot be judged"
+    }
+   ]
+  },
+  {
+   "id": "screen:shell/log-panel",
+   "kind": "screen",
+   "label": "Activity and log panel",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex colours, Brushes.* and literal CornerRadius over src/Dockyard.Dashboard: hits only in App.axaml's theme dictionaries, the ANSI palette and App.axaml:519; none in src/Dockyard.Dashboard/Shell/MainWindow.axaml"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-10"
+     ]
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "git grep for FontSize, Spacing, Padding and Margin: no inline FontSize in src/Dockyard.Dashboard/Shell/MainWindow.axaml; its spacing stays on 2, 4, 6, 8, 10, 12, 14, 16 (the shell's exceptions are component:shell#type-and-spacing-scale/off-scale-insets)"
+    },
+    {
+     "check": "contrast-text",
+     "status": "checked",
+     "basis": "Calculated from App.axaml:10-145, dark/light: Text at least 10.1/14.0 on every surface, Muted 4.71/5.09 at its lowest, LinkText 5.59/4.92, Ok 5.27/4.63, Warn 6.45/5.21, AccentText 7.58/5.51, white on Accent 4.53/4.79. src/Dockyard.Dashboard/Shell/MainWindow.axaml uses only these pairs"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "Desktop window with MinWidth 720 (MainWindow.axaml:16); it cannot be this narrow"
+    },
+    {
+     "check": "viewport-768",
+     "status": "checked",
+     "basis": "720x480, the minimum window: the panel leaves the page its 240 px, its tabs scroll sideways and its buttons stay (pictures containers-logs, light and dark)"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "checked",
+     "basis": "From code and the 1240 picture where there is one; 1440 itself is not pictured. The panes share the width evenly and scroll on their own"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "checked",
+     "basis": "Log lines do not wrap and scroll sideways, as logs should (containers-logs minimum)"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "Light and dark compared side by side (pictures containers-logs); every key in App.axaml's Light dictionary is also in Dark, and src/Dockyard.Dashboard/Shell/MainWindow.axaml uses DynamicResource only"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "blocked",
+     "reason": "Needs a running app under a larger system text or display scale; the pictures are all at 100%"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Needs a walk with the keyboard through a running app; only Tools, the dialogs and the engine menu have a picture with focus"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "checked",
+     "basis": "The frame is shared: WindowChrome keeps room for the caption buttons on Windows and the traffic lights on the Mac, and no content lies there in any picture (Windows right 144 px free, Mac left 80 px)"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "checked",
+     "basis": "Against LogsPane: the same rows, colours and Timestamps button; the panel adds Scroll together for logs side by side"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\" over the axaml and the controls: no hit; dividers in src/Dockyard.Dashboard/Shell/MainWindow.axaml are solid Line"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "n/a",
+     "reason": "No editor on this screen"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading src/Dockyard.Dashboard/Shell/MainWindow.axaml and pictures containers-logs on contrast, states, targets, naming and motion; the Impeccable command was not run. Nothing beyond what this file reports elsewhere"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-10"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "screen:tray",
+   "kind": "screen",
+   "label": "Tray menu",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "src/Dockyard.Tray/TrayColors.cs holds every tray colour; TrayIconRenderer.cs uses those names only (read in full)"
+    },
+    {
+     "check": "one-component-per-pattern",
+     "status": "checked",
+     "basis": "One renderer draws every tray icon (TrayIconRenderer.cs); there is no second copy"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "n/a",
+     "reason": "The tray has an icon and a native menu; the system sets type and spacing"
+    },
+    {
+     "check": "contrast-text",
+     "status": "n/a",
+     "reason": "The icon carries no text; the menu is drawn by the system"
+    },
+    {
+     "check": "viewport-390",
+     "status": "n/a",
+     "reason": "A tray icon has no viewport"
+    },
+    {
+     "check": "reflow-320",
+     "status": "n/a",
+     "reason": "A tray icon has no viewport"
+    },
+    {
+     "check": "viewport-768",
+     "status": "n/a",
+     "reason": "A tray icon has no viewport"
+    },
+    {
+     "check": "viewport-1440",
+     "status": "n/a",
+     "reason": "A tray icon has no viewport"
+    },
+    {
+     "check": "measure-long-text",
+     "status": "n/a",
+     "reason": "The icon carries no text"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "TrayColors has a light and a dark set; calculated on #F3F3F3 and #202020 every colour is at least 3.09:1. How the taskbar shows it needs a live run"
+    },
+    {
+     "check": "text-resize-and-spacing",
+     "status": "n/a",
+     "reason": "The icon carries no text"
+    },
+    {
+     "check": "focus-visible-unobscured",
+     "status": "blocked",
+     "reason": "Keyboard focus in the tray and its menu is the system's and needs a live run"
+    },
+    {
+     "check": "native-shell-chrome",
+     "status": "blocked",
+     "reason": "The native menu, and the icon on a real taskbar or menu bar at other scales, can only be seen live"
+    },
+    {
+     "check": "similar-screen-comparison",
+     "status": "n/a",
+     "reason": "The app has one tray icon"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "n/a",
+     "reason": "No dividers"
+    },
+    {
+     "check": "editor-chrome-serious",
+     "status": "n/a",
+     "reason": "No editor on this screen"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading, the Impeccable command was not run: states differ by shape as well as hue (ring when busy, TrayIconRenderer.cs) and contrast is at least 3.09:1"
+    },
+    {
+     "check": "impeccable-critique",
+     "status": "blocked",
+     "reason": "The impression in a real taskbar needs a live run"
+    }
+   ]
+  },
+  {
+   "id": "component:shell",
+   "kind": "component",
+   "label": "Window shell: title row, sidebar, status bar",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex, Brushes.* and CornerRadius literals: none in src/Dockyard.Dashboard/Shell/MainWindow.axaml"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "checked",
+     "basis": "Colours in src/Dockyard.Dashboard/Shell/MainWindow.axaml are roles (Surface, Muted, Line, Accent, Bad, Warn and so on), none named after a hue"
+    },
+    {
+     "check": "state-coverage",
+     "status": "checked",
+     "basis": "Sidebar, icon buttons, log tabs, resizer and search items have hover, pressed, focus or selected rules (App.axaml:574-622, 735-822)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-23"
+     ]
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "checked",
+     "basis": "Calculated from the tokens, dark/light: Input border 3.53/3.63 on Surface, focus border 7.37/4.79; a selected section has SemiBold text as well as its fill"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Shell/MainWindow.axaml sets colours through DynamicResource or Token(), which follow a theme switch; compared in engine-menu-short, -long, -keyboard, -recovery and the frame of every picture"
+    },
+    {
+     "check": "target-size",
+     "status": "checked",
+     "basis": "Icon buttons 28, log tab close 24 (10 px icon plus 7 padding), sidebar rows about 34 (App.axaml:735-822)"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Dockyard.Dashboard/Shell/MainWindow.axaml"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading and from the engine-menu pictures; the Impeccable command was not run"
+    }
+   ]
+  },
+  {
+   "id": "component:app-styles",
+   "kind": "component",
+   "label": "Shared styles: buttons, pills, tabs, lists, text classes",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "App.axaml read in full: hex values only in the two theme dictionaries and SystemAccentColor; radii through RadiusS, M and L except the 0 at line 519"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-22"
+     ]
+    },
+    {
+     "check": "state-coverage",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-08"
+     ]
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "Type is 16, 13, 12 and 11 (App.axaml:213-242); spacing 2 to 16 in the classes"
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "checked",
+     "basis": "Calculated from the tokens, dark/light: Field borders 3.53 to 4.15 dark, 3.36 to 3.63 light; accent fills 3.53/4.79 on Surface"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/App.axaml sets colours through DynamicResource or Token(), which follow a theme switch; compared in all"
+    },
+    {
+     "check": "target-size",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-07"
+     ]
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Dockyard.Dashboard/App.axaml"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading all of App.axaml; the Impeccable command was not run"
+    }
+   ]
+  },
+  {
+   "id": "component:row-parts",
+   "kind": "component",
+   "label": "Row parts (list rows, status dots, ports, tool notice)",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex, Brushes.* and CornerRadius literals: none in src/Dockyard.Dashboard/Controls/RowLabel.cs, StatusDot.cs, EmptyState.cs, ExpandToggle.cs, SortHeader.cs, HeaderRow.cs, PortLinks.cs"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "checked",
+     "basis": "Colours in src/Dockyard.Dashboard/Controls/RowLabel.cs, StatusDot.cs, EmptyState.cs, ExpandToggle.cs, SortHeader.cs, HeaderRow.cs, PortLinks.cs are roles (Surface, Muted, Line, Accent, Bad, Warn and so on), none named after a hue"
+    },
+    {
+     "check": "state-coverage",
+     "status": "checked",
+     "basis": "StatusDot has on, off, error and busy; SortHeader has sorted and hover; HeaderRow compact and wrapped"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "On the scale but for Spacing 3 in PortLinks.cs, a 1 px difference between number and icon without visible effect"
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "checked",
+     "basis": "Calculated from the tokens, dark/light: Ring and dot in Ok 7.87/4.98, Bad 6.64/5.88, Muted 7.28/5.71 on Bg; row actions at .75 opacity 4.58/3.35"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Controls/RowLabel.cs, StatusDot.cs, EmptyState.cs, ExpandToggle.cs, SortHeader.cs, HeaderRow.cs, PortLinks.cs sets colours through DynamicResource or Token(), which follow a theme switch; compared in containers, images, builds, engine-menu-*"
+    },
+    {
+     "check": "target-size",
+     "status": "checked",
+     "basis": "ExpandToggle 24, icon buttons 28; the sort header is reported under app-styles"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Dockyard.Dashboard/Controls/RowLabel.cs, StatusDot.cs, EmptyState.cs, ExpandToggle.cs, SortHeader.cs, HeaderRow.cs, PortLinks.cs"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-21"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "component:panel-layout",
+   "kind": "component",
+   "label": "List/detail panel layout",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex, Brushes.* and CornerRadius literals: none in src/Dockyard.Dashboard/Controls/PanelLayout.cs"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "checked",
+     "basis": "Colours in src/Dockyard.Dashboard/Controls/PanelLayout.cs are roles (Surface, Muted, Line, Accent, Bad, Warn and so on), none named after a hue"
+    },
+    {
+     "check": "state-coverage",
+     "status": "checked",
+     "basis": "The splitter shows on hover, press and focus (App.axaml:620); the panel has beside and over (PanelLayout.cs)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "No inline FontSize in src/Dockyard.Dashboard/Controls/PanelLayout.cs; spacing on 2, 4, 6, 8, 12, 16"
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "checked",
+     "basis": "Calculated from the tokens, dark/light: The splitter in Accent is 4.14/4.42 on Bg; at rest the panel's own edge and surface mark it"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Controls/PanelLayout.cs sets colours through DynamicResource or Token(), which follow a theme switch; compared in images, volumes, networks, containers-cluster"
+    },
+    {
+     "check": "target-size",
+     "status": "checked",
+     "basis": "An 8 px splitter with negative margins gives about 24 px to grab (PanelLayout.cs)"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Dockyard.Dashboard/Controls/PanelLayout.cs"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading: fits a saved width and gives way below 928; the Impeccable command was not run"
+    }
+   ]
+  },
+  {
+   "id": "component:dialog",
+   "kind": "component",
+   "label": "Dialog",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex, Brushes.* and CornerRadius literals: none in src/Dockyard.Dashboard/Shell/MainWindow.axaml:508-570"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "checked",
+     "basis": "Colours in src/Dockyard.Dashboard/Shell/MainWindow.axaml:508-570 are roles (Surface, Muted, Line, Accent, Bad, Warn and so on), none named after a hue"
+    },
+    {
+     "check": "state-coverage",
+     "status": "checked",
+     "basis": "Idle, working, error, field problem, warning, notice only and danger are all there (MainWindow.axaml:508-570)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-18"
+     ]
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "checked",
+     "basis": "Calculated from the tokens, dark/light: Field borders 3.53/3.63; the scrim sets the dialog apart"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Shell/MainWindow.axaml:508-570 sets colours through DynamicResource or Token(), which follow a theme switch; compared in tools-version, -hold, -no-version, -remove, -uninstall, settings-login, settings-engine-file, containers-cluster-create, -addons, error-dialog-refused"
+    },
+    {
+     "check": "target-size",
+     "status": "checked",
+     "basis": "Buttons and fields 32 px"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Dockyard.Dashboard/Shell/MainWindow.axaml:508-570"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-17"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "component:toast",
+   "kind": "component",
+   "label": "Toast",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex, Brushes.* and CornerRadius literals: none in src/Dockyard.Dashboard/Shell/MainWindow.axaml:483-506"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "checked",
+     "basis": "Colours in src/Dockyard.Dashboard/Shell/MainWindow.axaml:483-506 are roles (Surface, Muted, Line, Accent, Bad, Warn and so on), none named after a hue"
+    },
+    {
+     "check": "state-coverage",
+     "status": "checked",
+     "basis": "Info and error variants, dismiss, and a link to Activity for errors (MainWindow.axaml:143-152, 483-506)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "No inline FontSize in src/Dockyard.Dashboard/Shell/MainWindow.axaml:483-506; spacing on 2, 4, 6, 8, 12, 16"
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "checked",
+     "basis": "Calculated from the tokens, dark/light: The error border is Bad, 5.29/5.14 on BadBg"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Shell/MainWindow.axaml:483-506 sets colours through DynamicResource or Token(), which follow a theme switch; compared in error-toast-bug, error-toast-timeout"
+    },
+    {
+     "check": "target-size",
+     "status": "checked",
+     "basis": "Dismiss is an iconbtn, 25 px with its 11 px icon; the link 24"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Dockyard.Dashboard/Shell/MainWindow.axaml:483-506"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-03"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "component:sparkline",
+   "kind": "component",
+   "label": "Sparkline",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex, Brushes.* and CornerRadius literals: none in src/Dockyard.Dashboard/Controls/Sparkline.cs"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "checked",
+     "basis": "Colours in src/Dockyard.Dashboard/Controls/Sparkline.cs are roles (Surface, Muted, Line, Accent, Bad, Warn and so on), none named after a hue"
+    },
+    {
+     "check": "state-coverage",
+     "status": "checked",
+     "basis": "Draws nothing until it has points; not interactive (Sparkline.cs)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "No inline FontSize in src/Dockyard.Dashboard/Controls/Sparkline.cs; spacing on 2, 4, 6, 8, 12, 16"
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "checked",
+     "basis": "Calculated from the tokens, dark/light: Lines in Brand 7.37/4.79 and Series2 6.91/6.19 on Surface"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Controls/Sparkline.cs sets colours through DynamicResource or Token(), which follow a theme switch; no picture shows it"
+    },
+    {
+     "check": "target-size",
+     "status": "n/a",
+     "reason": "Not interactive"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Dockyard.Dashboard/Controls/Sparkline.cs"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading: fixed scale, gridlines and the scale in text; the Impeccable command was not run"
+    }
+   ]
+  },
+  {
+   "id": "component:tool-notice",
+   "kind": "component",
+   "label": "Tool notice bar",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex, Brushes.* and CornerRadius literals: none in src/Dockyard.Dashboard/Controls/ToolNotice.cs"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "checked",
+     "basis": "Colours in src/Dockyard.Dashboard/Controls/ToolNotice.cs are roles (Surface, Muted, Line, Accent, Bad, Warn and so on), none named after a hue"
+    },
+    {
+     "check": "state-coverage",
+     "status": "checked",
+     "basis": "One or two links, each optional, with the link states of App.axaml:346-365"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "No inline FontSize in src/Dockyard.Dashboard/Controls/ToolNotice.cs; spacing on 2, 4, 6, 8, 12, 16"
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "checked",
+     "basis": "Calculated from the tokens, dark/light: Icon in Warn on WarnBg 6.45/5.21"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Controls/ToolNotice.cs sets colours through DynamicResource or Token(), which follow a theme switch; compared in containers-no-kind, containers-compose-logs"
+    },
+    {
+     "check": "target-size",
+     "status": "checked",
+     "basis": "Links are 24 px (App.axaml:349)"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Dockyard.Dashboard/Controls/ToolNotice.cs"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading and from containers-no-kind; the Impeccable command was not run"
+    }
+   ]
+  },
+  {
+   "id": "component:following-log",
+   "kind": "component",
+   "label": "Following log list",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex, Brushes.* and CornerRadius literals: none in src/Dockyard.Dashboard/Controls/FollowingLogList.cs"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "checked",
+     "basis": "Colours in src/Dockyard.Dashboard/Controls/FollowingLogList.cs are roles (Surface, Muted, Line, Accent, Bad, Warn and so on), none named after a hue"
+    },
+    {
+     "check": "state-coverage",
+     "status": "checked",
+     "basis": "Loading and empty text, problem and following or not (FollowingLogList.cs, LogsPane.axaml)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "No inline FontSize in src/Dockyard.Dashboard/Controls/FollowingLogList.cs; spacing on 2, 4, 6, 8, 12, 16"
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "checked",
+     "basis": "Calculated from the tokens, dark/light: Nothing but text; the scroll bar is Fluent's"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Controls/FollowingLogList.cs sets colours through DynamicResource or Token(), which follow a theme switch; compared in containers-logs, containers-cluster-logs, containers-compose-logs"
+    },
+    {
+     "check": "target-size",
+     "status": "checked",
+     "basis": "Rows are text to select, not targets; the retry link is 24 px"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Dockyard.Dashboard/Controls/FollowingLogList.cs"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading: follows only at the end, so reading back is not interrupted; the Impeccable command was not run"
+    }
+   ]
+  },
+  {
+   "id": "component:ansi-text",
+   "kind": "component",
+   "label": "ANSI text block",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "The ANSI palette is the one set of literals, which is what a terminal palette is; the rest uses tokens (AnsiTextBlock.cs)"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "checked",
+     "basis": "Colours in src/Dockyard.Dashboard/Controls/AnsiTextBlock.cs are roles (Surface, Muted, Line, Accent, Bad, Warn and so on), none named after a hue; the ANSI names are the terminal's own"
+    },
+    {
+     "check": "state-coverage",
+     "status": "checked",
+     "basis": "Normal, dim, coloured and stderr lines (AnsiTextBlock.cs); not interactive"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "No inline FontSize in src/Dockyard.Dashboard/Controls/AnsiTextBlock.cs; spacing on 2, 4, 6, 8, 12, 16"
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "checked",
+     "basis": "Calculated from the tokens, dark/light: The stderr mark is Muted, 7.28/5.71 on Bg"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Controls/AnsiTextBlock.cs sets colours through DynamicResource or Token(), which follow a theme switch; compared in containers-logs"
+    },
+    {
+     "check": "target-size",
+     "status": "n/a",
+     "reason": "Not interactive"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Dockyard.Dashboard/Controls/AnsiTextBlock.cs"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading: Legible keeps every ANSI colour at 4.5:1; the Impeccable command was not run"
+    }
+   ]
+  },
+  {
+   "id": "component:files-view",
+   "kind": "component",
+   "label": "File browser",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex, Brushes.* and CornerRadius literals: none in src/Dockyard.Dashboard/Parts/Files/FilesView.axaml"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "checked",
+     "basis": "Colours in src/Dockyard.Dashboard/Parts/Files/FilesView.axaml are roles (Surface, Muted, Line, Accent, Bad, Warn and so on), none named after a hue"
+    },
+    {
+     "check": "state-coverage",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-05"
+     ]
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "No inline FontSize in src/Dockyard.Dashboard/Parts/Files/FilesView.axaml; spacing on 2, 4, 6, 8, 12, 16"
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-20"
+     ]
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Parts/Files/FilesView.axaml sets colours through DynamicResource or Token(), which follow a theme switch; compared in image-files, image-file-open, volume-files (light only)"
+    },
+    {
+     "check": "target-size",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-06"
+     ]
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Dockyard.Dashboard/Parts/Files/FilesView.axaml"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading and from image-file-open, apart from what its other lines report; the Impeccable command was not run"
+    }
+   ]
+  },
+  {
+   "id": "component:code-editor",
+   "kind": "component",
+   "label": "Code editor",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex, Brushes.* and CornerRadius literals: none in src/Shared/CodeEditor.cs"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "checked",
+     "basis": "Colours in src/Shared/CodeEditor.cs are roles (Surface, Muted, Line, Accent, Bad, Warn and so on), none named after a hue"
+    },
+    {
+     "check": "state-coverage",
+     "status": "checked",
+     "basis": "Hover, focus and problem line (CodeEditor.cs)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "FontSize 13 (CodeEditor.cs:36) is the app's base size"
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "checked",
+     "basis": "Calculated from the tokens, dark/light: Frame 4.01/3.63; the problem bar is Bad"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Shared/CodeEditor.cs sets colours through DynamicResource or Token(), which follow a theme switch; compared in settings-engine-file"
+    },
+    {
+     "check": "target-size",
+     "status": "checked",
+     "basis": "The text area is the target"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Shared/CodeEditor.cs"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading and from settings-engine-file: a problem line has a bar in the gutter as well as a fill; the Impeccable command was not run"
+    }
+   ]
+  },
+  {
+   "id": "component:setting-row",
+   "kind": "component",
+   "label": "Setting row",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex, Brushes.* and CornerRadius literals: none in src/Dockyard.Dashboard/Controls/SettingRow.cs"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "checked",
+     "basis": "Colours in src/Dockyard.Dashboard/Controls/SettingRow.cs are roles (Surface, Muted, Line, Accent, Bad, Warn and so on), none named after a hue"
+    },
+    {
+     "check": "state-coverage",
+     "status": "checked",
+     "basis": "Status, error and busy lines (SettingRow.cs:36-62; settings-approving)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "No inline FontSize in src/Dockyard.Dashboard/Controls/SettingRow.cs; spacing on 2, 4, 6, 8, 12, 16"
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "checked",
+     "basis": "Calculated from the tokens, dark/light: Dividers are decoration; the status bar is Accent, 3.53/4.79"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Controls/SettingRow.cs sets colours through DynamicResource or Token(), which follow a theme switch; compared in settings-default, settings-approving, settings-registries"
+    },
+    {
+     "check": "target-size",
+     "status": "n/a",
+     "reason": "Not interactive"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Dockyard.Dashboard/Controls/SettingRow.cs"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading and from settings-approving; the Impeccable command was not run"
+    }
+   ]
+  },
+  {
+   "id": "component:setting-editor",
+   "kind": "component",
+   "label": "Setting editor",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex, Brushes.* and CornerRadius literals: none in src/Dockyard.Dashboard/Controls/SettingEditor.cs"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "checked",
+     "basis": "Colours in src/Dockyard.Dashboard/Controls/SettingEditor.cs are roles (Surface, Muted, Line, Accent, Bad, Warn and so on), none named after a hue"
+    },
+    {
+     "check": "state-coverage",
+     "status": "checked",
+     "basis": "Switch, list, text and check boxes come from Fluent with the tokens of App.axaml; disabled through IsEnabled"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "No inline FontSize in src/Dockyard.Dashboard/Controls/SettingEditor.cs; spacing on 2, 4, 6, 8, 12, 16"
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "checked",
+     "basis": "Calculated from the tokens, dark/light: Field borders 3.53/3.63; the switch is Accent 3.53/4.79 when on and outlined when off"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Controls/SettingEditor.cs sets colours through DynamicResource or Token(), which follow a theme switch; compared in settings-default (switch only)"
+    },
+    {
+     "check": "target-size",
+     "status": "checked",
+     "basis": "Fields 32 px, switch and check boxes at Fluent's 32"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Dockyard.Dashboard/Controls/SettingEditor.cs"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading: each editor carries the setting's title as its name; the Impeccable command was not run"
+    }
+   ]
+  },
+  {
+   "id": "component:component-row",
+   "kind": "component",
+   "label": "Component row (Tools/Setup)",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex, Brushes.* and CornerRadius literals: none in src/Dockyard.Dashboard/Controls/ComponentRowView.cs"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "checked",
+     "basis": "Colours in src/Dockyard.Dashboard/Controls/ComponentRowView.cs are roles (Surface, Muted, Line, Accent, Bad, Warn and so on), none named after a hue"
+    },
+    {
+     "check": "state-coverage",
+     "status": "checked",
+     "basis": "Add, Update, Move, held, required, busy and picked; busy hides and disables its buttons (ComponentRowView.cs:205-217; tools-updating)"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "finding",
+     "findings": [
+      "styling-2027-01-01-13"
+     ]
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "checked",
+     "basis": "Calculated from the tokens, dark/light: The lock icon is Muted on PillBg 4.86/5.17; the check box border is a field border"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Controls/ComponentRowView.cs sets colours through DynamicResource or Token(), which follow a theme switch; compared in tools-*, setup-before, setup-reopened"
+    },
+    {
+     "check": "target-size",
+     "status": "checked",
+     "basis": "Buttons 28 px by at least 72, badge 24, pick box 24 (App.axaml:296, 453, 762)"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Dockyard.Dashboard/Controls/ComponentRowView.cs"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading and from the tools pictures: button names carry the component, held and chosen are words; the Impeccable command was not run"
+    }
+   ]
+  },
+  {
+   "id": "component:source-badge",
+   "kind": "component",
+   "label": "Source badge",
+   "checks": [
+    {
+     "check": "tokens-no-literals",
+     "status": "checked",
+     "basis": "git grep for hex, Brushes.* and CornerRadius literals: none in src/Dockyard.Dashboard/Controls/SourceBadge.cs"
+    },
+    {
+     "check": "semantic-tokens-only",
+     "status": "checked",
+     "basis": "Colours in src/Dockyard.Dashboard/Controls/SourceBadge.cs are roles (Surface, Muted, Line, Accent, Bad, Warn and so on), none named after a hue"
+    },
+    {
+     "check": "state-coverage",
+     "status": "checked",
+     "basis": "Own and foreign source (SourceBadge.cs); not interactive"
+    },
+    {
+     "check": "type-and-spacing-scale",
+     "status": "checked",
+     "basis": "No inline FontSize in src/Dockyard.Dashboard/Controls/SourceBadge.cs; spacing on 2, 4, 6, 8, 12, 16"
+    },
+    {
+     "check": "contrast-non-text",
+     "status": "checked",
+     "basis": "Calculated from the tokens, dark/light: The badge is text; its fill carries no meaning of its own"
+    },
+    {
+     "check": "dark-mode-parity",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Controls/SourceBadge.cs sets colours through DynamicResource or Token(), which follow a theme switch; compared in tools-*"
+    },
+    {
+     "check": "target-size",
+     "status": "n/a",
+     "reason": "Not interactive"
+    },
+    {
+     "check": "no-dotted-dividers",
+     "status": "checked",
+     "basis": "git grep -i \"dash|dotted\": no hit in src/Dockyard.Dashboard/Controls/SourceBadge.cs"
+    },
+    {
+     "check": "impeccable-audit",
+     "status": "checked",
+     "basis": "Judged by reading and from the tools pictures: the source is a word, not just a colour; the Impeccable command was not run"
+    }
+   ]
+  }
+ ]
+}
