@@ -129,7 +129,7 @@ public sealed class PolishTests
     {
         var setup = new RecordingSetup();
         var settings = new SettingsViewModel(setup);
-        var expected = setup.SettingDefinitions.Where(d => d.Key is not (SettingDefinitions.Source or SettingDefinitions.IncludePrereleases)).GroupBy(d => d.Group).ToList();
+        var expected = setup.SettingDefinitions.Where(d => d.Group != SettingDefinitions.ToolsGroup).GroupBy(d => d.Group).ToList();
         Assert.Equal(expected.Select(g => g.Key), settings.Groups.Select(g => g.Title));
         Assert.Equal(expected.Select(g => g.Select(d => d.Key)), settings.Groups.Select(g => g.Items.Select(i => i.Definition.Key)));
         Assert.Contains(settings.Groups, g => g.Title == SettingDefinitions.DomainsGroup);
