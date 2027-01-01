@@ -118,7 +118,7 @@ final class RecoveryTests: XCTestCase {
     func testThePingAsksAsDockyardAndReadsTheStatus() throws {
         func answer(_ reply: String?) throws -> (String, String?) {
             var fds: [Int32] = [0, 0]
-            XCTAssertEqual(socketpair(AF_UNIX, Int32(SOCK_STREAM), 0, &fds), 0)
+            XCTAssertEqual(socketpair(AF_UNIX, streamType, 0, &fds), 0)
             defer { close(fds[0]); close(fds[1]) }
             let guest = fds[1]
             let request = Headers()
