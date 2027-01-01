@@ -1,0 +1,714 @@
+{
+ "schemaVersion": 1,
+ "lens": "performance",
+ "repo": "byhofman/dockyard",
+ "date": "2027-01-01",
+ "range": {
+  "from": null,
+  "to": "fbeb7881bb59116fe9ca43f08ba5028d914d2cc3"
+ },
+ "findings": [
+  {
+   "id": "performance-2027-01-01-01",
+   "fingerprint": "screen:shell/search#core-web-vitals/keystroke-reloads-other-sections",
+   "title": "Each key typed in the search box reloads the clusters, images and volumes on the UI thread",
+   "item": "screen:shell/search",
+   "check": "core-web-vitals",
+   "severity": "medium",
+   "effort": "M",
+   "description": "The search box has no delay. With Containers on screen, every keystroke that changes the filtered rows raises RowsChanged, which the cluster, image and volume view models take as \"the containers changed\". Clusters then looks for the kind executable on disk, checks for lost clusters, refreshes its commands and asks the agent for the cluster status over a new connection; Images and Volumes rebuild their rows. The container rows are also built a second time for the results list. Typing one word repeats all of it per letter, on the thread that has to draw the letters, although filtering changed no container.",
+   "expected": "Filtering changes only what is shown; other sections reload when the containers themselves change.",
+   "improvement": "Split the event: one for changed containers, which the other sections follow, and one for changed rows, which only the list follows. Add a short delay before the results list is built.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/ShellViewModel.cs",
+     "line": 163,
+     "note": "ApplySearch();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/ShellViewModel.cs",
+     "line": 164,
+     "note": "FindEverywhere();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Store/ContainerStore.cs",
+     "line": 30,
+     "note": "Rebuild();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Store/ContainerStore.cs",
+     "line": 121,
+     "note": "RowsChanged?.Invoke();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs",
+     "line": 72,
+     "note": "session.Containers.RowsChanged += () => _ = Reload();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs",
+     "line": 197,
+     "note": "kind = KindCli.Locate();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs",
+     "line": 225,
+     "note": "await balancers.Refresh(agent);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Engine/AgentClient.cs",
+     "line": 27,
+     "note": "await using var stream = await Connect(ct);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs",
+     "line": 38,
+     "note": "session.Containers.RowsChanged += Recompute;"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs",
+     "line": 29,
+     "note": "session.Containers.RowsChanged += Recompute;"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "performance-2027-01-01-02",
+   "fingerprint": "screen:containers#core-web-vitals/compose-paths-checked-on-ui-thread",
+   "title": "The container list checks Compose files on disk on the UI thread at every rebuild",
+   "item": "screen:containers",
+   "check": "core-web-vitals",
+   "severity": "medium",
+   "effort": "M",
+   "description": "Building the rows calls File.Exists and Directory.Exists for the files and folder of every Compose project, synchronously on the UI thread, at every container change, fold, sort and search keystroke. Network paths starting with \\\\ are left out, but a mapped drive letter is not, and a recent file is checked without that rule. HostPaths.cs states that a network drive that is gone can keep a check waiting, and does its own checks on the thread pool with a limit; here the window does not respond for as long as each check waits.",
+   "expected": "No file system call on the UI thread while rows are built; a drive that does not answer delays only the Compose file information.",
+   "improvement": "Check the paths on the thread pool with a limit, as HostPaths.FindAsync does, keep the answers per path, and build the rows from what is known.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Store/ComposeCatalog.cs",
+     "line": 19,
+     "note": ".Where(f => IsLocal(f) && File.Exists(f)).ToArray();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Store/ComposeCatalog.cs",
+     "line": 20,
+     "note": "var workingDir = first.Labels.GetValueOrDefault(WorkingDirLabel) is { } dir && IsLocal(dir) && Directory.Exists(dir) ? dir : null;"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Store/ComposeCatalog.cs",
+     "line": 33,
+     "note": "if (named >= 0 && projects[named].ConfigFiles.Count == 0 && File.Exists(recent.Path))"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Store/ComposeCatalog.cs",
+     "line": 44,
+     "note": "Path.IsPathFullyQualified(path) && !path.StartsWith(@\"\\\\\", StringComparison.Ordinal) && !path.StartsWith(\"//\", StringComparison.Ordinal);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Store/ContainerStore.cs",
+     "line": 129,
+     "note": "var projects = ComposeCatalog.Build(list, recents ?? []);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Files/HostPaths.cs",
+     "line": 87,
+     "note": "// A network drive that is gone can keep a check waiting; that path is left out and the others are not held up."
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "performance-2027-01-01-03",
+   "fingerprint": "screen:containers#best-practices/stats-stream-while-hidden",
+   "title": "Container stats keep streaming after the window is closed to the tray",
+   "item": "screen:containers",
+   "check": "best-practices",
+   "severity": "medium",
+   "effort": "S",
+   "description": "With a tray running, closing the window only hides it. The stats sampler looks at the connection and the running containers, never at whether the window or the Containers section is shown, so up to 50 running containers each keep a stats stream open. Their updates are parsed and applied on the UI thread for as long as the hidden dashboard runs, and the engine computes them for nobody. The container page tells the user the opposite: \"Stats are only collected while this window is open.\" The decision of 2026-11-24 accepts that a hidden dashboard stays connected; it does not mention stats.",
+   "expected": "No stats stream while the window is hidden, as the text on the container page says.",
+   "improvement": "Stop the sampler when the window hides and update it when the window shows. Consider the same while another section is on screen.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/App.axaml.cs",
+     "line": 56,
+     "note": "window.Hide();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/StatsSampler.cs",
+     "line": 30,
+     "note": "var wanted = session.IsConnected ? StatsSelection.Choose(running, visible) : [];"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/StatsSampler.cs",
+     "line": 59,
+     "note": "await foreach (var usage in client.StatsAsync(id, cts.Token))"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/StatsSelection.cs",
+     "line": 5,
+     "note": "public const int Limit = 50;"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/StatsSelection.cs",
+     "line": 8,
+     "note": "running.Count <= limit ? running.ToHashSet() : running.Where(visible.Contains).ToHashSet();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Store/ContainerItem.cs",
+     "line": 14,
+     "note": "public static string HistoryText => $\"Last {HistoryLength} seconds. Stats are only collected while this window is open.\";"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "performance-2027-01-01-04",
+   "fingerprint": "screen:containers/container#core-web-vitals/log-rows-without-a-cap",
+   "title": "A busy log turns every line into a row on the UI thread, also lines that are dropped at once",
+   "item": "screen:containers/container",
+   "check": "core-web-vitals",
+   "severity": "medium",
+   "effort": "M",
+   "description": "Flush takes everything that arrived since the last tick without a limit, makes a row with parsed colours for each line on the UI thread, and only then removes what is over the 10,000 capacity, one row at a time from the front. A burst larger than the capacity makes rows that nobody can ever see. When a container logs faster than the rows are made, the next batch is larger, and the list of waiting lines has no limit, so the window falls further behind and memory grows. The filter box of the log has the same pattern: each keystroke clears the list and adds up to 10,000 rows again one by one. The log panel and the Compose and cluster logs use the same class.",
+   "expected": "The work per tick is bounded by what the log can hold, whatever the container writes.",
+   "improvement": "Keep only the last 10,000 waiting lines, replace the rows in one reset when a batch is large, and wait briefly after a keystroke before filtering.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Logs/LogsViewModel.cs",
+     "line": 153,
+     "note": "lock (incoming) incoming.Add(line);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Logs/LogsViewModel.cs",
+     "line": 162,
+     "note": "batch = [.. incoming];"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Logs/LogsViewModel.cs",
+     "line": 169,
+     "note": "if (LogBuffer.Matches(line, search)) Rows.Add(ToRow(line));"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Logs/LogsViewModel.cs",
+     "line": 172,
+     "note": "for (var i = 0; i < excess; i++) Rows.RemoveAt(0);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Logs/LogsViewModel.cs",
+     "line": 74,
+     "note": "set { if (Set(ref search, value ?? \"\")) Rebuild(); }"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Logs/LogsViewModel.cs",
+     "line": 180,
+     "note": "foreach (var line in buffer.Filtered(search)) Rows.Add(ToRow(line));"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Logs/LogBuffer.cs",
+     "line": 6,
+     "note": "sealed class LogBuffer(int capacity = 10_000)"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "performance-2027-01-01-05",
+   "fingerprint": "screen:containers/compose#best-practices/detail-kept-by-tool-check",
+   "title": "Every Compose detail that was opened stays in memory until the dashboard ends",
+   "item": "screen:containers/compose",
+   "check": "best-practices",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The detail subscribes to the tool check, which lives as long as the app, with a lambda it never removes; Dispose only cancels a check and stops the logs. Each detail opened stays reachable, including those the start, stop and restart buttons on a project row open. Disposing the logs leaves the lines and rows in place, so a detail whose Logs tab was used keeps up to 10,000 lines and as many rows. The dashboard keeps running in the tray, so this adds up against its 120 MB memory budget, and every tool check refreshes the commands of all old details as well.",
+   "expected": "A closed detail can be collected.",
+   "improvement": "Subscribe with a method and remove it in Dispose, as ClusterDetail does, and clear the lines and rows when logs are disposed.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ComposeDetailViewModel.cs",
+     "line": 37,
+     "note": "this.tools.PropertyChanged += (_, _) => RefreshCommands();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ComposeDetailViewModel.cs",
+     "line": 353,
+     "note": "check?.Cancel();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ComposeDetailViewModel.cs",
+     "line": 354,
+     "note": "Logs.Dispose();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs",
+     "line": 332,
+     "note": "ProjectRow p => new ComposeDetailViewModel(this, Session, p.Project, Notices.ShowError, Tools),"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs",
+     "line": 354,
+     "note": "SelectedRow = row;"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Logs/LogsViewModel.cs",
+     "line": 192,
+     "note": "flushTimer.Stop();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClusterDetail.cs",
+     "line": 143,
+     "note": "Clusters.PropertyChanged -= Closed;"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "performance-2027-01-01-06",
+   "fingerprint": "screen:images#core-web-vitals/scan-report-parsed-on-ui-thread",
+   "title": "Selecting a scanned image reads and parses its whole scan report on the UI thread",
+   "item": "screen:images",
+   "check": "core-web-vitals",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The dashboard keeps the full JSON that Grype wrote per image. Each time another image is selected, that file is read and parsed synchronously in the selection handler, and the same parse runs on the UI thread when a scan finishes. Moving through the list with the arrow keys repeats it per image, and the selection cannot move on until the file is done. How long it takes depends on the report and was not measured.",
+   "expected": "Selecting a row returns at once; the saved scan appears when it has been read.",
+   "improvement": "Read and parse in Task.Run and show the result if the image is still selected. Saving only the fields the Scan tab shows would also make the file smaller.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs",
+     "line": 81,
+     "note": "Scan = Selected is { } image ? SavedScan(image) : null;"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs",
+     "line": 224,
+     "note": "if (Scans.Load(image.Id, image.Reference) is { } saved) scan.Show(saved.Report, saved.At);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/ImageScans.cs",
+     "line": 15,
+     "note": "try { return (VulnerabilityScanner.Parse(image, System.IO.File.ReadAllText(file)), System.IO.File.GetLastWriteTimeUtc(file)); }"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs",
+     "line": 210,
+     "note": "var report = VulnerabilityScanner.Parse(image.Reference, output);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs",
+     "line": 211,
+     "note": "Scans.Save(image.Id, output);"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "performance-2027-01-01-07",
+   "fingerprint": "screen:volumes#best-practices/full-disk-usage-on-every-volume-event",
+   "title": "Volumes asks the engine for its full disk usage after every volume event, also when nobody looks",
+   "item": "screen:volumes",
+   "check": "best-practices",
+   "severity": "medium",
+   "effort": "M",
+   "description": "The volume sizes come from system/df without a type filter, so the engine works out the sizes of images, containers and build cache too. It is asked at every connect and 300 ms after any volume event; the router passes every volume action, so mounts and unmounts as containers start and stop count as well. Nothing checks whether Volumes is on screen or the window is visible, while the Disk section does check. A hidden dashboard therefore keeps the engine measuring its disk during normal container use.",
+   "expected": "Sizes are asked for only for volumes, and only while a section that shows them is on screen.",
+   "improvement": "Gate the size request on the section being shown, as DiskViewModel does, reload on create and destroy only, and pass type=volume to the engine.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs",
+     "line": 25,
+     "note": "session.Connected += () => _ = Reload();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs",
+     "line": 28,
+     "note": "session.ResourceChanged += r => { if (r.Kind == RouteKind.Volumes) ScheduleReload(); };"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs",
+     "line": 214,
+     "note": "var df = await c.DiskUsageAsync();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Engine/Api/DockerClient.System.cs",
+     "line": 6,
+     "note": "GetJson(\"system/df\", SystemJson.Default.SystemDf, ct);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Store/EventRouter.cs",
+     "line": 18,
+     "note": "\"volume\" => new RouteAction(RouteKind.Volumes),"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/DiskViewModel.cs",
+     "line": 56,
+     "note": "session.ResourceChanged += _ => { if (IsShown) ScheduleReload(); };"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "performance-2027-01-01-08",
+   "fingerprint": "screen:containers/container#best-practices/log-timer-never-rests",
+   "title": "The log timer ticks ten times a second after the log has ended and while the window is hidden",
+   "item": "screen:containers/container",
+   "check": "best-practices",
+   "severity": "low",
+   "effort": "S",
+   "description": "The 100 ms timer starts with the log and stops only when the detail is closed. It goes on after the container has stopped and its stream ended, and while the window is hidden. A container detail starts its log as soon as it is selected, whatever tab is shown. An open detail of a stopped container therefore wakes the process ten times a second for nothing.",
+   "expected": "The timer runs only while lines can arrive.",
+   "improvement": "Stop the timer in Ended when no stream is left, or start a single flush when a line arrives.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Logs/LogsViewModel.cs",
+     "line": 25,
+     "note": "flushTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => Flush());"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Logs/LogsViewModel.cs",
+     "line": 110,
+     "note": "flushTimer.Start();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Logs/LogsViewModel.cs",
+     "line": 140,
+     "note": "reading = Math.Max(0, reading - 1);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Logs/LogsViewModel.cs",
+     "line": 192,
+     "note": "flushTimer.Stop();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainerDetailViewModel.cs",
+     "line": 135,
+     "note": "Logs.Start(client, Item.Id, details.Config.Tty);"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "performance-2027-01-01-09",
+   "fingerprint": "screen:images#core-web-vitals/image-tree-built-on-ui-thread",
+   "title": "The file tree of an image is built on the UI thread",
+   "item": "screen:images",
+   "check": "core-web-vitals",
+   "severity": "low",
+   "effort": "S",
+   "description": "Opening Files on an image reads the headers of its whole archive in FileTree.ReadAsync. Nothing between the view model and that loop leaves the UI thread: git grep finds ConfigureAwait only in LogsViewModel, and ArchiveTree calls the read directly. Each file is added to the tree, and all sizes are totalled, between the frames of the window. An earlier measurement (docs/decisions.md:1411) was 2.2 s for 3,896 paths; an image with many more files does proportionally more of this on the UI thread.",
+   "expected": "The tree is built on the thread pool and only progress reaches the UI thread.",
+   "improvement": "Run the read in Task.Run inside ArchiveTree.Start; the Progress objects are made before it, so they still report on the UI thread.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Files/ArchiveTree.cs",
+     "line": 33,
+     "note": "try { return await read(new Progress<string>(s => status?.Report(s)), mine.Token); }"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Files/ImageFileSource.cs",
+     "line": 15,
+     "note": "return await FileTree.ReadAsync(stream, new Progress<long>(n => status.Report(Reading(imageSize, n))), ct);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Engine/FileTree.cs",
+     "line": 26,
+     "note": "while (await reader.GetNextEntryAsync(copyData: false, ct) is { } entry)"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Engine/FileTree.cs",
+     "line": 35,
+     "note": "root.Total();"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "performance-2027-01-01-10",
+   "fingerprint": "screen:networks#best-practices/one-request-per-network-while-hidden",
+   "title": "Networks inspects every network one by one after each network event, also when hidden",
+   "item": "screen:networks",
+   "check": "best-practices",
+   "severity": "low",
+   "effort": "S",
+   "description": "After the list, each network whose entry names no containers is inspected with a request of its own, one after another. This happens at every connect and after every network event, which includes containers connecting and disconnecting, whether or not Networks is on screen. With many networks the list waits for the sum of all requests, and a hidden dashboard repeats them for nobody.",
+   "expected": "Counts come from what the dashboard already holds or from parallel requests, and only while Networks is shown.",
+   "improvement": "Reload only while the section is shown and mark it stale otherwise; run the inspections together or count from the containers in the session.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/NetworksViewModel.cs",
+     "line": 39,
+     "note": "session.Connected += () => _ = Reload();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/NetworksViewModel.cs",
+     "line": 41,
+     "note": "session.ResourceChanged += r => { if (r.Kind == RouteKind.Networks) ScheduleReload(); };"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/NetworksViewModel.cs",
+     "line": 84,
+     "note": "counts[n.Id] = (n.Containers?.Count ?? 0) > 0 ? n.Containers!.Count : (await c.InspectNetworkAsync(n.Id)).Containers?.Count ?? 0;"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Store/EventRouter.cs",
+     "line": 19,
+     "note": "\"network\" => new RouteAction(RouteKind.Networks),"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "performance-2027-01-01-11",
+   "fingerprint": "screen:builds#best-practices/docker-processes-while-not-shown",
+   "title": "Builds starts docker buildx after every image event, also when nobody looks",
+   "item": "screen:builds",
+   "check": "best-practices",
+   "severity": "low",
+   "effort": "S",
+   "description": "The build history is read by starting the docker command at every connect, context change and image event, and again when the section opens. Nothing checks that Builds is on screen or the window is visible. Pulls, tags and builds from a terminal each start a process for a list nobody sees; with a running build selected, two more start each time. Opening the section reloads anyway, so the earlier runs bring nothing.",
+   "expected": "No docker process is started for Builds while it is not shown.",
+   "improvement": "Gate the reloads on the section being shown, as DiskViewModel does; OnShown already refreshes.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Builds/BuildsViewModel.cs",
+     "line": 24,
+     "note": "session.Connected += () => _ = Reload();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Builds/BuildsViewModel.cs",
+     "line": 26,
+     "note": "session.ResourceChanged += r => { if (r.Kind == RouteKind.Images) ScheduleReload(); };"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Builds/BuildsViewModel.cs",
+     "line": 27,
+     "note": "session.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(EngineSession.ContextName)) _ = Reload(); };"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Builds/BuildsViewModel.cs",
+     "line": 54,
+     "note": "public override void OnShown() => _ = Reload();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Builds/BuildsViewModel.cs",
+     "line": 68,
+     "note": "var (exit, output, stderr) = await Docker(BuildHistory.ListArgs(Context));"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Builds/BuildsViewModel.cs",
+     "line": 80,
+     "note": "if (Selected is { IsRunning: true } running) await LoadDetails(running);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Builds/BuildsViewModel.cs",
+     "line": 128,
+     "note": "var inspecting = Docker(BuildHistory.InspectArgs(Context, build.Ref));"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Builds/BuildsViewModel.cs",
+     "line": 129,
+     "note": "var reading = Docker(BuildHistory.LogsArgs(Context, build.Ref));"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "performance-2027-01-01-12",
+   "fingerprint": "screen:tray#best-practices/work-repeated-every-tick",
+   "title": "The tray starts systemctl, parses the kubeconfig and opens a new engine connection every five seconds",
+   "item": "screen:tray",
+   "check": "best-practices",
+   "severity": "low",
+   "effort": "M",
+   "description": "The tray refreshes every 5 seconds for as long as the user is logged in. On Linux each refresh starts a systemctl process to ask whether Docker runs, which is about 17,000 processes a day. On every system it also reads and parses the kubeconfig files again, and makes a new DockerClient, so a new connection, for the container list. docs/decisions.md accepts listing the containers every 5 seconds; it does not cover the process, the parsing or the connection.",
+   "expected": "A tick with nothing changed costs one request on a connection that is kept.",
+   "improvement": "Ask the Docker socket instead of systemctl, parse the kubeconfig only when a file changed, and keep one DockerClient per engine.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Tray/TrayApp.cs",
+     "line": 48,
+     "note": "var poll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Hosts/LinuxHost.cs",
+     "line": 58,
+     "note": "(await runner.Run(\"systemctl\", \"is-active\", \"--quiet\", \"docker.service\")).ExitCode == 0;"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Tray/TrayController.cs",
+     "line": 120,
+     "note": "kube = ReadKubeContexts();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Kind/HostKubeconfig.cs",
+     "line": 40,
+     "note": "try { config = KubeconfigFile.Read(path); }"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Tray/TrayController.cs",
+     "line": 158,
+     "note": "using var docker = Docker(running.Id);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Tray/TrayController.cs",
+     "line": 171,
+     "note": "DockerClient Docker(string engine) => new(DockerEndpoint.Parse(setup.Engines.First(e => e.Id == engine).Endpoint));"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "performance-2027-01-01-13",
+   "fingerprint": "app:dockyard#bundle-budget/cli-compiles-the-runtime-at-start",
+   "title": "The dockyard command is trimmed without precompiled code, so it compiles the runtime at each start",
+   "item": "app:dockyard",
+   "check": "bundle-budget",
+   "severity": "low",
+   "effort": "S",
+   "description": "The command is published self-contained and trimmed, and git grep finds ReadyToRun in no project, script or workflow. docs/decisions.md records that trimming takes the precompiled code out of the runtime, so such an app compiles it on every launch, and measured seconds of delay for the former wizard. The tray and dashboard have since moved to native AOT; the command, started for each use in a terminal or script, has neither solution and no decision says why. Its start-up was not measured. dockyard-host is published the same way but runs on, so it pays once.",
+   "expected": "The start-up of the command is measured, and the choice between size and start-up is made on purpose.",
+   "improvement": "Measure dockyard --version with and without PublishReadyToRun, then set it or record why not. It makes the download larger.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Cli/Dockyard.Cli.csproj",
+     "line": 21,
+     "note": "<SelfContained>true</SelfContained>"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Cli/Dockyard.Cli.csproj",
+     "line": 23,
+     "note": "<PublishTrimmed>true</PublishTrimmed>"
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1382,
+     "note": "The owner found the wizard and the tray window slow to open. Measured on the owner's Windows laptop, from process start to window: the dashboard (native AOT) 0.3 s, the wizard 2.2 to 4.7 s. Trimming takes the precompiled code out of the runtime's own assemblies, so the single-file app JIT-compiled CoreLib and Avalonia on every launch."
+    },
+    {
+     "type": "file",
+     "file": "docs/decisions.md",
+     "line": 1384,
+     "note": "- **`PublishReadyToRun`:** 0.75 to 1.1 s to the window (1.8 s the first time, while Defender scans the new file). The Windows exe grows from 42 to 69 MB, next to the 125 MB engine image the wizard downloads anyway. Private memory with the window open is unchanged (46 → 43 MB)."
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  }
+ ]
+}
