@@ -12,7 +12,7 @@ sealed class ToolsViewModel : Observable
     readonly ToolCheck? tools;
     IReadOnlyList<ComponentGroup> groups = [];
     SetupRun? run;
-    bool isLoading;
+    bool isLoading, isChecking;
     // By component: the rows are made anew on every load, also while a run goes on.
     readonly Dictionary<string, string> busy = [];
 
@@ -31,7 +31,7 @@ sealed class ToolsViewModel : Observable
         UpdateAllCommand = new Command(UpdateAll, () => !IsBusy && HasUpdates);
         ImportCommand = new Command(AskImport, () => !IsBusy);
         AddCommand = new Command<ComponentItem>(item => Act(item, $"Adding {item.Row.Title}", "Adding…", $"Added {item.Row.Title}", p => source.Add(item.Row.Id, p)));
-        UpdateCommand = new Command<ComponentItem>(item => Act(item, $"Updating {item.Row.Title}", "Updating…", $"Updated {item.Row.Title}", p => source.Update([item.Row.Id], p), ids: [item.Row.Id]));
+        UpdateCommand = new Command<ComponentItem>(UpdateOne);
         RemoveCommand = new Command<ComponentItem>(AskRemove);
         HoldCommand = new Command<ComponentItem>(AskHold);
         UninstallCommand = new Command(AskUninstall, () => !IsBusy);
@@ -58,15 +58,24 @@ sealed class ToolsViewModel : Observable
         {
             if (!hasLoaded) return loadFailed ? "Could not check what is installed. Check for updates to try again." : "Checking what is installed…";
             var installed = Items.Count(i => i.Row.Installed is not null);
-            var updates = Items.Count(i => i.Row.CanUpdate);
-            var counted = $"{installed} of {Items.Count()} installed";
-            return updates switch { 0 => counted + ", all up to date", 1 => counted + ", 1 update available", _ => $"{counted}, {updates} updates available" };
+            var moves = Items.Count(i => i.Moves);
+            var updates = Updatable.Count - moves;
+            var waiting = Items.Count(i => i.WaitText is not null);
+            var failed = Items.Count(i => i.Row.CheckError is not null);
+            List<string> parts = [$"{installed} of {Items.Count()} installed"];
+            if (updates > 0) parts.Add(updates == 1 ? "1 update available" : $"{updates} updates available");
+            if (moves > 0) parts.Add($"{moves} to move to the version you chose");
+            if (waiting > 0) parts.Add(waiting == 1 ? "1 update waiting" : $"{waiting} updates waiting");
+            if (failed > 0) parts.Add($"{failed} could not be checked");
+            if (parts.Count == 1) parts.Add("all up to date");
+            return string.Join(", ", parts);
         }
     }
 
     // What runs now or ran last; one at a time, as the facade does.
     public SetupRun? Run { get => run; private set { if (Set(ref run, value)) Raise(nameof(IsBusy), nameof(ShowsProgress)); Refresh(); } }
-    public bool IsBusy => run is { IsRunning: true };
+    public bool IsChecking => isChecking;
+    public bool IsBusy => isChecking || run is { IsRunning: true };
     public bool ShowsProgress => IsLoading || IsBusy;
 
     public Command RefreshCommand { get; }
@@ -126,11 +135,15 @@ sealed class ToolsViewModel : Observable
         UninstallCommand.Refresh();
     }
 
+    Task UpdateOne(ComponentItem item) => item.Moves
+        ? Act(item, $"Moving {item.Row.Title} to {item.Row.Target}", "Moving…", $"Moved {item.Row.Title} to {item.Row.Target}", p => source.Update([item.Row.Id], p), ids: [item.Row.Id])
+        : Act(item, $"Updating {item.Row.Title}", "Updating…", $"Updated {item.Row.Title}", p => source.Update([item.Row.Id], p), ids: [item.Row.Id]);
+
     Task UpdateAll()
     {
         var items = Updatable;
-        return Act(items, items.Count == 1 ? $"Updating {items[0].Row.Title}" : $"Updating {items.Count} components", "Updating…",
-            items.Count == 1 ? $"Updated {items[0].Row.Title}" : $"Updated {items.Count} components",
+        if (items.Count == 1) return UpdateOne(items[0]);
+        return Act(items, $"Updating {items.Count} components", "Updating…", $"Updated {items.Count} components",
             p => source.Update(items.Select(i => i.Row.Id).ToList(), p), ids: items.Select(i => i.Row.Id).ToList());
     }
 
@@ -273,12 +286,14 @@ sealed class ToolsViewModel : Observable
     {
         if (IsBusy) return;
         IReadOnlyList<LockingProcess> locking;
+        Checking(items, true);
         try { locking = await source.LockingProcesses(ids); }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException)
         {
             notices?.ShowInfo("Could not check whether a running program uses these files. If the update fails, close what uses them and try again.");
             locking = [];
         }
+        finally { Checking(items, false); }
         if (locking.Count == 0)
         {
             await Act(items, heading, busyText, doneText, act);
@@ -291,6 +306,22 @@ sealed class ToolsViewModel : Observable
             await Act(items, heading, busyText, doneText, act);
         }, danger: true));
     }
+
+    // Asking Windows which programs use the files can take a while, and the click must not look lost.
+    void Checking(IReadOnlyList<ComponentItem> items, bool on)
+    {
+        isChecking = on;
+        foreach (var i in items)
+        {
+            if (on) busy[i.Row.Id] = CheckingText;
+            else busy.Remove(i.Row.Id);
+            foreach (var shown in Items.Append(i).Where(s => s.Row.Id == i.Row.Id)) shown.BusyText = on ? CheckingText : null;
+        }
+        Raise(nameof(IsChecking), nameof(IsBusy), nameof(ShowsProgress));
+        Refresh();
+    }
+
+    public const string CheckingText = "Checking what uses its files…";
 
     internal static string LockText(IReadOnlyList<LockingProcess> processes)
     {

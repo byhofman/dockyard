@@ -21,6 +21,7 @@ sealed class ComponentRowView : Grid
     public static readonly StyledProperty<bool> CanRemoveProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(CanRemove));
     public static readonly StyledProperty<bool> CanUpdateProperty = AvaloniaProperty.Register<ComponentRowView, bool>(nameof(CanUpdate));
     public static readonly StyledProperty<string?> WaitTextProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(WaitText));
+    public static readonly StyledProperty<string?> CheckErrorProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(CheckError));
     public static readonly StyledProperty<string?> NoVersionBecauseProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(NoVersionBecause));
     public static readonly StyledProperty<string?> TargetProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(Target));
     public static readonly StyledProperty<ICommand?> HoldCommandProperty = AvaloniaProperty.Register<ComponentRowView, ICommand?>(nameof(HoldCommand));
@@ -43,6 +44,7 @@ sealed class ComponentRowView : Grid
     public bool CanRemove { get => GetValue(CanRemoveProperty); set => SetValue(CanRemoveProperty, value); }
     public bool CanUpdate { get => GetValue(CanUpdateProperty); set => SetValue(CanUpdateProperty, value); }
     public string? WaitText { get => GetValue(WaitTextProperty); set => SetValue(WaitTextProperty, value); }
+    public string? CheckError { get => GetValue(CheckErrorProperty); set => SetValue(CheckErrorProperty, value); }
     public string? NoVersionBecause { get => GetValue(NoVersionBecauseProperty); set => SetValue(NoVersionBecauseProperty, value); }
     public string? Target { get => GetValue(TargetProperty); set => SetValue(TargetProperty, value); }
     public ICommand? HoldCommand { get => GetValue(HoldCommandProperty); set => SetValue(HoldCommandProperty, value); }
@@ -177,7 +179,7 @@ sealed class ComponentRowView : Grid
         title.Text = Title;
         var about = isRequired ? Sentence(RequiredBecause!) : Needs;
         var choice = Target is null ? null : NoVersionBecause is null ? $"Held at {Target}." : $"Held at {Target}, which cannot be had here. {NoVersionBecause}";
-        detail.Text = string.Join(' ', new[] { choice, about }.Where(t => !string.IsNullOrEmpty(t)));
+        detail.Text = string.Join(' ', new[] { choice, about, ShowsPick ? null : CheckError }.Where(t => !string.IsNullOrEmpty(t)));
         detail.IsVisible = !string.IsNullOrEmpty(detail.Text);
         Avalonia.Automation.AutomationProperties.SetName(this, Title);
 
@@ -194,13 +196,15 @@ sealed class ComponentRowView : Grid
         installed.Classes.Set("small", Installed is null);
         var hasUpdate = CanUpdate && Newest is not null;
         var moves = hasUpdate && Target == Newest;
-        available.Text = moves ? $"{Newest} chosen" : hasUpdate ? $"{Newest} available" : Target is not null && Target == Installed ? "held" : WaitText;
+        var waits = !hasUpdate && WaitText is not null;
+        var verb = moves ? "Move" : waits ? "Update now" : "Update";
+        available.Text = CheckError is not null ? "not checked" : moves ? $"{Newest} chosen" : hasUpdate ? $"{Newest} available" : Target is not null && Target == Installed ? "held" : WaitText;
         available.IsVisible = !string.IsNullOrEmpty(available.Text);
-        update.Content = moves ? "Move" : "Update";
-        update.IsVisible = hasUpdate && !ShowsPick;
+        update.Content = verb;
+        update.IsVisible = (hasUpdate || waits) && !ShowsPick;
         update.Opacity = isBusy ? 0 : 1;
         update.IsEnabled = !isBusy;
-        ToolTip.SetTip(update, moves ? $"Move {Title} to {Newest}, the version chosen for it" : hasUpdate ? $"Update {Title} to {Newest}" : null);
+        ToolTip.SetTip(update, moves ? $"Move {Title} to {Newest}, the version chosen for it" : waits ? $"Update {Title} to {Newest} without the wait" : hasUpdate ? $"Update {Title} to {Newest}" : null);
 
         source.Source = ShowsPick ? null : Source;
 
@@ -217,7 +221,7 @@ sealed class ComponentRowView : Grid
         required.IsVisible = isRequired;
         ToolTip.SetTip(required, isRequired ? $"Required: {RequiredBecause}" : null);
         Avalonia.Automation.AutomationProperties.SetName(required, isRequired ? $"Required: {RequiredBecause}" : null);
-        foreach (var (button, verb) in new[] { (update, moves ? "Move" : "Update"), (add, "Add"), (remove, "Remove"), (hold, "Choose the version of") })
-            Avalonia.Automation.AutomationProperties.SetName(button, $"{verb} {Title}");
+        foreach (var (button, action) in new[] { (update, verb), (add, "Add"), (remove, "Remove"), (hold, "Choose the version of") })
+            Avalonia.Automation.AutomationProperties.SetName(button, $"{action} {Title}");
     }
 }

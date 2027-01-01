@@ -75,6 +75,10 @@ sealed class RecordingSetup(bool installed = true) : ISetupSource
     }
     public Task Add(string id, IProgress<SetupProgress> progress) => Run("add " + id, progress);
     public Task Remove(string id, bool removeData, IProgress<SetupProgress> progress) => Run("remove " + id, progress);
+    // When set, the check for programs that use the files waits for it.
+    public TaskCompletionSource<IReadOnlyList<Dockyard.Core.LockingProcess>>? LockHold { get; set; }
+    public Task<IReadOnlyList<Dockyard.Core.LockingProcess>> LockingProcesses(IReadOnlyList<string>? ids) =>
+        LockHold?.Task ?? Task.FromResult<IReadOnlyList<Dockyard.Core.LockingProcess>>([]);
     public Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress) => Run("update " + string.Join(",", ids ?? []), progress);
     public Task SetTargetVersion(string id, string? version)
     {

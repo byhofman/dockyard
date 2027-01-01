@@ -45,12 +45,18 @@ static partial class Screens
 
         public IReadOnlyList<SetupProgress> Lines { get; init; } = [];
         public bool Fails { get; init; }
+        public bool ChecksFail { get; init; }
 
         public bool IsInstalled => installed;
         public string SelfId => "DockyardCli";
         // This computer's: a Mac's on the machine the prototype is made on.
         public IReadOnlyList<SettingDefinition> SettingDefinitions => global::Dockyard.Setup.SettingDefinitions.All;
-        public IReadOnlyList<ComponentRow> Components() => windows ? WindowsRows() : MacRows(installed);
+        public IReadOnlyList<ComponentRow> Components() => (windows ? WindowsRows() : MacRows(installed)).Select(r => !ChecksFail ? r : r.Id switch
+        {
+            "DockerCli" => r with { CanUpdate = false, WaitsUntil = new DateTime(2027, 1, 5, 0, 0, 0, DateTimeKind.Utc) },
+            "Compose" => r with { Newest = null, CanUpdate = false, CheckError = "Could not reach github.com. Check the connection and try again." },
+            _ => r,
+        }).ToList();
         public Task<IReadOnlyList<ComponentRow>> ComponentsAsync(CancellationToken ct) => Task.FromResult(Components());
         public string GetSetting(string key) => key.StartsWith(global::Dockyard.Setup.SettingDefinitions.EngineFilePrefix, StringComparison.Ordinal) ? DaemonJson : values.GetValueOrDefault(key, global::Dockyard.Setup.SettingDefinitions.Off);
 
@@ -125,7 +131,7 @@ static partial class Screens
     public static readonly string[] SetupNames =
     [
         "setup-before", "setup-reopened", "setup-first-run", "setup-installing", "setup-error",
-        "tools-default", "tools-focus", "tools-updating", "tools-remove", "tools-uninstall", "tools-windows", "tools-version", "tools-hold", "tools-no-version", "tools-held",
+        "tools-default", "tools-focus", "tools-updating", "tools-remove", "tools-uninstall", "tools-windows", "tools-version", "tools-hold", "tools-no-version", "tools-held", "tools-checks",
         "settings-default", "settings-approving", "settings-engine-file", "settings-registries", "settings-login",
     ];
 
@@ -162,6 +168,7 @@ static partial class Screens
                 _ => [],
             },
             Fails = state == "error",
+            ChecksFail = state == "checks",
         };
         var shell = TestShell.New(fake, registries: new ShotRegistries(), host: windows ? HostOs.Windows : null);
         if (windows) Set(shell.Session, "contextName", "linux");

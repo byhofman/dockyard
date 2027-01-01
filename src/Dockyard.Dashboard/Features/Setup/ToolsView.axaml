@@ -21,7 +21,8 @@
       </Grid>
       <StackPanel Spacing="6" IsVisible="{Binding ShowsProgress}">
         <ProgressBar IsIndeterminate="True" />
-        <TextBlock Classes="muted small" Text="{Binding Run.Heading, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsBusy}" />
+        <TextBlock Classes="muted small" Text="{Binding Run.Heading, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" IsVisible="{Binding Run.IsRunning, FallbackValue=False}" />
+        <TextBlock Classes="muted small" Text="{x:Static setup:ToolsViewModel.CheckingText}" IsVisible="{Binding IsChecking}" />
       </StackPanel>
 
       <dctl:EmptyState Icon="IconSettings" Text="No components found. Check for updates to look again." IsVisible="{Binding IsEmpty}" Margin="0,24" />
@@ -43,7 +44,7 @@
                       <dctl:ComponentRowView Classes="cardrow" CommandParameter="{Binding}"
                                              Title="{Binding Row.Title}" Needs="{Binding Row.Needs}" RequiredBecause="{Binding Row.RequiredBecause}"
                                              Installed="{Binding Row.Installed}" Newest="{Binding Row.Newest}" Source="{Binding Row.Source}"
-                                             WaitText="{Binding WaitText}" NoVersionBecause="{Binding Row.NoVersionBecause}" Target="{Binding Row.Target}"
+                                             WaitText="{Binding WaitText}" CheckError="{Binding Row.CheckError}" NoVersionBecause="{Binding Row.NoVersionBecause}" Target="{Binding Row.Target}"
                                              HoldCommand="{Binding $parent[UserControl].((setup:ToolsViewModel)DataContext).HoldCommand}"
                                              CanAdd="{Binding Row.CanAdd}" CanRemove="{Binding Row.CanRemove}" CanUpdate="{Binding Row.CanUpdate}"
                                              BusyText="{Binding BusyText}"

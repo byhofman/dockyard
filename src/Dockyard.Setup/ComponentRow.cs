@@ -18,4 +18,6 @@ public sealed record ComponentRow(string Id, string Title, string Group, string?
     public string? NoVersionBecause { get; init; }
     // The day a newer release is offered, when the cooldown holds it back; null when nothing waits.
     public DateTime? WaitsUntil { get; init; }
+    // Why the check for a newer release failed, null when it did not.
+    public string? CheckError { get; init; }
 }

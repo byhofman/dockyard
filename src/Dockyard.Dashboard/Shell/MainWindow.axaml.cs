@@ -102,12 +102,12 @@ public partial class MainWindow : Window
             await clipboard.SetTextAsync(tab.Text);
     }
 
-    // The first field, or else the button that confirms, so Enter and Escape work without the mouse; Cancel when confirming
+    // The first field to type or choose in, or else the button that confirms, so Enter and Escape work without the mouse; Cancel when confirming
     // cannot be undone, or when there is nothing to confirm.
     void FocusDialog()
     {
         var controls = DialogLayer.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c.IsEffectivelyEnabled).ToList();
-        Control? target = controls.OfType<TextBox>().FirstOrDefault();
+        var target = controls.FirstOrDefault(c => c is TextBox or ComboBox or AvaloniaEdit.Editing.TextArea { Focusable: true });
         target ??= controls.OfType<Button>().LastOrDefault(b => b.Classes.Contains("primary") || b.IsCancel);
         target?.Focus(NavigationMethod.Tab);
     }
