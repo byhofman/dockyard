@@ -241,7 +241,7 @@ public sealed class ToolsTests
 
         tools.HoldCommand.Execute(Item("Kubectl"));
         var dialog = shell.Notices.Dialog!;
-        dialog.Field("Version").Value = "1.34.1";
+        dialog.Field("Version").Text = "1.34.1";
         await dialog.Confirm();
         Assert.Equal(["target Kubectl 1.34.1"], setup.Calls);
 

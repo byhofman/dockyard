@@ -180,7 +180,7 @@ public sealed class SharedListCodeTests
     static (ComposeProjects Compose, List<IReadOnlyList<string>> Calls, ComposeProject Project) WithFile(string file, Func<IReadOnlyList<string>, (int Exit, string Line)> answer)
     {
         List<IReadOnlyList<string>> calls = [];
-        var compose = new ComposeProjects(Fictive.Session("linux", "unix:///nonexistent.sock"), new ActivityLog(), TestSettings.New(), _ => { }, (args, onLine, _) =>
+        var compose = new ComposeProjects(Fictive.Session("linux", "unix:///nonexistent.sock"), new ActivityLog(), DashboardSettings.InMemory(), _ => { }, (args, onLine, _) =>
         {
             calls.Add(args);
             var (exit, line) = answer(args);
