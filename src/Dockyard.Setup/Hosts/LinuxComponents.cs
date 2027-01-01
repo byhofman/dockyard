@@ -69,19 +69,24 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, HttpClient h
         return SemVer.Find(version?.Replace('~', '-'));
     }
 
+    static (string Component, string Pattern)? Asset(Component component) => component switch
+    {
+        Component.DockyardCli => (ComponentIndex.CliComponent, LinuxLayout.AppPackage("apt")),
+        Component.Dashboard => (ComponentIndex.DashboardComponent, LinuxLayout.DashboardPackage("apt")),
+        Component.Tray => (ComponentIndex.TrayComponent, LinuxLayout.TrayPackage("apt")),
+        Component.DockyardEngine => (ComponentIndex.EngineComponent, ComponentIndex.GuestAsset),
+        _ => null,
+    };
+
     public async Task<Release?> Latest(Component component) => component switch
     {
         Component.SystemDocker => DockerReleases.LinuxDocker,
         Component.Compose => DockerReleases.LinuxCompose,
         Component.Buildx => DockerReleases.LinuxBuildx,
-        Component.DockyardCli => await Releases.LatestComponentAsset(ComponentIndex.CliComponent, LinuxLayout.AppPackage("apt")),
-        Component.Dashboard => await Releases.LatestComponentAsset(ComponentIndex.DashboardComponent, LinuxLayout.DashboardPackage("apt")),
-        Component.Tray => await Releases.LatestComponentAsset(ComponentIndex.TrayComponent, LinuxLayout.TrayPackage("apt")),
-        Component.DockyardEngine => await Releases.LatestComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.GuestAsset),
-        _ => null,
+        _ => Asset(component) is var (name, pattern) ? await Releases.LatestComponentAsset(name, pattern) : null,
     };
 
-    public Task<bool> HasVersion(Component component, SemVer version) => Releases.HasRelease(component, version);
+    public async Task<bool> HasVersion(Component component, SemVer version) => Asset(component) is var (name, pattern) && await Releases.HasRelease(name, version, pattern);
 
     // The engine release's guest bundle, checked against its SHA256SUMS: the agent comes out of it. Without a tag, the
     // installed engine's release, or the latest for a new install; a bundle given with --assets wins.
@@ -203,6 +208,10 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, HttpClient h
         log(app switch { App.Cli => "Removed the dockyard command", App.Dashboard => "Removed the dashboard", _ => "Removed the tray" });
     }
 
+    // Without the package's own release number: dockyard-0.16.0-1 is 0.16.0 and no prerelease of it.
+    internal static bool IsOlder(string package, SemVer? installed) =>
+        installed is not null && SemVer.FindPlain(Path.GetFileName(package)) is { } wanted && wanted < installed;
+
     async Task InstallPackage(Action<string> log, string? packageManager, App app, string? tag)
     {
         var dir = Path.Combine(Path.GetTempPath(), $"dockyard-{Guid.NewGuid():N}");
@@ -214,7 +223,7 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, HttpClient h
             File.SetUnixFileMode(dir, (UnixFileMode)0b111_101_101);
             File.SetUnixFileMode(package, (UnixFileMode)0b110_100_100);
             // dnf takes an older package only as a downgrade.
-            var older = packageManager == "dnf" && await AppVersion(app) is { } installed && SemVer.Find(Path.GetFileName(package).Replace('~', '-')) is { } wanted && wanted < installed;
+            var older = packageManager == "dnf" && IsOlder(package, await AppVersion(app));
             string[] command = packageManager == "dnf"
                 ? ["dnf", "-y", "-q", older ? "downgrade" : "install", package]
                 : ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "-qq", "--allow-downgrades", package];

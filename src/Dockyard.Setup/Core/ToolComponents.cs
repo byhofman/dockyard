@@ -12,6 +12,8 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
 
     bool Carries(CliTool tool) => Packages?.Carries(tool) == true;
 
+    SemVer? Chosen(CliTool tool) => Carries(tool) ? target?.Invoke(tool) : null;
+
     public async Task<bool> IsManaged(CliTool tool) => Carries(tool) && await packages!.Installed(tool) is not null;
 
     public async Task<string?> Source(CliTool tool) =>
@@ -19,11 +21,12 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
 
     public async Task<SemVer?> Installed(CliTool tool) => (Carries(tool) ? await packages!.Installed(tool) : null) ?? await dockyard.Installed(tool);
 
-    // What the package manager would upgrade to, for a tool it manages; otherwise the pinned version.
+    // The version chosen, also while Dockyard's copy stands in for it; what the package manager would upgrade to, for a tool
+    // it manages; otherwise the pinned version.
     public async Task<Release?> Latest(CliTool tool)
     {
+        if (Chosen(tool) is { } held) return new Release(held, held.ToString(), null);
         if (!await IsManaged(tool)) return dockyard.Pinned(tool);
-        if (target?.Invoke(tool) is { } held) return new Release(held, held.ToString(), null);
         return await packages!.Available(tool) is { } version ? new Release(version, version.ToString(), null) : null;
     }
 
@@ -41,6 +44,11 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
             return true;
         }
         if (dockyard.Pinned(tool) is not { } pinned) throw new InvalidOperationException($"{tool.Title} needs {packages?.Name ?? "a package manager"}");
+        if (Chosen(tool) is { } held && held != pinned.Version)
+        {
+            if (!onlyIfChanged) throw new InvalidOperationException($"{tool.Title} {held} comes from {packages!.Name}, which is not available here");
+            log($"{tool.Title} {held} could not be installed, so Dockyard's {pinned.Version} is in place until an update brings it");
+        }
         if (!onlyIfChanged || await dockyard.Installed(tool) != pinned.Version) await dockyard.Install(log, tool);
         if (ChoseDockyard) await RemovePackage(log, tool);
         return false;
@@ -70,7 +78,7 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
         {
             before = await packages.Installed(tool);
             // A held version is installed when it is not the one there, older or newer; otherwise only a newer one.
-            var held = target?.Invoke(tool);
+            var held = Chosen(tool);
             if (!onlyIfChanged || before is null || (held ?? await packages.Available(tool)) is not { } wanted || (held is null ? wanted > before : wanted != before))
             {
                 await packages.Install(log, tool, held);
@@ -79,7 +87,7 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
             return true;
         }
         // Asked for that version, not for whichever one works: only Dockyard's copy of the same version stands in for it.
-        catch (InvalidOperationException e) when (!onlyIfChanged && target?.Invoke(tool) is { } held && (before is not null || dockyard.Pinned(tool)?.Version != held))
+        catch (InvalidOperationException e) when (!onlyIfChanged && Chosen(tool) is { } held && (before is not null || dockyard.Pinned(tool)?.Version != held))
         {
             throw new InvalidOperationException($"{tool.Title} {held} could not be installed: {e.Message}", e);
         }

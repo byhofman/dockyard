@@ -190,6 +190,20 @@ public sealed class ToolTests : IDisposable
     }
 
     [Fact]
+    public async Task Without_its_package_manager_a_chosen_version_fails_an_update_and_setup_puts_a_copy_there_that_still_offers_it()
+    {
+        var dockyard = new FakeDockyardSource();
+        var tools = new ToolComponents(new FakePackages(available: false), dockyard, target: _ => new SemVer(1, 2, 0));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => tools.Install(Log.Add, Tools.Kind));
+        Assert.Empty(dockyard.Calls);
+
+        Assert.False(await tools.Ensure(Log.Add, Tools.Kind));
+        Assert.Equal(["install kind"], dockyard.Calls);
+        Assert.Equal(new SemVer(1, 2, 0), (await tools.Latest(Tools.Kind))!.Version);
+    }
+
+    [Fact]
     public void Chosen_versions_reach_the_administrator_step_as_an_argument_and_nothing_else_passes_for_one()
     {
         Dictionary<Component, SemVer> versions = new() { [Component.Kind] = new(0, 32, 0), [Component.Tray] = new(0, 16, 0, "beta.1") };

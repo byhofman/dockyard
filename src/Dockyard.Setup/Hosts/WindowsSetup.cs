@@ -68,10 +68,13 @@ static class WindowsSetup
     public static Task MachineUpdate(ComponentReleases releases, Action<string> log, IReadOnlyCollection<Component> components) =>
         Elevation.Run(log, releases.LocalAssets, "--machine-update", [string.Join(',', components.Select(ComponentIds.Name)), .. SourceArgs]);
 
+    internal static string[] DashboardArgs(bool installed, IReadOnlyDictionary<Component, SemVer> versions) =>
+        installed ? ["add", .. TargetVersions.Arguments(versions)] : ["remove"];
+
     public static async Task SetDashboard(ComponentReleases releases, Action<string> log, bool installed)
     {
         if (Elevation.IsElevated) await MachineSetup.SetDashboard(releases, log, installed, Environment.ProcessId);
-        else await Elevation.Run(log, releases.LocalAssets, "--machine-dashboard", installed ? "add" : "remove");
+        else await Elevation.Run(log, releases.LocalAssets, "--machine-dashboard", DashboardArgs(installed, Versions));
     }
 
     public static async Task UpdateDashboard(ComponentReleases releases, Action<string> log, Release release)

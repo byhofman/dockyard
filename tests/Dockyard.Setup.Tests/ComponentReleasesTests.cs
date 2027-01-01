@@ -260,8 +260,9 @@ public sealed class ComponentReleasesTests : IDisposable
         {
             Assert.Equal("tray/v1.5.0", (await held.LatestComponentAsset(ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern))?.Tag);
             Assert.Equal("held", File.ReadAllText(await held.DownloadComponentAsset(ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern, target)));
-            Assert.True(await held.HasRelease(Component.Tray, new(1, 5, 0)));
-            Assert.False(await held.HasRelease(Component.Tray, new(9, 9, 9)));
+            Assert.True(await held.HasRelease(ComponentIndex.TrayComponent, new(1, 5, 0), ComponentIndex.TrayZipPattern));
+            Assert.False(await held.HasRelease(ComponentIndex.TrayComponent, new(9, 9, 9), ComponentIndex.TrayZipPattern));
+            Assert.False(await held.HasRelease(ComponentIndex.TrayComponent, new(1, 5, 0), @"^dockyard-tray_[\d.]+_amd64\.deb$"));
             var missing = await Assert.ThrowsAsync<InvalidOperationException>(() => Held(new(9, 9, 9)).LatestComponentAsset(ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern));
             Assert.Equal("There is no tray release 9.9.9", missing.Message);
         }

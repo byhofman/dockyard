@@ -273,9 +273,13 @@ final class Helper {
     }
 
     func judgeBoot(_ machine: Machine) {
-        switch BootHealth.check(bootedAt: machine.bootedAt, now: Date()) {
+        let now = Date()
+        machine.bootedAt = BootHealth.countedFrom(bootedAt: machine.bootedAt, lastCheck: machine.bootCheckedAt, now: now)
+        machine.bootCheckedAt = now
+        switch BootHealth.check(bootedAt: machine.bootedAt, now: now) {
         case .booting: break
         case .late(let problem):
+            log("the Linux engine \(problem)")
             release("The Linux engine \(problem)")
             recovery.unhealthy(problem, since: machine.bootedAt)
         case .restart(let reason): machine.kill(reason)

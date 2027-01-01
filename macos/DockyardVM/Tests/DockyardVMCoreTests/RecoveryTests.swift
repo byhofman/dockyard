@@ -54,6 +54,13 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(health.check(problem: "no ping", now: start + 150), .restart("not answering for 120 seconds: no ping"))
     }
 
+    func testTheTimeAMacSleptDoesNotCountAgainstABoot() {
+        XCTAssertEqual(BootHealth.countedFrom(bootedAt: start, lastCheck: start + 15, now: start + 30), start)
+        XCTAssertEqual(BootHealth.countedFrom(bootedAt: start, lastCheck: nil, now: start + 15), start)
+        XCTAssertEqual(BootHealth.countedFrom(bootedAt: start, lastCheck: start + 15, now: start + 615), start + 600)
+        XCTAssertEqual(BootHealth.countedFrom(bootedAt: start + 614, lastCheck: start + 15, now: start + 615), start + 614)
+    }
+
     func testABootThatNeverReachesTheAgentIsReportedAndThenRestarted() {
         XCTAssertEqual(BootHealth.check(bootedAt: start, now: start + 89), .booting)
         XCTAssertEqual(BootHealth.check(bootedAt: start, now: start + 90), .late("did not answer within 90 seconds of booting"))

@@ -45,6 +45,21 @@ public sealed class ChosenVersionTests : IDisposable
         Assert.Empty(host.Calls);
     }
 
+    [Fact]
+    public async Task A_version_chosen_by_another_process_counts_at_once()
+    {
+        var dashboard = Facade.For(host, settings);
+        await dashboard.ComponentsAsync(CancellationToken.None);
+        var other = Settings.Load(settings.File);
+        other.TargetVersions["Tray"] = "1.0.0";
+        other.Save();
+        host.NewestOf[Component.Tray] = new Version(1, 0, 0);
+
+        await dashboard.Update(["tray"], new ProgressLines());
+        Assert.Empty(host.Calls);
+        Assert.Equal("1.0.0", (await Tray(dashboard)).Target);
+    }
+
     [Theory]
     [InlineData("1.2")]
     [InlineData("v1.2.3")]

@@ -48,6 +48,21 @@ public sealed class InstallPhaseTests : IDisposable
         Assert.Equal(["Dockyard", "Docker Engine and its packages", "Kubernetes tools"], ((IEngineHost)host).InstallPlan(Request()));
         Assert.Equal(["Dockyard", "Docker Engine and its packages", "Trusted HTTPS"], ((IEngineHost)host).InstallPlan(Request(true, Component.Kind, Component.Kubectl, Component.Helm)));
     }
+
+    [Fact]
+    public void Each_host_says_which_versions_it_cannot_choose()
+    {
+        IEngineHost windows = new WindowsHost(new FakeRunner()), mac = new MacHost(new FakeRunner()), linux = new LinuxHost(new FakeRunner());
+        Assert.Contains("no checksums", windows.NoVersionBecause(Component.LinuxEngine));
+        Assert.Null(windows.NoVersionBecause(Component.Helm));
+        Assert.Contains("Homebrew", mac.NoVersionBecause(Component.Helm));
+        Assert.Contains("Dockyard engine", mac.NoVersionBecause(Component.LinuxEngine));
+        Assert.Contains("your distribution", linux.NoVersionBecause(Component.Compose));
+        Assert.Contains("own download", linux.NoVersionBecause(Component.Kind));
+        foreach (var host in new[] { windows, mac, linux })
+            foreach (var own in new[] { Component.DockyardCli, Component.Tray, Component.Dashboard, Component.DockyardEngine })
+                Assert.Null(host.NoVersionBecause(own));
+    }
 #pragma warning restore CA1416
 
     [Fact]

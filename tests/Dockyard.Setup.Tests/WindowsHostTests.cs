@@ -138,6 +138,14 @@ public sealed class WindowsHostTests
     }
 
     [Fact]
+    public void Adding_the_dashboard_back_brings_the_version_chosen_for_it()
+    {
+        Dictionary<Component, SemVer> versions = new() { [Component.Dashboard] = new(0, 15, 0) };
+        Assert.Equal(["add", "--versions", "Dashboard=0.15.0"], WindowsSetup.DashboardArgs(installed: true, versions));
+        Assert.Equal(["remove"], WindowsSetup.DashboardArgs(installed: false, versions));
+    }
+
+    [Fact]
     public void A_dashboard_only_install_leaves_the_CLI_out_whichever_app_runs_it()
     {
         Component[] without = [Component.DockyardCli];

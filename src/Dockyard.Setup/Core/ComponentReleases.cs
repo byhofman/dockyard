@@ -64,9 +64,9 @@ sealed class ComponentReleases(Func<string, Task<SemVer?>> installed, Func<bool>
         return new Release(version, tag, ComponentIndex.AssetUrl(Paths.Repo, tag, asset));
     }
 
-    public async Task<bool> HasRelease(Component id, SemVer version) =>
-        ComponentIndex.NameOf(id) is { } component
-        && await GetTextIfFound(ComponentIndex.AssetUrl(Paths.Repo, ComponentIndex.ComponentTag(component, version.ToString()), "SHA256SUMS")) is not null;
+    public async Task<bool> HasRelease(string component, SemVer version, string assetPattern) =>
+        await GetTextIfFound(ComponentIndex.AssetUrl(Paths.Repo, ComponentIndex.ComponentTag(component, version.ToString()), "SHA256SUMS")) is { } sums
+        && Checksums.Names(sums).Any(n => Regex.IsMatch(n, assetPattern));
 
     public Task<string> DownloadImage(string targetDir) => DownloadComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.ImageAsset, targetDir);
 

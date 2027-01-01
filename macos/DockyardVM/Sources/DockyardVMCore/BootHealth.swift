@@ -13,6 +13,12 @@ public enum BootHealth {
         case restart(String)
     }
 
+    /// The time a boot counts from, moved on by the time the Mac slept: no checks ran then, and the guest did not either.
+    public static func countedFrom(bootedAt: Date, lastCheck: Date?, now: Date) -> Date {
+        let gap = now.timeIntervalSince(max(lastCheck ?? bootedAt, bootedAt))
+        return gap > 3 * EngineHealth.every ? bootedAt + gap : bootedAt
+    }
+
     public static func check(bootedAt: Date, now: Date) -> Verdict {
         let seconds = now.timeIntervalSince(bootedAt)
         if seconds >= restartAfter { return .restart("it did not answer within \(Int(restartAfter)) seconds of booting") }

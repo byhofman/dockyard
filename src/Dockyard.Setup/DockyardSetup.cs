@@ -23,7 +23,7 @@ public sealed partial class DockyardSetup : IDisposable
     readonly Settings settings;
     readonly ShellProfiles shell;
     // The releases the last check found, which an update installs.
-    readonly ConcurrentDictionary<Component, Release?> newest = new();
+    readonly ConcurrentDictionary<Component, (Release? Release, SemVer? Target)> newest = new();
 
     internal DockyardSetup(IEngineHost host, Settings settings, ShellProfiles? shell = null)
     {
@@ -192,7 +192,7 @@ public sealed partial class DockyardSetup : IDisposable
         foreach (var c in Catalog.Where(c => ids is null || ids.Contains(c.Id)))
             if (!skipStoppedEngines || c.CheckNeedsEngine is not { } needs || await host.IsRunning(needs)) targets.Add(c);
         var checks = await Task.WhenAll(targets.Select(c => Task.Run(() => CheckOne(c), ct)));
-        foreach (var check in checks.Where(c => c.Error is null)) newest[check.Component] = check.Latest;
+        foreach (var check in checks.Where(c => c.Error is null)) newest[check.Component] = (check.Latest, HeldAt(check.Component));
         ct.ThrowIfCancellationRequested();
         if (ids is null) Duties.Checked(all: checks.All(c => c.Error is null));
         UpdateState.Checked(settings.Folder, checks.Where(c => c.Error is null).Select(c => (c.Row.Id, c.Row.CanUpdate)));
@@ -245,13 +245,16 @@ public sealed partial class DockyardSetup : IDisposable
         CanRemove: host.IsInstalled && c.IsOptional && present && c.Id != host.SelfComponent && WhyNotRemovable(c.Id) is null,
         CanUpdate: installed is not null && latest is not null && (latest.Version > installed && waitsUntil is null || latest.Version != installed && IsHeldAt(c.Id, latest.Version)))
     { WaitsUntil = waitsUntil, NoVersionBecause = host.NoVersionBecause(c.Id),
-      Target = settings.TargetVersions.GetValueOrDefault(ComponentIds.Name(c.Id)), HasData = c.IsEngine, HoldsContainers = EngineComponents.Contains(c.Id), Default = host.IsInstalled ? present : c.Default, Name = Name(c) };
+      Target = HeldAt(c.Id)?.ToString(), HasData = c.IsEngine, HoldsContainers = EngineComponents.Contains(c.Id), Default = host.IsInstalled ? present : c.Default, Name = Name(c) };
 
     // The latest the check found is the version the component is held at, which a newer installed one moves to as well.
-    bool IsHeldAt(Component id, SemVer latest) => TargetVersions.Of(settings, id) == latest;
+    bool IsHeldAt(Component id, SemVer latest) => HeldAt(id) == latest;
+
+    // As settings.json has it now: the command and the dashboard each set it, and the releases are looked up by it.
+    SemVer? HeldAt(Component id) => TargetVersions.Of(settings.OnDisk(), id);
 
     // The version a component is held at, null when it follows the newest.
-    public string? TargetVersion(string name) => settings.TargetVersions.GetValueOrDefault(ComponentIds.Name(Find(name).Id));
+    public string? TargetVersion(string name) => HeldAt(Find(name).Id)?.ToString();
 
     // Holds a component at a version, which updates move it to and leave it at; null or "latest" lets it follow the newest
     // again. Where its source has one version only, it refuses and says so.
@@ -270,7 +273,6 @@ public sealed partial class DockyardSetup : IDisposable
             settings.TargetVersions[key] = chosen.ToString();
         }
         settings.Save();
-        newest.TryRemove(component.Id, out _);
     }
 
     string? WhyNotRemovable(Component id) =>
@@ -350,7 +352,9 @@ public sealed partial class DockyardSetup : IDisposable
         else
             foreach (var component in ids.Select(Find))
             {
-                var release = newest.TryGetValue(component.Id, out var known) && known is not null ? known : await host.Latest(component.Id);
+                // A version chosen since the check, here or with the command, makes what it found out of date.
+                var release = newest.TryGetValue(component.Id, out var known) && known.Target == HeldAt(component.Id) ? known.Release : null;
+                release ??= await host.Latest(component.Id);
                 if (release is not null && IsHeldAt(component.Id, release.Version) && await host.Installed(component.Id) == release.Version)
                     log($"{component.Title} is at {release.Version}, the version chosen for it");
                 else items.Add((component.Id, release));

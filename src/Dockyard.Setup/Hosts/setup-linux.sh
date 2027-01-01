@@ -69,6 +69,25 @@ remove_bin() {
   echo "Removed /usr/local/bin/$name"
 }
 
+# A version that is not there, or a repository that does not answer, leaves the repository as it was.
+keep_repo() {
+  repo="$1"
+  kept_repo="$(mktemp)"
+  [ ! -f "$repo" ] || cat "$repo" > "$kept_repo"
+  trap restore_repo EXIT
+}
+
+restore_repo() {
+  if [ -s "$kept_repo" ]; then cat "$kept_repo" > "$repo"; else rm -f "$repo"; fi
+  rm -f "$kept_repo"
+  [ "$family" != apt ] || apt-get update -qq || true
+}
+
+drop_kept_repo() {
+  trap - EXIT
+  rm -f "${kept_repo:-}"
+}
+
 # pkgs.k8s.io has a repository per minor version, so the one named replaces whichever was there.
 add_kubernetes_repo() {
   minor="${tool_arg:?add-tool kubectl needs the minor version}"
@@ -76,6 +95,7 @@ add_kubernetes_repo() {
   url="https://pkgs.k8s.io/core:/stable:/v$minor"
   case "$family" in
     apt)
+      keep_repo /etc/apt/sources.list.d/kubernetes.list
       export DEBIAN_FRONTEND=noninteractive
       apt-get update -qq
       apt-get install -y -qq ca-certificates curl >/dev/null
@@ -86,6 +106,7 @@ add_kubernetes_repo() {
       apt-get update -qq
       ;;
     dnf)
+      keep_repo /etc/yum.repos.d/kubernetes.repo
       cat > /etc/yum.repos.d/kubernetes.repo <<REPO
 [kubernetes]
 name=Kubernetes
@@ -132,9 +153,10 @@ add_tool() {
       package="$(apt_version "$name" "$tool_version")"
       [ -n "$package" ] || { echo "apt has no $name $tool_version" >&2; exit 4; }
       DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --allow-downgrades "$name=$package" >/dev/null ;;
-    "dnf chosen") dnf -y -q install "$name-$tool_version" || { echo "dnf has no $name $tool_version" >&2; exit 4; } ;;
+    "dnf chosen") dnf -y -q install "$name-$tool_version" || { echo "dnf did not install $name $tool_version: its repository may not have it, see dnf's own message" >&2; exit 4; } ;;
     *) echo "No apt or dnf for $name" >&2; exit 4 ;;
   esac
+  drop_kept_repo
   echo "Installed $name${tool_version:+ $tool_version} with $family"
   remove_bin
 }

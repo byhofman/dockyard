@@ -20,7 +20,6 @@ static class ComponentIndex
         [(CliComponent, Component.DockyardCli), (DashboardComponent, Component.Dashboard), (TrayComponent, Component.Tray), (EngineComponent, Component.DockyardEngine)];
 
     public static Component? ComponentOf(string name) => Released.Where(r => r.Name == name).Select(r => (Component?)r.Id).FirstOrDefault();
-    public static string? NameOf(Component id) => Released.Where(r => r.Id == id).Select(r => r.Name).FirstOrDefault();
 
     public static string ComponentTag(string component, string version) => $"{component}/v{version}";
 

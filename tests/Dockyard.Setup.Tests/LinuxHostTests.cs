@@ -179,6 +179,33 @@ public sealed class LinuxHostTests
         Assert.StartsWith("[Desktop Entry]\nType=Application", entry);
     }
 
+    [Theory]
+    [InlineData("dockyard-0.16.0-1.x86_64.rpm", "0.16.0", false)]
+    [InlineData("dockyard-0.17.0-1.x86_64.rpm", "0.16.0", false)]
+    [InlineData("dockyard-0.15.0-1.x86_64.rpm", "0.16.0", true)]
+    [InlineData("dockyard-0.15.0-1.x86_64.rpm", null, false)]
+    public void Only_an_older_package_is_a_downgrade(string package, string? installed, bool older) =>
+        Assert.Equal(older, LinuxComponents.IsOlder("/tmp/dockyard-1/" + package, SemVer.Find(installed)));
+
+    [Fact]
+    public void Kubectl_s_repository_follows_the_chosen_version_and_comes_back_for_the_newest()
+    {
+        var pin = Tools.Pinned(Tools.Kubectl).Version;
+        var pinned = $"{pin.Major}.{pin.Minor}";
+        var chosen = new SemVer(pin.Major, pin.Minor - 2, 3);
+        var newer = new SemVer(pin.Major, pin.Minor + 1, 0);
+
+        Assert.Equal(["add-tool", "kubectl", $"{chosen.Major}.{chosen.Minor}", chosen.ToString()], LinuxPackages.SetupArgs(Tools.Kubectl, chosen, newer));
+        Assert.Equal(["add-tool", "kubectl", pinned], LinuxPackages.SetupArgs(Tools.Kubectl, null, chosen));
+        Assert.Equal(["add-tool", "kubectl", $"{newer.Major}.{newer.Minor}"], LinuxPackages.SetupArgs(Tools.Kubectl, null, newer));
+        Assert.Equal(["add-tool", "helm", "", "3.19.0"], LinuxPackages.SetupArgs(Tools.Helm, new(3, 19, 0), null));
+
+        Assert.Equal(pin, LinuxPackages.Newest(Tools.Kubectl, chosen));
+        Assert.Equal(newer, LinuxPackages.Newest(Tools.Kubectl, newer));
+        Assert.Null(LinuxPackages.Newest(Tools.Kubectl, null));
+        Assert.Equal(new SemVer(3, 0, 0), LinuxPackages.Newest(Tools.Helm, new(3, 0, 0)));
+    }
+
     [Fact]
     public void Setup_script_is_embedded_with_the_polkit_rule()
     {

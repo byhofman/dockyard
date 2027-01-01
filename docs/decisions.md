@@ -12,6 +12,8 @@ second path.
   downloads have one version each. A tool version checked only against its publisher's checksum is a question on #461.
 - **A failed move to a chosen version fails the update.** Before, a package manager's refusal was logged and the update
   said it was done. Dockyard's own copy stands in only when it is the same version.
+- **Setup still finishes** when a chosen tool version cannot be had: Dockyard's copy is put in place, its log says so, and
+  the row keeps offering the chosen version.
 - **The administrator step on Windows gets the versions as an argument** (`--versions`), like the source: it may run under
   another account, whose settings.json it read until now.
 - **Requirements from `components.json` do not apply to a chosen release**: the index knows the newest one's only.
@@ -19,7 +21,7 @@ second path.
 ## 2027-01-01: A project whose compose file does not load here is still taken down, by its name
 
 #486. Compose reads the whole file before any command, so `down` failed on a file with an empty variable although the
-containers carry the project's name. When a command that needs no file (down, stop, start, restart, pause, unpause, kill)
+containers carry the project's name. When a command that needs no file (down, stop, start, restart)
 fails and `config --quiet` fails on the same file too, it runs again with `-p <name>` alone. A command that fails with a
 file that loads keeps its own error, and `up` never goes by name.
 

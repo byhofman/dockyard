@@ -40,19 +40,24 @@ sealed class MacComponents(ICommandRunner runner, HttpClient http, string? local
 
     public static bool HasBundle => MacBundles.Bundle(MacBundles.AppBase + Path.DirectorySeparatorChar) is { } bundle && Directory.Exists(bundle);
 
+    static (string Component, string Pattern)? Asset(Component component) => component switch
+    {
+        Component.DockyardEngine => (ComponentIndex.EngineComponent, ComponentIndex.VmAsset),
+        Component.DockyardCli => (ComponentIndex.CliComponent, MacReleases.CliAsset),
+        Component.Dashboard => (ComponentIndex.DashboardComponent, MacReleases.BundleZip),
+        Component.Tray => (ComponentIndex.TrayComponent, MacReleases.TrayZip),
+        _ => null,
+    };
+
     // Docker in the VM comes with the engine's release, so the Linux engine has no update of its own: its newest is what
     // it has.
     public async Task<Release?> Latest(Component component) => component switch
     {
         Component.LinuxEngine => await Installed(Component.LinuxEngine) is { } docker ? new Release(docker, "", null) : null,
-        Component.DockyardEngine => await Releases.LatestComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.VmAsset),
-        Component.DockyardCli => await Releases.LatestComponentAsset(ComponentIndex.CliComponent, MacReleases.CliAsset),
-        Component.Dashboard => await Releases.LatestComponentAsset(ComponentIndex.DashboardComponent, MacReleases.BundleZip),
-        Component.Tray => await Releases.LatestComponentAsset(ComponentIndex.TrayComponent, MacReleases.TrayZip),
-        _ => null,
+        _ => Asset(component) is var (name, pattern) ? await Releases.LatestComponentAsset(name, pattern) : null,
     };
 
-    public Task<bool> HasVersion(Component component, SemVer version) => Releases.HasRelease(component, version);
+    public async Task<bool> HasVersion(Component component, SemVer version) => Asset(component) is var (name, pattern) && await Releases.HasRelease(name, version, pattern);
 
     // Puts Dockyard.app where it belongs: the bundle this process runs from (a disk image or a translocated copy), or the
     // dashboard's release. vm.json points at its engine parts, so it has to stay there. Nothing under ~/.dockyard is

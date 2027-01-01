@@ -122,7 +122,7 @@ The command-line tools (the Docker CLI, Compose, Buildx, kind, kubectl and Helm)
 
 | Component | Versions |
 |---|---|
-| `dockyard` command, tray, dashboard, Dockyard engine | Every release of their own. An older one can lack what you use now, and forgets settings it does not know |
+| `dockyard` command, tray, dashboard, Dockyard engine | Their own releases from 0.11.0 on that have a build for your system. An older one can lack what you use now, and forgets settings it does not know |
 | Tools from winget | Those winget has |
 | kubectl, Helm from apt or dnf | Those their repository has; for kubectl Dockyard moves to the repository of that minor version |
 | Tools from Homebrew | Only its newest |
