@@ -267,8 +267,8 @@ public sealed partial class DockyardSetup : IDisposable
         else
         {
             if (host.NoVersionBecause(component.Id) is { } why) throw new InvalidOperationException($"No version of {component.Title} can be chosen here. {why}");
-            if (TargetVersions.Exact(version) is not { } chosen || chosen.IsPrerelease && Tools.Find(component.Id) is not null)
-                throw new ArgumentException($"{version} is not a version; give it as 1.2.3, or latest");
+            if (TargetVersions.Exact(version) is not { } chosen) throw new ArgumentException($"{version} is not a version; give it as 1.2.3, or latest");
+            if (chosen.IsPrerelease && Tools.Find(component.Id) is not null) throw new ArgumentException($"A prerelease of {component.Title} cannot be chosen");
             if (!await host.HasVersion(component.Id, chosen)) throw new InvalidOperationException($"There is no release {chosen} of {component.Title}");
             settings.TargetVersions[key] = chosen.ToString();
         }
@@ -413,7 +413,9 @@ public sealed partial class DockyardSetup : IDisposable
         var line = $"{(app == RunningApp.Cli ? "dockyard" : Paths.DashboardProcess)} {string.Join(' ', command)}";
         if (exits)
         {
-            _ = HandOff(exe, command, reopen, log);
+            // It fails before its first wait when the step could not be started: this app then stays.
+            var handed = HandOff(exe, command, reopen, log);
+            if (handed.IsFaulted) throw new InvalidOperationException($"{line} could not be started, so nothing was changed", handed.Exception!.InnerException);
             log($"{line} finishes this, and this app closes so that it can");
             ExitRequested?.Invoke();
             return;

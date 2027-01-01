@@ -122,7 +122,7 @@ sealed class LinuxHost : IEngineHost
         : Tool(component) is not { } tool ? null
         : tools.Packages is { } packages && LinuxPackages.CanChoose(tool) ? null
         : VersionChoice.OwnDownload(tools.Packages is null && LinuxPackages.CanChoose(tool) ? "the package manager" : null);
-    public Task<bool> HasVersion(Component component, SemVer version) => Tool(component) is null ? components.HasVersion(component, version) : Task.FromResult(true);
+    public Task<bool> HasVersion(Component component, SemVer version) => Tool(component) is { } tool ? components.IsPublished(tool, version) : components.HasVersion(component, version);
 
     public async Task<bool> SetComponent(Action<string> log, Component component, bool installed, bool removeData = false)
     {

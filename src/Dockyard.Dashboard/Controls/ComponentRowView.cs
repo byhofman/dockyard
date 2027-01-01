@@ -68,8 +68,9 @@ sealed class ComponentRowView : Grid
     readonly Button add = Action("Add", null);
     // Quiet, and always there rather than on hover, so a keyboard and a touch screen reach it as well.
     readonly Button remove = Action("Remove", "ghost");
-    readonly Button hold = Action("Version", "ghost");
-    readonly Button required = new() { Focusable = true };
+    const double NarrowWidth = 640;
+    readonly Button hold = Action("Version…", "ghost");
+    readonly Button required = new() { Focusable = true, MinWidth = 78 };
     readonly StackPanel busy = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 0) };
     readonly TextBlock busyText = new() { VerticalAlignment = VerticalAlignment.Center };
 
@@ -92,6 +93,7 @@ sealed class ComponentRowView : Grid
             new ColumnDefinition(GridLength.Auto) { SharedSizeGroup = "ComponentUpdate" },
             new ColumnDefinition(GridLength.Auto) { SharedSizeGroup = "ComponentAction" },
         ];
+        RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto)];
         pick.Classes.Add("pick");
         pick.IsCheckedChanged += (_, _) => IsPicked = pick.IsChecked == true;
         detail.Classes.Add("muted");
@@ -135,7 +137,17 @@ sealed class ComponentRowView : Grid
         remove.Click += (_, _) => Run(RemoveCommand);
         hold.Click += (_, _) => Run(HoldCommand);
         AttachedToVisualTree += (_, _) => { if (this.FindResource("IconLock") is Geometry g) lockIcon.Data = g; };
+        SizeChanged += (_, e) => Fit(e.NewSize.Width < NarrowWidth);
         Show();
+    }
+
+    // Under the text where the row is too narrow for both, so the name and description keep a readable width.
+    void Fit(bool narrow)
+    {
+        SetRow(actions, narrow ? 1 : 0);
+        SetColumn(actions, narrow ? 1 : 4);
+        actions.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        actions.Margin = narrow ? new Thickness(0, 6, 0, 0) : new Thickness(16, 0, 0, 0);
     }
 
     static string Sentence(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
@@ -180,8 +192,9 @@ sealed class ComponentRowView : Grid
         installed.Classes.Set("small", Installed is null);
         var hasUpdate = CanUpdate && Newest is not null;
         var moves = hasUpdate && Target == Newest;
-        available.Text = moves ? $"{Newest} chosen" : hasUpdate ? $"{Newest} available" : WaitText;
-        available.IsVisible = hasUpdate || !string.IsNullOrEmpty(WaitText);
+        available.Text = moves ? $"{Newest} chosen" : hasUpdate ? $"{Newest} available" : Target is not null && Target == Installed ? "held" : WaitText;
+        available.IsVisible = !string.IsNullOrEmpty(available.Text);
+        update.Content = moves ? "Move" : "Update";
         update.IsVisible = hasUpdate && !ShowsPick;
         update.Opacity = isBusy ? 0 : 1;
         update.IsEnabled = !isBusy;
@@ -202,7 +215,7 @@ sealed class ComponentRowView : Grid
         required.IsVisible = isRequired;
         ToolTip.SetTip(required, isRequired ? $"Required: {RequiredBecause}" : null);
         Avalonia.Automation.AutomationProperties.SetName(required, isRequired ? $"Required: {RequiredBecause}" : null);
-        foreach (var (button, verb) in new[] { (update, "Update"), (add, "Add"), (remove, "Remove"), (hold, "Choose the version of") })
+        foreach (var (button, verb) in new[] { (update, moves ? "Move" : "Update"), (add, "Add"), (remove, "Remove"), (hold, "Choose the version of") })
             Avalonia.Automation.AutomationProperties.SetName(button, $"{verb} {Title}");
     }
 }

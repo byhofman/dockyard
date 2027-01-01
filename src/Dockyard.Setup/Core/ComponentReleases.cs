@@ -126,6 +126,8 @@ sealed class ComponentReleases(Func<string, Task<SemVer?>> installed, Func<bool>
         return await response.Content.ReadAsStringAsync();
     }
 
+    public async Task<bool> Exists(string url) => await GetTextIfFound(url) is not null;
+
     async Task<string?> GetTextIfFound(string url)
     {
         try

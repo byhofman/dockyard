@@ -125,7 +125,7 @@ static partial class Screens
     public static readonly string[] SetupNames =
     [
         "setup-before", "setup-reopened", "setup-first-run", "setup-installing", "setup-error",
-        "tools-default", "tools-focus", "tools-updating", "tools-remove", "tools-uninstall", "tools-windows", "tools-version", "tools-no-version",
+        "tools-default", "tools-focus", "tools-updating", "tools-remove", "tools-uninstall", "tools-windows", "tools-version", "tools-hold", "tools-no-version", "tools-held",
         "settings-default", "settings-approving", "settings-engine-file", "settings-registries", "settings-login",
     ];
 
@@ -149,7 +149,7 @@ static partial class Screens
     static void Render(string screen, string file, double width, double height, string folder)
     {
         var (kind, state) = (screen[..screen.IndexOf('-')], screen[(screen.IndexOf('-') + 1)..]);
-        var windows = state == "windows" || (kind != "setup" && OnWindows);
+        var windows = state is "windows" or "hold" or "held" || (kind != "setup" && OnWindows);
         var fake = new FakeSetup(installed: kind != "setup" || state is "reopened" or "installing" or "error", windows: windows)
         {
             Lines = state switch
@@ -188,9 +188,12 @@ static partial class Screens
                 var kindTools = shell.ToolsPage;
                 kindTools.RemoveCommand.Execute(kindTools.Groups.SelectMany(g => g.Items).First(i => i.Row.Id == "Kind"));
                 break;
-            case "tools-version" or "tools-no-version":
+            case "tools-held":
+                window.GetVisualDescendants().OfType<ComponentRowView>().First(r => r.Title == "Helm").BringIntoView();
+                break;
+            case "tools-version" or "tools-hold" or "tools-no-version":
                 var versions = shell.ToolsPage;
-                versions.HoldCommand.Execute(versions.Groups.SelectMany(g => g.Items).First(i => i.Row.Id == (screen == "tools-version" ? "Dashboard" : "LinuxEngine")));
+                versions.HoldCommand.Execute(versions.Groups.SelectMany(g => g.Items).First(i => i.Row.Id == (screen switch { "tools-version" => "Dashboard", "tools-hold" => "Kubectl", _ => "LinuxEngine" })));
                 break;
             case "tools-updating":
                 var tools = shell.ToolsPage;

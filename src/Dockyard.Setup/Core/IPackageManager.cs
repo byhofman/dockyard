@@ -15,5 +15,7 @@ interface IPackageManager
     // That version, which a package manager that cannot choose one refuses.
     Task Install(Action<string> log, CliTool tool, SemVer? version) =>
         version is null ? Install(log, tool) : throw new InvalidOperationException($"{Name} cannot install a chosen version of {tool.Title}");
+    // False only when its source says that version is not there.
+    Task<bool> HasVersion(CliTool tool, SemVer version) => Task.FromResult(true);
     Task Remove(Action<string> log, CliTool tool);
 }

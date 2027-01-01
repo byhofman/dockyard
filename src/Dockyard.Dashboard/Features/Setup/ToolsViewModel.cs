@@ -175,7 +175,7 @@ sealed class ToolsViewModel : Observable
         if (item.Row.NoVersionBecause is { } why)
         {
             notices?.Open(item.Row.Target is null
-                ? new Dialog($"Version of {item.Row.Title}", $"{why} Updates bring that version.", "OK", _ => Task.CompletedTask)
+                ? Dialog.Notice($"Version of {item.Row.Title}", why)
                 : new Dialog($"Version of {item.Row.Title}", $"It is held at {item.Row.Target}, which cannot be had here. {why}", "Follow the newest", async _ =>
                 {
                     await source.SetTargetVersion(item.Row.Id, null);
@@ -183,23 +183,33 @@ sealed class ToolsViewModel : Observable
                 }));
             return Task.CompletedTask;
         }
-        var field = new DialogField("Version", item.Row.Target ?? "", "1.2.3, or latest") { Validate = HoldProblem };
+        var updates = new DialogField("Updates", choices: [FollowNewest, HoldAt]) { Choice = item.Row.Target is null ? FollowNewest : HoldAt };
+        var version = new DialogField("Version", item.Row.Target ?? item.Row.Installed ?? "", "1.2.3") { Validate = HoldProblem, IsShown = item.Row.Target is not null };
+        updates.Changed += () => version.IsShown = updates.Choice == HoldAt;
         notices?.Open(new Dialog($"Version of {item.Row.Title}", HoldText(item.Row), "Set", async d =>
         {
-            var text = d.Field("Version").Value.Trim();
-            await source.SetTargetVersion(item.Row.Id, text.Equals("latest", StringComparison.OrdinalIgnoreCase) ? null : text);
+            var held = updates.Choice == HoldAt ? Typed(version.Value) : null;
+            await source.SetTargetVersion(item.Row.Id, held);
             await LoadAfterChange();
-        }, fields: [field]));
+            notices.ShowInfo(held is null ? $"{item.Row.Title} follows the newest version"
+                : held == item.Row.Installed ? $"{item.Row.Title} stays at {held}"
+                : $"{item.Row.Title} is held at {held}. Move brings it there.");
+        }, fields: [updates, version], canConfirm: _ => updates.Choice == FollowNewest || version.Value.Length > 0 && HoldProblem(version.Value) is null));
         return Task.CompletedTask;
     }
 
+    internal const string FollowNewest = "Follow the newest", HoldAt = "Hold at a version";
+
+    // A release's tag as it is copied from its page.
+    static string Typed(string text) => text.Trim() is ['v' or 'V', >= '0' and <= '9', ..] tag ? tag[1..] : text.Trim();
+
     internal static string HoldText(ComponentRow row) =>
-        $"{row.Title} is {(row.Target is { } held ? $"held at {held}" : "following the newest version")}. Give a version to hold it there, or latest to follow the newest. "
-        + "Updating moves it to that version, also from a newer one, and leaves it there."
+        $"{row.Installed} is installed{(row.Target is null && row.Newest is { } newest ? newest == row.Installed ? ", the newest" : $"; {newest} is the newest" : "")}. "
+        + "Held at a version, updates move it there, also from a newer one, and leave it there."
         + (row.Group == "Dockyard" ? " An older Dockyard can lack what you use now, and forgets settings it does not know." : "");
 
     internal static string? HoldProblem(string text) =>
-        text.Trim().Equals("latest", StringComparison.OrdinalIgnoreCase) || System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$") ? null : "Use a version such as 1.2.3, or latest";
+        text.Trim().Length == 0 || System.Text.RegularExpressions.Regex.IsMatch(Typed(text), @"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$") ? null : "Use a version such as 1.2.3";
 
     // What goes and what stays.
     internal static string RemoveText(ComponentRow row)
@@ -264,7 +274,11 @@ sealed class ToolsViewModel : Observable
         if (IsBusy) return;
         IReadOnlyList<LockingProcess> locking;
         try { locking = await source.LockingProcesses(ids); }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException) { locking = []; }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException)
+        {
+            notices?.ShowInfo("Could not check whether a running program uses these files. If the update fails, close what uses them and try again.");
+            locking = [];
+        }
         if (locking.Count == 0)
         {
             await Act(items, heading, busyText, doneText, act);

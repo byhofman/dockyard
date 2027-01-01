@@ -15,15 +15,17 @@ static class ToolLocks
         if (wanted.Count == 0) return [];
         var r = await runner.RunWithin(TimeSpan.FromSeconds(30), "powershell", "-NoProfile", "-NonInteractive", "-Command",
             "Get-CimInstance Win32_Process | Select-Object ProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress");
-        return r.ExitCode == 0 ? Match(r.Output, wanted, Winget.MachinePackages, Path.Combine(Path.GetDirectoryName(Winget.MachinePackages)!, "Links"), Environment.ProcessId) : [];
+        return r.ExitCode != 0 ? throw Unknown() : Match(r.Output, wanted, Winget.MachinePackages, Path.Combine(Path.GetDirectoryName(Winget.MachinePackages)!, "Links"), Environment.ProcessId);
     }
+
+    static InvalidOperationException Unknown() => new("Windows did not say which programs are running");
 
     // json: the process list as PowerShell writes it, an object when there is only one.
     internal static IReadOnlyList<LockingProcess> Match(string json, IReadOnlyList<CliTool> tools, string packages, string links, int self)
     {
         JsonElement root;
         try { root = JsonDocument.Parse(json).RootElement; }
-        catch (JsonException) { return []; }
+        catch (JsonException) { throw Unknown(); }
         var all = root.ValueKind == JsonValueKind.Array ? root.EnumerateArray().ToList() : [root];
         List<LockingProcess> found = [];
         foreach (var p in all)

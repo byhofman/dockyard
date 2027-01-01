@@ -9,6 +9,7 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
     const int NoApplicableUpgrade = unchecked((int)0x8A15002B);
     const int AlreadyInstalled = unchecked((int)0x8A150061);
     const int NotInstalled = unchecked((int)0x8A150014);
+    const int NoSuchVersion = unchecked((int)0x8A150017);
 
     static string LocalAppData => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     static string ProgramFiles => Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
@@ -62,6 +63,9 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
 
     public async Task<SemVer?> Available(CliTool tool) =>
         VersionAfterId((await runner.Run(Exe, "search", "--id", tool.Winget, "--exact", "--source", "winget", "--accept-source-agreements", "--disable-interactivity")).Output, tool.Winget);
+
+    public async Task<bool> HasVersion(CliTool tool, SemVer version) =>
+        (await runner.Run(Exe, "show", "--id", tool.Winget, "--exact", "--source", "winget", "--version", version.ToString(), "--accept-source-agreements", "--disable-interactivity")).ExitCode != NoSuchVersion;
 
     public Task Install(Action<string> log, CliTool tool) => Install(log, tool, null);
 

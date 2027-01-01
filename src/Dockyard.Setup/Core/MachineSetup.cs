@@ -156,7 +156,7 @@ static class MachineSetup
             {
                 if (string.Equals(file, Paths.Self, StringComparison.OrdinalIgnoreCase)) continue;
                 if (keepsHost && string.Equals(file, Paths.HostExe, StringComparison.OrdinalIgnoreCase)) continue;
-                try { File.Delete(file); } catch (IOException) { log($"  in use, left behind: {file}"); }
+                try { File.Delete(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"  in use, left behind: {file}"); }
             }
             if (keepsHost)
                 foreach (var dir in Directory.GetDirectories(Paths.AppDir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length))
@@ -171,7 +171,7 @@ static class MachineSetup
         }
         else if (!keepsHost)
             try { if (Directory.Exists(Paths.AppDir)) Directory.Delete(Paths.AppDir, recursive: true); }
-            catch (IOException) { log($"  in use, left behind: {Paths.AppDir}"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"  in use, left behind: {Paths.AppDir}"); }
         log($"Windows images and containers under {Path.GetDirectoryName(Paths.DaemonConfigDir)} were left in place");
     }
 

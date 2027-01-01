@@ -336,6 +336,22 @@ public sealed class FacadeTests : IDisposable
     }
 
     [Fact]
+    public async Task An_app_stays_open_when_the_step_that_replaces_it_could_not_be_started()
+    {
+        var host = new FakeHost { Installed = true };
+        handOffEnds = new();
+        handOffEnds.SetException(new System.ComponentModel.Win32Exception(5));
+        var setup = FromApp(host, Component.Dashboard, []);
+        var exits = 0;
+        setup.ExitRequested += () => exits++;
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => setup.Update(["Dashboard"], progress));
+
+        Assert.Contains("could not be started", failure.Message);
+        Assert.Equal(0, exits);
+    }
+
+    [Fact]
     public async Task The_dockyard_command_does_every_step_itself()
     {
         var host = new FakeHost { Installed = true };

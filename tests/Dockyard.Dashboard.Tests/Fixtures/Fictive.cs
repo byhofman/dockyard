@@ -102,7 +102,7 @@ static class Fictive
                 CanUpdate: installed && at is not null && newest is not null && at != newest)
                 {
                     Default = !installed || at is not null, HoldsContainers = engine,
-                    NoVersionBecause = source == brew ? "Homebrew installs only its newest version." : engine ? "It comes with the Dockyard engine: choose that one's version instead." : null,
+                    NoVersionBecause = source == brew ? "Homebrew installs only its newest version." : engine ? "It comes with the Dockyard engine. To change it, choose the version of the Dockyard engine." : null,
                 };
         return
         [
@@ -128,7 +128,7 @@ static class Fictive
             {
                 Default = true, HoldsContainers = engine,
                 NoVersionBecause = engine ? "Docker publishes no checksums for its builds, so Dockyard brings only the version it was released with." : null,
-                Target = id == "Kubectl" ? at : null,
+                Target = id == "Kubectl" ? at : id == "Helm" ? newest : null,
             };
         return
         [
@@ -142,7 +142,7 @@ static class Fictive
             Row("Buildx", "Docker Buildx", "Docker", "0.29.1", "0.29.1", own, null, "Needs the Docker CLI. docker build uses it.", "buildx"),
             Row("Kind", "kind (Kubernetes in Docker)", "Kubernetes", "0.29.0", "0.30.0", winget, null, "Local Kubernetes clusters in containers. Needs the Linux engine; the dashboard makes and runs its clusters with it.", "kind"),
             Row("Kubectl", "kubectl", "Kubernetes", "1.34.2", "1.34.2", winget, null, "The Kubernetes command line, for kind's clusters and any other.", "kubectl"),
-            Row("Helm", "Helm", "Kubernetes", "3.19.2", "3.19.2", winget, null, "Kubernetes packages. The dashboard installs Traefik and metrics-server into new clusters with it.", "helm"),
+            Row("Helm", "Helm", "Kubernetes", "3.19.2", "3.18.6", winget, null, "Kubernetes packages. The dashboard installs Traefik and metrics-server into new clusters with it.", "helm"),
         ];
     }
 }

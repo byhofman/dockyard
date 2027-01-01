@@ -148,7 +148,10 @@ add_tool() {
   esac
   case "$family${tool_version:+ chosen}" in
     apt) DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$name" >/dev/null ;;
-    dnf) dnf -y -q install "$name" && dnf -y -q upgrade "$name" ;;
+    dnf)
+      dnf -y -q install "$name"
+      dnf -y -q upgrade "$name"
+      ;;
     "apt chosen")
       package="$(apt_version "$name" "$tool_version")"
       [ -n "$package" ] || { echo "apt has no $name $tool_version" >&2; exit 4; }

@@ -241,9 +241,13 @@ public sealed class ToolsTests
 
         tools.HoldCommand.Execute(Item("Kubectl"));
         var dialog = shell.Notices.Dialog!;
-        dialog.Field("Version").Text = "1.34.1";
+        Assert.False(dialog.Field("Version").HasProblem);
+        dialog.Field("Updates").Choice = ToolsViewModel.HoldAt;
+        Assert.True(dialog.Field("Version").IsShown);
+        dialog.Field("Version").Text = "v1.34.1";
         await dialog.Confirm();
         Assert.Equal(["target Kubectl 1.34.1"], setup.Calls);
+        Assert.Contains("held at 1.34.1", shell.Notices.Toasts.Last().Message);
 
         tools.HoldCommand.Execute(Item("LinuxEngine"));
         dialog = shell.Notices.Dialog!;
@@ -256,11 +260,11 @@ public sealed class ToolsTests
     [Theory]
     [InlineData("1.2.3", true)]
     [InlineData("0.17.0-beta.1", true)]
-    [InlineData(" latest ", true)]
-    [InlineData("LATEST", true)]
+    [InlineData("latest", false)]
     [InlineData("1.2", false)]
-    [InlineData("v1.2.3", false)]
-    [InlineData("", false)]
-    public void A_held_version_is_a_plain_version_or_latest(string text, bool accepted) =>
+    [InlineData(" v1.2.3 ", true)]
+    [InlineData("version", false)]
+    [InlineData("", true)]
+    public void A_held_version_is_a_version_or_its_tag(string text, bool accepted) =>
         Assert.Equal(accepted, ToolsViewModel.HoldProblem(text) is null);
 }

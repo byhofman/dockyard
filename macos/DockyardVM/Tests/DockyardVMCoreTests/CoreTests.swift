@@ -32,6 +32,14 @@ final class CoreTests: XCTestCase {
         try? FileManager.default.removeItem(atPath: path)
     }
 
+    func testSettingsThatCannotBeReadAreNotTakenForMissing() throws {
+        let path = NSTemporaryDirectory() + "dockyard-vm-\(UUID().uuidString).json"
+        XCTAssertNil(try VMSettings.loadIfPresent(path: path))
+        try Data("{ half".utf8).write(to: URL(fileURLWithPath: path))
+        XCTAssertThrowsError(try VMSettings.loadIfPresent(path: path))
+        try? FileManager.default.removeItem(atPath: path)
+    }
+
     func testBalloonShrinksToUsagePlusHeadroom() {
         let policy = BalloonPolicy(maximumMiB: 8192)
         XCTAssertEqual(policy.target(currentMiB: 8192, availableKb: 7000 * 1024), 1192 + 1024)

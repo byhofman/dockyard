@@ -74,6 +74,11 @@ public struct VMSettings: Codable, Equatable {
         try JSONDecoder().decode(VMSettings.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
     }
 
+    /// Nil only when there is no file yet: one that cannot be read throws, rather than being replaced by the defaults.
+    public static func loadIfPresent(path: String) throws -> VMSettings? {
+        FileManager.default.fileExists(atPath: path) ? try load(path: path) : nil
+    }
+
     public func save(path: String) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

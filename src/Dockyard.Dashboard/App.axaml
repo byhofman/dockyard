@@ -248,8 +248,9 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="FontSize" Value="13" />
     </Style>
-    <!-- Fluent draws the placeholder at half opacity, which takes it below AA; the token is already muted. -->
-    <Style Selector="TextBox /template/ TextBlock#PART_Placeholder">
+    <!-- Fluent draws the placeholder at half opacity, which takes it below AA; the token is already muted. Its template
+         sets that, which only a selector with a pseudo-class outranks. -->
+    <Style Selector="TextBox:empty /template/ TextBlock#PART_Placeholder">
       <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="TextBox.small">

@@ -40,7 +40,11 @@ sealed class Dialog : Observable
     bool isDanger;
     public string ConfirmText { get => confirmText; set { confirmText = value; Raise(nameof(ConfirmText)); } }
     public bool IsDanger { get => isDanger; set { isDanger = value; Raise(nameof(IsDanger), nameof(IsPrimary)); } }
-    public bool IsPrimary => !IsDanger;
+    public bool IsPrimary => !IsDanger && !IsNotice;
+    // Something to read, with nothing to confirm.
+    public static Dialog Notice(string title, string message) => new(title, message, "", _ => Task.CompletedTask) { IsNotice = true };
+    public bool IsNotice { get; private init; }
+    public string CancelText => IsNotice ? "Close" : "Cancel";
     public IReadOnlyList<DialogField> Fields { get; }
     public double Width => Fields.Any(f => f.IsCode) ? 720 : 460;
     // It can change with the fields, or go when they leave it nothing to do; a hidden option is not taken.
@@ -103,7 +107,7 @@ sealed class Dialog : Observable
 
     public async Task Confirm()
     {
-        if (IsWorking || !CanConfirm) return;
+        if (IsWorking || IsNotice || !CanConfirm) return;
         Error = null;
         Report("");
         IsWorking = true;
