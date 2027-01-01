@@ -34,8 +34,14 @@ public sealed class SettingsScreenTests
                 Dispatcher.UIThread.RunJobs();
                 titles.AddRange(window.GetVisualDescendants().OfType<SettingRow>().Select(r => r.Title!));
             }
-            var shown = setup.SettingDefinitions.Where(d => d.Key is not (SettingDefinitions.Source or SettingDefinitions.IncludePrereleases)).Select(d => d.Title).ToList();
+            var shown = setup.SettingDefinitions.Where(d => d.Group != SettingDefinitions.ToolsGroup).Select(d => d.Title).ToList();
             Assert.Equal([.. shown, "Day or night"], titles);
+
+            Assert.Equal(shell.SettingsPage.Tabs.Select(t => t.Title).Distinct(), shell.SettingsPage.Tabs.Select(t => t.Title));
+            shell.SettingsPage.ShowTools();
+            Dispatcher.UIThread.RunJobs();
+            var inTools = window.GetVisualDescendants().OfType<SettingRow>().Select(r => r.Title).ToList();
+            Assert.All(setup.SettingDefinitions.Where(d => d.Group == SettingDefinitions.ToolsGroup), d => Assert.Contains(d.Title, inTools));
 
             shell.SettingsPage.SelectedTab = shell.SettingsPage.Tabs[0];
             Dispatcher.UIThread.RunJobs();

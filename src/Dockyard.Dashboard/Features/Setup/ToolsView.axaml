@@ -38,6 +38,13 @@
                                   Label="{Binding Definition.Title}" IsEnabled="{Binding !$parent[UserControl].((setup:ToolsViewModel)DataContext).IsBusy}" />
             </dctl:SettingRow>
           </Border>
+          <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+            <dctl:SettingRow Classes="cardrow" DataContext="{Binding CooldownSetting}" x:DataType="setup:SettingItem" Title="{Binding Definition.Title}"
+                             Description="{Binding Definition.Description}" Status="{Binding Status}" Error="{Binding Error}">
+              <dctl:SettingEditor Kind="{Binding Definition.Kind}" Choices="{Binding Definition.Choices}" ChoiceTitles="{Binding Definition.ChoiceTitles}" Value="{Binding Value}"
+                                  Label="{Binding Definition.Title}" IsEnabled="{Binding !$parent[UserControl].((setup:ToolsViewModel)DataContext).IsBusy}" />
+            </dctl:SettingRow>
+          </Border>
         </StackPanel>
       </Border>
 

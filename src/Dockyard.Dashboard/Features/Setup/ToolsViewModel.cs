@@ -24,7 +24,9 @@ sealed class ToolsViewModel : Observable
         var definition = source.SettingDefinitions.First(d => d.Key == SettingDefinitions.Source);
         SourceSetting = new SettingItem(definition, source.GetSetting(definition.Key), ChangeSource);
         var prereleases = source.SettingDefinitions.First(d => d.Key == SettingDefinitions.IncludePrereleases);
-        PrereleaseSetting = new SettingItem(prereleases, source.GetSetting(prereleases.Key), ChangePrereleases);
+        PrereleaseSetting = new SettingItem(prereleases, source.GetSetting(prereleases.Key), ChangeWhatIsOffered);
+        var cooldown = source.SettingDefinitions.First(d => d.Key == SettingDefinitions.UpdateCooldown);
+        CooldownSetting = new SettingItem(cooldown, source.GetSetting(cooldown.Key), ChangeWhatIsOffered);
         RefreshCommand = new Command(Load, () => !IsBusy);
         UpdateAllCommand = new Command(UpdateAll, () => !IsBusy && HasUpdates);
         ImportCommand = new Command(AskImport, () => !IsBusy);
@@ -38,6 +40,7 @@ sealed class ToolsViewModel : Observable
 
     public SettingItem SourceSetting { get; }
     public SettingItem PrereleaseSetting { get; }
+    public SettingItem CooldownSetting { get; }
     public IReadOnlyList<ComponentGroup> Groups { get => groups; private set { if (Set(ref groups, value)) Raise(nameof(HasUpdates), nameof(Summary), nameof(IsEmpty)); } }
     public bool IsEmpty => groups.Count == 0 && hasLoaded;
     public bool IsLoading { get => isLoading; private set { if (Set(ref isLoading, value)) Raise(nameof(IsEmpty), nameof(Summary), nameof(ShowsProgress)); } }
@@ -110,7 +113,7 @@ sealed class ToolsViewModel : Observable
     // What is set, which a move that did not happen or a change from the command line makes differ from what the picker shows.
     void ShowSource()
     {
-        foreach (var item in new[] { SourceSetting, PrereleaseSetting }.Where(i => !i.IsWorking))
+        foreach (var item in new[] { SourceSetting, PrereleaseSetting, CooldownSetting }.Where(i => !i.IsWorking))
             try { item.Show(source.GetSetting(item.Definition.Key)); }
             catch (Exception ex) when (ex is InvalidOperationException or IOException) { }
     }
@@ -143,7 +146,7 @@ sealed class ToolsViewModel : Observable
     }
 
     // What has an update depends on it, so the components are checked again.
-    async Task ChangePrereleases(SettingItem item, string value)
+    async Task ChangeWhatIsOffered(SettingItem item, string value)
     {
         item.Error = null;
         try { await source.SetSetting(item.Definition.Key, value, new Progress<SetupProgress>()); }
