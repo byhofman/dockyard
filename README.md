@@ -6,7 +6,7 @@
 
 Docker without Docker Desktop, on Windows, macOS and Linux. One line installs Docker's own open-source engine, local Kubernetes with its networking, HTTPS and storage wired up, and every tool around them, and keeps all of it up to date from one place.
 
-No account, no licence, free and open source (MIT). The tray and the dashboard are optional: without them Dockyard is the engines and the `dockyard` command, which suits a server or a machine without a desktop.
+No account, no licence, free and open source (GPL 3.0). The tray and the dashboard are optional: without them Dockyard is the engines and the `dockyard` command, which suits a server or a machine without a desktop.
 
 ## Why Dockyard
 
@@ -131,4 +131,4 @@ To build, you need the .NET SDK 10.0.403 or newer; `dotnet test --solution Docky
 
 ## License
 
-MIT. The dashboard icons are [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT, Microsoft); the Kubernetes logo is from [Simple Icons](https://simpleicons.org) (CC0), and Kubernetes is a trademark of The Linux Foundation.
+[GPL 3.0](LICENSE). The dashboard icons are [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT, Microsoft); the Kubernetes logo is from [Simple Icons](https://simpleicons.org) (CC0), and Kubernetes is a trademark of The Linux Foundation.

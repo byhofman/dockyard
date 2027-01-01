@@ -56,7 +56,7 @@ sealed class SetupSettings : CommandSettings
     public bool Resume { get; init; }
 
     [CommandOption("--open-dashboard")]
-    [Description("Open the dashboard at Tools when done")]
+    [Description("Open the dashboard at Settings > Updates & components when done")]
     public bool OpenDashboard { get; init; }
 
     public override ValidationResult Validate()
