@@ -132,7 +132,7 @@ public sealed class EngineUpdateTests : IDisposable
     MacComponents Mac()
     {
         var http = new HttpClient(github, disposeHandler: false);
-        return new(ProcessRunner.Instance, http, releases: new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, null, http));
+        return new(ProcessRunner.Instance, http, releases: new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, null, http, _ => null));
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("macos")]
@@ -197,7 +197,7 @@ public sealed class EngineUpdateTests : IDisposable
     {
         github.Serve($"{Base}/download/index/components.json", """{ "engine": { "version": "0.15.1", "tag": "engine/v0.15.1" } }""");
         github.Serve($"{Base}/download/engine/v0.15.1/SHA256SUMS", $"{new string('1', 64)}  dockyard-vm-0.15.1-aarch64.tar.gz\n");
-        var releases = new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, null, new HttpClient(github, disposeHandler: false));
+        var releases = new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, null, new HttpClient(github, disposeHandler: false), _ => null);
 
         Assert.Null(await releases.LatestComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.GuestAsset));
         Assert.NotNull(await releases.LatestComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.VmAsset));

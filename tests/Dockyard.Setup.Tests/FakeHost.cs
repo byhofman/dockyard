@@ -73,6 +73,10 @@ sealed class FakeHost : IEngineHost
     public Task Stop(EngineId engine) => Task.CompletedTask;
     public EngineId ActiveEngine() => EngineId.Linux;
     public Task UseContext(EngineId engine) => Task.CompletedTask;
+    public string? NoVersion { get; set; }
+    public string? NoVersionBecause(Component component) => NoVersion;
+    public HashSet<string> NoSuchVersions { get; } = [];
+    public Task<bool> HasVersion(Component component, SemVer version) => Task.FromResult(!NoSuchVersions.Contains(version.ToString()));
     Task<SemVer?> IEngineHost.Installed(Component component) => Task.FromResult<SemVer?>(Installed && !Missing.Contains(component) ? new Version(1, 0, 0) : null);
 
     public Task<bool> SetComponent(Action<string> log, Component component, bool installed, bool removeData = false)

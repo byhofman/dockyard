@@ -14,6 +14,8 @@ sealed class LinuxPackages(LinuxRoot root) : IPackageManager
 
     public bool Carries(CliTool tool) => tool == Tools.Kubectl || tool == Tools.Helm;
 
+    public static bool CanChoose(CliTool tool) => Family is "apt" or "dnf" && (tool == Tools.Kubectl || tool == Tools.Helm);
+
     public Task<bool> IsAvailable() => Task.FromResult(Family is "apt" or "dnf");
 
     public async Task<SemVer?> Installed(CliTool tool)
@@ -40,11 +42,15 @@ sealed class LinuxPackages(LinuxRoot root) : IPackageManager
             : null;
 
     // The setup script also takes away a copy Dockyard put in /usr/local/bin, which would come first on the PATH.
-    public Task Install(Action<string> log, CliTool tool) =>
-        root.RunSetup(log, "add-tool", tool.Command, tool == Tools.Kubectl ? KubernetesMinor : "");
+    public Task Install(Action<string> log, CliTool tool) => Install(log, tool, null);
+
+    public Task Install(Action<string> log, CliTool tool, SemVer? version) => root.RunSetup(log, SetupArgs(tool, version));
+
+    internal static string[] SetupArgs(CliTool tool, SemVer? version) =>
+        ["add-tool", tool.Command, tool == Tools.Kubectl ? KubernetesMinor(version) : "", .. version is null ? [] : new[] { version.ToString() }];
 
     public Task Remove(Action<string> log, CliTool tool) => root.RunSetup(log, "remove-tool", tool.Command);
 
-    // pkgs.k8s.io has a repository per minor version: Dockyard moves it along with its pin.
-    static string KubernetesMinor => Tools.Pinned(Tools.Kubectl).Version is var v ? $"{v.Major}.{v.Minor}" : "";
+    // pkgs.k8s.io has a repository per minor version: Dockyard moves it along with its pin, or to a chosen version's.
+    static string KubernetesMinor(SemVer? chosen) => (chosen ?? Tools.Pinned(Tools.Kubectl).Version) is var v ? $"{v.Major}.{v.Minor}" : "";
 }

@@ -244,32 +244,33 @@ public sealed partial class DockyardSetup : IDisposable
         // Dockyard itself goes by Uninstall, which takes everything else along.
         CanRemove: host.IsInstalled && c.IsOptional && present && c.Id != host.SelfComponent && WhyNotRemovable(c.Id) is null,
         CanUpdate: installed is not null && latest is not null && (latest.Version > installed && waitsUntil is null || latest.Version != installed && IsHeldAt(c.Id, latest.Version)))
-    { WaitsUntil = waitsUntil, CanHold = host.IsInstalled && OperatingSystem.IsWindows() && settings.Source == ToolSource.PackageManager && Tools.Find(c.Id) is not null,
+    { WaitsUntil = waitsUntil, NoVersionBecause = host.NoVersionBecause(c.Id),
       Target = settings.TargetVersions.GetValueOrDefault(ComponentIds.Name(c.Id)), HasData = c.IsEngine, HoldsContainers = EngineComponents.Contains(c.Id), Default = host.IsInstalled ? present : c.Default, Name = Name(c) };
 
-    // The latest the check found is the version the component is held at, which an older installed one moves to as well.
+    // The latest the check found is the version the component is held at, which a newer installed one moves to as well.
     bool IsHeldAt(Component id, SemVer latest) => TargetVersions.Of(settings, id) == latest;
 
-    // The version a tool is held at, null when it follows the newest.
+    // The version a component is held at, null when it follows the newest.
     public string? TargetVersion(string name) => settings.TargetVersions.GetValueOrDefault(ComponentIds.Name(Find(name).Id));
 
-    // Holds a tool at a version, which updates move it to and leave it at; null or "latest" lets it follow the newest again.
-    // Only winget chooses a version: Homebrew, apt, dnf and Dockyard's own copies have one each.
-    public void SetTargetVersion(string name, string? version)
+    // Holds a component at a version, which updates move it to and leave it at; null or "latest" lets it follow the newest
+    // again. Where its source has one version only, it refuses and says so.
+    public async Task SetTargetVersion(string name, string? version)
     {
         var component = Find(name);
         var key = ComponentIds.Name(component.Id);
-        if (Tools.Find(component.Id) is null) throw new InvalidOperationException($"{component.Title} follows Dockyard's releases; only docker, compose, buildx, kind, kubectl and helm can be held at a version");
         settings.Reload();
         if (version is null || version.Equals("latest", StringComparison.OrdinalIgnoreCase)) settings.TargetVersions.Remove(key);
         else
         {
-            if (!OperatingSystem.IsWindows() || settings.Source != ToolSource.PackageManager)
-                throw new InvalidOperationException("A version can be chosen where winget installs the tools: on Windows, with the download source set to winget");
-            if (SemVer.Find(version) is not { } chosen || chosen.IsPrerelease) throw new ArgumentException($"{version} is not a version; give it as 1.2.3, or latest");
+            if (host.NoVersionBecause(component.Id) is { } why) throw new InvalidOperationException($"No version of {component.Title} can be chosen here. {why}");
+            if (TargetVersions.Exact(version) is not { } chosen || chosen.IsPrerelease && Tools.Find(component.Id) is not null)
+                throw new ArgumentException($"{version} is not a version; give it as 1.2.3, or latest");
+            if (!await host.HasVersion(component.Id, chosen)) throw new InvalidOperationException($"There is no release {chosen} of {component.Title}");
             settings.TargetVersions[key] = chosen.ToString();
         }
         settings.Save();
+        newest.TryRemove(component.Id, out _);
     }
 
     string? WhyNotRemovable(Component id) =>
@@ -348,7 +349,12 @@ public sealed partial class DockyardSetup : IDisposable
             items.AddRange((await Check(null, skipStoppedEngines: false, CancellationToken.None)).Where(c => c.Row.CanUpdate).Select(c => (c.Component, c.Latest)));
         else
             foreach (var component in ids.Select(Find))
-                items.Add((component.Id, newest.TryGetValue(component.Id, out var known) && known is not null ? known : await host.Latest(component.Id)));
+            {
+                var release = newest.TryGetValue(component.Id, out var known) && known is not null ? known : await host.Latest(component.Id);
+                if (release is not null && IsHeldAt(component.Id, release.Version) && await host.Installed(component.Id) == release.Version)
+                    log($"{component.Title} is at {release.Version}, the version chosen for it");
+                else items.Add((component.Id, release));
+            }
         if (items.Count == 0)
         {
             log("Everything is up to date");

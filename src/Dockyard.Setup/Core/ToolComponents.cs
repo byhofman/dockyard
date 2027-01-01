@@ -77,6 +77,11 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
             }
             return true;
         }
+        // Asked for that version, not for whichever one works: only Dockyard's copy of the same version stands in for it.
+        catch (InvalidOperationException e) when (!onlyIfChanged && target?.Invoke(tool) is { } held && (dockyard.Pinned(tool)?.Version != held || await packages.Installed(tool) is not null))
+        {
+            throw new InvalidOperationException($"{tool.Title} {held} could not be installed: {e.Message}", e);
+        }
         catch (InvalidOperationException e)
         {
             // An upgrade that failed leaves the package that was there, which stays the one in use.

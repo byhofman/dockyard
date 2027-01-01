@@ -23,7 +23,7 @@ sealed class WindowsHost : IEngineHost
     {
         this.runner = runner;
         var http = Downloads.NewClient();
-        releases = ComponentReleases.For(WindowsVersions.Installed, localAssets, http);
+        releases = ComponentReleases.For(WindowsVersions.Installed, localAssets, http, TargetVersions.Of);
         pinned = new PinnedDownloads(http);
         distro = new WslDistro(runner);
         wsl = new WslEngine(distro, pinned);
@@ -84,6 +84,9 @@ sealed class WindowsHost : IEngineHost
         Tools.Find(component) is { } tool ? tools.Installed(tool) : WindowsVersions.Installed(component);
     public Task<Release?> Latest(Component component) =>
         Tools.Find(component) is { } tool ? tools.Latest(tool) : WindowsVersions.Latest(releases, component);
+    public string? NoVersionBecause(Component component) => component is Component.Engine or Component.LinuxEngine ? VersionChoice.DockerBuilds
+        : Tools.Find(component) is not null && tools.Packages is null ? VersionChoice.OwnDownload("winget") : null;
+    public Task<bool> HasVersion(Component component, SemVer version) => Tools.Find(component) is null ? releases.HasRelease(component, version) : Task.FromResult(true);
     public Task<string?> Source(Component component) => Tools.Find(component) is { } tool ? tools.Source(tool) : Task.FromResult<string?>("Dockyard");
 
     public async Task<bool> Update(Action<string> log, IReadOnlyList<(Component Component, Release? Release)> components)

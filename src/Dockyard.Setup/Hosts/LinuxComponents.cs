@@ -9,7 +9,7 @@ namespace Dockyard.Hosts;
 sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, HttpClient http, string? localAssets = null)
 {
     ComponentReleases? releases;
-    ComponentReleases Releases => releases ??= ComponentReleases.For(Installed, localAssets, http);
+    ComponentReleases Releases => releases ??= ComponentReleases.For(Installed, localAssets, http, TargetVersions.Of);
     public PinnedDownloads Downloader { get; } = new(http);
 
     static readonly string[] Packages = ["docker-ce", "docker-ce-cli", "containerd.io", "docker-buildx-plugin", "docker-compose-plugin"];
@@ -80,6 +80,8 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, HttpClient h
         Component.DockyardEngine => await Releases.LatestComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.GuestAsset),
         _ => null,
     };
+
+    public Task<bool> HasVersion(Component component, SemVer version) => Releases.HasRelease(component, version);
 
     // The engine release's guest bundle, checked against its SHA256SUMS: the agent comes out of it. Without a tag, the
     // installed engine's release, or the latest for a new install; a bundle given with --assets wins.
@@ -211,8 +213,10 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, HttpClient h
             // apt hands local packages to its unprivileged _apt user.
             File.SetUnixFileMode(dir, (UnixFileMode)0b111_101_101);
             File.SetUnixFileMode(package, (UnixFileMode)0b110_100_100);
+            // dnf takes an older package only as a downgrade.
+            var older = packageManager == "dnf" && await AppVersion(app) is { } installed && SemVer.Find(Path.GetFileName(package).Replace('~', '-')) is { } wanted && wanted < installed;
             string[] command = packageManager == "dnf"
-                ? ["dnf", "-y", "-q", "install", package]
+                ? ["dnf", "-y", "-q", older ? "downgrade" : "install", package]
                 : ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "-qq", "--allow-downgrades", package];
             log($"Installing {Path.GetFileName(package)}");
             var r = await root.RunElevated(command);

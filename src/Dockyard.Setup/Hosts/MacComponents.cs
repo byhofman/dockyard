@@ -11,7 +11,7 @@ namespace Dockyard.Hosts;
 sealed class MacComponents(ICommandRunner runner, HttpClient http, string? localAssets = null, ComponentReleases? releases = null)
 {
     ComponentReleases? releases = releases;
-    ComponentReleases Releases => releases ??= ComponentReleases.For(Installed, localAssets, http);
+    ComponentReleases Releases => releases ??= ComponentReleases.For(Installed, localAssets, http, TargetVersions.Of);
     public PinnedDownloads Downloader { get; } = new(http);
 
     public static bool HasDashboard => MacBundles.HasDashboardIn(MacBundles.AppBase);
@@ -51,6 +51,8 @@ sealed class MacComponents(ICommandRunner runner, HttpClient http, string? local
         Component.Tray => await Releases.LatestComponentAsset(ComponentIndex.TrayComponent, MacReleases.TrayZip),
         _ => null,
     };
+
+    public Task<bool> HasVersion(Component component, SemVer version) => Releases.HasRelease(component, version);
 
     // Puts Dockyard.app where it belongs: the bundle this process runs from (a disk image or a translocated copy), or the
     // dashboard's release. vm.json points at its engine parts, so it has to stay there. Nothing under ~/.dockyard is

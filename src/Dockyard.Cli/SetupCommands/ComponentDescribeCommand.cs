@@ -22,6 +22,7 @@ sealed class ComponentDescribeCommand(CliEnvironment env) : AsyncCommand<Compone
         .Add("Group", "group", row.Group)
         .Add("Installed", "installed", row.Installed, row.Installed ?? "not installed")
         .Add("Newest", "newest", row.Newest)
+        .Add("Version followed", "target", row.Target, Followed(row))
         .Add("Status", "updateAvailable", row.CanUpdate, UpdateCommand.Status(row))
         .Add("Source", "source", row.Source)
         .Add("Required", "requiredBecause", row.RequiredBecause, row.RequiredBecause ?? "no")
@@ -29,4 +30,7 @@ sealed class ComponentDescribeCommand(CliEnvironment env) : AsyncCommand<Compone
         .Add("Can be added", "canAdd", row.CanAdd)
         .Add("Can be removed", "canRemove", row.CanRemove)
         .Add("Removing takes data along", "keepsData", row.HasData, row.HasData ? "its images and containers, with --remove-data" : "no");
+
+    static string Followed(ComponentRow row) =>
+        (row.Target is { } held ? $"held at {held}" : "the newest") + (row.NoVersionBecause is { } why ? $"; no other can be chosen: {why}" : "");
 }

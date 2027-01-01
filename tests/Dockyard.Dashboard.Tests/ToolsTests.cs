@@ -232,8 +232,30 @@ public sealed class ToolsTests
         return Task.CompletedTask;
     });
 
+    [Fact]
+    public Task Version_sets_the_chosen_one_and_says_why_where_there_is_none_to_choose() => HeadlessUi.Run(async () =>
+    {
+        var setup = new RecordingSetup { Rows = Fictive.WindowsRows() };
+        var (shell, tools) = Page(setup);
+        ComponentItem Item(string id) => tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == id);
+
+        tools.HoldCommand.Execute(Item("Kubectl"));
+        var dialog = shell.Notices.Dialog!;
+        dialog.Field("Version").Value = "1.34.1";
+        await dialog.Confirm();
+        Assert.Equal(["target Kubectl 1.34.1"], setup.Calls);
+
+        tools.HoldCommand.Execute(Item("LinuxEngine"));
+        dialog = shell.Notices.Dialog!;
+        Assert.Contains("no checksums", dialog.Message);
+        Assert.Empty(dialog.Fields);
+        await dialog.Confirm();
+        Assert.Single(setup.Calls);
+    });
+
     [Theory]
     [InlineData("1.2.3", true)]
+    [InlineData("0.17.0-beta.1", true)]
     [InlineData(" latest ", true)]
     [InlineData("LATEST", true)]
     [InlineData("1.2", false)]

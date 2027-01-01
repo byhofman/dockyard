@@ -41,8 +41,9 @@ static class ElevatedWorker
         try
         {
             var (source, assets) = Options(args);
+            var versions = TargetVersions.Parse(Opt(TargetVersions.Flag));
             var http = Downloads.NewClient();
-            var releases = ComponentReleases.For(WindowsVersions.Installed, assets, http);
+            var releases = ComponentReleases.For(WindowsVersions.Installed, assets, http, id => versions.GetValueOrDefault(id));
             var pinned = new PinnedDownloads(http);
             var keepPid = int.Parse(Arg("--keep-pid"));
             if (args.Contains("--machine-uninstall"))
@@ -53,13 +54,13 @@ static class ElevatedWorker
             if (args.Contains("--machine-update"))
             {
                 foreach (var name in Arg("--machine-update").Split(','))
-                    MachineSetup.Update(releases, pinned, Log, ComponentIds.Parse(WindowsHost.Catalog, name), Opt("--tag"), keepPid, source).GetAwaiter().GetResult();
+                    MachineSetup.Update(releases, pinned, Log, ComponentIds.Parse(WindowsHost.Catalog, name), Opt("--tag"), keepPid, source, versions).GetAwaiter().GetResult();
                 return 0;
             }
             if (Opt("--machine-component") is { } component)
             {
                 var change = args.SkipWhile(a => a != "--machine-component").Skip(2).First();
-                MachineSetup.SetComponent(releases, pinned, Log, ComponentIds.Parse(WindowsHost.Catalog, component), change == "add", Arg("--user-sid"), Arg("--user-name"), source, keepPid).GetAwaiter().GetResult();
+                MachineSetup.SetComponent(releases, pinned, Log, ComponentIds.Parse(WindowsHost.Catalog, component), change == "add", Arg("--user-sid"), Arg("--user-name"), source, versions, keepPid).GetAwaiter().GetResult();
                 return 0;
             }
             if (Opt("--machine-dashboard") == "update")
@@ -98,7 +99,7 @@ static class ElevatedWorker
                 MachineSetup.SetDashboard(releases, Log, dashboard == "add", keepPid).GetAwaiter().GetResult();
                 return 0;
             }
-            var reboot = MachineSetup.Install(releases, pinned, Log, Arg("--user-sid"), Arg("--user-name"), keepPid, args.Contains("--engine-only"), Components(Opt("--without")), source, Opt("--cli-file")).GetAwaiter().GetResult();
+            var reboot = MachineSetup.Install(releases, pinned, Log, Arg("--user-sid"), Arg("--user-name"), keepPid, args.Contains("--engine-only"), Components(Opt("--without")), source, Opt("--cli-file"), versions).GetAwaiter().GetResult();
             return reboot ? Elevation.RebootExitCode : 0;
         }
         catch (Exception ex)

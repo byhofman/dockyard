@@ -10,7 +10,8 @@ static class WindowsSetup
 {
     // The user's choice is read here and handed on: the administrator step may run under another account's settings.
     static ToolSource Source => Settings.Load().Source;
-    static string[] SourceArgs => ["--source", Source.Argument()];
+    static IReadOnlyDictionary<Component, SemVer> Versions => TargetVersions.All(Settings.Load());
+    static string[] SourceArgs => ["--source", Source.Argument(), .. TargetVersions.Arguments(Versions)];
     // The elevated step may run from the installed copy, so the file to install is named by the process that asks.
     static string? RunningCli => ThisApp.Current == RunningApp.Cli ? Paths.Self : null;
 
@@ -21,10 +22,10 @@ static class WindowsSetup
             // The file stays open without sharing delete, so nothing can rename it and put another in its place before the
             // elevated step has copied it.
             using var held = RunningCli is { } cli && MachineSetup.InstallsCli(without) ? new FileStream(cli, FileMode.Open, FileAccess.Read, FileShare.Read) : null;
-            return await Elevation.Run(log, releases.LocalAssets, "--machine-install", [.. MachineInstallArgs(dashboard, without, Source.Argument(), RunningCli)]);
+            return await Elevation.Run(log, releases.LocalAssets, "--machine-install", [.. MachineInstallArgs(dashboard, without, Source.Argument(), RunningCli), .. TargetVersions.Arguments(Versions)]);
         }
         var (sid, name) = Elevation.CurrentUser;
-        return await MachineSetup.Install(releases, pinned, log, sid, name, Environment.ProcessId, engineOnly: !dashboard, without, Source, MachineSetup.InstallsCli(without) ? RunningCli : null);
+        return await MachineSetup.Install(releases, pinned, log, sid, name, Environment.ProcessId, engineOnly: !dashboard, without, Source, MachineSetup.InstallsCli(without) ? RunningCli : null, Versions);
     }
 
     // The same machine step whichever app asks: only the CLI brings a file of its own, itself, and only when it is chosen.
@@ -47,7 +48,7 @@ static class WindowsSetup
         if (Elevation.IsElevated)
         {
             var (sid, name) = Elevation.CurrentUser;
-            await MachineSetup.SetComponent(releases, pinned, log, component, installed, sid, name, Source, Environment.ProcessId);
+            await MachineSetup.SetComponent(releases, pinned, log, component, installed, sid, name, Source, Versions, Environment.ProcessId);
         }
         else await Elevation.Run(log, releases.LocalAssets, "--machine-component", [ComponentIds.Name(component), installed ? "add" : "remove", .. SourceArgs]);
     }
@@ -60,7 +61,7 @@ static class WindowsSetup
 
     static async Task MachineUpdate(ComponentReleases releases, PinnedDownloads pinned, Action<string> log, Component component, Release release)
     {
-        if (Elevation.IsElevated) await MachineSetup.Update(releases, pinned, log, component, release.Tag, Environment.ProcessId, Source);
+        if (Elevation.IsElevated) await MachineSetup.Update(releases, pinned, log, component, release.Tag, Environment.ProcessId, Source, Versions);
         else await Elevation.Run(log, releases.LocalAssets, "--machine-update", ComponentIds.Name(component), "--tag", release.Tag);
     }
 

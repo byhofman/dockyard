@@ -64,7 +64,7 @@ public sealed class PinnedTests : IDisposable
     {
         if (!OperatingSystem.IsWindows()) return;
         var http = new HttpClient(upstream);
-        var releases = new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, null, http);
+        var releases = new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, null, http, _ => null);
         IDockyardSource source = new WindowsDockyardSource(releases, new PinnedDownloads(http));
         foreach (var tool in Tools.All)
             Assert.Equal(await WindowsVersions.Latest(releases, tool.Id), source.Pinned(tool));

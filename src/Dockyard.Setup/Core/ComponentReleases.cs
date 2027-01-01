@@ -5,22 +5,19 @@ namespace Dockyard.Core;
 
 // Dockyard's own components' releases: which one is the latest that may be installed, and its files. Each host makes its
 // own from what it has installed, whether prereleases count and the folder --assets names; none of them has a default.
-sealed class ComponentReleases(Func<string, Task<SemVer?>> installed, Func<bool> includePrereleases, string? localAssets, HttpClient http)
+// held: the version the user holds one of them at, which then counts as its latest.
+sealed class ComponentReleases(Func<string, Task<SemVer?>> installed, Func<bool> includePrereleases, string? localAssets, HttpClient http, Func<Component, SemVer?> held)
 {
     // The installed version of a component (cli, dashboard, tray, engine), or null when it is not there.
-    public static Func<string, Task<SemVer?>> InstalledOn(Func<Component, Task<SemVer?>> installed) => component => component switch
-    {
-        ComponentIndex.CliComponent => installed(Component.DockyardCli),
-        ComponentIndex.DashboardComponent => installed(Component.Dashboard),
-        ComponentIndex.TrayComponent => installed(Component.Tray),
-        ComponentIndex.EngineComponent => installed(Component.DockyardEngine),
-        _ => Task.FromResult<SemVer?>(null),
-    };
+    public static Func<string, Task<SemVer?>> InstalledOn(Func<Component, Task<SemVer?>> installed) => component =>
+        ComponentIndex.ComponentOf(component) is { } id ? installed(id) : Task.FromResult<SemVer?>(null);
+
+    SemVer? HeldAt(string component) => ComponentIndex.ComponentOf(component) is { } id ? held(id) : null;
 
     // A host's, from what it has installed of Dockyard's apps, with the user's choice of prereleases as settings.json says it
     // at each check.
-    public static ComponentReleases For(Func<Component, Task<SemVer?>> installed, string? localAssets, HttpClient http) =>
-        new(InstalledOn(installed), () => Settings.Load().IncludePrereleases, localAssets, http);
+    public static ComponentReleases For(Func<Component, Task<SemVer?>> installed, string? localAssets, HttpClient http, Func<Component, SemVer?> held) =>
+        new(InstalledOn(installed), () => Settings.Load().IncludePrereleases, localAssets, http, held);
 
     // --assets: Dockyard's own files from a folder the user named, for offline installs and for testing a build before its
     // release. Never the installer's own folder by itself: that is usually Downloads, where any web page can leave a file.
@@ -49,6 +46,7 @@ sealed class ComponentReleases(Func<string, Task<SemVer?>> installed, Func<bool>
 
     public async Task<Release?> LatestComponentAsset(string component, string assetPattern)
     {
+        if (HeldAt(component) is { } chosen) return await ReleaseAt(component, assetPattern, chosen);
         if (await LatestComponent(component) is not { } entry) return null;
         if (!await RequirementsMet(entry)) return null;
         if (await GetTextIfFound(ComponentIndex.AssetUrl(Paths.Repo, entry.Tag, "SHA256SUMS")) is not { } sums) return null;
@@ -57,10 +55,23 @@ sealed class ComponentReleases(Func<string, Task<SemVer?>> installed, Func<bool>
             : null;
     }
 
+    // Its requirements are not looked at: the version is the user's own choice.
+    async Task<Release> ReleaseAt(string component, string assetPattern, SemVer version)
+    {
+        var tag = ComponentIndex.ComponentTag(component, version.ToString());
+        var sums = await GetTextIfFound(ComponentIndex.AssetUrl(Paths.Repo, tag, "SHA256SUMS")) ?? throw new InvalidOperationException($"There is no {component} release {version}");
+        var asset = Checksums.Names(sums).FirstOrDefault(n => Regex.IsMatch(n, assetPattern)) ?? throw new InvalidOperationException($"The {component} release {version} has nothing for this system");
+        return new Release(version, tag, ComponentIndex.AssetUrl(Paths.Repo, tag, asset));
+    }
+
+    public async Task<bool> HasRelease(Component id, SemVer version) =>
+        ComponentIndex.NameOf(id) is { } component
+        && await GetTextIfFound(ComponentIndex.AssetUrl(Paths.Repo, ComponentIndex.ComponentTag(component, version.ToString()), "SHA256SUMS")) is not null;
+
     public Task<string> DownloadImage(string targetDir) => DownloadComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.ImageAsset, targetDir);
 
     // The release of the component that owns the asset: the one named; otherwise that component's version here, so what is
-    // added matches what is installed; otherwise its latest. Without a release named, a file given with --assets wins.
+    // added matches what is installed; otherwise the version the user holds it at, or its latest. Without a release named, a file given with --assets wins.
     public async Task<string> DownloadComponentAsset(string component, string assetPattern, string targetDir, string? tag = null)
     {
         if (tag is null && LocalAsset(assetPattern) is { } local)
@@ -70,13 +81,13 @@ sealed class ComponentReleases(Func<string, Task<SemVer?>> installed, Func<bool>
             File.Copy(local, copy, overwrite: true);
             return copy;
         }
-        var release = ComponentIndex.ReleaseTag(component, await VersionOf(component), tag) ?? (await LatestRequirementsMet(component)).Tag;
+        var release = ComponentIndex.ReleaseTag(component, await VersionOf(component), tag) ?? ComponentIndex.ReleaseTag(component, HeldAt(component), tag: null) ?? (await LatestRequirementsMet(component)).Tag;
         return await DownloadReleaseAsset(release, assetPattern, targetDir);
     }
 
     // The version DownloadComponentAsset would fetch for a component, with neither a tag nor --assets.
     public async Task<SemVer> VersionToDownload(string component) =>
-        await VersionOf(component) is { } pinned && pinned != ComponentIndex.Development ? pinned : (await LatestRequirementsMet(component)).Version;
+        await VersionOf(component) is { } pinned && pinned != ComponentIndex.Development ? pinned : HeldAt(component) ?? (await LatestRequirementsMet(component)).Version;
 
     // The index holds one release per component, so the newest one that fits is the latest, or none.
     async Task<ComponentIndex.ComponentEntry> LatestRequirementsMet(string component)

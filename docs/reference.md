@@ -118,6 +118,21 @@ The tray, or the dashboard when there is no tray, looks for updates by itself ev
 
 The command-line tools (the Docker CLI, Compose, Buildx, kind, kubectl and Helm) come from the system's package manager wherever it has them: winget on Windows, Homebrew on macOS, and on Linux the Docker, Kubernetes and Helm apt or dnf repositories. They then update the way everything else on the computer does (`winget upgrade`, `brew upgrade`, `apt upgrade`), and Dockyard's **Update** offers what the package manager has. Where there is no package manager, where it fails, or when you choose **Dockyard** as the **Download source** in setup or the dashboard's **Settings › Updates & components**, the source is Dockyard: its own pinned downloads. In a terminal both take the same two words: `--source dockyard` or `--source package-manager` for setup, and `dockyard settings set source dockyard` or `package-manager` afterwards. On Windows, winget installs them for all users (`C:\Program Files\WinGet`), and Defender's prevalence rule gets an exclusion for exactly those files, so a brand-new release of a tool is not blocked.
 
+**Version** on a component's row, or `dockyard component target <name> 1.2.3`, holds it at a version: the next update moves it there, also from a newer one, and leaves it there. `latest` lets it follow the newest again, and `dockyard component target <name>` says what it follows. Which versions there are is up to the source:
+
+| Component | Versions |
+|---|---|
+| `dockyard` command, tray, dashboard, Dockyard engine | Every release of their own. An older one can lack what you use now, and forgets settings it does not know |
+| Tools from winget | Those winget has |
+| kubectl, Helm from apt or dnf | Those their repository has; for kubectl Dockyard moves to the repository of that minor version |
+| Tools from Homebrew | Only its newest |
+| Tools from Dockyard's own download | Only the one Dockyard was released with |
+| Docker Engine on Windows and in WSL | Only the one Dockyard was released with: Docker publishes no checksums for its builds |
+| Docker Engine on a Mac | The one in the Dockyard engine, so choose that one's version |
+| Docker, Compose, Buildx on Linux | Chosen with your package manager |
+
+Where there is none to choose, **Version** and `dockyard component describe <name>` say why.
+
 Everything Dockyard downloads itself (its own downloads of those tools, the engines and the credential helpers) has its version fixed per Dockyard release and is checked against a SHA-256 kept in Dockyard (`image/versions.env`, `image/versions.sha256`), so a replaced file upstream is refused. A new Dockyard release is what moves them.
 
 ### Shell helpers

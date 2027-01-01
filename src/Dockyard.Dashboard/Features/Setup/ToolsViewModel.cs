@@ -172,6 +172,17 @@ sealed class ToolsViewModel : Observable
 
     Task AskHold(ComponentItem item)
     {
+        if (item.Row.NoVersionBecause is { } why)
+        {
+            notices?.Open(item.Row.Target is null
+                ? new Dialog($"Version of {item.Row.Title}", $"{why} Updates bring that version.", "OK", _ => Task.CompletedTask)
+                : new Dialog($"Version of {item.Row.Title}", $"It is held at {item.Row.Target}, which cannot be had here. {why}", "Follow the newest", async _ =>
+                {
+                    await source.SetTargetVersion(item.Row.Id, null);
+                    await LoadAfterChange();
+                }));
+            return Task.CompletedTask;
+        }
         var field = new DialogField("Version", item.Row.Target ?? "", "1.2.3, or latest") { Validate = HoldProblem };
         notices?.Open(new Dialog($"Version of {item.Row.Title}", HoldText(item.Row), "Set", async d =>
         {
@@ -184,10 +195,11 @@ sealed class ToolsViewModel : Observable
 
     internal static string HoldText(ComponentRow row) =>
         $"{row.Title} is {(row.Target is { } held ? $"held at {held}" : "following the newest version")}. Give a version to hold it there, or latest to follow the newest. "
-        + "Updating moves it to that version, also from a newer one, and leaves it there.";
+        + "Updating moves it to that version, also from a newer one, and leaves it there."
+        + (row.Group == "Dockyard" ? " An older Dockyard can lack what you use now, and forgets settings it does not know." : "");
 
     internal static string? HoldProblem(string text) =>
-        text.Trim().Equals("latest", StringComparison.OrdinalIgnoreCase) || System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"^\d+\.\d+\.\d+$") ? null : "Use a version such as 1.2.3, or latest";
+        text.Trim().Equals("latest", StringComparison.OrdinalIgnoreCase) || System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$") ? null : "Use a version such as 1.2.3, or latest";
 
     // What goes and what stays.
     internal static string RemoveText(ComponentRow row)

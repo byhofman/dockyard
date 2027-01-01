@@ -14,8 +14,8 @@ public sealed record ComponentRow(string Id, string Title, string Group, string?
     public string Name { get; init; } = "";
     // The version the user holds it at, null when it follows the newest.
     public string? Target { get; init; }
-    // A version can be chosen for it: a tool winget installs.
-    public bool CanHold { get; init; }
+    // Why no version can be chosen for it, null when one can.
+    public string? NoVersionBecause { get; init; }
     // The day a newer release is offered, when the cooldown holds it back; null when nothing waits.
     public DateTime? WaitsUntil { get; init; }
 }

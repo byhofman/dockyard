@@ -18,7 +18,7 @@ public sealed class ComponentReleasesTests : IDisposable
     string? assets;
 
     // This test's own, as each host has its own.
-    ComponentReleases Releases => new(installed, () => false, assets, new HttpClient(github, disposeHandler: false));
+    ComponentReleases Releases => new(installed, () => false, assets, new HttpClient(github, disposeHandler: false), _ => null);
 
     public void Dispose() => Directory.Delete(dir, recursive: true);
 
@@ -235,7 +235,7 @@ public sealed class ComponentReleasesTests : IDisposable
         ServeRelease("dashboard/2.0.0", "Dockyard.Dashboard.zip", "stable");
         ServeRelease("dashboard/2.1.0-beta.1", "Dockyard.Dashboard.zip", "beta");
         ComponentReleases With(string cli, bool prereleases) =>
-            new(c => Task.FromResult<SemVer?>(c == ComponentIndex.CliComponent ? SemVer.Find(cli) : null), () => prereleases, null, new HttpClient(github, disposeHandler: false));
+            new(c => Task.FromResult<SemVer?>(c == ComponentIndex.CliComponent ? SemVer.Find(cli) : null), () => prereleases, null, new HttpClient(github, disposeHandler: false), _ => null);
         var old = With("2.0.0", prereleases: false);
         var stable = With("3.0.0", prereleases: false);
         var beta = With("3.0.0", prereleases: true);
@@ -248,12 +248,33 @@ public sealed class ComponentReleasesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_component_held_at_a_version_gets_that_release_whatever_it_requires_and_one_that_is_not_there_says_so()
+    {
+        github.Serve($"{Base}/download/index/components.json", """{ "tray": { "version": "2.0.0", "tag": "tray/v2.0.0" } }""");
+        ServeRelease("tray/v1.5.0", "Dockyard.Tray.zip", "held");
+        ComponentReleases Held(SemVer version) =>
+            new(_ => Task.FromResult<SemVer?>(null), () => false, null, new HttpClient(github, disposeHandler: false), id => id == Component.Tray ? version : null);
+        var held = Held(new(1, 5, 0));
+        var target = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            Assert.Equal("tray/v1.5.0", (await held.LatestComponentAsset(ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern))?.Tag);
+            Assert.Equal("held", File.ReadAllText(await held.DownloadComponentAsset(ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern, target)));
+            Assert.True(await held.HasRelease(Component.Tray, new(1, 5, 0)));
+            Assert.False(await held.HasRelease(Component.Tray, new(9, 9, 9)));
+            var missing = await Assert.ThrowsAsync<InvalidOperationException>(() => Held(new(9, 9, 9)).LatestComponentAsset(ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern));
+            Assert.Equal("There is no tray release 9.9.9", missing.Message);
+        }
+        finally { Directory.Delete(target, recursive: true); }
+    }
+
+    [Fact]
     public async Task Each_setup_takes_files_only_from_its_own_assets_folder()
     {
         File.WriteAllText(Path.Combine(dir, "Dockyard.Tray.zip"), "local");
         var target = Directory.CreateTempSubdirectory().FullName;
-        var withFolder = new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, dir, new HttpClient(github, disposeHandler: false));
-        var without = new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, null, new HttpClient(github, disposeHandler: false));
+        var withFolder = new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, dir, new HttpClient(github, disposeHandler: false), _ => null);
+        var without = new ComponentReleases(_ => Task.FromResult<SemVer?>(null), () => false, null, new HttpClient(github, disposeHandler: false), _ => null);
         try
         {
             Assert.Equal("local", File.ReadAllText(await withFolder.DownloadComponentAsset(ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern, target)));

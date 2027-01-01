@@ -16,6 +16,12 @@ static class ComponentIndex
     public const string VmAsset = @"^dockyard-vm-[\d.]+-aarch64\.tar\.gz$";
     public const string GuestAsset = @"^dockyard-guest-[\d.]+-x86_64\.tar\.gz$";
 
+    static readonly (string Name, Component Id)[] Released =
+        [(CliComponent, Component.DockyardCli), (DashboardComponent, Component.Dashboard), (TrayComponent, Component.Tray), (EngineComponent, Component.DockyardEngine)];
+
+    public static Component? ComponentOf(string name) => Released.Where(r => r.Name == name).Select(r => (Component?)r.Id).FirstOrDefault();
+    public static string? NameOf(Component id) => Released.Where(r => r.Id == id).Select(r => r.Name).FirstOrDefault();
+
     public static string ComponentTag(string component, string version) => $"{component}/v{version}";
 
     // Releases are read from github.com and not api.github.com: the API allows 60 anonymous calls an hour per address,

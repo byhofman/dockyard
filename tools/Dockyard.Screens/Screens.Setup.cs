@@ -125,7 +125,7 @@ static partial class Screens
     public static readonly string[] SetupNames =
     [
         "setup-before", "setup-reopened", "setup-first-run", "setup-installing", "setup-error",
-        "tools-default", "tools-focus", "tools-updating", "tools-remove", "tools-uninstall", "tools-windows",
+        "tools-default", "tools-focus", "tools-updating", "tools-remove", "tools-uninstall", "tools-windows", "tools-version", "tools-no-version",
         "settings-default", "settings-approving", "settings-engine-file", "settings-registries", "settings-login",
     ];
 
@@ -187,6 +187,10 @@ static partial class Screens
             case "tools-remove":
                 var kindTools = shell.ToolsPage;
                 kindTools.RemoveCommand.Execute(kindTools.Groups.SelectMany(g => g.Items).First(i => i.Row.Id == "Kind"));
+                break;
+            case "tools-version" or "tools-no-version":
+                var versions = shell.ToolsPage;
+                versions.HoldCommand.Execute(versions.Groups.SelectMany(g => g.Items).First(i => i.Row.Id == (screen == "tools-version" ? "Dashboard" : "LinuxEngine")));
                 break;
             case "tools-updating":
                 var tools = shell.ToolsPage;

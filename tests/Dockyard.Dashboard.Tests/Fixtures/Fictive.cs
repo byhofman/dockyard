@@ -99,7 +99,10 @@ static class Fictive
         ComponentRow Row(string id, string title, string group, string? at, string? newest, string source, string? required, string? needs, string? flag, bool canRemove = false, bool engine = false) =>
             new(id, title, group, installed ? at : null, installed ? newest : null, source, required, needs, flag,
                 CanAdd: installed && at is null && flag is not null, CanRemove: installed && canRemove && at is not null,
-                CanUpdate: installed && at is not null && newest is not null && at != newest) { Default = !installed || at is not null, HoldsContainers = engine };
+                CanUpdate: installed && at is not null && newest is not null && at != newest) {
+                    Default = !installed || at is not null, HoldsContainers = engine,
+                    NoVersionBecause = source == brew ? "Homebrew installs only its newest version." : engine ? "It comes with the Dockyard engine: choose that one's version instead." : null,
+                };
         return
         [
             Row("DockyardCli", "Dockyard", "Dockyard", "0.14.0", "0.14.0", own, "it installs and updates everything else here. Uninstall removes it.", null, null),
@@ -120,7 +123,12 @@ static class Fictive
     {
         const string winget = "winget", own = SettingDefinitions.DockyardSource;
         ComponentRow Row(string id, string title, string group, string at, string newest, string source, string? required, string? needs, string flag, bool engine = false) =>
-            new(id, title, group, at, newest, source, required, needs, flag, CanAdd: false, CanRemove: required is null, CanUpdate: at != newest) { Default = true, HoldsContainers = engine };
+            new(id, title, group, at, newest, source, required, needs, flag, CanAdd: false, CanRemove: required is null, CanUpdate: at != newest)
+            {
+                Default = true, HoldsContainers = engine,
+                NoVersionBecause = engine ? VersionChoice.DockerBuilds : null,
+                Target = id == "Kubectl" ? at : null,
+            };
         return
         [
             Row("DockyardCli", "Dockyard", "Dockyard", "0.14.0", "0.14.0", own, null, "The dockyard command. It or the dashboard has to stay: either one updates and uninstalls Dockyard.", "cli"),

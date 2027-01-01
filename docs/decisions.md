@@ -2,6 +2,38 @@
 
 Non-obvious choices, newest first.
 
+## 2027-01-01: A component can be held at a version wherever its source has more than one
+
+#472. The chosen version is what the component's "latest" is while it is held, so the check, the update and setup need no
+second path.
+
+- **The source decides what can be chosen**, and `IEngineHost.NoVersionBecause` says why where nothing can: the button
+  stays and answers, rather than being absent. Homebrew, the distribution's Docker packages and Dockyard's own tool
+  downloads have one version each. A tool version checked only against its publisher's checksum is a question on #461.
+- **A failed move to a chosen version fails the update.** Before, a package manager's refusal was logged and the update
+  said it was done. Dockyard's own copy stands in only when it is the same version.
+- **The administrator step on Windows gets the versions as an argument** (`--versions`), like the source: it may run under
+  another account, whose settings.json it read until now.
+- **Requirements from `components.json` do not apply to a chosen release**: the index knows the newest one's only.
+
+## 2027-01-01: A project whose compose file does not load here is still taken down, by its name
+
+#486. Compose reads the whole file before any command, so `down` failed on a file with an empty variable although the
+containers carry the project's name. When a command that needs no file (down, stop, start, restart, pause, unpause, kill)
+fails and `config --quiet` fails on the same file too, it runs again with `-p <name>` alone. A command that fails with a
+file that loads keeps its own error, and `up` never goes by name.
+
+## 2027-01-01: A Mac engine that hangs while booting is restarted
+
+#478. A kernel oops during boot left the VM running without an engine. Two gaps: the kernel panicked on an oops only once
+init had set the sysctl, after loading modules; and `dockyard-host`'s health check skipped an engine that had never answered.
+
+- **The kernel panics from its first instruction** (`oops=panic softlockup_panic=1 panic=10` on the command line) and the
+  VM restarts. An existing install keeps the command line in its vm.json unless it lacks these words, which are then added.
+- **A boot without an answer is late after 90 seconds and given up after 3 minutes**, then restarted by the same recovery
+  as a running engine that stops answering, with its limit on tries.
+- **Not proven:** what caused the oops, and all of this on a real Mac; the tests cover the rules, not Virtualization.framework.
+
 ## 2026-12-16: On the Mac, a mount of the engine's socket gets dockerd's own socket in the VM
 
 Owner 2026-12-16: fix in Dockyard that Testcontainers' Ryuk could not start, rather than `TESTCONTAINERS_RYUK_DISABLED`

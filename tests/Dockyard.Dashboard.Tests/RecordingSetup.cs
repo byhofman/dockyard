@@ -76,6 +76,11 @@ sealed class RecordingSetup(bool installed = true) : ISetupSource
     public Task Add(string id, IProgress<SetupProgress> progress) => Run("add " + id, progress);
     public Task Remove(string id, bool removeData, IProgress<SetupProgress> progress) => Run("remove " + id, progress);
     public Task Update(IReadOnlyList<string>? ids, IProgress<SetupProgress> progress) => Run("update " + string.Join(",", ids ?? []), progress);
+    public Task SetTargetVersion(string id, string? version)
+    {
+        Calls.Add($"target {id} {version ?? "latest"}");
+        return Task.CompletedTask;
+    }
     public IReadOnlyList<string> KeepableOnUninstall { get; set; } = [];
     public Task Uninstall(bool removeData, IReadOnlyCollection<string> keep, IProgress<SetupProgress> progress) =>
         Run(keep.Count == 0 ? "uninstall" : $"uninstall keep={string.Join(',', keep)}", progress);

@@ -17,8 +17,11 @@ sealed class ComponentListCommand(CliEnvironment env) : AsyncCommand<ListSetting
     }
 
     // As the dashboard's Tools says it: why a component has to stay, or what it needs.
-    internal static string? Note(ComponentRow row) =>
-        row.RequiredBecause is { Length: > 0 } why ? $"Required: {why}" : row.Needs;
+    internal static string? Note(ComponentRow row)
+    {
+        var note = row.RequiredBecause is { Length: > 0 } why ? $"Required: {why}" : row.Needs;
+        return row.Target is { } held ? $"Held at {held}. {note}".TrimEnd() : note;
+    }
 
     internal static JsonObject Json(ComponentRow row) => new()
     {
@@ -28,6 +31,7 @@ sealed class ComponentListCommand(CliEnvironment env) : AsyncCommand<ListSetting
         ["installed"] = row.Installed,
         ["newest"] = row.Newest,
         ["updateAvailable"] = row.CanUpdate,
+        ["target"] = row.Target,
         ["source"] = row.Source,
         ["requiredBecause"] = row.RequiredBecause,
         ["note"] = row.Needs,
