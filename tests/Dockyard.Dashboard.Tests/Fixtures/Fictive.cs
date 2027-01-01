@@ -126,7 +126,7 @@ static class Fictive
             new(id, title, group, at, newest, source, required, needs, flag, CanAdd: false, CanRemove: required is null, CanUpdate: at != newest)
             {
                 Default = true, HoldsContainers = engine,
-                NoVersionBecause = engine ? VersionChoice.DockerBuilds : null,
+                NoVersionBecause = engine ? Dockyard.Core.VersionChoice.DockerBuilds : null,
                 Target = id == "Kubectl" ? at : null,
             };
         return

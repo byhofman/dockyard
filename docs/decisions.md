@@ -29,7 +29,7 @@ file that loads keeps its own error, and `up` never goes by name.
 init had set the sysctl, after loading modules; and `dockyard-host`'s health check skipped an engine that had never answered.
 
 - **The kernel panics from its first instruction** (`oops=panic softlockup_panic=1 panic=10` on the command line) and the
-  VM restarts. An existing install keeps the command line in its vm.json unless it lacks these words, which are then added.
+  VM restarts. They are added as it boots, so an existing vm.json gets them too; one that sets them itself is left alone.
 - **A boot without an answer is late after 90 seconds and given up after 3 minutes**, then restarted by the same recovery
   as a running engine that stops answering, with its limit on tries.
 - **Not proven:** what caused the oops, and all of this on a real Mac; the tests cover the rules, not Virtualization.framework.
