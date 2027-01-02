@@ -30,9 +30,11 @@ and a tool version the user chooses is checked against its publisher's own check
 #483. Docker's nine-digit times are read by `DateTimeOffset.TryParse`, which rounds to 100 ns where the old reader cut; a
 buffer is filled with `ReadAtLeastAsync`, and a request's head is read in one place (`RequestHead`).
 
-- **The Docker Engine client stays hand-written.** It hijacks connections for attach and exec, speaks to a named pipe, a
-  socket, SSH and the relay, and is compiled ahead of time in the dashboard. Docker.DotNet builds on reflection-based JSON.
-- **The two DNS readers stay two.** The agent's rewrites packets it passes on and the host's only reads a question.
+- **The Docker Engine client stays hand-written for now.** It is under a thousand lines, used in 37 files, and covers the
+  calls Dockyard makes. `Docker.DotNet.Enhanced` 4.7 would do as well: TCP, sockets and named pipes, and JSON without
+  reflection. Nothing in it is missed today, so moving is a change of its own and not part of this clean-up.
+- **The two DNS readers stay two.** The agent's forwards what it does not answer and the host's answers for its own zones
+  only, in two projects that share no code of that kind.
 - **SemVer stays**: prereleases order Dockyard's own releases and `System.Version` has none.
 
 ## 2027-01-01: An upgrade saves as it runs what a Helm release made outside the objects its manifest names
