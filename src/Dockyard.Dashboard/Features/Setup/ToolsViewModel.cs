@@ -196,18 +196,48 @@ sealed class ToolsViewModel : Observable
                 }));
             return Task.CompletedTask;
         }
-        var updates = new DialogField("Updates", choices: [FollowNewest, HoldAt]) { Choice = item.Row.Target is null ? FollowNewest : HoldAt };
+        var goBack = item.Row.Previous is { } previous ? $"Go back to {previous}" : null;
+        var updates = new DialogField("Updates", choices: goBack is null ? [FollowNewest, HoldAt] : [FollowNewest, HoldAt, goBack]) { Choice = item.Row.Target is null ? FollowNewest : HoldAt };
         var version = new DialogField("Version", item.Row.Target ?? item.Row.Installed ?? "", "1.2.3") { Validate = HoldProblem, IsShown = item.Row.Target is not null };
-        updates.Changed += () => version.IsShown = updates.Choice == HoldAt;
-        notices?.Open(new Dialog($"Version of {item.Row.Title}", HoldText(item.Row), "Set", async d =>
+        // A version that breaks a rule is the user's to choose, once they have read which: confirming the same again sets it.
+        string? warnedOf = null;
+        void Warn(Dialog d, IReadOnlyList<string> warnings, string choice)
         {
+            if (warnings.Count == 0 || warnedOf == choice) return;
+            warnedOf = choice;
+            d.ConfirmText = "Do it anyway";
+            d.IsDanger = true;
+            throw new InvalidOperationException(string.Join(" ", warnings));
+        }
+        var dialog = new Dialog($"Version of {item.Row.Title}", HoldText(item.Row), "Set", async d =>
+        {
+            if (goBack is not null && updates.Choice == goBack)
+            {
+                var plan = await source.PlanRollBack(item.Row.Id);
+                Warn(d, plan.Warnings, goBack);
+                var moves = string.Join(" and ", plan.Moves.Select(m => $"{m.Title} to {m.To}"));
+                // Once this dialog is gone, since the run can ask about programs that use the files.
+                d.Closed += () => _ = Act(Items.Where(i => plan.Moves.Any(m => m.Id == i.Row.Id)).ToList(), $"Moving {moves}", "Moving…", $"Moved {moves}, and held there", p => source.RollBack(plan, p), plan.Moves.Select(m => m.Id).ToList());
+                return;
+            }
             var held = updates.Choice == HoldAt ? Typed(version.Value) : null;
+            if (held is not null) Warn(d, await source.VersionWarnings(item.Row.Id, held), held);
             await source.SetTargetVersion(item.Row.Id, held);
             await LoadAfterChange();
             notices.ShowInfo(held is null ? $"{item.Row.Title} follows the newest version"
                 : held == item.Row.Installed ? $"{item.Row.Title} stays at {held}"
                 : $"{item.Row.Title} is held at {held}. Move brings it there.");
-        }, fields: [updates, version], canConfirm: _ => updates.Choice == FollowNewest || version.Value.Length > 0 && HoldProblem(version.Value) is null));
+        }, fields: [updates, version], canConfirm: _ => updates.Choice != HoldAt || version.Value.Length > 0 && HoldProblem(version.Value) is null);
+        void Changed()
+        {
+            version.IsShown = updates.Choice == HoldAt;
+            warnedOf = null;
+            dialog.ConfirmText = "Set";
+            dialog.IsDanger = false;
+        }
+        updates.Changed += Changed;
+        version.Changed += Changed;
+        notices?.Open(dialog);
         return Task.CompletedTask;
     }
 
@@ -229,7 +259,8 @@ sealed class ToolsViewModel : Observable
     {
         var how = row.Source == SettingDefinitions.DockyardSource ? "" : $" through {row.Source}";
         var stays = row.HasData ? "Its images and containers stay unless you choose otherwise below." : "Your images, containers and settings stay.";
-        return $"{row.Title} is taken off this computer{how}. {stays} You can add it again here later.";
+        var without = row.UsedBy.Count == 0 ? "" : $" Without it these stop working: {string.Join(", ", row.UsedBy)}.";
+        return $"{row.Title} is taken off this computer{how}.{without} {stays} You can add it again here later.";
     }
 
     Task AskUninstall()

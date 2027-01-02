@@ -1,3 +1,5 @@
+using Dockyard.Kind;
+
 namespace Dockyard.Core;
 
 // What each component needs to do its work, and so what stops working when one goes. A component that is not in a host's
@@ -22,8 +24,8 @@ static class ComponentRelations
     static readonly (string Feature, Component Needs)[] Features =
     [
         ("clusters", Component.Kind),
-        ("cluster add-ons", Component.Helm),
-        ("NFS storage", Component.Helm),
+        ($"cluster add-ons ({string.Join(", ", ClusterAddons.All.Select(a => a.Title))})", Component.Helm),
+        ("NFS storage for clusters", Component.Helm),
     ];
 
     public static IReadOnlyList<ComponentInfo> NeedsOf(IReadOnlyList<ComponentInfo> catalog, Component id) =>

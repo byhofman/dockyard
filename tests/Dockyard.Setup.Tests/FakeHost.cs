@@ -77,7 +77,11 @@ sealed class FakeHost : IEngineHost
     public string? NoVersionBecause(Component component) => NoVersion;
     public HashSet<string> NoSuchVersions { get; } = [];
     public Task<bool> HasVersion(Component component, SemVer version) => Task.FromResult(!NoSuchVersions.Contains(version.ToString()));
-    Task<SemVer?> IEngineHost.Installed(Component component) => Task.FromResult<SemVer?>(Installed && !Missing.Contains(component) ? new Version(1, 0, 0) : null);
+    Task<SemVer?> IEngineHost.Installed(Component component) => Task.FromResult<SemVer?>(Installed && !Missing.Contains(component) ? Versions.GetValueOrDefault(component, new(1, 0, 0)) : null);
+    // What is installed of a component, 1.0.0 until an update moved it.
+    public Dictionary<Component, SemVer> Versions { get; } = [];
+    public HashSet<Component> StaysWhereItIs { get; } = [];
+    public Dictionary<Component, Dictionary<string, SemVer>> RequiresOf { get; } = [];
 
     public Task<bool> SetComponent(Action<string> log, Component component, bool installed, bool removeData = false)
     {
@@ -94,11 +98,13 @@ sealed class FakeHost : IEngineHost
     {
         if (LatestFailure is { } failure) return Task.FromException<Release?>(failure);
         var newest = NewestOf.GetValueOrDefault(component, Newest);
-        return Task.FromResult<Release?>(new Release(newest, $"v{newest}", null));
+        return Task.FromResult<Release?>(new Release(newest, $"v{newest}", null) { Requires = RequiresOf.GetValueOrDefault(component) });
     }
     public Task<bool> Update(Action<string> log, IReadOnlyList<(Component Component, Release? Release)> components)
     {
         Calls.Add("update " + string.Join(",", components.Select(c => ComponentIds.Name(c.Component))));
+        foreach (var (component, release) in components)
+            if (release is not null && !StaysWhereItIs.Contains(component)) Versions[component] = release.Version;
         Replacing?.Invoke();
         return Task.FromResult(false);
     }

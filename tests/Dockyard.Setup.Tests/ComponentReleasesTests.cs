@@ -132,17 +132,17 @@ public sealed class ComponentReleasesTests : IDisposable
     }
 
     [Fact]
-    public async Task An_update_waits_until_every_component_it_requires_is_new_enough()
+    public async Task A_release_says_what_it_requires_of_the_other_components()
     {
         github.Serve($"{Base}/download/index/components.json",
             """{ "dashboard": { "version": "2.0.0", "tag": "dashboard/2.0.0", "requires": { "cli": "2.0.0", "tray": "1.5.0" } } }""");
         ServeRelease("dashboard/2.0.0", "Dockyard.Dashboard.zip", "dashboard");
-        Dictionary<string, Version> versions = new() { [ComponentIndex.CliComponent] = new(2, 0, 0), [ComponentIndex.TrayComponent] = new(1, 4, 0) };
-        installed = c => Task.FromResult<SemVer?>(versions.GetValueOrDefault(c));
+        installed = _ => Task.FromResult<SemVer?>(new Version(1, 0, 0));
 
-        Assert.Null(await Releases.LatestComponentAsset(ComponentIndex.DashboardComponent, ComponentIndex.DashboardZipPattern));
-        versions[ComponentIndex.TrayComponent] = new(1, 5, 0);
-        Assert.Equal("dashboard/2.0.0", (await Releases.LatestComponentAsset(ComponentIndex.DashboardComponent, ComponentIndex.DashboardZipPattern))!.Tag);
+        var release = await Releases.LatestComponentAsset(ComponentIndex.DashboardComponent, ComponentIndex.DashboardZipPattern);
+
+        Assert.Equal("dashboard/2.0.0", release!.Tag);
+        Assert.Equal([new("cli", new SemVer(2, 0, 0)), new("tray", new SemVer(1, 5, 0))], release.Requires!.OrderBy(r => r.Key));
     }
 
     [Fact]

@@ -125,15 +125,29 @@ The command-line tools (the Docker CLI, Compose, Buildx, kind, kubectl and Helm)
 | `dockyard` command, tray, dashboard, Dockyard engine | Their own releases from 0.11.0 on that have a build for your system. An older one can lack what you use now, and forgets settings it does not know |
 | Tools from winget | Those winget has |
 | kubectl, Helm from apt or dnf | Those their repository has; for kubectl Dockyard moves to the repository of that minor version |
-| Tools from Homebrew | Only its newest |
-| Tools from Dockyard's own download | Only the one Dockyard was released with |
+| Compose, Buildx, kind, kubectl, Helm from Homebrew or Dockyard's own download | Those their publisher has. Homebrew installs only its newest, so a version you choose comes from Dockyard's own download, for that tool alone |
+| Docker CLI from Homebrew | Only its newest |
+| Docker CLI from Dockyard's own download | Only the one Dockyard was released with |
 | Docker Engine on Windows and in WSL | Only the one Dockyard was released with: Docker publishes no checksums for its builds |
 | Docker Engine on a Mac | The one in the Dockyard engine, so choose that one's version |
 | Docker, Compose, Buildx on Linux | Chosen with your package manager |
 
 Where there is none to choose, **Version** and `dockyard component describe <name>` say why.
 
-Everything Dockyard downloads itself (its own downloads of those tools, the engines and the credential helpers) has its version fixed per Dockyard release and is checked against a SHA-256 kept in Dockyard (`image/versions.env`, `image/versions.sha256`), so a replaced file upstream is refused. A new Dockyard release is what moves them.
+**Go back to …** under **Version**, or `dockyard component rollback <name>`, goes back to the version before the last update Dockyard did and holds it there.
+
+Some versions only work together. An update that would break one of these rules is not offered, and its row says which rule; parts of Dockyard that fit each other only at their new versions move in one step, also when you name one of them.
+
+| Rule | Whose it is |
+|---|---|
+| The `dockyard` command, the dashboard and the tray are of the same minor version | Dockyard's |
+| The Dockyard engine is not older than the command, the dashboard and the tray ask for | Dockyard's, written into each release |
+| kubectl is at most one minor version from each of your clusters | Kubernetes' |
+| The Kubernetes version of each of your clusters is one the installed kind brings, as far as Dockyard knows it: for the kind it was released with | kind's |
+
+An older version that breaks a rule is still yours to choose: the dashboard and the command say what it breaks first, and `rollback` then takes `--force`. `dockyard component describe <name>` also shows what a component does not work without and what uses it.
+
+Everything Dockyard downloads itself (its own downloads of those tools, the engines and the credential helpers) has its version fixed per Dockyard release and is checked against a SHA-256 kept in Dockyard (`image/versions.env`, `image/versions.sha256`), so a replaced file upstream is refused. A new Dockyard release is what moves them. Only a version you choose yourself is checked against the checksum its publisher puts next to it instead.
 
 ### Shell helpers
 

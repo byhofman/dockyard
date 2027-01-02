@@ -14,8 +14,6 @@ sealed class LinuxPackages(LinuxRoot root) : IPackageManager
 
     public bool Carries(CliTool tool) => tool == Tools.Kubectl || tool == Tools.Helm;
 
-    public static bool CanChoose(CliTool tool) => Family is "apt" or "dnf" && (tool == Tools.Kubectl || tool == Tools.Helm);
-
     public Task<bool> IsAvailable() => Task.FromResult(Family is "apt" or "dnf");
 
     public async Task<SemVer?> Installed(CliTool tool)

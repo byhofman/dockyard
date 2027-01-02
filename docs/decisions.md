@@ -2,6 +2,39 @@
 
 Non-obvious choices, newest first.
 
+## 2027-01-02: Versions that only work together move together, and an older one can be had back
+
+#461, settled by the owner on 2027-01-01: the same minor version is asked of the command, the dashboard and the tray only,
+and a tool version the user chooses is checked against its publisher's own checksum.
+
+- **Rules are what a publisher states** (`VersionRules`): kubectl within one minor version of each cluster, a cluster's node
+  image among those of the kind Dockyard is released with (of another kind nothing is known, so nothing is said), the three
+  apps on one minor version, and the lowest engine an app release names. There is no rule for Compose, Buildx and the Docker
+  CLI: the Docker client in current Compose takes API 1.40 (moby `client/v0.6.4`), which every engine since 19.03 speaks. A
+  planned one at 1.44 would have been wrong.
+- **Only a break that is new or worse holds an update back.** What was already out of line does not stop a step nearer.
+- **The whole set is judged at once** (`UpdatePlan`), so parts that fit only at their new versions are offered and moved
+  together. Naming one in `dockyard update` takes the others along; an update that still breaks a rule is refused.
+- **The engine's lower bound** stands in `scripts/component-requires.json` and goes into `components.json` with each release
+  of an app. An app whose engine is not out is not put in the index. Such a release used to look as if there was none.
+- **A chosen version is the user's**: the rule it breaks is named first, and then it is done. What breaks is not remembered.
+- **Going back is choosing the version before the last update.** Only that version is kept (`previous-versions.json`). Its
+  file is downloaded again and checked against the publisher's checksum, so there is no second list of hashes to keep.
+- **Homebrew installs only its newest**, so an older version of one tool is Dockyard's own download until that tool follows
+  the newest again. The Docker CLI has no such way: Docker publishes no checksums.
+- A cluster on a Kubernetes version Dockyard has no node image of is not made again: kind would take its own default without
+  a word.
+
+## 2027-01-02: .NET's own times, buffers and JSON escaping in place of Dockyard's
+
+#483. Docker's nine-digit times are read by `DateTimeOffset.TryParse`, which rounds to 100 ns where the old reader cut; a
+buffer is filled with `ReadAtLeastAsync`, and a request's head is read in one place (`RequestHead`).
+
+- **The Docker Engine client stays hand-written.** It hijacks connections for attach and exec, speaks to a named pipe, a
+  socket, SSH and the relay, and is compiled ahead of time in the dashboard. Docker.DotNet builds on reflection-based JSON.
+- **The two DNS readers stay two.** The agent's rewrites packets it passes on and the host's only reads a question.
+- **SemVer stays**: prereleases order Dockyard's own releases and `System.Version` has none.
+
 ## 2027-01-01: An upgrade saves as it runs what a Helm release made outside the objects its manifest names
 
 Adds to the 2026-11-30 upgrade entry. Every object with a release's annotation was left out, as if the manifest brought it

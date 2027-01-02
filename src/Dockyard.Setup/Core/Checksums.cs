@@ -15,6 +15,14 @@ static class Checksums
     public static string? Expected(string sums, string fileName) =>
         Entries(sums).Where(e => e.Name == fileName).Select(e => e.Hash).FirstOrDefault();
 
+    // A publisher's: its name next to the hash, or, as Kubernetes does, one file's hash and nothing else.
+    public static string Published(string sums, string fileName)
+    {
+        var hash = Expected(sums, fileName) ?? sums.Trim();
+        return hash.Length == 64 && hash.All(char.IsAsciiHexDigit) ? hash
+            : throw new InvalidOperationException($"The publisher's checksums do not list {fileName}");
+    }
+
     public static void Verify(string sums, string file)
     {
         var name = Path.GetFileName(file);

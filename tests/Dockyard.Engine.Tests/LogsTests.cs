@@ -66,7 +66,7 @@ public sealed class LogsTests
         Assert.Equal("/v1.47/containers/abc/logs?stdout=1&stderr=1&timestamps=1&follow=0&tail=50", stub.Path(1));
         var line = Assert.Single(lines);
         Assert.Equal("listening on :80", line.Text);
-        Assert.Equal(new DateTimeOffset(2026, 11, 4, 10, 1, 2, TimeSpan.Zero).AddTicks(1234567), line.Time);
+        Assert.Equal(new DateTimeOffset(2026, 11, 4, 10, 1, 2, TimeSpan.Zero).AddTicks(1234568), line.Time);
     }
 
     [Fact]

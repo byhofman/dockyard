@@ -189,7 +189,10 @@ public sealed partial class DockyardSetup : IDisposable
         return ids.Count == 0 ? Task.CompletedTask : Update(ids, progress);
     }
 
-    internal sealed record ComponentCheck(Component Component, ComponentRow Row, bool IsPresent, string? Error, bool CouldNotCheck, Release? Latest = null);
+    internal sealed record ComponentCheck(Component Component, ComponentRow Row, bool IsPresent, string? Error, bool CouldNotCheck, Release? Latest = null)
+    {
+        public SemVer? Installed { get; init; }
+    }
 
     // ids null checks everything, which the update checks count as a check. skipStoppedEngines: a component whose check
     // would start a stopped engine, such as the WSL distro, is left out.
@@ -198,8 +201,9 @@ public sealed partial class DockyardSetup : IDisposable
         List<ComponentInfo> targets = [];
         foreach (var c in Catalog.Where(c => ids is null || ids.Contains(c.Id)))
             if (!skipStoppedEngines || c.CheckNeedsEngine is not { } needs || await host.IsRunning(needs)) targets.Add(c);
-        var checks = await Task.WhenAll(targets.Select(c => Task.Run(() => CheckOne(c), ct)));
+        IReadOnlyList<ComponentCheck> checks = await Task.WhenAll(targets.Select(c => Task.Run(() => CheckOne(c), ct)));
         foreach (var check in checks.Where(c => c.Error is null)) newest[check.Component] = (check.Latest, HeldAt(check.Component));
+        checks = await HoldBack(checks);
         ct.ThrowIfCancellationRequested();
         if (ids is null) Duties.Checked(all: checks.All(c => c.Error is null));
         UpdateState.Checked(settings.Folder, checks.Where(c => c.Error is null).Select(c => (c.Row.Id, c.Row.CanUpdate)));
@@ -217,12 +221,12 @@ public sealed partial class DockyardSetup : IDisposable
             source = installed is null ? null : await host.Source(c.Id);
             present = PresentByFiles(c.Id) ?? installed is not null;
             var latest = await host.Latest(c.Id);
-            return new ComponentCheck(c.Id, Row(c, present, installed, latest, source, WaitsUntil(c, installed, latest)), present, null, false, latest);
+            return new ComponentCheck(c.Id, Row(c, present, installed, latest, source, WaitsUntil(c, installed, latest)), present, null, false, latest) { Installed = installed };
         }
         catch (Exception e)
         {
             var error = Errors.Explain(e, $"checking {c.Name}");
-            return new ComponentCheck(c.Id, Row(c, present, installed, null, source) with { CheckError = error }, present, error, e is HttpRequestException http && Downloads.IsRateLimited(http));
+            return new ComponentCheck(c.Id, Row(c, present, installed, null, source) with { CheckError = error }, present, error, e is HttpRequestException http && Downloads.IsRateLimited(http)) { Installed = installed };
         }
     }
 
@@ -252,8 +256,13 @@ public sealed partial class DockyardSetup : IDisposable
         // Dockyard itself goes by Uninstall, which takes everything else along.
         CanRemove: host.IsInstalled && c.IsOptional && present && c.Id != host.SelfComponent && WhyNotRemovable(c.Id) is null,
         CanUpdate: installed is not null && latest is not null && (latest.Version > installed && waitsUntil is null || latest.Version != installed && IsHeldAt(c.Id, latest.Version)))
-    { WaitsUntil = waitsUntil, NoVersionBecause = host.NoVersionBecause(c.Id),
+    { UsedBy = UsersOf(c.Id), Uses = ComponentRelations.NeedsOf(Catalog, c.Id).Select(n => n.Title).ToList(),
+      Previous = installed is null || host.NoVersionBecause(c.Id) is not null ? null : Previous(c.Id, installed),
+      WaitsUntil = waitsUntil, NoVersionBecause = host.NoVersionBecause(c.Id),
       Target = HeldAt(c.Id)?.ToString(), HasData = c.IsEngine, HoldsContainers = EngineComponents.Contains(c.Id), Default = host.IsInstalled ? present : c.Default, Name = Name(c) };
+
+    IReadOnlyList<string> UsersOf(Component id) =>
+        [.. ComponentRelations.UsersOf(Catalog, id).Where(u => IsPresent(u.Id)).Select(u => u.Title), .. ComponentRelations.FeaturesOn(id)];
 
     // The latest the check found is the version the component is held at, which a newer installed one moves to as well.
     bool IsHeldAt(Component id, SemVer latest) => HeldAt(id) == latest;
@@ -309,6 +318,7 @@ public sealed partial class DockyardSetup : IDisposable
     {
         var component = Find(id);
         if (WhyNotRemovable(component.Id) is { } why) throw new InvalidOperationException(why);
+        if (UsersOf(component.Id) is { Count: > 0 } users) progress.Report(new SetupProgress($"Without {component.Title} these stop working: {string.Join(", ", users)}", SetupProgressKind.Warning));
         return Change(component, installed: false, removeData, progress);
     }
 
@@ -361,8 +371,7 @@ public sealed partial class DockyardSetup : IDisposable
             foreach (var component in ids.Select(Find))
             {
                 // A version chosen since the check, here or with the command, makes what it found out of date.
-                var release = newest.TryGetValue(component.Id, out var known) && known.Target == HeldAt(component.Id) ? known.Release : null;
-                release ??= await host.Latest(component.Id);
+                var release = await Latest(component.Id);
                 if (release is not null && IsHeldAt(component.Id, release.Version) && await host.Installed(component.Id) == release.Version)
                     log($"{component.Title} is at {release.Version}, the version chosen for it");
                 else items.Add((component.Id, release));
@@ -372,6 +381,7 @@ public sealed partial class DockyardSetup : IDisposable
             log("Everything is up to date");
             return;
         }
+        if (ids is not null) items = await Together(items, log);
         // Dockyard itself last: the command that does the rest is what it replaces.
         items = [.. items.OrderBy(i => i.Component == host.SelfComponent)];
         progress.Report(new SetupProgress($"Updating {string.Join(", ", items.Select(i => Find(i.Component).Title))}", Step: 1, Steps: 1));
@@ -380,8 +390,10 @@ public sealed partial class DockyardSetup : IDisposable
         if (here.Count > 0)
         {
             var dashboardWasOpen = DashboardOpen();
+            var before = await InstalledOf(here.Select(i => i.Component));
             var exits = await host.Update(log, here);
-            UpdateState.Updated(settings.Folder, here.Select(i => ComponentIds.Name(i.Component)));
+            var moved = await Moved(here, before, exits, log);
+            UpdateState.Updated(settings.Folder, moved.Select(ComponentIds.Name));
             ReopenDashboard(dashboardWasOpen);
             if (exits) ExitRequested?.Invoke();
         }

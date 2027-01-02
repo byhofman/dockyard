@@ -258,13 +258,13 @@ sealed class MacComponents(ICommandRunner runner, HttpClient http, string? local
         }
     }
 
-    public async Task InstallPlugin(Action<string> log, string name, Release release)
+    public async Task InstallPlugin(Action<string> log, CliTool tool, Release pin, SemVer? version)
     {
         Directory.CreateDirectory(MacLayout.PluginDir);
-        var target = Path.Combine(MacLayout.PluginDir, name);
+        var target = Path.Combine(MacLayout.PluginDir, tool.Command);
         MacPlugins.SetAsideLinkedPlugin(target, MacLayout.PluginLinksDir);
-        await Downloader.Download(release, target);
-        log($"{name} {release.Tag}");
+        var release = await Downloader.Tool(tool, pin, version, target);
+        log($"{tool.Command} {release.Tag}");
     }
 
     public static void RemovePlugin(string name) => MacPlugins.RemovePlugin(Path.Combine(MacLayout.PluginDir, name), MacLayout.PluginLinksDir);

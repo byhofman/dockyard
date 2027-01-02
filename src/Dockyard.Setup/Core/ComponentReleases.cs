@@ -48,10 +48,9 @@ sealed class ComponentReleases(Func<string, Task<SemVer?>> installed, Func<bool>
     {
         if (HeldAt(component) is { } chosen) return await ReleaseAt(component, assetPattern, chosen);
         if (await LatestComponent(component) is not { } entry) return null;
-        if (!await RequirementsMet(entry)) return null;
         if (await GetTextIfFound(ComponentIndex.AssetUrl(Paths.Repo, entry.Tag, "SHA256SUMS")) is not { } sums) return null;
         return Checksums.Names(sums).FirstOrDefault(n => Regex.IsMatch(n, assetPattern)) is { } asset
-            ? new Release(entry.Version, entry.Tag, ComponentIndex.AssetUrl(Paths.Repo, entry.Tag, asset))
+            ? new Release(entry.Version, entry.Tag, ComponentIndex.AssetUrl(Paths.Repo, entry.Tag, asset)) { Requires = entry.Requires }
             : null;
     }
 
@@ -125,8 +124,6 @@ sealed class ComponentReleases(Func<string, Task<SemVer?>> installed, Func<bool>
         Downloads.EnsureSuccess(response, url);
         return await response.Content.ReadAsStringAsync();
     }
-
-    public async Task<bool> Exists(string url) => await GetTextIfFound(url) is not null;
 
     async Task<string?> GetTextIfFound(string url)
     {

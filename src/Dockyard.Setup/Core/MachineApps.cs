@@ -15,16 +15,16 @@ static class MachineApps
         (Component.Buildx, "docker-buildx.exe", DockerReleases.WindowsBuildx),
     ];
 
-    public static async Task UpdatePlugin(PinnedDownloads pinned, Action<string> log, Component component)
+    public static async Task UpdatePlugin(PinnedDownloads pinned, Action<string> log, CliTool tool, SemVer? version)
     {
-        var plugin = Plugins.Single(p => p.Component == component);
+        var plugin = Plugins.Single(p => p.Component == tool.Id);
         Directory.CreateDirectory(Paths.PluginDir);
         var target = Path.Combine(Paths.PluginDir, plugin.File);
         var incoming = target + ".new";
-        await pinned.Download(plugin.Release, incoming);
+        var release = await pinned.Tool(tool, plugin.Release, version, incoming);
         InUseFiles.MoveAside(target);
         File.Move(incoming, target);
-        log($"{plugin.File} {plugin.Release.Tag}");
+        log($"{plugin.File} {release.Tag}");
     }
 
     public static void RemovePlugin(Action<string> log, Component component)
@@ -36,15 +36,15 @@ static class MachineApps
         log($"Removed {plugin.File}");
     }
 
-    public static async Task InstallTool(PinnedDownloads pinned, Action<string> log, CliTool tool)
+    public static async Task InstallTool(PinnedDownloads pinned, Action<string> log, CliTool tool, SemVer? version)
     {
         Directory.CreateDirectory(Paths.DockerDir);
         var target = Paths.ToolExe(tool);
         var incoming = target + ".new";
-        await pinned.Tool(tool, incoming);
+        var release = await pinned.Tool(tool, Tools.Pinned(tool), version, incoming);
         InUseFiles.MoveAside(target);
         File.Move(incoming, target);
-        log($"{tool.Command} {Tools.Pinned(tool).Tag}");
+        log($"{tool.Command} {release.Tag}");
     }
 
     public static void RemoveTool(Action<string> log, CliTool tool)

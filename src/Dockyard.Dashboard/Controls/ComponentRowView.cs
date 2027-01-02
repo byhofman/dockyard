@@ -13,6 +13,8 @@ sealed class ComponentRowView : Grid
 {
     public static readonly StyledProperty<string?> TitleProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(Title));
     public static readonly StyledProperty<string?> NeedsProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(Needs));
+    public static readonly StyledProperty<string?> UsedByProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(UsedBy));
+    public static readonly StyledProperty<string?> HeldBackProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(HeldBack));
     public static readonly StyledProperty<string?> RequiredBecauseProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(RequiredBecause));
     public static readonly StyledProperty<string?> InstalledProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(Installed));
     public static readonly StyledProperty<string?> NewestProperty = AvaloniaProperty.Register<ComponentRowView, string?>(nameof(Newest));
@@ -36,6 +38,8 @@ sealed class ComponentRowView : Grid
 
     public string? Title { get => GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
     public string? Needs { get => GetValue(NeedsProperty); set => SetValue(NeedsProperty, value); }
+    public string? UsedBy { get => GetValue(UsedByProperty); set => SetValue(UsedByProperty, value); }
+    public string? HeldBack { get => GetValue(HeldBackProperty); set => SetValue(HeldBackProperty, value); }
     public string? RequiredBecause { get => GetValue(RequiredBecauseProperty); set => SetValue(RequiredBecauseProperty, value); }
     public string? Installed { get => GetValue(InstalledProperty); set => SetValue(InstalledProperty, value); }
     public string? Newest { get => GetValue(NewestProperty); set => SetValue(NewestProperty, value); }
@@ -62,6 +66,7 @@ sealed class ComponentRowView : Grid
     readonly TextBlock title = new() { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
     readonly SourceBadge source = new() { Margin = new Thickness(0, 1) };
     readonly TextBlock detail = new() { TextWrapping = TextWrapping.Wrap };
+    readonly TextBlock usedBy = new() { TextWrapping = TextWrapping.Wrap };
     readonly StackPanel version = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0), MinWidth = 110, Spacing = 1 };
     readonly TextBlock installed = new() { HorizontalAlignment = HorizontalAlignment.Right };
     readonly TextBlock available = new() { HorizontalAlignment = HorizontalAlignment.Right };
@@ -102,6 +107,8 @@ sealed class ComponentRowView : Grid
         pick.IsCheckedChanged += (_, _) => IsPicked = pick.IsChecked == true;
         detail.Classes.Add("muted");
         detail.Classes.Add("small");
+        usedBy.Classes.Add("muted");
+        usedBy.Classes.Add("small");
         installed.Classes.Add("mono");
         available.Classes.Add("small");
         available.Token(TextBlock.ForegroundProperty, "AccentText");
@@ -118,7 +125,7 @@ sealed class ComponentRowView : Grid
         required.Click += (_, _) => ToolTip.SetIsOpen(required, !ToolTip.GetIsOpen(required));
 
         var heading = new WrapPanel { Children = { title, source } };
-        var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Children = { heading, detail, busy } };
+        var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Children = { heading, detail, usedBy, busy } };
         version.Children.Add(installed);
         version.Children.Add(available);
         actions.Children.Add(add);
@@ -179,7 +186,10 @@ sealed class ComponentRowView : Grid
         title.Text = Title;
         var about = isRequired ? Sentence(RequiredBecause!) : Needs;
         var choice = Target is null ? null : NoVersionBecause is null ? $"Held at {Target}." : $"Held at {Target}, which cannot be had here. {NoVersionBecause}";
-        detail.Text = string.Join(' ', new[] { choice, about, ShowsPick ? null : CheckError }.Where(t => !string.IsNullOrEmpty(t)));
+        var waitsFor = HeldBack is null ? null : $"{Newest} is not offered yet: {HeldBack}";
+        usedBy.Text = UsedBy;
+        usedBy.IsVisible = !ShowsPick && !string.IsNullOrEmpty(UsedBy);
+        detail.Text = string.Join(' ', new[] { choice, waitsFor, about, ShowsPick ? null : CheckError }.Where(t => !string.IsNullOrEmpty(t)));
         detail.IsVisible = !string.IsNullOrEmpty(detail.Text);
         Avalonia.Automation.AutomationProperties.SetName(this, Title);
 
@@ -198,7 +208,7 @@ sealed class ComponentRowView : Grid
         var moves = hasUpdate && Target == Newest;
         var waits = !hasUpdate && WaitText is not null;
         var verb = moves ? "Move" : waits ? "Update now" : "Update";
-        available.Text = CheckError is not null ? "not checked" : moves ? $"{Newest} chosen" : hasUpdate ? $"{Newest} available" : Target is not null && Target == Installed ? "held" : WaitText;
+        available.Text = CheckError is not null ? "not checked" : moves ? $"{Newest} chosen" : hasUpdate ? $"{Newest} available" : Target is not null && Target == Installed ? "held" : HeldBack is not null ? $"{Newest} held back" : WaitText;
         available.IsVisible = !string.IsNullOrEmpty(available.Text);
         update.Content = verb;
         update.IsVisible = (hasUpdate || waits) && !ShowsPick;

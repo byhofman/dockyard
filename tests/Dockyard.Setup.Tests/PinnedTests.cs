@@ -32,6 +32,66 @@ public sealed class PinnedTests : IDisposable
         }
     }
 
+    public static TheoryData<string, string> Publishers => new()
+    {
+        { "Compose", "https://github.com/docker/compose/releases/download/v1.2.3/docker-compose-linux-x86_64.sha256" },
+        { "Buildx", "https://github.com/docker/buildx/releases/download/v1.2.3/checksums.txt" },
+        { "Kind", "https://github.com/kubernetes-sigs/kind/releases/download/v1.2.3/kind-linux-amd64.sha256sum" },
+        { "Kubectl", "https://dl.k8s.io/release/v1.2.3/bin/linux/amd64/kubectl.sha256" },
+        { "Helm", "https://get.helm.sh/helm-v1.2.3-linux-amd64.tar.gz.sha256sum" },
+    };
+
+    static Release LinuxPin(string tool) => tool switch
+    {
+        "Compose" => DockerReleases.LinuxCompose,
+        "Buildx" => DockerReleases.LinuxBuildx,
+        "Kind" => Pinned.Kind("kind-linux-amd64"),
+        "Kubectl" => Pinned.Kubectl("linux/amd64/kubectl"),
+        _ => Pinned.Helm("linux-amd64.tar.gz"),
+    };
+
+    [Theory]
+    [MemberData(nameof(Publishers))]
+    public void A_chosen_version_s_checksum_is_where_its_publisher_puts_it(string tool, string checksums)
+    {
+        var chosen = PublishedVersions.Of(LinuxPin(tool), new SemVer(1, 2, 3));
+        Assert.Equal(checksums, PublishedVersions.ChecksumUrl(Tools.All.Single(t => t.Id.ToString() == tool), chosen.DownloadUrl!));
+    }
+
+    [Theory]
+    [InlineData("{0}")]
+    [InlineData("{0} *kind-linux-amd64")]
+    [InlineData("0000  other\n{0}  kind-linux-amd64\n")]
+    public async Task A_chosen_version_is_only_kept_when_it_matches_its_publisher_s_checksum(string sums)
+    {
+        var pin = LinuxPin("Kind");
+        var url = PublishedVersions.Of(pin, new SemVer(0, 30, 0)).DownloadUrl!;
+        var target = Path.Combine(dir, "kind");
+        upstream.Files[url] = "binary";
+        upstream.Files[url + ".sha256sum"] = string.Format(sums, Sum("binary"));
+        Assert.True(await pinned.IsPublished(Tools.Kind, pin, new SemVer(0, 30, 0)));
+        Assert.False(await pinned.IsPublished(Tools.Kind, pin, new SemVer(0, 30, 9)));
+        await pinned.Tool(Tools.Kind, pin, new SemVer(0, 30, 0), target);
+        Assert.Equal("binary", File.ReadAllText(target));
+
+        upstream.Files[url] = "replaced";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => pinned.Tool(Tools.Kind, pin, new SemVer(0, 30, 0), target));
+        upstream.Files[url + ".sha256sum"] = "<html>not checksums</html>";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => pinned.Tool(Tools.Kind, pin, new SemVer(0, 30, 0), target));
+        Assert.Equal("binary", File.ReadAllText(target));
+    }
+
+    // The publisher's word never stands in for the reviewed checksum of a version Dockyard brings by itself.
+    [Fact]
+    public async Task The_pinned_version_keeps_its_reviewed_checksum_also_when_it_is_chosen()
+    {
+        var pin = LinuxPin("Kind");
+        upstream.Files[pin.DownloadUrl!] = "replaced";
+        upstream.Files[pin.DownloadUrl! + ".sha256sum"] = Sum("replaced");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => pinned.Tool(Tools.Kind, pin, pin.Version, Path.Combine(dir, "kind")));
+        Assert.DoesNotContain(upstream.Requested, r => r.EndsWith(".sha256sum"));
+    }
+
     static string Sum(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
 
     // Everything any host or the image build asks for, on every platform, whatever system the tests run on.

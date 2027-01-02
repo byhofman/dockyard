@@ -85,8 +85,8 @@ sealed class WindowsHost : IEngineHost
     public Task<Release?> Latest(Component component) =>
         Tools.Find(component) is { } tool ? tools.Latest(tool) : WindowsVersions.Latest(releases, component);
     public string? NoVersionBecause(Component component) => component is Component.Engine or Component.LinuxEngine ? VersionChoice.DockerBuilds
-        : Tools.Find(component) is not null && tools.Packages is null ? VersionChoice.OwnDownload("winget") : null;
-    public Task<bool> HasVersion(Component component, SemVer version) => Tools.Find(component) is not { } tool ? WindowsVersions.Has(releases, component, version) : tools.Packages?.HasVersion(tool, version) ?? Task.FromResult(true);
+        : Tools.Find(component) is { } tool && tools.Packages is null && !PublishedVersions.Has(tool) ? VersionChoice.DockerBuilds : null;
+    public Task<bool> HasVersion(Component component, SemVer version) => Tools.Find(component) is not { } tool ? WindowsVersions.Has(releases, component, version) : tools.HasVersion(tool, version, pinned);
     public Task<string?> Source(Component component) => Tools.Find(component) is { } tool ? tools.Source(tool) : Task.FromResult<string?>("Dockyard");
 
     public async Task<bool> Update(Action<string> log, IReadOnlyList<(Component Component, Release? Release)> components)

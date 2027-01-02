@@ -64,7 +64,7 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
     public async Task<SemVer?> Available(CliTool tool) =>
         VersionAfterId((await runner.Run(Exe, "search", "--id", tool.Winget, "--exact", "--source", "winget", "--accept-source-agreements", "--disable-interactivity")).Output, tool.Winget);
 
-    public async Task<bool> HasVersion(CliTool tool, SemVer version) =>
+    public async Task<bool?> HasVersion(CliTool tool, SemVer version) =>
         (await runner.Run(Exe, "show", "--id", tool.Winget, "--exact", "--source", "winget", "--version", version.ToString(), "--accept-source-agreements", "--disable-interactivity")).ExitCode != NoSuchVersion;
 
     public Task Install(Action<string> log, CliTool tool) => Install(log, tool, null);

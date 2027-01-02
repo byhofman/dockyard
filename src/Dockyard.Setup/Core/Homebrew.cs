@@ -18,6 +18,8 @@ sealed class Homebrew(ICommandRunner runner, string? prefix = null) : IPackageMa
     // Where its docker-compose and docker-buildx formulae put their plugins for the docker CLI to find.
     public string? CliPlugins => prefix is null ? null : Path.Combine(prefix, "lib", "docker", "cli-plugins");
 
+    public bool CanChoose(CliTool tool) => false;
+
     public Task<bool> IsAvailable() => Task.FromResult(prefix is not null);
 
     public async Task<SemVer?> Installed(CliTool tool) =>

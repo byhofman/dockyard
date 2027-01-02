@@ -16,13 +16,15 @@ sealed class LinuxDockyardSource(ICommandRunner runner, LinuxRoot root, PinnedDo
 
     public Release? Pinned(CliTool tool) => Tools.Pinned(tool);
 
-    public async Task Install(Action<string> log, CliTool tool)
+    public bool CanChoose(CliTool tool) => PublishedVersions.Has(tool);
+
+    public async Task Install(Action<string> log, CliTool tool, SemVer? version)
     {
         var dir = Directory.CreateTempSubdirectory("dockyard-tool").FullName;
         try
         {
             var file = Path.Combine(dir, tool.Command);
-            await downloader.Tool(tool, file);
+            await downloader.Tool(tool, Tools.Pinned(tool), version, file);
             // Root reads it through a path a normal user's temp folder may keep from it otherwise.
             File.SetUnixFileMode(dir, (UnixFileMode)0b111_101_101);
             await root.RunSetup(log, "add-bin", tool.Command, file);

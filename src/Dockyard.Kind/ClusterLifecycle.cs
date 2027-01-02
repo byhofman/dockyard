@@ -42,6 +42,8 @@ sealed class ClusterLifecycle(KindActions actions, string dockerContext, Func<Ta
         ClusterAddons.Require(remade.AddonList);
         // A node image that cannot be had, offline or with the registry down, must fail before anything is deleted.
         var image = KindImages.For(remade.KubernetesVersion);
+        if (image is null && remade.KubernetesVersion is { } unlisted)
+            throw new InvalidOperationException($"{name} is on Kubernetes {unlisted}, which Dockyard has no node image of any more, so it would be made again on another version. Nothing was changed: upgrade it, or make a new cluster.");
         if (image is not null) await EnsureImage(image.Reference);
         if (save is not null) await save();
         Stage($"Deleting {name}");

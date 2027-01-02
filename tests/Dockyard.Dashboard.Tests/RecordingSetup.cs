@@ -85,6 +85,11 @@ sealed class RecordingSetup(bool installed = true) : ISetupSource
         Calls.Add($"target {id} {version ?? "latest"}");
         return Task.CompletedTask;
     }
+    public IReadOnlyList<string> Warnings { get; set; } = [];
+    public Task<IReadOnlyList<string>> VersionWarnings(string id, string version) => Task.FromResult(Warnings);
+    public RollBackPlan? Earlier { get; set; }
+    public Task<RollBackPlan> PlanRollBack(string id) => Earlier is { } plan ? Task.FromResult(plan) : throw new InvalidOperationException("No earlier version is known");
+    public Task RollBack(RollBackPlan plan, IProgress<SetupProgress> progress) => Run("rollback " + string.Join(",", plan.Moves.Select(m => $"{m.Id} {m.To}")), progress);
     public IReadOnlyList<string> KeepableOnUninstall { get; set; } = [];
     public Task Uninstall(bool removeData, IReadOnlyCollection<string> keep, IProgress<SetupProgress> progress) =>
         Run(keep.Count == 0 ? "uninstall" : $"uninstall keep={string.Join(',', keep)}", progress);

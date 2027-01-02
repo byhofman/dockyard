@@ -15,8 +15,9 @@ public sealed class ToolTests : IDisposable
 
     public void Dispose() => Directory.Delete(dir, recursive: true);
 
-    sealed class FakePackages(bool available = true, SemVer? installed = null, SemVer? newest = null, bool fails = false) : IPackageManager
+    sealed class FakePackages(bool available = true, SemVer? installed = null, SemVer? newest = null, bool fails = false, bool chooses = true) : IPackageManager
     {
+        public bool CanChoose(CliTool tool) => chooses;
         public SemVer? InstalledVersion = installed;
         public List<string> Calls { get; } = [];
         public string Name => "fake";
@@ -49,18 +50,19 @@ public sealed class ToolTests : IDisposable
         }
     }
 
-    sealed class FakeDockyardSource(SemVer? installed = null) : IDockyardSource
+    sealed class FakeDockyardSource(SemVer? installed = null, bool chooses = false) : IDockyardSource
     {
+        public bool CanChoose(CliTool tool) => chooses;
         public SemVer? InstalledVersion = installed;
         public static readonly Release Pin = new(new Version(0, 33, 0), "v0.33.0", "https://example.com/kind");
         public List<string> Calls { get; } = [];
         public Task<SemVer?> Installed(CliTool tool) => Task.FromResult(InstalledVersion);
         public Release? Pinned(CliTool tool) => Pin;
 
-        public Task Install(Action<string> log, CliTool tool)
+        public Task Install(Action<string> log, CliTool tool, SemVer? version)
         {
-            Calls.Add("install " + tool.Command);
-            InstalledVersion = Pin.Version;
+            Calls.Add("install " + tool.Command + (version is null ? "" : $" {version}"));
+            InstalledVersion = version ?? Pin.Version;
             return Task.CompletedTask;
         }
 
@@ -201,6 +203,46 @@ public sealed class ToolTests : IDisposable
         Assert.False(await tools.Ensure(Log.Add, Tools.Kind));
         Assert.Equal(["install kind"], dockyard.Calls);
         Assert.Equal(new SemVer(1, 2, 0), (await tools.Latest(Tools.Kind))!.Version);
+    }
+
+    // Homebrew has only its newest, so an older version is Dockyard's own download for that one tool.
+    [Fact]
+    public async Task A_chosen_version_the_package_manager_cannot_bring_comes_from_Dockyard_until_the_newest_is_followed_again()
+    {
+        var ledger = new ToolLedger(Path.Combine(dir, "package-tools.json"));
+        var packages = new FakePackages(newest: new Version(1, 5, 0), chooses: false);
+        var dockyard = new FakeDockyardSource(chooses: true);
+        SemVer? held = null;
+        var tools = new ToolComponents(packages, dockyard, ledger: ledger, target: _ => held);
+        await tools.Install(Log.Add, Tools.Kind);
+
+        held = new SemVer(1, 2, 0);
+        Assert.Equal(held, (await tools.Latest(Tools.Kind))!.Version);
+        Assert.False(await tools.Install(Log.Add, Tools.Kind));
+        Assert.Equal(["install kind", "remove kind"], packages.Calls);
+        Assert.Equal(["install kind 1.2.0"], dockyard.Calls);
+        Assert.Equal((held, "Dockyard"), (await tools.Installed(Tools.Kind), await tools.Source(Tools.Kind)));
+        await tools.Ensure(Log.Add, Tools.Kind);
+        Assert.Single(dockyard.Calls);
+
+        held = null;
+        Assert.True(await tools.Install(Log.Add, Tools.Kind));
+        Assert.Equal("remove kind", dockyard.Calls[^1]);
+        Assert.Equal("fake", await tools.Source(Tools.Kind));
+    }
+
+    [Fact]
+    public async Task With_the_source_Dockyard_a_chosen_version_is_Dockyard_s_own_download()
+    {
+        var packages = new FakePackages();
+        var dockyard = new FakeDockyardSource(installed: FakeDockyardSource.Pin.Version, chooses: true);
+        var tools = new ToolComponents(packages, dockyard, () => ToolSource.Dockyard, target: _ => new SemVer(0, 31, 0));
+
+        await tools.Ensure(Log.Add, Tools.Kind);
+        await tools.Ensure(Log.Add, Tools.Kind);
+
+        Assert.Equal(["install kind 0.31.0"], dockyard.Calls);
+        Assert.Empty(packages.Calls);
     }
 
     [Fact]
