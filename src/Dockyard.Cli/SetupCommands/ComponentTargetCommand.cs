@@ -13,8 +13,8 @@ sealed class ComponentTargetCommand(CliEnvironment env) : AsyncCommand<Component
         {
             var follows = s.Version.Equals("latest", StringComparison.OrdinalIgnoreCase);
             var warnings = follows ? [] : await setup.VersionWarnings(s.Flag, s.Version);
-            await setup.SetTargetVersion(s.Flag, s.Version);
             foreach (var warning in warnings) env.Error.WriteLine($"Warning: {warning}");
+            await setup.SetTargetVersion(s.Flag, s.Version);
             env.Console.WriteLine($"{s.Flag} is {(setup.TargetVersion(s.Flag) is { } held ? $"held at {held}; dockyard update {s.Flag} moves it there" : "back to following the newest")}");
         }
         return 0;

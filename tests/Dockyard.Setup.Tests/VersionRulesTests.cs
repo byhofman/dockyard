@@ -168,6 +168,79 @@ public sealed class VersionRulesTests : IDisposable
     }
 
     [Fact]
+    public async Task What_moved_before_an_update_failed_can_go_back()
+    {
+        var setup = Setup();
+        Newest(Component.Kind, "0.21.0");
+        Newest(Component.Kubectl, "1.37.0");
+        host.FailsAt = Component.Kubectl;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => setup.Update(["kind", "kubectl"], new ProgressLines()));
+
+        Assert.Equal("0.20.0", (await Row(setup, "Kind")).Previous);
+        Assert.Null((await Row(setup, "Kubectl")).Previous);
+    }
+
+    [Fact]
+    public async Task Going_back_that_fails_holds_nothing_it_did_not_move()
+    {
+        var setup = Setup();
+        Newest(Component.Kind, "0.21.0");
+        await setup.Update(["kind"], new ProgressLines());
+        var plan = await setup.PlanRollBack("kind");
+        Newest(Component.Kind, "0.20.0");
+        host.FailsAt = Component.Kind;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => setup.RollBack(plan, new ProgressLines()));
+
+        Assert.Null(setup.TargetVersion("kind"));
+        Assert.Equal(V("0.21.0"), host.Versions[Component.Kind]);
+    }
+
+    [Fact]
+    public async Task Going_back_to_an_engine_older_than_the_apps_need_is_warned_of()
+    {
+        var setup = Setup();
+        foreach (var app in VersionRules.Apps) host.RequiresOf[app] = new() { ["engine"] = V("1.0.0") };
+
+        Assert.Contains("needs Dockyard engine 1.0.0 or newer", Assert.Single((await setup.VersionWarnings("DockyardEngine", "0.9.0")).Distinct(), w => w.Contains("Tray")));
+    }
+
+    [Fact]
+    public async Task One_part_looked_at_alone_is_judged_with_the_others_and_named_twice_moves_once()
+    {
+        var setup = Setup();
+        foreach (var app in VersionRules.Apps) Newest(app, "1.1.0");
+
+        var check = Assert.Single(await setup.Check([Component.Tray], skipStoppedEngines: true, CancellationToken.None));
+        Assert.True(check.Row.CanUpdate);
+
+        Newest(Component.Kind, "0.21.0");
+        await setup.Update(["kind", "kind"], new ProgressLines());
+        Assert.Equal(["update Kind"], host.Calls);
+    }
+
+    [Fact]
+    public async Task A_tool_updates_also_when_Dockyard_s_own_releases_cannot_be_looked_up()
+    {
+        var setup = Setup();
+        Newest(Component.Kind, "0.21.0");
+        await setup.ComponentsAsync(CancellationToken.None);
+        host.LatestFailure = new HttpRequestException("github.com cannot be reached");
+        await setup.Update(["kind"], new ProgressLines());
+        Assert.Equal(["update Kind"], host.Calls);
+    }
+
+    [Fact]
+    public void An_app_knows_what_its_own_release_needs_of_the_engine()
+    {
+        var bound = ComponentIndex.OwnRequirements(Component.Tray, V("99.0.0"))!["engine"];
+        Assert.True(bound > ComponentIndex.Development);
+        Assert.Equal(V($"{bound}-beta.1"), ComponentIndex.OwnRequirements(Component.Tray, V($"{bound}-beta.1"))!["engine"]);
+        Assert.Null(ComponentIndex.OwnRequirements(Component.DockyardEngine, V("99.0.0")));
+    }
+
+    [Fact]
     public async Task Nothing_to_go_back_to_and_a_version_that_is_gone_change_nothing()
     {
         var setup = Setup();

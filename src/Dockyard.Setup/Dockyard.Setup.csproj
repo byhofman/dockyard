@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Hosts\setup-linux.sh" LogicalName="setup-linux.sh" />
+    <EmbeddedResource Include="..\..\scripts\component-requires.json" LogicalName="component-requires.json" />
     <EmbeddedResource Include="..\..\image\versions.env" LogicalName="versions.env" />
     <EmbeddedResource Include="..\..\image\versions.sha256" LogicalName="versions.sha256" />
     <EmbeddedResource Condition="'$(HostExe)' != ''" Include="$(HostExe)" LogicalName="dockyard-host.exe" />

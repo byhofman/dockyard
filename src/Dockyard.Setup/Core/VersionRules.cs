@@ -11,7 +11,9 @@ static class VersionRules
     const int KubectlMinorsApart = 1;
 
     public static readonly IReadOnlyList<Component> Apps = [Component.DockyardCli, Component.Dashboard, Component.Tray];
-    public static readonly IReadOnlyList<Component> Components = [.. Apps, Component.DockyardEngine, Component.Kubectl, Component.Kind];
+    // What Dockyard releases itself, each of which can ask for a version of another.
+    public static readonly IReadOnlyList<Component> Parts = [.. Apps, Component.DockyardEngine];
+    public static readonly IReadOnlyList<Component> Components = [.. Parts, Component.Kubectl, Component.Kind];
 
     public static IReadOnlyList<RuleBreak> Breaks(VersionFacts facts) =>
         [.. Kubectl(facts), .. NodeImages(facts), .. SameMinor(facts), .. Needs(facts)];

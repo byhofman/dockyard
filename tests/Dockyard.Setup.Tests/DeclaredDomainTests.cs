@@ -181,6 +181,22 @@ public sealed class DeclaredDomainTests
     }
 
     [Fact]
+    public void A_reply_to_another_question_or_cut_off_before_its_answer_says_nothing()
+    {
+        var query = PublicDns.Query("dev.example.com", PublicDns.Soa);
+        Assert.True(PublicDns.Answers(query, query));
+        Assert.False(PublicDns.Answers([(byte)(query[0] ^ 1), .. query[1..]], query));
+        Assert.False(PublicDns.Answers(query.AsSpan(0, 2), query));
+
+        var none = Reply(0, PublicDns.Soa, "example.com");
+        none[2] |= 0x02;
+        Assert.Null(PublicDns.Records(none, "dev.example.com", PublicDns.Soa));
+        var found = Reply(0, PublicDns.Soa);
+        found[2] |= 0x02;
+        Assert.Equal(1, PublicDns.Records(found, "dev.example.com", PublicDns.Soa));
+    }
+
+    [Fact]
     public async Task Declaring_makes_a_constrained_root_hands_it_to_the_host_and_removing_takes_it_away()
     {
         using var settings = new TempSettings();

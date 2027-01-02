@@ -10,7 +10,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
     readonly MacVm vm = new(runner, ping, helperAnswers);
     readonly MacComponents parts = new(runner, Downloads.NewClient(), localAssets);
     readonly MacTrust trust = new(runner);
-    ToolComponents Tools => new(new Homebrew(runner), new MacDockyardSource(runner, parts), () => Settings.Load().Source, new ToolLedger(Path.Combine(Paths.SettingsDir, "package-tools.json")));
+    ToolComponents Tools => new(new Homebrew(runner), new MacDockyardSource(runner, parts), () => Settings.Load().Source, new ToolLedger(Path.Combine(Paths.SettingsDir, "package-tools.json")), TargetVersions.Of);
     MacSetup Setup => new(runner, parts, vm, Tools);
 
     public IReadOnlyList<EngineInfo> Engines => EngineTables.Mac;

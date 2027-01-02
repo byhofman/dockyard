@@ -9,6 +9,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 tag="$component/v$version"
 repo="${GITHUB_REPOSITORY:-byhofman/dockyard}"
 
+sh "$here/update-index.sh" --check "$component" "$version"
+
 own="$(mktemp -d)"
 trap 'rm -rf "$own"' EXIT
 for pattern in $(sh "$here/check-release-assets.sh" --list "$component" "$version"); do

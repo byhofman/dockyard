@@ -29,12 +29,14 @@ and a tool version the user chooses is checked against its publisher's own check
 - **The engine's lower bound** stands in `scripts/component-requires.json` and goes into `components.json` with each release
   of an app. An app whose engine is not out is not put in the index. Such a release used to look as if there was none.
 - **A chosen version is the user's**: the rule it breaks is named first, and then it is done. What breaks is not remembered.
+- **An app knows its own lower bound** too, from the same file inside the build, so going back to an older engine is warned of
+  without a connection. Of other versions only the newest one's is known.
 - **Going back is choosing the version before the last update.** Only that version is kept (`previous-versions.json`). Its
   file is downloaded again and checked against the publisher's checksum, so there is no second list of hashes to keep.
 - **Homebrew installs only its newest**, so an older version of one tool is Dockyard's own download until that tool follows
   the newest again. The Docker CLI has no such way: Docker publishes no checksums.
-- A cluster on a Kubernetes version Dockyard has no node image of is not made again: kind would take its own default without
-  a word.
+- Making a cluster again on a Kubernetes version Dockyard has no node image of says that kind takes its own default. Refusing
+  it would leave a cluster whose last remake failed with no way back.
 
 ## 2027-01-02: .NET's own times, buffers and JSON escaping in place of Dockyard's
 
@@ -44,6 +46,8 @@ buffer is filled with `ReadAtLeastAsync`, and a request's head is read in one pl
 - **The Docker Engine client stays hand-written for now.** It is under a thousand lines, used in 37 files, and covers the
   calls Dockyard makes. `Docker.DotNet.Enhanced` 4.7 would do as well: TCP, sockets and named pipes, and JSON without
   reflection. Nothing in it is missed today, so moving is a change of its own and not part of this clean-up.
+- **The public DNS lookup stays Dockyard's own** too, now checking that a reply answers its question and was not cut off.
+  `DnsClient` could not be tried in an ahead-of-time build here, and one query for two record types does not ask for it.
 - **The two DNS readers stay two.** The agent's forwards what it does not answer and the host's answers for its own zones
   only, in two projects that share no code of that kind.
 - **SemVer stays**: prereleases order Dockyard's own releases and `System.Version` has none.

@@ -217,6 +217,7 @@ public sealed class ToolTests : IDisposable
         await tools.Install(Log.Add, Tools.Kind);
 
         held = new SemVer(1, 2, 0);
+        Assert.Equal((new SemVer(1, 5, 0), "fake"), (await tools.Installed(Tools.Kind), await tools.Source(Tools.Kind)));
         Assert.Equal(held, (await tools.Latest(Tools.Kind))!.Version);
         Assert.False(await tools.Install(Log.Add, Tools.Kind));
         Assert.Equal(["install kind", "remove kind"], packages.Calls);

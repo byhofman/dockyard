@@ -55,11 +55,17 @@ sealed class PublicDns : IPublicDns
             await socket.ConnectAsync(server, 53, timeout.Token);
             await socket.SendAsync(query, timeout.Token);
             var buffer = new byte[4096];
-            var n = await socket.ReceiveAsync(buffer, timeout.Token);
-            return buffer[..n];
+            while (true)
+            {
+                var n = await socket.ReceiveAsync(buffer, timeout.Token);
+                if (Answers(buffer.AsSpan(0, n), query)) return buffer[..n];
+            }
         }
         catch (Exception e) when (e is SocketException || e is OperationCanceledException && !ct.IsCancellationRequested) { return null; }
     }
+
+    // Anyone can send to the port this asks from; only the server it asked knows the question's number.
+    public static bool Answers(ReadOnlySpan<byte> reply, ReadOnlySpan<byte> query) => reply.Length >= 12 && reply[..2].SequenceEqual(query[..2]);
 
     public static byte[] Query(string domain, ushort type)
     {
@@ -76,7 +82,7 @@ sealed class PublicDns : IPublicDns
     }
 
     // How many records of this type the answer holds for exactly this name, or null for a reply that says nothing: a server
-    // failure, a refusal or a packet that does not parse. NXDOMAIN is an answer: there is none.
+    // failure, a refusal, a packet that does not parse, or one cut off before any such record. NXDOMAIN is an answer: there is none.
     public static int? Records(byte[] reply, string domain, ushort type)
     {
         try
@@ -103,7 +109,8 @@ sealed class PublicDns : IPublicDns
                 if (offset > reply.Length) return null;
                 if (recordType == type && string.Equals(name, domain, StringComparison.OrdinalIgnoreCase)) count++;
             }
-            return count;
+            var cutOff = (reply[2] & 0x02) != 0;
+            return count == 0 && cutOff ? null : count;
         }
         catch (ArgumentException) { return null; }
         catch (IndexOutOfRangeException) { return null; }

@@ -199,11 +199,16 @@ public sealed partial class DockyardSetup : IDisposable
     internal async Task<IReadOnlyList<ComponentCheck>> Check(IReadOnlyCollection<Component>? ids, bool skipStoppedEngines, CancellationToken ct)
     {
         List<ComponentInfo> targets = [];
+        // Dockyard's own parts are judged as one step, so one of them alone is looked at with the others.
+        var together = ids is not null && ids.Any(VersionRules.Parts.Contains) ? VersionRules.Parts : [];
         foreach (var c in Catalog.Where(c => ids is null || ids.Contains(c.Id)))
             if (!skipStoppedEngines || c.CheckNeedsEngine is not { } needs || await host.IsRunning(needs)) targets.Add(c);
+        foreach (var c in Catalog.Where(c => together.Contains(c.Id) && !ids!.Contains(c.Id)))
+            if (c.CheckNeedsEngine is not { } needs || await host.IsRunning(needs)) targets.Add(c);
         IReadOnlyList<ComponentCheck> checks = await Task.WhenAll(targets.Select(c => Task.Run(() => CheckOne(c), ct)));
         foreach (var check in checks.Where(c => c.Error is null)) newest[check.Component] = (check.Latest, HeldAt(check.Component));
         checks = await HoldBack(checks);
+        if (together.Count > 0) checks = checks.Where(c => ids!.Contains(c.Component)).ToList();
         ct.ThrowIfCancellationRequested();
         if (ids is null) Duties.Checked(all: checks.All(c => c.Error is null));
         UpdateState.Checked(settings.Folder, checks.Where(c => c.Error is null).Select(c => (c.Row.Id, c.Row.CanUpdate)));
@@ -339,6 +344,10 @@ public sealed partial class DockyardSetup : IDisposable
             ExitRequested?.Invoke();
             return;
         }
+        // The newest was added, which the parts already here can be behind.
+        if (installed && VersionRules.Parts.Contains(component.Id))
+            foreach (var broken in VersionRules.Breaks(await Facts()).Where(b => b.Movers.Concat(b.Others).Contains(component.Id)))
+                progress.Report(new SetupProgress($"{broken.Text}. Updating brings them together", SetupProgressKind.Warning));
         if (ComponentRules.PresentByFiles(component.Id)) return;
         if (installed) settings.RemovedComponents.Remove(component.Name);
         else if (!settings.RemovedComponents.Contains(component.Name)) settings.RemovedComponents.Add(component.Name);
@@ -368,7 +377,7 @@ public sealed partial class DockyardSetup : IDisposable
         if (ids is null)
             items.AddRange((await Check(null, skipStoppedEngines: false, CancellationToken.None)).Where(c => c.Row.CanUpdate).Select(c => (c.Component, c.Latest)));
         else
-            foreach (var component in ids.Select(Find))
+            foreach (var component in ids.Select(Find).DistinctBy(c => c.Id))
             {
                 // A version chosen since the check, here or with the command, makes what it found out of date.
                 var release = await Latest(component.Id);
@@ -391,7 +400,14 @@ public sealed partial class DockyardSetup : IDisposable
         {
             var dashboardWasOpen = DashboardOpen();
             var before = await InstalledOf(here.Select(i => i.Component));
-            var exits = await host.Update(log, here);
+            bool exits;
+            try { exits = await host.Update(log, here); }
+            catch
+            {
+                // What did move before it failed can still go back.
+                await Moved(here, before, exits: false, _ => { });
+                throw;
+            }
             var moved = await Moved(here, before, exits, log);
             UpdateState.Updated(settings.Folder, moved.Select(ComponentIds.Name));
             ReopenDashboard(dashboardWasOpen);

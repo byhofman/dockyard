@@ -66,6 +66,7 @@ sealed class ToolsViewModel : Observable
             if (updates > 0) parts.Add(updates == 1 ? "1 update available" : $"{updates} updates available");
             if (moves > 0) parts.Add($"{moves} to move to the version you chose");
             if (waiting > 0) parts.Add(waiting == 1 ? "1 update waiting" : $"{waiting} updates waiting");
+            if (Items.Count(i => i.Row.HeldBack is not null) is > 0 and var heldBack) parts.Add(heldBack == 1 ? "1 update held back" : $"{heldBack} updates held back");
             if (failed > 0) parts.Add($"{failed} could not be checked");
             if (parts.Count == 1) parts.Add("all up to date");
             return string.Join(", ", parts);
@@ -216,15 +217,17 @@ sealed class ToolsViewModel : Observable
                 var plan = await source.PlanRollBack(item.Row.Id);
                 Warn(d, plan.Warnings, goBack);
                 var moves = string.Join(" and ", plan.Moves.Select(m => $"{m.Title} to {m.To}"));
-                // Once this dialog is gone, since the run can ask about programs that use the files.
-                d.Closed += () => _ = Act(Items.Where(i => plan.Moves.Any(m => m.Id == i.Row.Id)).ToList(), $"Moving {moves}", "Moving…", $"Moved {moves}, and held there", p => source.RollBack(plan, p), plan.Moves.Select(m => m.Id).ToList());
+                // Once this dialog is gone, since the run can ask about programs that use the files. Hide may have closed it already.
+                void Run() => _ = Act(Items.Where(i => plan.Moves.Any(m => m.Id == i.Row.Id)).ToList(), $"Moving {moves}", "Moving…", $"Moved {moves}, and held there", p => source.RollBack(plan, p), plan.Moves.Select(m => m.Id).ToList());
+                if (d.IsClosed) Run();
+                else d.Closed += Run;
                 return;
             }
             var held = updates.Choice == HoldAt ? Typed(version.Value) : null;
             if (held is not null) Warn(d, await source.VersionWarnings(item.Row.Id, held), held);
             await source.SetTargetVersion(item.Row.Id, held);
             await LoadAfterChange();
-            notices.ShowInfo(held is null ? $"{item.Row.Title} follows the newest version"
+            notices?.ShowInfo(held is null ? $"{item.Row.Title} follows the newest version"
                 : held == item.Row.Installed ? $"{item.Row.Title} stays at {held}"
                 : $"{item.Row.Title} is held at {held}. Move brings it there.");
         }, fields: [updates, version], canConfirm: _ => updates.Choice != HoldAt || version.Value.Length > 0 && HoldProblem(version.Value) is null);

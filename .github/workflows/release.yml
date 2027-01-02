@@ -338,6 +338,11 @@ jobs:
           done
 
       - if: needs.plan.outputs.component != 'all'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/update-index.sh --check "${{ needs.plan.outputs.component }}" "${{ needs.plan.outputs.version }}"
+
+      - if: needs.plan.outputs.component != 'all'
         run: (cd dist && sha256sum -- * > SHA256SUMS)
 
       - if: needs.plan.outputs.component != 'all'

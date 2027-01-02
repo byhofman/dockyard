@@ -81,6 +81,8 @@ sealed class FakeHost : IEngineHost
     // What is installed of a component, 1.0.0 until an update moved it.
     public Dictionary<Component, SemVer> Versions { get; } = [];
     public HashSet<Component> StaysWhereItIs { get; } = [];
+    // An update gets this far and then fails.
+    public Component? FailsAt { get; set; }
     public Dictionary<Component, Dictionary<string, SemVer>> RequiresOf { get; } = [];
 
     public Task<bool> SetComponent(Action<string> log, Component component, bool installed, bool removeData = false)
@@ -104,7 +106,8 @@ sealed class FakeHost : IEngineHost
     {
         Calls.Add("update " + string.Join(",", components.Select(c => ComponentIds.Name(c.Component))));
         foreach (var (component, release) in components)
-            if (release is not null && !StaysWhereItIs.Contains(component)) Versions[component] = release.Version;
+            if (component == FailsAt) throw new InvalidOperationException("the download broke off");
+            else if (release is not null && !StaysWhereItIs.Contains(component)) Versions[component] = release.Version;
         Replacing?.Invoke();
         return Task.FromResult(false);
     }

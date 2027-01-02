@@ -54,13 +54,14 @@ sealed class ComponentReleases(Func<string, Task<SemVer?>> installed, Func<bool>
             : null;
     }
 
-    // Its requirements are not looked at: the version is the user's own choice.
+    // What it requires is known while it is the one in the index, and only warned of: the version is the user's own choice.
     async Task<Release> ReleaseAt(string component, string assetPattern, SemVer version)
     {
         var tag = ComponentIndex.ComponentTag(component, version.ToString());
         var sums = await GetTextIfFound(ComponentIndex.AssetUrl(Paths.Repo, tag, "SHA256SUMS")) ?? throw new InvalidOperationException($"There is no {component} release {version}");
         var asset = Checksums.Names(sums).FirstOrDefault(n => Regex.IsMatch(n, assetPattern)) ?? throw new InvalidOperationException($"The {component} release {version} has nothing for this system");
-        return new Release(version, tag, ComponentIndex.AssetUrl(Paths.Repo, tag, asset));
+        var requires = await LatestComponent(component) is { } entry && entry.Version == version ? entry.Requires : null;
+        return new Release(version, tag, ComponentIndex.AssetUrl(Paths.Repo, tag, asset)) { Requires = requires };
     }
 
     public async Task<bool> HasRelease(string component, SemVer version, string assetPattern) =>
