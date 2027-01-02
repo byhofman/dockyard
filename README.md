@@ -45,8 +45,9 @@ The line downloads the `dockyard` command, checks it and runs `dockyard setup`, 
 > Add-MpPreference -AttackSurfaceReductionOnlyExclusions "$env:USERPROFILE\Downloads\dockyard-windows-x64.exe"
 > ```
 >
-> Setup excludes the files it installs by itself. On a work device whose security is managed (Intune), a local exclusion
-> may not count; ask your administrator to allow the file.
+> Setup changes nothing in Defender. When Windows blocks one of the files it installs, Dockyard names the file and the
+> command that allows it; whether to is yours to decide. On a work device whose security is managed (Intune), a local
+> exclusion may not count; ask your administrator to allow the file.
 
 - **Update:** from the app. The tray and the dashboard tell you when updates are there, and **Update all** in **Settings › Updates & components** brings everything up to date; `dockyard update` does the same in a terminal. What you chose, and your images, containers and settings, stay.
 - **Without a UI,** for a server or CI: add `--silent --without tray --without dashboard`. `--with` and `--without` add or remove any component (`tray`, `dashboard`, `compose`, `buildx`, `kind`, `kubectl`, `helm`, and on Windows `linux-engine`, `windows-engine`).

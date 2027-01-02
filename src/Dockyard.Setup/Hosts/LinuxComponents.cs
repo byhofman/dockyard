@@ -86,12 +86,6 @@ sealed class LinuxComponents(ICommandRunner runner, LinuxRoot root, HttpClient h
         _ => Asset(component) is var (name, pattern) ? await Releases.LatestComponentAsset(name, pattern) : null,
     };
 
-    // Whether the publisher has it: a package repository is only known once the tool's own is set up.
-    public Task<bool> IsPublished(CliTool tool, SemVer version) =>
-        tool.Id is Component.Kubectl or Component.Helm && Tools.Pinned(tool) is { DownloadUrl: { } url } pin
-            ? Releases.Exists(url.Replace($"v{pin.Version}", $"v{version}") + (tool.Id == Component.Kubectl ? ".sha256" : ".sha256sum"))
-            : Task.FromResult(true);
-
     public async Task<bool> HasVersion(Component component, SemVer version) => Asset(component) is var (name, pattern) && await Releases.HasRelease(name, version, pattern);
 
     // The engine release's guest bundle, checked against its SHA256SUMS: the agent comes out of it. Without a tag, the

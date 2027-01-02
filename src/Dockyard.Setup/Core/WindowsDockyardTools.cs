@@ -17,6 +17,8 @@ abstract class WindowsDockyardTools : IDockyardSource
         _ => Tools.Pinned(tool),
     };
 
-    public abstract Task Install(Action<string> log, CliTool tool);
+    public bool CanChoose(CliTool tool) => PublishedVersions.Has(tool);
+
+    public abstract Task Install(Action<string> log, CliTool tool, SemVer? version);
     public abstract Task Remove(Action<string> log, CliTool tool);
 }

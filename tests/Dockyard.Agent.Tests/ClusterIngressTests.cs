@@ -57,7 +57,7 @@ public sealed class ClusterIngressTests
         Assert.Null(TlsClientHello.RecordLength("GET / HTTP/1.1"u8));
         Assert.Null(TlsClientHello.ServerName(new byte[12]));
 
-        var replay = new ReplayStream(record, new MemoryStream([1, 2, 3]));
+        var replay = new PrefixedStream(new MemoryStream([1, 2, 3]), record);
         var all = new byte[record.Length + 3];
         await replay.ReadExactlyAsync(all, TestContext.Current.CancellationToken);
         Assert.Equal([.. record, 1, 2, 3], all);

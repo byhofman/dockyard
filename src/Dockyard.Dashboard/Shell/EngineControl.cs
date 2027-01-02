@@ -16,18 +16,20 @@ sealed class EngineControl : Observable
     readonly ISetupSource setup;
     readonly INotifier notices;
     readonly Action openEngines;
+    readonly Action<Func<IReadOnlyList<EngineLogFile>>> openLogs;
     readonly HostOs host;
     static readonly TimeSpan RecoveryPoll = TimeSpan.FromSeconds(5);
     bool isMenuOpen;
     bool followingRecovery;
     string? reported;
 
-    public EngineControl(EngineSession session, ISetupSource setup, INotifier notices, Action? openEngines = null, HostOs? host = null)
+    public EngineControl(EngineSession session, ISetupSource setup, INotifier notices, Action? openEngines = null, HostOs? host = null, Action<Func<IReadOnlyList<EngineLogFile>>>? openLogs = null)
     {
         this.session = session;
         this.setup = setup;
         this.notices = notices;
         this.openEngines = openEngines ?? (() => { });
+        this.openLogs = openLogs ?? (_ => { });
         this.host = host ?? Parts.Files.HostFolder.Current;
         StartEngineCommand = new Command(() => session.Engine is { } engine ? StartEngine(engine) : Task.CompletedTask);
         ToggleMenuCommand = new Command(() => { IsMenuOpen = !IsMenuOpen; return Task.CompletedTask; });
@@ -35,6 +37,12 @@ sealed class EngineControl : Observable
         {
             IsMenuOpen = false;
             this.openEngines();
+            return Task.CompletedTask;
+        });
+        LogsCommand = new Command(() =>
+        {
+            IsMenuOpen = false;
+            this.openLogs(setup.EngineLogFiles);
             return Task.CompletedTask;
         });
         SyncLines();
@@ -63,7 +71,10 @@ sealed class EngineControl : Observable
         set
         {
             if (!Set(ref isMenuOpen, value)) return;
-            if (value) _ = Refresh();
+            if (!value) return;
+            HasLogs = setup.EngineLogFiles().Count > 0;
+            Raise(nameof(HasLogs));
+            _ = Refresh();
         }
     }
 
@@ -99,6 +110,8 @@ sealed class EngineControl : Observable
     public Command StartEngineCommand { get; }
     public Command ToggleMenuCommand { get; }
     public Command AddWindowsCommand { get; }
+    public Command LogsCommand { get; }
+    public bool HasLogs { get; private set; }
 
     public void AskSwitch(EngineId engine)
     {

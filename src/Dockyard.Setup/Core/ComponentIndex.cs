@@ -77,6 +77,20 @@ static class ComponentIndex
     internal static bool RequirementsMet(ComponentEntry entry, Func<string, SemVer?> versionOf) =>
         entry.Requires.All(r => versionOf(r.Key) is not { } version || version == Development || version >= r.Value);
 
+    // What this build's own release asks of the others, as scripts/update-index.sh writes it into components.json.
+    internal static IReadOnlyDictionary<string, SemVer>? OwnRequirements(Component id, SemVer own)
+    {
+        using var stream = typeof(ComponentIndex).Assembly.GetManifestResourceStream("component-requires.json");
+        if (stream is null) return null;
+        using var doc = System.Text.Json.JsonDocument.Parse(stream);
+        var name = Released.Where(r => r.Id == id).Select(r => r.Name).FirstOrDefault();
+        if (name is null || !doc.RootElement.TryGetProperty(name, out var requires)) return null;
+        Dictionary<string, SemVer> versions = [];
+        foreach (var r in requires.EnumerateObject())
+            if (SemVer.Find(r.Value.GetString()) is { } min) versions[r.Name] = own.ToString().StartsWith($"{min}-", StringComparison.Ordinal) ? own : min;
+        return versions;
+    }
+
     internal static string? ReleaseTag(string component, SemVer? version, string? tag) =>
         tag ?? (version is null || version == Development ? null : ComponentTag(component, version.ToString()));
 }

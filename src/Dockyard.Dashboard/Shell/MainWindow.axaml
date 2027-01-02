@@ -7,6 +7,7 @@
         xmlns:clu="using:Dockyard.Dashboard.Features.Clusters"
         xmlns:bld="using:Dockyard.Dashboard.Features.Builds"
         xmlns:setup="using:Dockyard.Dashboard.Features.Setup"
+        xmlns:set="using:Dockyard.Setup"
         xmlns:ctl="using:Dockyard.Shared"
         xmlns:dctl="using:Dockyard.Dashboard.Controls"
         x:Class="Dockyard.Dashboard.Shell.MainWindow"
@@ -50,6 +51,14 @@
           </ListBox>
         </Panel>
         <DockPanel IsVisible="{Binding IsLogs}">
+          <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding Logs.Files, FallbackValue={x:Null}}" SelectedItem="{Binding Logs.File, FallbackValue={x:Null}}" IsVisible="{Binding Logs.HasFiles, FallbackValue=False}"
+                    HorizontalAlignment="Left" MinWidth="240" Margin="12,6" AutomationProperties.Name="Which log" DropDownOpened="RefreshLogFiles">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="set:EngineLogFile">
+                <TextBlock Text="{Binding Title}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
           <Border DockPanel.Dock="Top" Classes="notice" Background="{DynamicResource WarnBg}" Margin="8,4,8,4" IsVisible="{Binding Logs.HasProblem, FallbackValue=False}">
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Spacing="2">
@@ -356,6 +365,11 @@
                                 HorizontalAlignment="Left" Margin="-4,0,0,0" ToolTip.Tip="Settings, Updates &amp; components: add the Windows engine there" />
                       </StackPanel>
                     </Grid>
+                  </StackPanel>
+                  <StackPanel IsVisible="{Binding Engine.HasLogs}">
+                    <Border Height="1" Background="{DynamicResource Line}" Margin="2,4" />
+                    <Button x:Name="EngineLogs" Classes="link" Content="Engine logs" Command="{Binding Engine.LogsCommand}" HorizontalAlignment="Left" Margin="4,0,0,4"
+                            ToolTip.Tip="What the engine wrote, also before it last started" />
                   </StackPanel>
                 </StackPanel>
               </Border>

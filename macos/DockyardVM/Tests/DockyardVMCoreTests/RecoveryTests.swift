@@ -20,8 +20,10 @@ final class RecoveryTests: XCTestCase {
             ConsoleLogs.rotate(path, keep: 3, maxBytes: 8)
             try "run \(run) oops".write(toFile: path, atomically: true, encoding: .utf8)
         }
+        try FileManager.default.setAttributes([.modificationDate: start], ofItemAtPath: path)
         ConsoleLogs.rotate(path, keep: 3, maxBytes: 8)
         XCTAssertFalse(FileManager.default.fileExists(atPath: path))
+        XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: dir + "/vm-console.1.log")[.modificationDate] as? Date, start)
         XCTAssertEqual(try String(contentsOfFile: dir + "/vm-console.1.log", encoding: .utf8), String("run 4 oops".suffix(8)))
         XCTAssertEqual(try String(contentsOfFile: dir + "/vm-console.2.log", encoding: .utf8), String("run 3 oops".suffix(8)))
         XCTAssertFalse(FileManager.default.fileExists(atPath: dir + "/vm-console.3.log"))

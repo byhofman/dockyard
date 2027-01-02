@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Dockyard.Engine;
 
 namespace Dockyard.Agent;
 
@@ -10,7 +11,6 @@ namespace Dockyard.Agent;
 // and is copied as it comes.
 static partial class CreateRequests
 {
-    const int MaxHead = 64 * 1024;
     const int MaxBody = 4 * 1024 * 1024;
 
     // C:\src:/src:ro: the source is everything up to the first colon after a drive's, /src:/src:ro up to the first.
@@ -50,9 +50,9 @@ static partial class CreateRequests
         from = new BufferedStream(from, 64 * 1024);
         while (true)
         {
-            var (head, complete) = await ReadHead(from, ct);
+            var head = await RequestHead.Read(from, ct);
             if (head.Length == 0) return;
-            if (!complete)
+            if (!RequestHead.IsComplete(head))
             {
                 await to.WriteAsync(head, ct);
                 await from.CopyToAsync(to, 64 * 1024, ct);
@@ -94,21 +94,6 @@ static partial class CreateRequests
             await to.WriteAsync(buffer.AsMemory(0, n), ct);
             length -= n;
         }
-    }
-
-    // Up to and with the empty line; complete is false when the stream ended or the head is not one a client sends.
-    static async Task<(byte[] Head, bool Complete)> ReadHead(Stream stream, CancellationToken ct)
-    {
-        var buffer = new byte[MaxHead];
-        var length = 0;
-        while (length < buffer.Length)
-        {
-            if (await stream.ReadAsync(buffer.AsMemory(length, 1), ct) == 0) return (buffer[..length], false);
-            length++;
-            if (length >= 4 && buffer[length - 1] == '\n' && buffer[length - 2] == '\r' && buffer[length - 3] == '\n' && buffer[length - 4] == '\r')
-                return (buffer[..length], true);
-        }
-        return (buffer[..length], false);
     }
 
     static string? Header(string head, string name)

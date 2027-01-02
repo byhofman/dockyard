@@ -1,0 +1,5 @@
+{
+  "cli": { "engine": "0.17.0" },
+  "dashboard": { "engine": "0.17.0" },
+  "tray": { "engine": "0.17.0" }
+}

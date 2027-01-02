@@ -2,7 +2,8 @@ namespace Dockyard.Core;
 
 // A tool comes from the package manager wherever there is one, and then takes the place of a copy Dockyard put there
 // earlier. Only without one, or when the user chose the source Dockyard, does the Dockyard source put its pinned copy in place.
-// source is that choice, read each time so that a change applies at once.
+// source is that choice, read each time so that a change applies at once. A version the user chose that the package manager
+// cannot bring, as Homebrew cannot, comes from the Dockyard source for that tool alone.
 // ledger holds what Dockyard itself installed through the package manager.
 sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard, Func<ToolSource>? source = null, ToolLedger? ledger = null, Func<CliTool, SemVer?>? target = null)
 {
@@ -10,16 +11,27 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
 
     public IPackageManager? Packages => ChoseDockyard ? null : packages;
 
-    bool Carries(CliTool tool) => Packages?.Carries(tool) == true;
+    bool Carries(CliTool tool) => Packages is { } manager && manager.Carries(tool) && !ComesFromDockyard(tool);
 
-    SemVer? Chosen(CliTool tool) => Carries(tool) ? target?.Invoke(tool) : null;
+    bool ComesFromDockyard(CliTool tool) => target?.Invoke(tool) is not null && Packages is { } manager && !manager.CanChoose(tool) && dockyard.CanChoose(tool);
 
-    public async Task<bool> IsManaged(CliTool tool) => Carries(tool) && await packages!.Installed(tool) is not null;
+    SemVer? Chosen(CliTool tool) => Carries(tool) || dockyard.CanChoose(tool) ? target?.Invoke(tool) : null;
+
+    public async Task<bool> HasVersion(CliTool tool, SemVer version, PinnedDownloads downloads)
+    {
+        if (Packages is { } manager && manager.Carries(tool) && manager.CanChoose(tool) && await manager.HasVersion(tool, version) is { } known) return known;
+        return !PublishedVersions.Has(tool) || dockyard.Pinned(tool) is not { } pin || await downloads.IsPublished(tool, pin, version);
+    }
+
+    // The package manager's, also for a tool held at a version that is to come from Dockyard, until an update brings that.
+    public async Task<bool> IsManaged(CliTool tool) =>
+        Carries(tool) ? await packages!.Installed(tool) is not null
+        : ComesFromDockyard(tool) && await dockyard.Installed(tool) is null && await packages!.Installed(tool) is not null;
 
     public async Task<string?> Source(CliTool tool) =>
         await IsManaged(tool) ? packages!.Name : await dockyard.Installed(tool) is not null ? "Dockyard" : null;
 
-    public async Task<SemVer?> Installed(CliTool tool) => (Carries(tool) ? await packages!.Installed(tool) : null) ?? await dockyard.Installed(tool);
+    public async Task<SemVer?> Installed(CliTool tool) => await IsManaged(tool) ? await packages!.Installed(tool) : await dockyard.Installed(tool);
 
     // The version chosen, also while Dockyard's copy stands in for it; what the package manager would upgrade to, for a tool
     // it manages; otherwise the pinned version.
@@ -44,21 +56,28 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
             return true;
         }
         if (dockyard.Pinned(tool) is not { } pinned) throw new InvalidOperationException($"{tool.Title} needs {packages?.Name ?? "a package manager"}");
-        if (Chosen(tool) is { } held && held != pinned.Version)
+        var chosen = dockyard.CanChoose(tool) ? Chosen(tool) : null;
+        if (chosen is null && Chosen(tool) is { } held && held != pinned.Version)
         {
             if (!onlyIfChanged) throw new InvalidOperationException($"{tool.Title} {held} comes from {packages!.Name}, which is not available here");
             log($"{tool.Title} {held} could not be installed, so Dockyard's {pinned.Version} is in place until an update brings it");
         }
-        if (!onlyIfChanged || await dockyard.Installed(tool) != pinned.Version) await dockyard.Install(log, tool);
-        if (ChoseDockyard) await RemovePackage(log, tool);
+        if (!onlyIfChanged || await dockyard.Installed(tool) != (chosen ?? pinned.Version)) await dockyard.Install(log, tool, chosen);
+        if (ChoseDockyard || ComesFromDockyard(tool)) await RemovePackage(log, tool);
         return false;
     }
 
-    // Moving to the source Dockyard: the package Dockyard installed goes, so only one copy is on the PATH. One the user
+    // Moving to the source Dockyard, or one tool of it: the package Dockyard installed goes, so only one copy is on the PATH. One the user
     // installed before Dockyard stays theirs.
     async Task RemovePackage(Action<string> log, CliTool tool)
     {
-        if (packages is null || ledger?.Has(ComponentIds.Name(tool.Id)) != true) return;
+        if (packages is null) return;
+        if (ledger?.Has(ComponentIds.Name(tool.Id)) != true)
+        {
+            if (ComesFromDockyard(tool) && await packages.Installed(tool) is { } yours)
+                log($"{tool.Title} {yours} from {packages.Name} stays, since Dockyard did not install it: a terminal runs whichever comes first on its PATH");
+            return;
+        }
         try
         {
             if (packages.Carries(tool) && await packages.IsAvailable() && await packages.Installed(tool) is not null)
@@ -87,7 +106,7 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
             return true;
         }
         // Asked for that version, not for whichever one works: only Dockyard's copy of the same version stands in for it.
-        catch (InvalidOperationException e) when (!onlyIfChanged && Chosen(tool) is { } held && (before is not null || dockyard.Pinned(tool)?.Version != held))
+        catch (InvalidOperationException e) when (!onlyIfChanged && Chosen(tool) is { } held && (before is not null || dockyard.Pinned(tool)?.Version != held && !dockyard.CanChoose(tool)))
         {
             throw new InvalidOperationException($"{tool.Title} {held} could not be installed: {e.Message}", e);
         }
@@ -95,7 +114,7 @@ sealed class ToolComponents(IPackageManager? packages, IDockyardSource dockyard,
         {
             // An upgrade that failed leaves the package that was there, which stays the one in use.
             var kept = await packages.Installed(tool) is not null;
-            log(kept ? $"{e.Message}; the installed version stays" : $"{e.Message}; Dockyard's copy is put in place instead");
+            log(kept ? $"The installed {tool.Title} stays: {e.Message}" : $"Dockyard's own copy of {tool.Title} is put in place instead: {e.Message}");
             return kept;
         }
     }

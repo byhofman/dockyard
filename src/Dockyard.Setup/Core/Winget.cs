@@ -1,9 +1,10 @@
+using Dockyard.Engine;
+
 namespace Dockyard.Core;
 
 // winget's portable packages for the whole machine, in Program Files where only administrators write: Dockyard runs it in
-// its administrator step, and excludes exactly those files from Defender's rule against files too new to be common, as it
-// does for its own. A tool Windows still will not run counts as not installed, and the Dockyard source's takes its place.
-sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclude = null) : IPackageManager
+// its administrator step. A tool Windows will not run counts as not installed, which is said with how to allow it.
+sealed class Winget(ICommandRunner runner) : IPackageManager
 {
     // Success as winget reports it: nothing newer to install, already installed, or not installed at all.
     const int NoApplicableUpgrade = unchecked((int)0x8A15002B);
@@ -37,7 +38,7 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
         .SelectMany(d => Directory.EnumerateDirectories(d, tool.Winget + "_*"))
         .SelectMany(d => Directory.EnumerateFiles(d, tool.Command + ".exe", SearchOption.AllDirectories));
 
-    // What Defender has to let run: the files themselves, which the links point at.
+    // The files themselves, which the links point at and Defender goes by.
     public static IReadOnlyList<string> MachineFiles(CliTool tool) => Files(tool, [MachinePackages]).ToList();
 
     public async Task<bool> IsAvailable()
@@ -64,7 +65,7 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
     public async Task<SemVer?> Available(CliTool tool) =>
         VersionAfterId((await runner.Run(Exe, "search", "--id", tool.Winget, "--exact", "--source", "winget", "--accept-source-agreements", "--disable-interactivity")).Output, tool.Winget);
 
-    public async Task<bool> HasVersion(CliTool tool, SemVer version) =>
+    public async Task<bool?> HasVersion(CliTool tool, SemVer version) =>
         (await runner.Run(Exe, "show", "--id", tool.Winget, "--exact", "--source", "winget", "--version", version.ToString(), "--accept-source-agreements", "--disable-interactivity")).ExitCode != NoSuchVersion;
 
     public Task Install(Action<string> log, CliTool tool) => Install(log, tool, null);
@@ -83,13 +84,8 @@ sealed class Winget(ICommandRunner runner, Action<IReadOnlyList<string>>? exclud
             throw new InvalidOperationException($"winget could not install {tool.Winget} ({r.ExitCode:X8}): {LastLine(r)}");
         }
         if (Command(tool) is null) throw new InvalidOperationException($"winget installed {tool.Winget} but left no {tool.Command} command");
-        exclude?.Invoke(MachineFiles(tool));
-        // Defender takes a moment to apply a new exclusion.
-        for (var attempt = 0; await Installed(tool) is null; attempt++)
-        {
-            if (attempt == 5) throw new InvalidOperationException($"Windows does not let winget's {tool.Command} run, likely Defender's rule against files too new to be common");
-            await Task.Delay(TimeSpan.FromSeconds(2));
-        }
+        if (await Installed(tool) is null)
+            throw new InvalidOperationException(DefenderHelp.NotStarted(MachineFiles(tool).FirstOrDefault() ?? Command(tool)!));
     }
 
     // winget removes the link before it replaces the package, and leaves it removed when the replacing fails: the package that

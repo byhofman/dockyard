@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Controls;
 using Dockyard.Engine;
+using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Parts.Logs;
 
@@ -12,8 +13,10 @@ sealed class LogsViewModel : Observable, IFollowedLog, IDisposable
     readonly List<LogLine> incoming = [];
     readonly DispatcherTimer flushTimer;
     CancellationTokenSource? cts;
-    DockerClient? client;
-    IReadOnlyList<LogSource> sources = [];
+    Action? restart;
+    Func<IReadOnlyList<EngineLogFile>>? list;
+    IReadOnlyList<EngineLogFile> files = [];
+    EngineLogFile? file;
     int reading;
     bool started;
     bool follow = true, showTimestamps = DashboardSettings.Current.ShowLogTimestamps;
@@ -23,11 +26,12 @@ sealed class LogsViewModel : Observable, IFollowedLog, IDisposable
     public LogsViewModel()
     {
         flushTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => Flush());
-        RetryCommand = new Command(() => { if (client is { } c) Start(c, sources); return Task.CompletedTask; });
+        RetryCommand = new Command(() => { restart?.Invoke(); return Task.CompletedTask; });
         Rows.CollectionChanged += (_, _) => { if (Rows.Count <= 1) RaiseEmpty(); };
     }
 
-    public ObservableCollection<LogRow> Rows { get; } = [];
+    readonly LogRows rows = new();
+    public ObservableCollection<LogRow> Rows => rows;
     public event Action? ScrollToEndRequested;
 
     // The view brings the row nearest a moment to the top; it tells which moment its top row is at when a person scrolls.
@@ -91,22 +95,61 @@ sealed class LogsViewModel : Observable, IFollowedLog, IDisposable
 
     public void Start(DockerClient client, string id, bool tty) => Start(client, [new LogSource(id, tty, null)]);
 
-    public void Start(DockerClient client, IReadOnlyList<LogSource> sources)
+    public void Start(DockerClient client, IReadOnlyList<LogSource> sources) =>
+        Begin(() => Start(client, sources), [.. sources.Select(s => (Func<CancellationToken, Task>)(ct => Pump(client, s, ct)))]);
+
+    internal static TimeSpan FilePoll { get; set; } = TimeSpan.FromSeconds(1);
+
+    // Log files to choose from, of which one is shown.
+    public IReadOnlyList<EngineLogFile> Files { get => files; private set { if (Set(ref files, value)) Raise(nameof(HasFiles)); } }
+    public bool HasFiles => files.Count > 0;
+
+    public EngineLogFile? File
+    {
+        get => file;
+        set
+        {
+            if (value is null || !Set(ref file, value)) return;
+            Read(value);
+        }
+    }
+
+    public void Show(Func<IReadOnlyList<EngineLogFile>> list)
+    {
+        this.list = list;
+        Files = list();
+        file = null;
+        File = Files.FirstOrDefault();
+    }
+
+    // Before one is chosen: an engine that started again meanwhile moved each run's log to another name.
+    public void RefreshFiles()
+    {
+        if (list is null) return;
+        var chosen = file?.Title;
+        Files = list();
+        file = Files.FirstOrDefault(f => f.Title == chosen);
+        Raise(nameof(File));
+    }
+
+    void Read(EngineLogFile file) => Begin(() => Read(file), [ct => PumpFile(file, ct)], LogBuffer.OfFile);
+
+    void Begin(Action again, IReadOnlyList<Func<CancellationToken, Task>> pumps, int capacity = LogBuffer.Streamed)
     {
         cts?.Cancel();
         cts = new CancellationTokenSource();
-        this.client = client;
-        this.sources = sources;
+        restart = again;
         lock (incoming) incoming.Clear();
         buffer.Clear();
+        buffer.Capacity = capacity;
         Rows.Clear();
         Problem = null;
         ProblemDetail = null;
         started = true;
-        reading = sources.Count;
+        reading = pumps.Count;
         RaiseEmpty();
         var token = cts.Token;
-        foreach (var source in sources) _ = Task.Run(() => Pump(client, source, token), token);
+        foreach (var pump in pumps) _ = Task.Run(() => pump(token), token);
         flushTimer.Start();
     }
 
@@ -129,6 +172,29 @@ sealed class LogsViewModel : Observable, IFollowedLog, IDisposable
             {
                 if (ct.IsCancellationRequested) return;
                 Failed(source.Prefix, Failures.Explain(ex, "logs"));
+                Ended(ct);
+            });
+        }
+    }
+
+    async Task PumpFile(EngineLogFile file, CancellationToken ct)
+    {
+        try
+        {
+            await foreach (var line in LogFileReader.Read(file.Path, file.IsLive, FilePoll, ct).ConfigureAwait(false))
+            {
+                ct.ThrowIfCancellationRequested();
+                if (line is { } read) Receive(read);
+                else Dispatcher.UIThread.Post(() => Ended(ct));
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ct.IsCancellationRequested) return;
+                Failed(null, Failures.Explain(ex, "logs"));
                 Ended(ct);
             });
         }
@@ -163,6 +229,12 @@ sealed class LogsViewModel : Observable, IFollowedLog, IDisposable
             incoming.Clear();
         }
 
+        if (batch.Count > RedrawFrom)
+        {
+            foreach (var line in batch) buffer.Add(line);
+            Rebuild();
+            return;
+        }
         foreach (var line in batch)
         {
             buffer.Add(line);
@@ -174,10 +246,12 @@ sealed class LogsViewModel : Observable, IFollowedLog, IDisposable
         if (Follow) ScrollToEndRequested?.Invoke();
     }
 
+    // From here on telling the list once is quicker than once a line.
+    const int RedrawFrom = 1000;
+
     void Rebuild()
     {
-        Rows.Clear();
-        foreach (var line in buffer.Filtered(search)) Rows.Add(ToRow(line));
+        rows.Replace(buffer.Filtered(search).Select(ToRow));
         RaiseEmpty();
         if (Follow) ScrollToEndRequested?.Invoke();
     }

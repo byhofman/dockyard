@@ -257,6 +257,47 @@ public sealed class ToolsTests
         Assert.Single(setup.Calls);
     });
 
+    [Fact]
+    public Task A_version_that_breaks_a_rule_is_set_only_after_its_warning_was_read() => HeadlessUi.Run(async () =>
+    {
+        var setup = new RecordingSetup { Rows = Fictive.WindowsRows(), Warnings = ["kubectl 1.30.0 and cluster dev are too far apart."] };
+        var (shell, tools) = Page(setup);
+        tools.HoldCommand.Execute(tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Kubectl"));
+        var dialog = shell.Notices.Dialog!;
+        dialog.Field("Updates").Choice = ToolsViewModel.HoldAt;
+        dialog.Field("Version").Text = "1.30.0";
+
+        await dialog.Confirm();
+        Assert.Empty(setup.Calls);
+        Assert.Contains("too far apart", dialog.Error);
+        Assert.Equal(("Do it anyway", true), (dialog.ConfirmText, dialog.IsDanger));
+
+        dialog.Field("Version").Text = "1.31.0";
+        Assert.Equal("Set", dialog.ConfirmText);
+        await dialog.Confirm();
+        Assert.Empty(setup.Calls);
+        await dialog.Confirm();
+        Assert.Equal(["target Kubectl 1.31.0"], setup.Calls);
+    });
+
+    [Fact]
+    public Task Going_back_is_in_the_version_dialog_where_there_is_an_earlier_one() => HeadlessUi.Run(async () =>
+    {
+        var setup = new RecordingSetup
+        {
+            Rows = Fictive.WindowsRows().Select(r => r.Id == "Tray" ? r with { Previous = "0.13.0" } : r).ToList(),
+            Earlier = new RollBackPlan([("Tray", "Dockyard tray", "0.14.0", "0.13.0"), ("Dashboard", "Dashboard", "0.14.0", "0.13.0")], []),
+        };
+        var (shell, tools) = Page(setup);
+        tools.HoldCommand.Execute(tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Tray"));
+        var dialog = shell.Notices.Dialog!;
+        dialog.Field("Updates").Choice = "Go back to 0.13.0";
+        await dialog.Confirm();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["rollback Tray 0.13.0,Dashboard 0.13.0"], setup.Calls);
+        setup.Release();
+    });
+
     static RecordingSetup WithKubectl(Func<ComponentRow, ComponentRow> change) =>
         new() { Rows = Fictive.MacRows(installed: true).Select(r => r.Id == "Kubectl" ? change(r with { CanUpdate = false }) : r with { CanUpdate = false }).ToList() };
 

@@ -10,7 +10,7 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
     readonly MacVm vm = new(runner, ping, helperAnswers);
     readonly MacComponents parts = new(runner, Downloads.NewClient(), localAssets);
     readonly MacTrust trust = new(runner);
-    ToolComponents Tools => new(new Homebrew(runner), new MacDockyardSource(runner, parts), () => Settings.Load().Source, new ToolLedger(Path.Combine(Paths.SettingsDir, "package-tools.json")));
+    ToolComponents Tools => new(new Homebrew(runner), new MacDockyardSource(runner, parts), () => Settings.Load().Source, new ToolLedger(Path.Combine(Paths.SettingsDir, "package-tools.json")), TargetVersions.Of);
     MacSetup Setup => new(runner, parts, vm, Tools);
 
     public IReadOnlyList<EngineInfo> Engines => EngineTables.Mac;
@@ -47,8 +47,10 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
     public Task<Release?> Latest(Component component) => Core.Tools.Find(component) is { } tool ? Tools.Latest(tool) : parts.Latest(component);
     public string? NoVersionBecause(Component component) => component == Component.LinuxEngine ? "It comes with the Dockyard engine. To change it, choose the version of the Dockyard engine."
         : Core.Tools.Find(component) is null ? null
-        : Tools.Packages is null ? VersionChoice.OwnDownload(null) : "Homebrew installs only its newest version.";
-    public Task<bool> HasVersion(Component component, SemVer version) => parts.HasVersion(component, version);
+        : Core.Tools.Find(component) is { } tool && PublishedVersions.Has(tool) ? null
+        : Tools.Packages is null ? VersionChoice.DockerBuilds : "Homebrew installs only its newest version.";
+    public Task<bool> HasVersion(Component component, SemVer version) =>
+        Core.Tools.Find(component) is { } tool ? Tools.HasVersion(tool, version, parts.Downloader) : parts.HasVersion(component, version);
     public Task<string?> Source(Component component) => Core.Tools.Find(component) is { } tool ? Tools.Source(tool) : Task.FromResult<string?>("Dockyard");
 
     public string CaDirectory => Path.Combine(MacLayout.DataDir, "ca");

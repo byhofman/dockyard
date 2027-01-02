@@ -22,12 +22,12 @@ static class LogDemuxer
         var outBuffer = new LineBuffer();
         var errBuffer = new LineBuffer();
 
-        while (await Fill(stream, header, 8, ct))
+        while (await Fill(stream, header, ct))
         {
             var kind = header[0] == 2 ? LogStream.Stderr : LogStream.Stdout;
             var size = BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(4));
             var payload = new byte[size];
-            if (!await Fill(stream, payload, size, ct)) break;
+            if (!await Fill(stream, payload, ct)) break;
 
             var buffer = kind == LogStream.Stderr ? errBuffer : outBuffer;
             foreach (var line in buffer.Append(payload)) yield return (kind, line);
@@ -37,17 +37,8 @@ static class LogDemuxer
         if (errBuffer.Rest() is { } errRest) yield return (LogStream.Stderr, errRest);
     }
 
-    static async Task<bool> Fill(Stream stream, byte[] buffer, int count, CancellationToken ct)
-    {
-        var read = 0;
-        while (read < count)
-        {
-            var n = await stream.ReadAsync(buffer.AsMemory(read, count - read), ct);
-            if (n == 0) return false;
-            read += n;
-        }
-        return true;
-    }
+    static async Task<bool> Fill(Stream stream, byte[] buffer, CancellationToken ct) =>
+        await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct) == buffer.Length;
 
     sealed class LineBuffer
     {

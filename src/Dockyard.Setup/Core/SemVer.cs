@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.RegularExpressions;
 
 namespace Dockyard.Core;
@@ -25,8 +26,9 @@ sealed partial class SemVer : IComparable<SemVer>, IEquatable<SemVer>
     {
         var m = text is null ? null : Pattern().Match(text);
         if (m is not { Success: true }) return null;
-        return new(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value),
-            m.Groups[4].Success ? m.Groups[4].Value : null);
+        return int.TryParse(m.Groups[1].Value, out var major) && int.TryParse(m.Groups[2].Value, out var minor) && int.TryParse(m.Groups[3].Value, out var patch)
+            ? new(major, minor, patch, m.Groups[4].Success ? m.Groups[4].Value : null)
+            : null;
     }
 
     // major.minor.patch only: a package's -1~ubuntu or another tool's -rc is no prerelease to order by.
@@ -53,16 +55,18 @@ sealed partial class SemVer : IComparable<SemVer>, IEquatable<SemVer>
 
     static int CompareIdentifier(string a, string b)
     {
-        var aNumber = long.TryParse(a, out var x);
-        var bNumber = long.TryParse(b, out var y);
-        if (aNumber && bNumber) return x.CompareTo(y);
+        var aNumber = Number(a);
+        var bNumber = Number(b);
+        if (aNumber && bNumber) return BigInteger.Parse(a).CompareTo(BigInteger.Parse(b));
         if (aNumber != bNumber) return aNumber ? -1 : 1;
         return string.CompareOrdinal(a, b);
     }
 
+    static bool Number(string identifier) => identifier.All(char.IsAsciiDigit);
+
     public bool Equals(SemVer? other) => other is not null && CompareTo(other) == 0;
     public override bool Equals(object? obj) => obj is SemVer other && Equals(other);
-    public override int GetHashCode() => HashCode.Combine(Major, Minor, Patch, Prerelease);
+    public override int GetHashCode() => HashCode.Combine(Major, Minor, Patch);
     public override string ToString() => $"{Major}.{Minor}.{Patch}{(Prerelease is null ? "" : "-" + Prerelease)}";
 
     public static bool operator ==(SemVer? a, SemVer? b) => a is null ? b is null : a.Equals(b);

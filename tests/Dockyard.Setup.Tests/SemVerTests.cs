@@ -27,6 +27,20 @@ public sealed class SemVerTests
         Assert.NotEqual(a, b);
     }
 
+    [Theory]
+    [InlineData("1.0.0-beta.-1", "1.0.0-beta.1", false)]
+    [InlineData("1.0.0-99999999999999999998", "1.0.0-99999999999999999999", false)]
+    [InlineData("1.0.0-beta.01", "1.0.0-beta.1", true)]
+    public void Only_digits_are_a_number_and_what_is_equal_hashes_alike(string a, string b, bool equal)
+    {
+        var (x, y) = (SemVer.Find(a)!, SemVer.Find(b)!);
+        Assert.Equal(equal, x == y);
+        if (equal) Assert.Equal(x.GetHashCode(), y.GetHashCode());
+    }
+
+    [Fact]
+    public void A_number_too_large_to_hold_is_no_version() => Assert.Null(SemVer.Find("99999999999.0.0"));
+
     [Fact]
     public void Build_metadata_and_surrounding_text_play_no_part()
     {

@@ -26,6 +26,10 @@ interface ISetupSource : IClusterSetup
     Task StopProcesses(IReadOnlyList<LockingProcess> processes) => Task.CompletedTask;
     // Holds a component at a version, or lets it follow the newest again with null.
     Task SetTargetVersion(string id, string? version) => throw new InvalidOperationException("There is no Dockyard setup here to do this with.");
+    // The rules about versions that holding it there would break.
+    Task<IReadOnlyList<string>> VersionWarnings(string id, string version) => Task.FromResult<IReadOnlyList<string>>([]);
+    Task<RollBackPlan> PlanRollBack(string id) => throw new InvalidOperationException("There is no Dockyard setup here to do this with.");
+    Task RollBack(RollBackPlan plan, IProgress<SetupProgress> progress) => throw new InvalidOperationException("There is no Dockyard setup here to do this with.");
     Task Uninstall(bool removeData, IReadOnlyCollection<string> keep, IProgress<SetupProgress> progress);
     // What can stay installed and working when Dockyard goes.
     IReadOnlyList<string> KeepableOnUninstall => [];
@@ -37,6 +41,7 @@ interface ISetupSource : IClusterSetup
     IReadOnlyList<EngineId> InstalledEngines();
     Task<EngineStatus> EngineStatus(EngineId engine);
     Task UseEngine(EngineId engine);
+    IReadOnlyList<EngineLogFile> EngineLogFiles() => [];
 
     // Declared domains: none where there is no Dockyard setup to declare them with.
     IReadOnlyList<string> ListDomains() => [];

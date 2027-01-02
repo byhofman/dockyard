@@ -42,7 +42,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="setup:ComponentItem">
                       <dctl:ComponentRowView Classes="cardrow" CommandParameter="{Binding}"
-                                             Title="{Binding Row.Title}" Needs="{Binding Row.Needs}" RequiredBecause="{Binding Row.RequiredBecause}"
+                                             Title="{Binding Row.Title}" Needs="{Binding Row.Needs}" UsedBy="{Binding UsedBy}" HeldBack="{Binding Row.HeldBack}" RequiredBecause="{Binding Row.RequiredBecause}"
                                              Installed="{Binding Row.Installed}" Newest="{Binding Row.Newest}" Source="{Binding Row.Source}"
                                              WaitText="{Binding WaitText}" CheckError="{Binding Row.CheckError}" NoVersionBecause="{Binding Row.NoVersionBecause}" Target="{Binding Row.Target}"
                                              HoldCommand="{Binding $parent[UserControl].((setup:ToolsViewModel)DataContext).HoldCommand}"

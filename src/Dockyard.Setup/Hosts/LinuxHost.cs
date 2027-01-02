@@ -119,10 +119,8 @@ sealed class LinuxHost : IEngineHost
 
     public string? NoVersionBecause(Component component) => component is Component.SystemDocker or Component.Compose or Component.Buildx
             ? "It comes from your distribution's packages, so its version is chosen with your package manager."
-        : Tool(component) is not { } tool ? null
-        : tools.Packages is { } packages && LinuxPackages.CanChoose(tool) ? null
-        : VersionChoice.OwnDownload(tools.Packages is null && LinuxPackages.CanChoose(tool) ? "the package manager" : null);
-    public Task<bool> HasVersion(Component component, SemVer version) => Tool(component) is { } tool ? components.IsPublished(tool, version) : components.HasVersion(component, version);
+        : null;
+    public Task<bool> HasVersion(Component component, SemVer version) => Tool(component) is { } tool ? tools.HasVersion(tool, version, components.Downloader) : components.HasVersion(component, version);
 
     public async Task<bool> SetComponent(Action<string> log, Component component, bool installed, bool removeData = false)
     {

@@ -55,10 +55,11 @@ public sealed class InstallPhaseTests : IDisposable
         IEngineHost windows = new WindowsHost(new FakeRunner()), mac = new MacHost(new FakeRunner()), linux = new LinuxHost(new FakeRunner());
         Assert.Contains("no checksums", windows.NoVersionBecause(Component.LinuxEngine));
         Assert.Null(windows.NoVersionBecause(Component.Helm));
-        Assert.Contains("Homebrew", mac.NoVersionBecause(Component.Helm));
+        Assert.Null(mac.NoVersionBecause(Component.Helm));
+        Assert.NotNull(mac.NoVersionBecause(Component.DockerCli));
         Assert.Contains("Dockyard engine", mac.NoVersionBecause(Component.LinuxEngine));
         Assert.Contains("your distribution", linux.NoVersionBecause(Component.Compose));
-        Assert.Contains("own download", linux.NoVersionBecause(Component.Kind));
+        Assert.Null(linux.NoVersionBecause(Component.Kind));
         foreach (var host in new[] { windows, mac, linux })
             foreach (var own in new[] { Component.DockyardCli, Component.Tray, Component.Dashboard, Component.DockyardEngine })
                 Assert.Null(host.NoVersionBecause(own));

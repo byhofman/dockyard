@@ -18,6 +18,13 @@ public sealed record ComponentRow(string Id, string Title, string Group, string?
     public string? NoVersionBecause { get; init; }
     // The day a newer release is offered, when the cooldown holds it back; null when nothing waits.
     public DateTime? WaitsUntil { get; init; }
+    // Why a newer release is not offered: the rule about versions it would break. Null when none stands in the way.
+    public string? HeldBack { get; init; }
+    // The version before the last update, to go back to; null when there is none.
+    public string? Previous { get; init; }
+    // The installed components and the parts of Dockyard that do not work without it, and what it does not work without.
+    public IReadOnlyList<string> UsedBy { get; init; } = [];
+    public IReadOnlyList<string> Uses { get; init; } = [];
     // Why the check for a newer release failed, null when it did not.
     public string? CheckError { get; init; }
 }

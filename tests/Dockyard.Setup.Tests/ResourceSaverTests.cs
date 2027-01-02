@@ -1,6 +1,7 @@
 using System.IO.Pipelines;
 using System.Text;
 using Dockyard.Core;
+using Dockyard.Engine;
 using Dockyard.Hosts;
 using Dockyard.Shared;
 
@@ -150,10 +151,19 @@ public sealed class ResourceSaverTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         var (_, wakeSide, answer) = Pair(DockerRequest);
 
-        var first = await EngineWake.Admit(wakeSide, _ => Task.FromResult<string?>("the dockyard distro stopped while starting"), ct);
+        var first = await EngineWake.Admit(wakeSide, _ => Task.FromResult<string?>("the \"dockyard\" distro\nstopped in C:\\x"), ct);
         wakeSide.Dispose();
 
         Assert.Null(first);
-        Assert.Contains("the dockyard distro stopped while starting", Encoding.UTF8.GetString(await answer));
+        var body = Encoding.UTF8.GetString(await answer).Split("\r\n\r\n")[1];
+        Assert.Equal("the \"dockyard\" distro\nstopped in C:\\x", System.Text.Json.Nodes.JsonNode.Parse(body)!["message"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_head_longer_than_allowed_is_cut_and_not_complete()
+    {
+        var head = await RequestHead.Read(new MemoryStream(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nX: " + new string('x', 100) + "\r\n\r\n")), TestContext.Current.CancellationToken, max: 32);
+        Assert.Equal(32, head.Length);
+        Assert.False(RequestHead.IsComplete(head));
     }
 }

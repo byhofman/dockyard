@@ -25,15 +25,17 @@ sealed class MacDockyardSource(ICommandRunner runner, MacComponents parts) : IDo
         _ => Tools.Pinned(tool),
     };
 
-    public async Task Install(Action<string> log, CliTool tool)
+    public bool CanChoose(CliTool tool) => PublishedVersions.Has(tool);
+
+    public async Task Install(Action<string> log, CliTool tool, SemVer? version)
     {
         if (tool == Tools.Docker) await parts.InstallCli(log, MacReleases.Cli);
-        else if (Plugin(tool) is not null) await parts.InstallPlugin(log, tool.Command, Pinned(tool)!);
+        else if (Plugin(tool) is not null) await parts.InstallPlugin(log, tool, Pinned(tool)!, version);
         else
         {
             Directory.CreateDirectory(MacLayout.BinDir);
-            await parts.Downloader.Tool(tool, File(tool));
-            log($"{tool.Command} {Tools.Pinned(tool).Tag} in {MacLayout.BinDir}");
+            var release = await parts.Downloader.Tool(tool, Tools.Pinned(tool), version, File(tool));
+            log($"{tool.Command} {release.Tag} in {MacLayout.BinDir}");
         }
     }
 

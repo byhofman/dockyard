@@ -3,6 +3,7 @@ using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using Dockyard.Engine;
 
 namespace Dockyard.Agent;
 
@@ -61,7 +62,7 @@ sealed class DomainProxy(DomainTable table, Action<string> log)
             return;
         }
         if (certificate is not { } current) return;
-        await using var tls = new SslStream(new ReplayStream(hello, connection.Stream), leaveInnerStreamOpen: true);
+        await using var tls = new SslStream(new PrefixedStream(connection.Stream, hello), leaveInnerStreamOpen: true);
         await tls.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
         {
             ServerCertificate = current,
@@ -72,8 +73,8 @@ sealed class DomainProxy(DomainTable table, Action<string> log)
 
     async Task ServeHttp(SocketConnection connection, Stream stream, string scheme, CancellationToken ct)
     {
-        var head = await ReadHead(stream, ct);
-        if (head is null) return;
+        var head = await RequestHead.Read(stream, ct, MaxHead);
+        if (!RequestHead.IsComplete(head)) return;
         var host = HttpHead.Host(head);
         if (host is not null && table.Find(host) is null && table.Ingress(host) is { } ingress)
         {
@@ -155,32 +156,8 @@ sealed class DomainProxy(DomainTable table, Action<string> log)
         return await Fill(stream, record.AsMemory(TlsClientHello.RecordHeader), ct) ? record : null;
     }
 
-    static async Task<bool> Fill(Stream stream, Memory<byte> buffer, CancellationToken ct)
-    {
-        var read = 0;
-        while (read < buffer.Length)
-        {
-            var n = await stream.ReadAsync(buffer[read..], ct);
-            if (n == 0) return false;
-            read += n;
-        }
-        return true;
-    }
-
-    static async Task<byte[]?> ReadHead(Stream stream, CancellationToken ct)
-    {
-        var buffer = new byte[MaxHead];
-        var length = 0;
-        while (length < buffer.Length)
-        {
-            var n = await stream.ReadAsync(buffer.AsMemory(length, 1), ct);
-            if (n == 0) return null;
-            length++;
-            if (length >= 4 && buffer[length - 1] == '\n' && buffer[length - 2] == '\r' && buffer[length - 3] == '\n' && buffer[length - 4] == '\r')
-                return buffer[..length];
-        }
-        return null;
-    }
+    static async Task<bool> Fill(Stream stream, Memory<byte> buffer, CancellationToken ct) =>
+        await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct) == buffer.Length;
 
     static async Task Respond(Stream stream, int status, string body, CancellationToken ct)
     {

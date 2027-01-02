@@ -1,4 +1,4 @@
-using Dockyard.Engine.Internal;
+using System.Globalization;
 
 namespace Dockyard.Engine;
 
@@ -30,7 +30,7 @@ public static class StatsCalculator
     static ContainerUsage Windows(StatsSample s)
     {
         double cpu = 0;
-        if (RfcTime.Parse(s.Read) is { } read && RfcTime.Parse(s.PreRead) is { } preRead && preRead.Year > 1 && s.NumProcs > 0)
+        if (Time(s.Read, out var read) && Time(s.PreRead, out var preRead) && preRead.Year > 1 && s.NumProcs > 0)
         {
             var possible = (double)(read - preRead).Ticks * s.NumProcs;
             var used = (double)s.CpuStats.CpuUsage.TotalUsage - s.PreCpuStats.CpuUsage.TotalUsage;
@@ -38,4 +38,6 @@ public static class StatsCalculator
         }
         return new ContainerUsage(cpu, s.MemoryStats.PrivateWorkingSet, 0);
     }
+
+    static bool Time(string? text, out DateTimeOffset time) => DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out time);
 }

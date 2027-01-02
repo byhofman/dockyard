@@ -102,7 +102,7 @@ static class Fictive
                 CanUpdate: installed && at is not null && newest is not null && at != newest)
                 {
                     Default = !installed || at is not null, HoldsContainers = engine,
-                    NoVersionBecause = source == brew ? "Homebrew installs only its newest version." : engine ? "It comes with the Dockyard engine. To change it, choose the version of the Dockyard engine." : null,
+                    NoVersionBecause = id == "DockerCli" ? "Homebrew installs only its newest version." : engine ? "It comes with the Dockyard engine. To change it, choose the version of the Dockyard engine." : null,
                 };
         return
         [

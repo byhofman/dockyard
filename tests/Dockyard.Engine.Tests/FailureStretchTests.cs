@@ -84,6 +84,25 @@ public sealed class FailureStretchTests
     [MemberData(nameof(Words))]
     public void Known_failures_are_said_in_words(Exception e, string words) => Assert.Equal(words, KnownFailures.Plain(e));
 
+    [Theory]
+    [InlineData(5)]
+    [InlineData(225)]
+    public void A_program_Windows_blocks_is_named_with_the_command_that_allows_it(int code)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Defender and these error codes are Windows'");
+        var e = new System.ComponentModel.Win32Exception(code, @"An error occurred trying to start process 'C:\it's\dockyard.exe' with working directory 'C:\'. Access is denied.");
+        Assert.Contains(@"-AttackSurfaceReductionOnlyExclusions 'C:\it''s\dockyard.exe'", DefenderHelp.NotStarted(@"C:\it's\dockyard.exe"));
+        Assert.StartsWith("Windows did not let ", KnownFailures.Plain(e));
+    }
+
+    [Fact]
+    public void Image_layers_Defender_keeps_from_being_unpacked_say_how_to_allow_it()
+    {
+        var plain = KnownFailures.Plain(new DockerException(System.Net.HttpStatusCode.InternalServerError, @"hcsshim::ProcessBaseLayer \\?\C:\ProgramData\docker: Access is denied."))!;
+        Assert.StartsWith("hcsshim::ProcessBaseLayer", plain);
+        Assert.EndsWith(@"-ControlledFolderAccessAllowedApplications 'C:\Program Files\Docker\dockerd.exe'", plain);
+    }
+
     static Exception StartFailure(string file)
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = false })?.Dispose(); }

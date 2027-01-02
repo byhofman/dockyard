@@ -1,11 +1,11 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
+using Dockyard.Engine;
 
 namespace Dockyard.Core;
 
-// Dockyard, its dashboard and the tools next to docker in Program Files, with the Defender exclusions and the PATH entry
-// they need. Runs elevated.
+// Dockyard, its dashboard and the tools next to docker in Program Files, with the PATH entry they need. Runs elevated.
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 static class MachineApps
 {
@@ -15,16 +15,16 @@ static class MachineApps
         (Component.Buildx, "docker-buildx.exe", DockerReleases.WindowsBuildx),
     ];
 
-    public static async Task UpdatePlugin(PinnedDownloads pinned, Action<string> log, Component component)
+    public static async Task UpdatePlugin(PinnedDownloads pinned, Action<string> log, CliTool tool, SemVer? version)
     {
-        var plugin = Plugins.Single(p => p.Component == component);
+        var plugin = Plugins.Single(p => p.Component == tool.Id);
         Directory.CreateDirectory(Paths.PluginDir);
         var target = Path.Combine(Paths.PluginDir, plugin.File);
         var incoming = target + ".new";
-        await pinned.Download(plugin.Release, incoming);
+        var release = await pinned.Tool(tool, plugin.Release, version, incoming);
         InUseFiles.MoveAside(target);
         File.Move(incoming, target);
-        log($"{plugin.File} {plugin.Release.Tag}");
+        log($"{plugin.File} {release.Tag}");
     }
 
     public static void RemovePlugin(Action<string> log, Component component)
@@ -36,15 +36,15 @@ static class MachineApps
         log($"Removed {plugin.File}");
     }
 
-    public static async Task InstallTool(PinnedDownloads pinned, Action<string> log, CliTool tool)
+    public static async Task InstallTool(PinnedDownloads pinned, Action<string> log, CliTool tool, SemVer? version)
     {
         Directory.CreateDirectory(Paths.DockerDir);
         var target = Paths.ToolExe(tool);
         var incoming = target + ".new";
-        await pinned.Tool(tool, incoming);
+        var release = await pinned.Tool(tool, Tools.Pinned(tool), version, incoming);
         InUseFiles.MoveAside(target);
         File.Move(incoming, target);
-        log($"{tool.Command} {Tools.Pinned(tool).Tag}");
+        log($"{tool.Command} {release.Tag}");
     }
 
     public static void RemoveTool(Action<string> log, CliTool tool)
@@ -71,31 +71,19 @@ static class MachineApps
         }
     }
 
-    // Only files in Program Files, which only administrators can write: an exclusion goes by path and exempts whatever is
-    // there from every ASR rule. The one-liner asks for its own download path when Defender blocks it, so uninstall takes
-    // that back too.
-    static IEnumerable<string> ExcludedFromAsr => new[] { Paths.AppExe, Paths.DashboardExe, Paths.HostExe, Paths.DockyardCliExe };
-    public static IEnumerable<string> EverExcludedFromAsr => ExcludedFromAsr.Append(Paths.OneLinerExe).Concat(WingetToolFiles);
+    // The files Dockyard may have told the user how to allow in Defender: an exclusion exempts whatever is at its path, so
+    // uninstall takes them back.
+    public static IEnumerable<string> MayBeExcludedFromAsr =>
+        new[] { Paths.AppExe, Paths.DashboardExe, Paths.HostExe, Paths.DockyardCliExe, Paths.OneLinerExe }.Concat(Tools.All.SelectMany(Winget.MachineFiles));
 
-    // Defender's prevalence/age rule (event 1121) blocks every new build, and an exclusion goes by path because a hash changes with each build.
-    public static async Task AddDefenderExclusions(Action<string> log)
+    // Said at the end of a setup, while the user is there to decide. The tray and the dashboard have no run without a window
+    // to try them with, and come from the same release.
+    public static async Task SayWhenBlocked(Action<string> log)
     {
-        var paths = ExcludedFromAsr.Select(Shell.PsQuote);
-        var r = await Shell.Run("powershell.exe", "-NoProfile", "-Command",
-            $"Add-MpPreference -AttackSurfaceReductionOnlyExclusions {string.Join(',', paths)}");
-        log(r.ExitCode == 0 ? "Defender: Dockyard is excluded from the prevalence rule" : "Defender exclusions were not added (managed device?); ask your administrator if Defender blocks Dockyard");
+        if (!File.Exists(Paths.DockyardCliExe)) return;
+        try { await Shell.Run(Paths.DockyardCliExe, ["--version"], TimeSpan.FromSeconds(20)); }
+        catch (System.ComponentModel.Win32Exception e) { log(KnownFailures.Plain(e)!); }
     }
-
-    // winget's tools in Program Files: a new release would not run until Defender found it common.
-    public static void ExcludeFromAsr(IReadOnlyList<string> files)
-    {
-        var inProgramFiles = files.Where(f => Path.GetFullPath(f).StartsWith(Winget.MachinePackages + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (inProgramFiles.Count == 0) return;
-        Shell.Run("powershell.exe", "-NoProfile", "-Command",
-            $"Add-MpPreference -AttackSurfaceReductionOnlyExclusions {string.Join(',', inProgramFiles.Select(Shell.PsQuote))}").GetAwaiter().GetResult();
-    }
-
-    public static IEnumerable<string> WingetToolFiles => Tools.All.SelectMany(Winget.MachineFiles);
 
     // Dockyard.Tray.zip, the tray with its native libraries, from the folder --assets names or the tray's own release: the
     // release tagged, or else the latest. Downloaded into Program Files, which only administrators can write, so nothing
