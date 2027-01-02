@@ -265,7 +265,7 @@ public sealed class VersionRulesTests : IDisposable
 
         await setup.Update(["kind"], lines);
 
-        Assert.Contains(lines.All, l => l.Text.Contains("still at 0.20.0"));
+        Assert.Contains(lines.All, l => l.Line.Contains("still at 0.20.0"));
         Assert.Null((await Row(setup, "Kind")).Previous);
     }
 
