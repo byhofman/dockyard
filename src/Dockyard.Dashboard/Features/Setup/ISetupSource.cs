@@ -37,6 +37,7 @@ interface ISetupSource : IClusterSetup
     IReadOnlyList<EngineId> InstalledEngines();
     Task<EngineStatus> EngineStatus(EngineId engine);
     Task UseEngine(EngineId engine);
+    IReadOnlyList<EngineLogFile> EngineLogFiles() => [];
 
     // Declared domains: none where there is no Dockyard setup to declare them with.
     IReadOnlyList<string> ListDomains() => [];

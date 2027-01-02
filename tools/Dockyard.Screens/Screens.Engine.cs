@@ -19,7 +19,7 @@ namespace Dockyard.Screens;
 // #426, #437: the engine menu open over the status bar, with long and short states, opened by the mouse and by the keyboard.
 static partial class Screens
 {
-    public static readonly string[] EngineNames = ["engine-menu-long", "engine-menu-recovery", "engine-menu-short", "engine-menu-keyboard"];
+    public static readonly string[] EngineNames = ["engine-menu-long", "engine-menu-recovery", "engine-menu-short", "engine-menu-keyboard", "engine-logs"];
 
     public static void RenderEngine(string screen, string folder)
     {
@@ -43,6 +43,9 @@ static partial class Screens
         setup.Statuses[EngineId.Windows] = screen == "engine-menu-recovery"
             ? new(false, null, null, null, null, new EngineRecovery(RecoveryState.GaveUp, "The Windows engine stopped by itself"))
             : new(false, null, null, null, null);
+        var logs = Path.Combine(Path.GetTempPath(), "dy-screens-engine.log");
+        File.WriteAllText(logs, "[    0.000000] Booting Linux on physical CPU 0x0000000000\n[    0.412893] EXT4-fs (vda): mounted filesystem\n[219604.118220] BUG: unable to handle page fault\n[219604.118231] Kernel panic - not syncing: Fatal exception\n");
+        setup.LogFiles = [new("Latest run", logs, true), new("Run until 9 Dec 2026 14:05:06", logs, false)];
         var shell = TestShell.New(setup, host: HostOs.Windows);
         SetProperty(shell.Session, nameof(EngineSession.ContextName), EngineIds.Context(EngineId.Linux) ?? "default");
         SetProperty(shell.Session, nameof(EngineSession.State), SessionState.Connected);
@@ -56,6 +59,16 @@ static partial class Screens
         button.Focus(screen == "engine-menu-keyboard" ? NavigationMethod.Tab : NavigationMethod.Pointer);
         button.Command!.Execute(null);
         Wait(shell.Engine.Refresh());
+        if (screen == "engine-logs")
+        {
+            shell.Engine.LogsCommand.Execute(null);
+            var until = DateTime.UtcNow.AddSeconds(10);
+            while (shell.Logs.Selected.Logs!.Rows.Count == 0 && DateTime.UtcNow < until)
+            {
+                Thread.Sleep(20);
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
         if (screen == "engine-menu-short")
         {
             setup.EngineHold = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -68,6 +81,14 @@ static partial class Screens
             Dispatcher.UIThread.RunJobs();
         }
 
+        if (screen == "engine-logs")
+        {
+            using var shown = window.CaptureRenderedFrame()!;
+            shown.Save(Path.Combine(folder, file + ".png"), new PngBitmapEncoderOptions());
+            shell.Logs.Selected.Dispose();
+            window.Close();
+            return;
+        }
         var menu = window.FindControl<Border>("EngineMenuPanel")!;
         if (!menu.IsEffectivelyVisible) throw new InvalidOperationException($"{screen} did not open the engine menu");
         Save(window, menu, Path.Combine(folder, file + ".png"));

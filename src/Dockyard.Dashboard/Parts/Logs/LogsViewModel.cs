@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using Dockyard.Dashboard.Common;
 using Dockyard.Dashboard.Controls;
 using Dockyard.Engine;
+using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Parts.Logs;
 
@@ -12,8 +13,9 @@ sealed class LogsViewModel : Observable, IFollowedLog, IDisposable
     readonly List<LogLine> incoming = [];
     readonly DispatcherTimer flushTimer;
     CancellationTokenSource? cts;
-    DockerClient? client;
-    IReadOnlyList<LogSource> sources = [];
+    Action? restart;
+    IReadOnlyList<EngineLogFile> files = [];
+    EngineLogFile? file;
     int reading;
     bool started;
     bool follow = true, showTimestamps = DashboardSettings.Current.ShowLogTimestamps;
@@ -23,7 +25,7 @@ sealed class LogsViewModel : Observable, IFollowedLog, IDisposable
     public LogsViewModel()
     {
         flushTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => Flush());
-        RetryCommand = new Command(() => { if (client is { } c) Start(c, sources); return Task.CompletedTask; });
+        RetryCommand = new Command(() => { restart?.Invoke(); return Task.CompletedTask; });
         Rows.CollectionChanged += (_, _) => { if (Rows.Count <= 1) RaiseEmpty(); };
     }
 
@@ -91,22 +93,49 @@ sealed class LogsViewModel : Observable, IFollowedLog, IDisposable
 
     public void Start(DockerClient client, string id, bool tty) => Start(client, [new LogSource(id, tty, null)]);
 
-    public void Start(DockerClient client, IReadOnlyList<LogSource> sources)
+    public void Start(DockerClient client, IReadOnlyList<LogSource> sources) =>
+        Begin(() => Start(client, sources), [.. sources.Select(s => (Func<CancellationToken, Task>)(ct => Pump(client, s, ct)))]);
+
+    internal static TimeSpan FilePoll { get; set; } = TimeSpan.FromSeconds(1);
+
+    // Log files to choose from, of which one is shown.
+    public IReadOnlyList<EngineLogFile> Files { get => files; private set { if (Set(ref files, value)) Raise(nameof(HasFiles)); } }
+    public bool HasFiles => files.Count > 0;
+
+    public EngineLogFile? File
+    {
+        get => file;
+        set
+        {
+            if (value is null || !Set(ref file, value)) return;
+            Read(value);
+        }
+    }
+
+    public void Show(IReadOnlyList<EngineLogFile> files)
+    {
+        Files = files;
+        file = null;
+        File = files[0];
+    }
+
+    void Read(EngineLogFile file) => Begin(() => Read(file), [ct => PumpFile(file, ct)]);
+
+    void Begin(Action again, IReadOnlyList<Func<CancellationToken, Task>> pumps)
     {
         cts?.Cancel();
         cts = new CancellationTokenSource();
-        this.client = client;
-        this.sources = sources;
+        restart = again;
         lock (incoming) incoming.Clear();
         buffer.Clear();
         Rows.Clear();
         Problem = null;
         ProblemDetail = null;
         started = true;
-        reading = sources.Count;
+        reading = pumps.Count;
         RaiseEmpty();
         var token = cts.Token;
-        foreach (var source in sources) _ = Task.Run(() => Pump(client, source, token), token);
+        foreach (var pump in pumps) _ = Task.Run(() => pump(token), token);
         flushTimer.Start();
     }
 
@@ -129,6 +158,29 @@ sealed class LogsViewModel : Observable, IFollowedLog, IDisposable
             {
                 if (ct.IsCancellationRequested) return;
                 Failed(source.Prefix, Failures.Explain(ex, "logs"));
+                Ended(ct);
+            });
+        }
+    }
+
+    async Task PumpFile(EngineLogFile file, CancellationToken ct)
+    {
+        try
+        {
+            await foreach (var line in LogFileReader.Read(file.Path, file.IsLive, FilePoll, ct).ConfigureAwait(false))
+            {
+                ct.ThrowIfCancellationRequested();
+                if (line is { } read) Receive(read);
+                else Dispatcher.UIThread.Post(() => Ended(ct));
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ct.IsCancellationRequested) return;
+                Failed(null, Failures.Explain(ex, "logs"));
                 Ended(ct);
             });
         }

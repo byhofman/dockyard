@@ -96,6 +96,9 @@ sealed class RecordingSetup(bool installed = true) : ISetupSource
     public TaskCompletionSource? EngineHold { get; set; }
     public string? EngineFailure { get; set; }
 
+    public IReadOnlyList<EngineLogFile> LogFiles { get; set; } = [];
+    public IReadOnlyList<EngineLogFile> EngineLogFiles() => LogFiles;
+
     public IReadOnlyList<EngineId> InstalledEngines() => [.. Engines];
     public Task<EngineStatus> EngineStatus(EngineId engine) =>
         Task.FromResult(Statuses.GetValueOrDefault(engine) ?? new EngineStatus(false, null, null, null, null));

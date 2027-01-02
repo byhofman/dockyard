@@ -113,15 +113,32 @@ sealed class LogPanel : Observable, ILogPanel
     {
         if (Tabs.FirstOrDefault(t => t.Key == key) is not { } tab)
         {
-            var logs = new LogsViewModel { ShowTimestamps = ShowTimestamps };
-            logs.Start(client, sources);
-            logs.Scrolled += Sync;
-            tab = new LogTab(key, title, logs, null);
-            tab.ShownChanged += RefreshShown;
-            Tabs.Add(tab);
+            tab = Add(key, title);
+            tab.Logs!.Start(client, sources);
         }
         Selected = tab;
         activity.IsOpen = true;
+    }
+
+    // The files as they are now, also in a tab that is open already: the engine may have started again since.
+    public void OpenFiles(string key, string title, IReadOnlyList<Dockyard.Setup.EngineLogFile> files)
+    {
+        if (files.Count == 0) return;
+        var tab = Tabs.FirstOrDefault(t => t.Key == key) ?? Add(key, title);
+        tab.Logs!.Show(files);
+        tab.IsShown = true;
+        Selected = tab;
+        activity.IsOpen = true;
+    }
+
+    LogTab Add(string key, string title)
+    {
+        var logs = new LogsViewModel { ShowTimestamps = ShowTimestamps };
+        logs.Scrolled += Sync;
+        var tab = new LogTab(key, title, logs, null);
+        tab.ShownChanged += RefreshShown;
+        Tabs.Add(tab);
+        return tab;
     }
 
     // The activity by itself, also when logs were side by side, where selecting a tab changes nothing shown.

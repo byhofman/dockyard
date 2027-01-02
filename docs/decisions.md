@@ -1785,8 +1785,9 @@ lost with the next boot's console log, and a prune freed space the Mac never got
   seconds" for good. So the helper reads each run's console log at every health check and stops the VM as soon as it
   shows `Kernel panic - not syncing`; on a test VM the engine answered again 9 s after a panic. A guest that stops by
   itself goes through the same restart.
-- **Console logs of the last five runs are kept** as `vm-console.N.log`, each cut to its last 4 MiB, where a panic ends. The
-  dashboard does not show them yet: that is a screen of its own and is prototyped first.
+- **Console logs of the last five runs are kept** as `vm-console.N.log`, each cut to its last 4 MiB, where a panic ends. Since
+  2027-01-02 (#464) Engine logs in the dashboard's engine menu opens them, with `host.log`: one tab with the run to
+  choose, rather than a tab per run.
 - **Every stop names who asked.** `stop <app> (pid): <why>` on vm.sock; SIGTERM and SIGINT name the sender's path and its
   parent, noted in the signal handler while the sender still runs (a shell's `kill` that exits at once stays a bare
   pid). A signal from launchd (logout, bootout) stops the engine as before; one from anything else exits 75, so launchd

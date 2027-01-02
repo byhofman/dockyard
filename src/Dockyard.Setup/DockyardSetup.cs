@@ -77,6 +77,13 @@ public sealed partial class DockyardSetup : IDisposable
 
     // The engines this computer has, in the host's order: one that is a component counts once it is installed.
     public IReadOnlyList<EngineInfo> InstalledEngines() => host.Engines.Where(e => e.Component is not { } id || IsPresent(id)).ToList();
+
+    // What the engine itself wrote, such as the VM's console on a Mac; none on Linux, where the system keeps its log.
+    public static IReadOnlyList<EngineLogFile> EngineLogFiles() =>
+        OperatingSystem.IsMacOS() ? EngineLogs.OnMac(Path.GetDirectoryName(MacLayout.HostLog)!)
+        : OperatingSystem.IsWindows() ? EngineLogs.Host(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dockyard", "host.log"))
+        : [];
+
     public Task<bool> IsRunning(string id) => host.IsRunning(Engine(id).Engine);
 
     // Outside the tray, which holds the Linux engine's relay on Windows, an engine runs when its endpoint answers.
