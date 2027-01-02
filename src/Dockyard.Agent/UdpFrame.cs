@@ -19,20 +19,8 @@ static class UdpFrame
     public static async Task<byte[]?> ReadAsync(Stream stream, CancellationToken ct)
     {
         var header = new byte[2];
-        if (!await Fill(stream, header, ct)) return null;
+        if (await stream.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, ct) < header.Length) return null;
         var payload = new byte[BinaryPrimitives.ReadUInt16BigEndian(header)];
-        return await Fill(stream, payload, ct) ? payload : null;
-    }
-
-    static async Task<bool> Fill(Stream stream, byte[] buffer, CancellationToken ct)
-    {
-        var read = 0;
-        while (read < buffer.Length)
-        {
-            var n = await stream.ReadAsync(buffer.AsMemory(read), ct);
-            if (n == 0) return false;
-            read += n;
-        }
-        return true;
+        return await stream.ReadAtLeastAsync(payload, payload.Length, throwOnEndOfStream: false, ct) == payload.Length ? payload : null;
     }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using Dockyard.Engine.Internal;
 
@@ -17,7 +18,7 @@ public sealed partial class DockerClient
     static LogLine SplitTimestamp(LogStream kind, string raw)
     {
         var space = raw.IndexOf(' ');
-        if (space > 0 && RfcTime.Parse(raw.AsSpan(0, space)) is { } time)
+        if (space > 0 && DateTimeOffset.TryParse(raw.AsSpan(0, space), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time))
             return new LogLine(kind, time, raw[(space + 1)..]);
         return new LogLine(kind, null, raw);
     }
