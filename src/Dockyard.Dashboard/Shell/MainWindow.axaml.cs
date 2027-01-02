@@ -96,6 +96,11 @@ public partial class MainWindow : Window
             await clipboard.SetTextAsync(shell.Logs.Selected.Text);
     }
 
+    void RefreshLogFiles(object? sender, EventArgs e)
+    {
+        if ((sender as Control)?.DataContext is LogTab { Logs: { } logs }) logs.RefreshFiles();
+    }
+
     async void CopyColumn(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: LogTab tab } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)

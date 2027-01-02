@@ -16,15 +16,14 @@ sealed class EngineControl : Observable
     readonly ISetupSource setup;
     readonly INotifier notices;
     readonly Action openEngines;
-    readonly Action<IReadOnlyList<EngineLogFile>> openLogs;
-    IReadOnlyList<EngineLogFile> logFiles = [];
+    readonly Action<Func<IReadOnlyList<EngineLogFile>>> openLogs;
     readonly HostOs host;
     static readonly TimeSpan RecoveryPoll = TimeSpan.FromSeconds(5);
     bool isMenuOpen;
     bool followingRecovery;
     string? reported;
 
-    public EngineControl(EngineSession session, ISetupSource setup, INotifier notices, Action? openEngines = null, HostOs? host = null, Action<IReadOnlyList<EngineLogFile>>? openLogs = null)
+    public EngineControl(EngineSession session, ISetupSource setup, INotifier notices, Action? openEngines = null, HostOs? host = null, Action<Func<IReadOnlyList<EngineLogFile>>>? openLogs = null)
     {
         this.session = session;
         this.setup = setup;
@@ -43,7 +42,7 @@ sealed class EngineControl : Observable
         LogsCommand = new Command(() =>
         {
             IsMenuOpen = false;
-            this.openLogs(logFiles);
+            this.openLogs(setup.EngineLogFiles);
             return Task.CompletedTask;
         });
         SyncLines();
@@ -73,7 +72,7 @@ sealed class EngineControl : Observable
         {
             if (!Set(ref isMenuOpen, value)) return;
             if (!value) return;
-            logFiles = setup.EngineLogFiles();
+            HasLogs = setup.EngineLogFiles().Count > 0;
             Raise(nameof(HasLogs));
             _ = Refresh();
         }
@@ -112,7 +111,7 @@ sealed class EngineControl : Observable
     public Command ToggleMenuCommand { get; }
     public Command AddWindowsCommand { get; }
     public Command LogsCommand { get; }
-    public bool HasLogs => logFiles.Count > 0;
+    public bool HasLogs { get; private set; }
 
     public void AskSwitch(EngineId engine)
     {

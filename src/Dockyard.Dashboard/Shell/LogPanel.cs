@@ -121,9 +121,8 @@ sealed class LogPanel : Observable, ILogPanel
     }
 
     // The files as they are now, also in a tab that is open already: the engine may have started again since.
-    public void OpenFiles(string key, string title, IReadOnlyList<Dockyard.Setup.EngineLogFile> files)
+    public void OpenFiles(string key, string title, Func<IReadOnlyList<Dockyard.Setup.EngineLogFile>> files)
     {
-        if (files.Count == 0) return;
         var tab = Tabs.FirstOrDefault(t => t.Key == key) ?? Add(key, title);
         tab.Logs!.Show(files);
         tab.IsShown = true;

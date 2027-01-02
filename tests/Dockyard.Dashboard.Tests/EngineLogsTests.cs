@@ -1,6 +1,5 @@
 using System.Text;
 using Dockyard.Dashboard.Parts.Logs;
-using Dockyard.Hosts;
 using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Tests;
@@ -27,21 +26,6 @@ public sealed class EngineLogsTests : IDisposable
     }
 
     static List<string> Lines(LogsViewModel logs) => logs.Rows.Select(r => r.Line.Text).ToList();
-
-    [Fact]
-    public void The_runs_of_the_Mac_s_engine_are_found_newest_first()
-    {
-        Write("vm-console.log", "");
-        Write("vm-console.2.log", "");
-        Write("host.log", "");
-        var until = new DateTime(2026, 12, 9, 14, 5, 6, DateTimeKind.Local);
-        File.SetLastWriteTime(Path.Combine(folder, "vm-console.2.log"), until);
-
-        var found = EngineLogs.OnMac(folder);
-
-        Assert.Equal([("Latest run", true), ("Run until 9 Dec 2026 14:05:06", false), (EngineLogs.HostTitle, true)], found.Select(f => (f.Title, f.IsLive)));
-        Assert.Empty(EngineLogs.OnMac(Path.Combine(folder, "none")));
-    }
 
     [Fact]
     public Task Engine_logs_opens_the_latest_run_and_an_earlier_one_can_be_chosen() => HeadlessUi.Run(async () =>
@@ -86,7 +70,7 @@ public sealed class EngineLogsTests : IDisposable
     {
         var path = Path.Combine(folder, "gone.log");
         var logs = new LogsViewModel();
-        logs.Show([new("Run before", path, false)]);
+        logs.Show(() => [new("Run before", path, false)]);
         await Until(() => logs.HasProblem);
         File.WriteAllText(path, "back\n");
         logs.RetryCommand.Execute(null);
@@ -94,6 +78,61 @@ public sealed class EngineLogsTests : IDisposable
         Assert.False(logs.HasProblem);
         logs.Dispose();
     });
+
+    [Fact]
+    public Task A_run_is_found_under_its_new_name_after_the_engine_started_again() => HeadlessUi.Run(async () =>
+    {
+        string crashed = Write("0.log", "crashed\n"), older = Write("1.log", "older\n");
+        IReadOnlyList<EngineLogFile> now = [new("Latest run", crashed, false), new("Run until May", older, false)];
+        var logs = new LogsViewModel();
+        logs.Show(() => now);
+        await Until(() => logs.Rows.Count == 1);
+
+        now = [new("Latest run", Write("new.log", "new\n"), false), new("Run until June", crashed, false), new("Run until May", Write("2.log", "moved\n"), false)];
+        logs.RefreshFiles();
+        Assert.Equal(["crashed"], Lines(logs));
+        logs.File = logs.Files.Single(f => f.Title == "Run until May");
+        await Until(() => logs.Rows.Count == 1);
+        Assert.Equal(["moved"], Lines(logs));
+        logs.Dispose();
+    });
+
+    [Fact]
+    public Task Every_line_of_a_long_log_file_is_shown_and_found() => HeadlessUi.Run(async () =>
+    {
+        var path = Write("long.log", "BUG: the first error\n" + string.Concat(Enumerable.Repeat("trace\n", LogBuffer.Streamed * 3)));
+        var logs = new LogsViewModel();
+        logs.Show(() => [new("Run before", path, false)]);
+        await Until(() => logs.Rows.Count == LogBuffer.Streamed * 3 + 1);
+        logs.Search = "bug:";
+        Assert.Equal(["BUG: the first error"], Lines(logs));
+        logs.Dispose();
+    });
+
+    [Fact]
+    public async Task A_line_cut_off_by_a_restart_stays_apart_from_the_new_run_s_first_also_while_the_engine_writes()
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        stop.CancelAfter(TimeSpan.FromSeconds(20));
+        var path = Path.Combine(folder, "live.log");
+        await using var writer = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        writer.Write("a long line before\nBUG: una"u8);
+        writer.Flush();
+        await using var lines = LogFileReader.Read(path, follow: true, TimeSpan.FromMilliseconds(1), stop.Token).GetAsyncEnumerator(stop.Token);
+        Assert.True(await lines.MoveNextAsync());
+        Assert.Equal("a long line before", lines.Current!.Text);
+        Assert.True(await lines.MoveNextAsync());
+        Assert.Null(lines.Current);
+
+        writer.SetLength(0);
+        writer.Write("Booting\n"u8);
+        writer.Flush();
+
+        Assert.True(await lines.MoveNextAsync());
+        Assert.Equal("BUG: una", lines.Current!.Text);
+        Assert.True(await lines.MoveNextAsync());
+        Assert.Equal("Booting", lines.Current!.Text);
+    }
 
     [Fact]
     public async Task A_live_log_is_followed_over_half_lines_and_a_fresh_start()

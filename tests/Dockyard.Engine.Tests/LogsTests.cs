@@ -70,6 +70,18 @@ public sealed class LogsTests
     }
 
     [Fact]
+    public async Task A_log_line_s_time_keeps_its_offset_and_what_is_no_time_gives_none()
+    {
+        var stub = StubHandler.WithPing().Bytes([.. Frame(1, "2026-11-04T10:01:02+01:00 with an offset\n"), .. Frame(1, "hello there\n")]);
+        using var client = stub.Client();
+
+        var lines = new List<LogLine>();
+        await foreach (var l in client.LogsAsync("abc", new LogOptions(Follow: false), Ct)) lines.Add(l);
+
+        Assert.Equal([new DateTimeOffset(2026, 11, 4, 10, 1, 2, TimeSpan.FromHours(1)), null], lines.Select(l => l.Time));
+    }
+
+    [Fact]
     public async Task LogsAsync_without_tail_requests_all()
     {
         var stub = StubHandler.WithPing().Bytes([]);

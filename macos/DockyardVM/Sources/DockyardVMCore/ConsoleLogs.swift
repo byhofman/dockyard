@@ -39,7 +39,10 @@ public enum ConsoleLogs {
         guard let size = try? handle.seekToEnd(), size > UInt64(maxBytes) else { return }
         try? handle.seek(toOffset: size - UInt64(maxBytes))
         guard let tail = try? handle.readToEnd() else { return }
+        // The dashboard names a run by when its log was last written.
+        let ended = try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate]
         try? tail.write(to: URL(fileURLWithPath: path), options: .atomic)
+        if let ended { try? FileManager.default.setAttributes([.modificationDate: ended], ofItemAtPath: path) }
     }
 
     /// The panic line in what the console wrote since the last look, and where to look from next time. Virtualization.framework

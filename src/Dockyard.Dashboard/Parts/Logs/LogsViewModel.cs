@@ -14,6 +14,7 @@ sealed class LogsViewModel : Observable, IFollowedLog, IDisposable
     readonly DispatcherTimer flushTimer;
     CancellationTokenSource? cts;
     Action? restart;
+    Func<IReadOnlyList<EngineLogFile>>? list;
     IReadOnlyList<EngineLogFile> files = [];
     EngineLogFile? file;
     int reading;
@@ -29,7 +30,8 @@ sealed class LogsViewModel : Observable, IFollowedLog, IDisposable
         Rows.CollectionChanged += (_, _) => { if (Rows.Count <= 1) RaiseEmpty(); };
     }
 
-    public ObservableCollection<LogRow> Rows { get; } = [];
+    readonly LogRows rows = new();
+    public ObservableCollection<LogRow> Rows => rows;
     public event Action? ScrollToEndRequested;
 
     // The view brings the row nearest a moment to the top; it tells which moment its top row is at when a person scrolls.
@@ -112,22 +114,34 @@ sealed class LogsViewModel : Observable, IFollowedLog, IDisposable
         }
     }
 
-    public void Show(IReadOnlyList<EngineLogFile> files)
+    public void Show(Func<IReadOnlyList<EngineLogFile>> list)
     {
-        Files = files;
+        this.list = list;
+        Files = list();
         file = null;
-        File = files[0];
+        File = Files.FirstOrDefault();
     }
 
-    void Read(EngineLogFile file) => Begin(() => Read(file), [ct => PumpFile(file, ct)]);
+    // Before one is chosen: an engine that started again meanwhile moved each run's log to another name.
+    public void RefreshFiles()
+    {
+        if (list is null) return;
+        var chosen = file?.Title;
+        Files = list();
+        file = Files.FirstOrDefault(f => f.Title == chosen);
+        Raise(nameof(File));
+    }
 
-    void Begin(Action again, IReadOnlyList<Func<CancellationToken, Task>> pumps)
+    void Read(EngineLogFile file) => Begin(() => Read(file), [ct => PumpFile(file, ct)], LogBuffer.OfFile);
+
+    void Begin(Action again, IReadOnlyList<Func<CancellationToken, Task>> pumps, int capacity = LogBuffer.Streamed)
     {
         cts?.Cancel();
         cts = new CancellationTokenSource();
         restart = again;
         lock (incoming) incoming.Clear();
         buffer.Clear();
+        buffer.Capacity = capacity;
         Rows.Clear();
         Problem = null;
         ProblemDetail = null;
@@ -215,6 +229,12 @@ sealed class LogsViewModel : Observable, IFollowedLog, IDisposable
             incoming.Clear();
         }
 
+        if (batch.Count > RedrawFrom)
+        {
+            foreach (var line in batch) buffer.Add(line);
+            Rebuild();
+            return;
+        }
         foreach (var line in batch)
         {
             buffer.Add(line);
@@ -226,10 +246,12 @@ sealed class LogsViewModel : Observable, IFollowedLog, IDisposable
         if (Follow) ScrollToEndRequested?.Invoke();
     }
 
+    // From here on telling the list once is quicker than once a line.
+    const int RedrawFrom = 1000;
+
     void Rebuild()
     {
-        Rows.Clear();
-        foreach (var line in buffer.Filtered(search)) Rows.Add(ToRow(line));
+        rows.Replace(buffer.Filtered(search).Select(ToRow));
         RaiseEmpty();
         if (Follow) ScrollToEndRequested?.Invoke();
     }

@@ -15,17 +15,23 @@ static class LogFileReader
         var decoder = Encoding.UTF8.GetDecoder();
         var pending = new StringBuilder();
         long? at = null;
+        var born = default(DateTime);
         while (true)
         {
             var bytes = Array.Empty<byte>();
             try
             {
                 await using var file = new FileStream(path, new FileStreamOptions { Share = FileShare.ReadWrite | FileShare.Delete, Options = FileOptions.Asynchronous });
-                if (at is null || file.Length < at)
+                // On a Mac each run's log is a new file, which can already be as long as the last one was. Elsewhere a file's
+                // creation time says less: Windows gives a new file that of the one it replaces.
+                var made = OperatingSystem.IsMacOS() ? File.GetCreationTimeUtc(file.SafeFileHandle) : default;
+                if (at is null || file.Length < at || made != born)
                 {
                     at = Math.Max(0, file.Length - MaxBytes);
                     decoder.Reset();
+                    if (pending.Length > 0) pending.Append('\n');
                 }
+                born = made;
                 file.Position = at.Value;
                 bytes = new byte[Math.Min(MaxBytes, file.Length - at.Value)];
                 var read = await file.ReadAtLeastAsync(bytes, bytes.Length, throwOnEndOfStream: false, ct);

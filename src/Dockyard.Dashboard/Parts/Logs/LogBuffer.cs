@@ -3,11 +3,16 @@ using Dockyard.Engine;
 
 namespace Dockyard.Dashboard.Parts.Logs;
 
-sealed class LogBuffer(int capacity = 10_000)
+sealed class LogBuffer(int capacity = LogBuffer.Streamed)
 {
+    public const int Streamed = 10_000;
+
+    // Every line of a log file, of which at most LogFileReader.MaxBytes is read.
+    public const int OfFile = 200_000;
+
     readonly Queue<LogLine> lines = new();
 
-    public int Capacity { get; } = capacity;
+    public int Capacity { get; set; } = capacity;
     public int Count => lines.Count;
     public IEnumerable<LogLine> Lines => lines;
 

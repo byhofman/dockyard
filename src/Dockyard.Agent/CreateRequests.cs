@@ -96,7 +96,6 @@ static partial class CreateRequests
         }
     }
 
-    // Up to and with the empty line; complete is false when the stream ended or the head is not one a client sends.
     static string? Header(string head, string name)
     {
         foreach (var line in head.Split("\r\n").Skip(1))

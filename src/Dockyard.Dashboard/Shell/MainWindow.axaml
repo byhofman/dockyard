@@ -52,7 +52,7 @@
         </Panel>
         <DockPanel IsVisible="{Binding IsLogs}">
           <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding Logs.Files, FallbackValue={x:Null}}" SelectedItem="{Binding Logs.File, FallbackValue={x:Null}}" IsVisible="{Binding Logs.HasFiles, FallbackValue=False}"
-                    HorizontalAlignment="Left" MinWidth="240" Margin="12,6" AutomationProperties.Name="Which log">
+                    HorizontalAlignment="Left" MinWidth="240" Margin="12,6" AutomationProperties.Name="Which log" DropDownOpened="RefreshLogFiles">
             <ComboBox.ItemTemplate>
               <DataTemplate x:DataType="set:EngineLogFile">
                 <TextBlock Text="{Binding Title}" />
