@@ -241,15 +241,20 @@
       <Setter Property="Padding" Value="8,0,0,0" />
     </Style>
 
+    <Style Selector="SelectableTextBlock">
+      <Setter Property="SelectionForegroundBrush" Value="{DynamicResource OnAccent}" />
+    </Style>
     <Style Selector="TextBox">
+      <Setter Property="SelectionForegroundBrush" Value="{DynamicResource OnAccent}" />
       <Setter Property="CornerRadius" Value="{StaticResource RadiusS}" />
       <Setter Property="MinHeight" Value="32" />
       <Setter Property="Padding" Value="10,6" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="FontSize" Value="13" />
     </Style>
-    <!-- Fluent draws the placeholder at half opacity, which takes it below AA; the token is already muted. -->
-    <Style Selector="TextBox /template/ TextBlock#PART_Placeholder">
+    <!-- Fluent draws the placeholder at half opacity, which takes it below AA; the token is already muted. Its template
+         sets that, which only a selector with a pseudo-class outranks. -->
+    <Style Selector="TextBox:empty /template/ TextBlock#PART_Placeholder">
       <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="TextBox.small">
@@ -682,6 +687,10 @@
     </Style>
     <!-- A solid hairline between the rows of a card, none above the first. -->
     <Style Selector="ItemsControl.hairlines > ContentPresenter:nth-child(n+2)">
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+    <Style Selector="StackPanel.hairlines > Border:nth-child(n+2)">
       <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
       <Setter Property="BorderThickness" Value="0,1,0,0" />
     </Style>

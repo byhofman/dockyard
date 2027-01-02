@@ -45,6 +45,10 @@ sealed class MacHost(ICommandRunner runner, Func<bool>? ping = null, Func<bool>?
 
     public Task<SemVer?> Installed(Component component) => Core.Tools.Find(component) is { } tool ? Tools.Installed(tool) : parts.Installed(component);
     public Task<Release?> Latest(Component component) => Core.Tools.Find(component) is { } tool ? Tools.Latest(tool) : parts.Latest(component);
+    public string? NoVersionBecause(Component component) => component == Component.LinuxEngine ? "It comes with the Dockyard engine. To change it, choose the version of the Dockyard engine."
+        : Core.Tools.Find(component) is null ? null
+        : Tools.Packages is null ? VersionChoice.OwnDownload(null) : "Homebrew installs only its newest version.";
+    public Task<bool> HasVersion(Component component, SemVer version) => parts.HasVersion(component, version);
     public Task<string?> Source(Component component) => Core.Tools.Find(component) is { } tool ? Tools.Source(tool) : Task.FromResult<string?>("Dockyard");
 
     public string CaDirectory => Path.Combine(MacLayout.DataDir, "ca");

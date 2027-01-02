@@ -1,0 +1,606 @@
+{
+ "schemaVersion": 1,
+ "lens": "usability",
+ "repo": "byhofman/dockyard",
+ "date": "2027-01-01",
+ "range": {
+  "from": null,
+  "to": "6ca851da4969355cb3ab949c138c9ad8b7d64ba6"
+ },
+ "findings": [
+  {
+   "id": "usability-2027-01-01-01",
+   "fingerprint": "screen:settings/tools#error-recovery",
+   "title": "A failed update check reads as \"all up to date\"",
+   "item": "screen:settings/tools",
+   "check": "error-recovery",
+   "severity": "medium",
+   "effort": "S",
+   "description": "ComponentsAsync keeps only the row of each check and drops its error, while CheckOne turns every failure (offline, rate limit, a package manager that fails) into a row without a newest version. Without a network the page therefore says \"11 of 11 installed, all up to date\". Its own sentence for a failed check is only reached when the whole call throws, which these failures never do. The dockyard update command does print the error per component. Seen from the code; the pictures have no state for it.",
+   "expected": "A check that did not get an answer says so, and for which components, with Check for updates as the way to try again.",
+   "improvement": "Give the dashboard the error of each check, as CheckUpdates already does: show it on the row and count it in the summary (\"2 could not be checked\") instead of \"all up to date\".",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/DockyardSetup.cs",
+     "line": 164,
+     "note": "(await Check(null, skipStoppedEngines: false, ct)).Select(c => c.Row).ToList();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/DockyardSetup.cs",
+     "line": 217,
+     "note": "return new ComponentCheck(c.Id, Row(c, present, installed, null, source), present, Errors.Explain(e, $\"checking {c.Name}\"), e is HttpRequestException http && Downloads.IsRateLimited(http));"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/ToolsViewModel.cs",
+     "line": 63,
+     "note": "return updates switch { 0 => counted + \", all up to date\", 1 => counted + \", 1 update available\", _ => $\"{counted}, {updates} updates available\" };"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Cli/SetupCommands/UpdateCommand.cs",
+     "line": 21,
+     "note": "if (check.Error is { } problem) { env.Error.WriteLine($\"{check.Row.Title}: {problem}\"); continue; }"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "usability-2027-01-01-02",
+   "fingerprint": "task:new-cluster#task-flow",
+   "title": "Create stays grey for a taken or invalid cluster name, without a word why",
+   "item": "task:new-cluster",
+   "check": "task-flow",
+   "severity": "medium",
+   "effort": "S",
+   "description": "CanCreate refuses a name that kind does not accept and a name that exists, but the Name field is made without the Validate other fields have. Type \"Dev\" or the name of a cluster you have, and Create is just disabled at the end of a long form (containers-cluster-create-light-default.png shows the disabled button with the empty field). You cannot tell which of the fields stops you.",
+   "expected": "Under Name: what is wrong, such as \"There is already a cluster called dev\" or which characters a name can have.",
+   "improvement": "Pass Validate to the Name field with the same two rules CanCreate uses, and say that a name is needed while it is empty.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClusterCreateDialog.cs",
+     "line": 24,
+     "note": "name = new DialogField(\"Name\", lost ? fromName! : \"\", placeholder: \"dev\");"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClusterCreateDialog.cs",
+     "line": 59,
+     "note": "public bool CanCreate => KindClusters.IsValidName(name.Value) && clusters().All(c => c.Name != name.Value) && definition.Problem is null"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Common/DialogField.cs",
+     "line": 38,
+     "note": "public Func<string, string?>? Validate { init => problemOf = value; }"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "usability-2027-01-01-03",
+   "fingerprint": "app:dockyard#same-kind-same-pattern/icon-buttons-without-a-name",
+   "title": "The same icon buttons have a name for a screen reader on one screen and none on the next",
+   "item": "app:dockyard",
+   "check": "same-kind-same-pattern",
+   "severity": "medium",
+   "effort": "S",
+   "description": "Terminal and Remove on an image, volume, network or build row set AutomationProperties.Name, and so does Close in those detail panels. On the busiest screen they do not: Start/Stop, Restart, Open in Kubernetes and Remove on the rows of Containers, the expand arrows, Close in the container, project and cluster panels, Start/Stop/Restart of a Compose service, Copy in Inspect and the six buttons of the Files toolbar. They have only a tooltip, and the button's content is an icon. Start/stop buttons also say \"Start or stop\" in their tooltip, never which of the two it is now. Found by listing every icon button without the attribute in the axaml files; not heard with a screen reader, which needs the running app.",
+   "expected": "Every icon-only button has a name that says what it does now and, in a list, to what.",
+   "improvement": "Set AutomationProperties.Name on these buttons; let StartStopButton set it to Start or Stop as IsRunning changes, and ExpandToggle to Expand or Collapse.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+     "line": 212,
+     "note": "<Button Classes=\"iconbtn danger\" ToolTip.Tip=\"Remove (Del)\" IsVisible=\"{Binding IsManaged}\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+     "line": 205,
+     "note": "<ctl:StartStopButton IsRunning=\"{Binding IsRunning}\" ToolTip.Tip=\"Start or stop (S)\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Controls/StartStopButton.cs",
+     "line": 21,
+     "note": "Classes.Add(\"iconbtn\");"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml",
+     "line": 16,
+     "note": "<Button Grid.Column=\"1\" Classes=\"iconbtn\" Command=\"{Binding CloseCommand}\" ToolTip.Tip=\"Close\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml",
+     "line": 15,
+     "note": "<Button Grid.Column=\"1\" Classes=\"iconbtn\" Command=\"{Binding ClearSelectionCommand}\" ToolTip.Tip=\"Close\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml",
+     "line": 63,
+     "note": "<Button Classes=\"iconbtn\" ToolTip.Tip=\"Start\" CommandParameter=\"{Binding}\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Files/FilesView.axaml",
+     "line": 58,
+     "note": "<Button Grid.Column=\"2\" Classes=\"iconbtn\" Command=\"{Binding RefreshCommand}\" ToolTip.Tip=\"Read this folder again\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml",
+     "line": 83,
+     "note": "<Button Classes=\"iconbtn danger\" ToolTip.Tip=\"Remove (Del)\" AutomationProperties.Name=\"Remove\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "usability-2027-01-01-04",
+   "fingerprint": "screen:containers#show-hide-state",
+   "title": "In a narrow window the selection bar loses how many are selected, and Clear",
+   "item": "screen:containers",
+   "check": "show-hide-state",
+   "severity": "low",
+   "effort": "S",
+   "description": "The bar above the list gives its buttons all the room they want and the text what is left. In containers-sorted-light-minimum.png (also on the Mac) \"2 selected (4 containers)\" is gone and Clear is cut off at the window's edge, while the selected rows can be scrolled out of sight. In the default size both are there (containers-sorted-light-default.png).",
+   "expected": "How many are selected stays readable beside Remove…, and Clear stays reachable, at every size the window allows.",
+   "improvement": "Use the HeaderRow rule here: show only the icons when the words do not fit, or put the count on a line of its own.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+     "line": 56,
+     "note": "<Border Classes=\"selectionbar\" IsVisible=\"{Binding HasMany}\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+     "line": 57,
+     "note": "<Grid ColumnDefinitions=\"*,Auto,Auto\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+     "line": 58,
+     "note": "<TextBlock Classes=\"count\" Text=\"{Binding SelectionText}\" />"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "usability-2027-01-01-05",
+   "fingerprint": "screen:settings/tools#show-hide-state",
+   "title": "After Update nothing shows until the check for programs that hold the files is done",
+   "item": "screen:settings/tools",
+   "check": "show-hide-state",
+   "severity": "low",
+   "effort": "S",
+   "description": "Update and Update all first ask PowerShell which processes use the files, with a limit of 30 seconds, and only then set the busy state. Until then the buttons stay enabled and neither the row, the page nor the status bar changes, so the click looks lost and is repeated. CHANGED: this branch added the timeout and its message, not a sign that it is checking.",
+   "expected": "From the click on, the row says what happens, such as \"Checking what uses it…\", and the button cannot be pressed again.",
+   "improvement": "Start the run before LockingProcesses and report the check as its first step.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/ToolsViewModel.cs",
+     "line": 276,
+     "note": "try { locking = await source.LockingProcesses(ids); }"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/Core/ToolLocks.cs",
+     "line": 16,
+     "note": "var r = await runner.RunWithin(TimeSpan.FromSeconds(30), \"powershell\", \"-NoProfile\", \"-NonInteractive\", \"-Command\","
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/ToolsViewModel.cs",
+     "line": 315,
+     "note": "i.BusyText = busyText;"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "usability-2027-01-01-06",
+   "fingerprint": "screen:settings/tools#recognition-over-recall",
+   "title": "A release that is held back can only be taken by knowing a command",
+   "item": "screen:settings/tools",
+   "check": "recognition-over-recall",
+   "severity": "low",
+   "effort": "S",
+   "description": "With \"Wait before offering updates\" on, a row says \"1.2.3 offered 5 Jan\" and has no button. The setting's text sends you to \"Naming it in dockyard update\" for taking it now, a command you have to know and type with the right component name. The summary meanwhile says \"all up to date\". Holding it at that version in Version… also brings it, but then the tool stops following the newest. CHANGED: this branch put the setting on this page; the text on the row is older.",
+   "expected": "The row that names the release also lets you take it, and the summary does not call it up to date.",
+   "improvement": "Offer \"Update now\" on a waiting row, count waiting releases in the summary, and drop the command from the setting's text.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/ComponentItem.cs",
+     "line": 20,
+     "note": "public string? WaitText => Row.WaitsUntil is { } ready && Row.Newest is { } newest ? $\"{newest} offered {ready.ToLocalTime():d MMM}\" : null;"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/SettingDefinitions.cs",
+     "line": 114,
+     "note": "\"Offers a new release only once this computer has known of it this long, so others find a bad one first. Naming it in dockyard update skips the wait.\","
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Controls/ComponentRowView.cs",
+     "line": 198,
+     "note": "update.IsVisible = hasUpdate && !ShowsPick;"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "usability-2027-01-01-07",
+   "fingerprint": "screen:settings/tools#label-scent",
+   "title": "Moving a tool back to a chosen version is counted and announced as an update",
+   "item": "screen:settings/tools",
+   "check": "label-scent",
+   "severity": "low",
+   "effort": "S",
+   "description": "For a tool held at an older version the row says \"3.18.6 chosen\" and its button Move (tools-default-light-default.png). The summary counts the same row in \"3 updates available\", and after pressing Move the page says \"Updating Helm\" and then \"Updated Helm\", although it went back a version. CHANGED: the word Move and \"chosen\" are new on this branch, the summary and the messages did not follow.",
+   "expected": "One word for one action: a move to a chosen version is called that everywhere.",
+   "improvement": "Count moves apart in the summary and choose the heading and the closing message as the row's button does.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/ToolsViewModel.cs",
+     "line": 61,
+     "note": "var updates = Items.Count(i => i.Row.CanUpdate);"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/ToolsViewModel.cs",
+     "line": 34,
+     "note": "UpdateCommand = new Command<ComponentItem>(item => Act(item, $\"Updating {item.Row.Title}\", \"Updating…\", $\"Updated {item.Row.Title}\", p => source.Update([item.Row.Id], p), ids: [item.Row.Id]));"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Controls/ComponentRowView.cs",
+     "line": 197,
+     "note": "update.Content = moves ? \"Move\" : \"Update\";"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "usability-2027-01-01-08",
+   "fingerprint": "screen:settings/engine#intent-evaluate",
+   "title": "The engine settings dialog opens with the focus on Apply instead of in the editor",
+   "item": "screen:settings/engine",
+   "check": "intent-evaluate",
+   "severity": "low",
+   "effort": "S",
+   "description": "FocusDialog takes the first TextBox and otherwise the confirming button. The daemon.json editor is a code editor and the version dialog starts with a list, so both open on the button: settings-engine-file-light-default.png shows the focus frame on Apply, tools-version-light-default.png on Set. Typing does nothing, and a space or Enter pressed out of habit applies, which restarts the engine and stops containers without a restart policy, as the dialog itself says. CHANGED: this branch edited FocusDialog and made the version dialog start with a list; the editor had it before. Heuristic: error prevention.",
+   "expected": "A dialog with a field opens in its first field, whatever kind it is.",
+   "improvement": "Let FocusDialog take the first field of any kind (TextBox, code editor, ComboBox, CheckBox) before a button.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml.cs",
+     "line": 110,
+     "note": "Control? target = controls.OfType<TextBox>().FirstOrDefault();"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+     "line": 557,
+     "note": "<ctl:CodeEditor Height=\"260\" Language=\"{Binding Language}\" Text=\"{Binding Text}\" IsVisible=\"{Binding IsCode}\" AutomationProperties.Name=\"{Binding Label}\" />"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Setup/SettingDefinitions.cs",
+     "line": 168,
+     "note": ": \"The engine's daemon.json. Dockyard adds \\\"dns\\\" and your proxy. Applying restarts the engine, which stops containers without a restart policy.\";"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "usability-2027-01-01-09",
+   "fingerprint": "screen:volumes#show-hide-state",
+   "title": "In the detail panels a grey button does not say why it is grey",
+   "item": "screen:volumes",
+   "check": "show-hide-state",
+   "severity": "low",
+   "effort": "S",
+   "description": "On a row the disabled Remove shows its reason, through ShowOnDisabled and a text for the case. In the panel beside it the same button has a fixed tooltip and no ShowOnDisabled, so hovering gives nothing: Remove… of a volume in use (volumes-light-default.png), Remove… of one of Docker's own networks, and Scan of an image on the Windows engine.",
+   "expected": "The same reason on the button in the panel as on the row, also while it is disabled.",
+   "improvement": "Bind the panel's buttons to RemoveTip with ToolTip.ShowOnDisabled, and give Scan a text for the Windows engine.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml",
+     "line": 100,
+     "note": "ToolTip.Tip=\"Volumes in use by a container cannot be removed\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/VolumeRow.cs",
+     "line": 12,
+     "note": "public string RemoveTip => InUse ? \"In use by a container: remove the container first\" : \"Remove (Del)\";"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml",
+     "line": 66,
+     "note": "<Button Classes=\"iconbtn danger\" ToolTip.Tip=\"{Binding RemoveTip}\" ToolTip.ShowOnDisabled=\"True\" IsEnabled=\"{Binding CanRemove}\" AutomationProperties.Name=\"Remove\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml",
+     "line": 92,
+     "note": "<Button Classes=\"danger\" Command=\"{Binding RemoveCommand}\" ToolTip.Tip=\"Built-in networks cannot be removed\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs",
+     "line": 32,
+     "note": "ScanCommand = new Command(() => ScanImage(Selected), () => Selected is not null && !Session.IsWindowsEngine);"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "usability-2027-01-01-10",
+   "fingerprint": "screen:containers#label-scent",
+   "title": "Without kind the page says clusters cannot be shown, above the clusters it shows",
+   "item": "screen:containers",
+   "check": "label-scent",
+   "severity": "low",
+   "effort": "S",
+   "description": "The notice reads \"kind is not installed, so clusters cannot be made or shown\". The rows come from the labels of the containers and do not need kind: containers-no-kind-light-default.png shows the notice with the cluster dev and its two nodes right under it. Someone who reads it may think the list is wrong or old.",
+   "expected": "The notice names what is really missing without kind.",
+   "improvement": "Say what does not work, such as \"kind is not installed, so you cannot make or change clusters\".",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs",
+     "line": 154,
+     "note": ": !HasKind ? \"kind is not installed, so clusters cannot be made or shown. Add it in Settings › Updates & components.\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Store/ContainerStore.cs",
+     "line": 132,
+     "note": "foreach (var cluster in KindClusters.From(list))"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "usability-2027-01-01-11",
+   "fingerprint": "screen:containers#recognition-over-recall",
+   "title": "Stopping one of Dockyard's containers explains where to go in words that do not match the screen",
+   "item": "screen:containers",
+   "check": "recognition-over-recall",
+   "severity": "low",
+   "effort": "S",
+   "description": "Stop on the cloud provider's row tells you to switch the load balancer off \"in a cluster's definition\", but the control is the button Change… on the cluster's tab Load balancer, and there is a tab called Definition where it is not. For the DNS and proxy containers it opens Settings on the tab used last and says \"turn off Container domains in Settings\", so you still have to find the Domains tab.",
+   "expected": "The text names the tab as it is labelled, and Settings opens on the tab it talks about.",
+   "improvement": "Name the tab Load balancer, and open Settings on Domains, as ShowTools and ShowRegistries do for their tabs.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs",
+     "line": 167,
+     "note": "\"cloud-provider-kind\" => $\"{item.Name} gives LoadBalancer services in kind clusters an address. It goes when no running cluster has its load balancer on: switch that off in a cluster's definition.\","
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml",
+     "line": 70,
+     "note": "<TabItem Header=\"Load balancer\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs",
+     "line": 158,
+     "note": "if (setting is not null) navigator.ShowSection(SectionId.Settings);"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "usability-2027-01-01-12",
+   "fingerprint": "task:new-cluster#no-manual",
+   "title": "Without Helm the form sends you to \"Dockyard's window\" while you are in it",
+   "item": "task:new-cluster",
+   "check": "no-manual",
+   "severity": "low",
+   "effort": "S",
+   "description": "The create dialog leaves the add-ons out and says \"Add Helm in Dockyard's window\". You are in that window, and the place is Settings › Updates & components, as every other notice names it. A first-time user does not learn where to go and there is no link.",
+   "expected": "The same words as the other notices: Settings › Updates & components.",
+   "improvement": "Use the sentence the kind notice uses, and where the dialog allows it its link.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClusterCreateDialog.cs",
+     "line": 41,
+     "note": "+ (helm is null ? \" Add Helm in Dockyard's window for metrics-server, Traefik and NFS storage.\" : \"\");"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs",
+     "line": 154,
+     "note": ": !HasKind ? \"kind is not installed, so clusters cannot be made or shown. Add it in Settings › Updates & components.\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "usability-2027-01-01-13",
+   "fingerprint": "screen:containers/compose#show-hide-state",
+   "title": "A service shows Start, Stop and Restart whatever its state, and nothing while it works",
+   "item": "screen:containers/compose",
+   "check": "show-hide-state",
+   "severity": "low",
+   "effort": "S",
+   "description": "Every service row has the three buttons enabled, also Start on a running one and Stop on a stopped one, while a container row shows one button that follows the state. ForService sets no busy state, unlike Up, Stop and Restart of the project: stopping a service that takes ten seconds to end looks like a click that did nothing.",
+   "expected": "The row offers what its state allows and shows that it is stopping or starting.",
+   "improvement": "Use StartStopButton per service as the list does, and set Busy in ForService.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml",
+     "line": 63,
+     "note": "<Button Classes=\"iconbtn\" ToolTip.Tip=\"Start\" CommandParameter=\"{Binding}\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml",
+     "line": 67,
+     "note": "<Button Classes=\"iconbtn\" ToolTip.Tip=\"Stop\" CommandParameter=\"{Binding}\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ComposeDetailViewModel.cs",
+     "line": 307,
+     "note": "async Task ForService(ComposeService service, Func<DockerClient, string, Task> action)"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "usability-2027-01-01-14",
+   "fingerprint": "screen:settings/registries#label-scent",
+   "title": "Registries introduces itself with two command names",
+   "item": "screen:settings/registries",
+   "check": "label-scent",
+   "severity": "low",
+   "effort": "S",
+   "description": "The page and the login dialog both start with \"docker login and docker logout with the same credential store as the command line\" (settings-registries-light-default.png, settings-login-light-default.png). Someone who came to sign in to a company registry does not read what the page is for, and in the dialog the three lines stand between the title and the first field.",
+   "expected": "First what you can do here, in plain words, then that it is shared with the docker command.",
+   "improvement": "For example: \"Sign in to pull private images. The docker command uses the same logins.\" Leave it out of the dialog.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/RegistriesViewModel.cs",
+     "line": 9,
+     "note": "public const string Text = \"docker login and docker logout with the same credential store as the command line, so a login here works there too, and the other way round.\";"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "usability-2027-01-01-15",
+   "fingerprint": "screen:shell/log-panel#error-recovery",
+   "title": "An error message covers Report an issue and the engine menu until you close it",
+   "item": "screen:shell/log-panel",
+   "check": "error-recovery",
+   "severity": "low",
+   "effort": "S",
+   "description": "Toasts sit 16 px from the window's bottom right corner, over the status bar. An error stays until it is dismissed, so error-toast-bug.png shows \"Something went wrong inside Dockyard\" lying on top of Report an issue, the engine menu and the version: just what you need next. Dismissing the message brings them back.",
+   "expected": "A message does not cover the controls that belong to dealing with it.",
+   "improvement": "Keep the toasts above the status bar, by putting them in the page's area or adding its height to the margin.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+     "line": 483,
+     "note": "<ItemsControl ItemsSource=\"{Binding Notices.Toasts}\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Bottom\" Margin=\"16\" MaxWidth=\"420\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+     "line": 302,
+     "note": "<Button x:Name=\"ReportIssue\" Classes=\"link\" Content=\"Report an issue\" Command=\"{Binding ReportIssueCommand}\" VerticalAlignment=\"Center\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/Notices.cs",
+     "line": 47,
+     "note": "if (!toast.IsError) DispatcherTimer.RunOnce(() => Toasts.Remove(toast), TimeSpan.FromSeconds(6));"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "usability-2027-01-01-16",
+   "fingerprint": "screen:setup#label-scent",
+   "title": "While it installs, setup still talks about \"the parts you pick below\"",
+   "item": "screen:setup",
+   "check": "label-scent",
+   "severity": "low",
+   "effort": "S",
+   "description": "The run and the failure page repeat the introduction of the first page: \"Dockyard adds the two engines, the docker command and the parts you pick below\". Below are the steps, with nothing to pick (setup-first-run-light-default.png, setup-error-light-default.png).",
+   "expected": "During the run the line says what happens now, such as how long it can take and that you can keep working.",
+   "improvement": "Give the run its own line, or leave it out there.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/SetupViewModel.cs",
+     "line": 43,
+     "note": "? \"Run Linux and Windows containers and local Kubernetes clusters on this PC. Dockyard adds the two engines, the docker command and the parts you pick below, and stays in the tray.\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/SetupView.axaml",
+     "line": 101,
+     "note": "<TextBlock Classes=\"title\" Text=\"Setting up Dockyard\" />"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  }
+ ]
+}

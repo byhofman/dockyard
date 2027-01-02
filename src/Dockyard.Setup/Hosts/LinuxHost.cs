@@ -22,7 +22,7 @@ sealed class LinuxHost : IEngineHost
         this.runner = runner;
         var root = new LinuxRoot(runner);
         components = new LinuxComponents(runner, root, Downloads.NewClient(), localAssets);
-        tools = new ToolComponents(new LinuxPackages(root), new LinuxDockyardSource(runner, root, components.Downloader), () => Settings.Load().Source, new ToolLedger(Path.Combine(Paths.SettingsDir, "package-tools.json")));
+        tools = new ToolComponents(new LinuxPackages(root), new LinuxDockyardSource(runner, root, components.Downloader), () => Settings.Load().Source, new ToolLedger(Path.Combine(Paths.SettingsDir, "package-tools.json")), TargetVersions.Of);
         setup = new LinuxSetup(root, components, tools);
         trust = new LinuxTrust(root);
         agent = new LinuxAgent(root);
@@ -116,6 +116,13 @@ sealed class LinuxHost : IEngineHost
 
     public Task<SemVer?> Installed(Component component) => Tool(component) is { } tool ? tools.Installed(tool) : components.Installed(component);
     public Task<Release?> Latest(Component component) => Tool(component) is { } tool ? tools.Latest(tool) : components.Latest(component);
+
+    public string? NoVersionBecause(Component component) => component is Component.SystemDocker or Component.Compose or Component.Buildx
+            ? "It comes from your distribution's packages, so its version is chosen with your package manager."
+        : Tool(component) is not { } tool ? null
+        : tools.Packages is { } packages && LinuxPackages.CanChoose(tool) ? null
+        : VersionChoice.OwnDownload(tools.Packages is null && LinuxPackages.CanChoose(tool) ? "the package manager" : null);
+    public Task<bool> HasVersion(Component component, SemVer version) => Tool(component) is { } tool ? components.IsPublished(tool, version) : components.HasVersion(component, version);
 
     public async Task<bool> SetComponent(Action<string> log, Component component, bool installed, bool removeData = false)
     {

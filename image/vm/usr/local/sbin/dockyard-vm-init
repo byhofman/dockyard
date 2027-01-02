@@ -12,6 +12,14 @@ if [ "${1:-}" = stop ]; then
 fi
 
 mount -t proc proc /proc
+
+# A kernel that oopsed or locked up never recovers by itself: it panics, and ten seconds later resets, which stops the
+# VM. Before the modules, whose loading can crash as well. dockyard-host then logs it and boots the engine again, and the
+# console log of this run is kept for reading.
+echo 1 > /proc/sys/kernel/panic_on_oops
+echo 1 > /proc/sys/kernel/softlockup_panic
+echo 10 > /proc/sys/kernel/panic
+
 mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev 2>/dev/null
 mkdir -p /dev/pts /dev/shm
@@ -28,12 +36,6 @@ ip link set lo up
 for m in virtio_net virtio_blk virtio_balloon virtio_console virtiofs vmw_vsock_virtio_transport vsock overlay br_netfilter zram; do
   modprobe -q "$m" 2>/dev/null || true
 done
-
-# A kernel that oopsed or locked up never recovers by itself: it panics, and ten seconds later resets, which stops the
-# VM. dockyard-host then logs it and boots the engine again, and the console log of this run is kept for reading.
-echo 1 > /proc/sys/kernel/panic_on_oops
-echo 1 > /proc/sys/kernel/softlockup_panic
-echo 10 > /proc/sys/kernel/panic
 
 # There is no disk swap, so without this a burst of containers before the balloon gives memory back ends in the OOM
 # killer or worse; compressed swap in RAM makes that pressure slow things down instead.

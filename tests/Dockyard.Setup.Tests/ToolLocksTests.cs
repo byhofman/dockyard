@@ -34,6 +34,6 @@ public sealed class ToolLocksTests
         Assert.SkipUnless(OperatingSystem.IsWindows(), "The paths and names are Windows'");
         var one = """{"ProcessId":5,"Name":"helm.exe","ExecutablePath":null,"CommandLine":null}""";
         Assert.Equal([5], ToolLocks.Match(one, [Tools.Helm], Packages, Links, self: 1).Select(p => p.Id));
-        Assert.Empty(ToolLocks.Match("not json", [Tools.Helm], Packages, Links, self: 1));
+        Assert.Throws<InvalidOperationException>(() => ToolLocks.Match("not json", [Tools.Helm], Packages, Links, self: 1));
     }
 }

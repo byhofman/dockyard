@@ -1,0 +1,1534 @@
+{
+ "schemaVersion": 1,
+ "lens": "usability",
+ "repo": "byhofman/dockyard",
+ "date": "2027-01-01",
+ "mode": "full",
+ "range": {
+  "from": null,
+  "to": "6ca851da4969355cb3ab949c138c9ad8b7d64ba6"
+ },
+ "items": [
+  {
+   "id": "app:dockyard",
+   "kind": "app",
+   "label": "the app as a whole",
+   "checks": [
+    {
+     "check": "ia-map",
+     "status": "checked",
+     "basis": "Six sections in the sidebar (src/Dockyard.Dashboard/Shell/ShellViewModel.cs:36), Settings behind the gear with six tabs (src/Dockyard.Dashboard/Features/Setup/SettingsViewModel.cs:32), details beside their list. Matches docs/audits/app-map.json, except that domains-https and declared-domains are two sections of one Domains tab and Tools is called Updates & components."
+    },
+    {
+     "check": "top-level-destinations",
+     "status": "checked",
+     "basis": "Six destinations, under seven: Containers, Images, Volumes, Networks, Builds, Disk (src/Dockyard.Dashboard/Shell/ShellViewModel.cs:41); Settings is the gear only, by decision of 2026-12-02."
+    },
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "The six names are Docker's own nouns and each page's title repeats its entry except Disk, whose title is Disk usage (disk-light-default.png). Settings tabs name their content (src/Dockyard.Dashboard/Features/Setup/SettingsViewModel.cs:34)."
+    },
+    {
+     "check": "same-kind-same-pattern",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-03"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "screen:containers",
+   "kind": "screen",
+   "label": "Containers",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-10"
+     ]
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Row: Start/Stop, Terminal and Remove as icons; ports as links; page: New cluster and Open compose file…; bulk actions only with several selected (src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml:56). Settings-like choice on the page: only Show Dockyard's containers."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "Logs, files and inspect are one click away in the panel; an app's port is a link on the row (containers-light-default.png)."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Counted: 3 controls in the header, 3 icons per row, 4 sort headers, 6 in the selection bar; none over 7 (src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml:60)."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "Sidebar highlights Containers, the page has its title and count, and it stays beside the panel; in a small window the panel takes the list's place with a Close button (src/Dockyard.Dashboard/Controls/PanelLayout.cs:38; containers-cluster-light-minimum.png)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-11"
+     ]
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Order on containers-light-default.png: names, state and ports, then header buttons; no primary competes, and the rarely used filter is a plain checkbox (src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml:27)."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-04"
+     ]
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "Engine down gives its own page with an action (src/Dockyard.Dashboard/Shell/ShellViewModel.cs:70); failures of an action stay as a message with Show in Activity (src/Dockyard.Dashboard/Shell/MainWindow.axaml:499) and go through KnownFailures (src/Dockyard.Engine/KnownFailures.cs:20)."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "EmptyState with Open compose file… and New cluster (src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml:222; engine-menu-long-light-default.png). That a search without a match shows the same text is gaps entity:container#state-empty/filtered and not repeated here."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. Status, undo and error texts hold; what was found is under the other checks of this screen."
+    }
+   ]
+  },
+  {
+   "id": "screen:containers/container",
+   "kind": "screen",
+   "label": "Container detail (Logs, Files, Inspect, Stats)",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "Logs, Files, Inspect, Stats and Start/Stop, Restart, Terminal, Remove… in words (src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml:68)."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Four actions in the header, everything else on its tab; Remove… apart in the danger style (src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml:51)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "One click from the row to the log, which is the first tab (src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml:59); files are one tab further."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Counted: 4 buttons, 4 tabs, 3 controls above the log (src/Dockyard.Dashboard/Parts/Logs/LogsPane.axaml:15)."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "The panel's title is the container, its row stays selected, Close returns to the list (src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml:16)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "The domain and the ports are links, and shortcuts are named in the tooltips (src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml:44; src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml:29)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Title, actions, tabs, content, as the cluster and project panels (read from src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml:59; the pictures have no state of this panel, the shared parts are in containers-cluster-logs-light-default.png)."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "checked",
+     "basis": "A disabled Terminal says to start the container (src/Dockyard.Dashboard/Store/ContainerItem.cs:63) with ShowOnDisabled (src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml:48)."
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "A log that stops says so and offers Try again (src/Dockyard.Dashboard/Parts/Logs/LogsPane.axaml:28). Losing an edited file on opening another is gaps entity:container#edit/unsaved-file-lost."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "A container that printed nothing has its own text (src/Dockyard.Dashboard/Parts/Logs/LogsViewModel.cs:79); an empty folder too (src/Dockyard.Dashboard/Parts/Files/FilesView.axaml:121)."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. Editing a file is an explicit step with Cancel and Save (src/Dockyard.Dashboard/Parts/Files/FilesView.axaml:135); no further violation found."
+    }
+   ]
+  },
+  {
+   "id": "screen:containers/compose",
+   "kind": "screen",
+   "label": "Compose project detail (Services, Compose file, Logs)",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "Up, Stop, Restart, Pull are Compose's own words with the command as tooltip; removing says Remove containers… and what stays (src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml:38)."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Project actions in the header, per service on its row, file actions on the file's tab (src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml:93)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "A service opens its container in one click (src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml:58)."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Counted: 5 buttons, 3 tabs, 3 icons per service (src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml:25\"})."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "Title with the project's icon and its state; the row stays selected (containers-compose-logs-light-default.png)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "Files that belong to the project are listed and a missing one can be picked (src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml:43)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Order on containers-compose-logs-light-default.png: title, state, actions, the notice, tabs; the notice is the one coloured area and explains the two grey buttons."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-13"
+     ]
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "A failed service action names the service and the cause (src/Dockyard.Dashboard/Features/Containers/ComposeDetailViewModel.cs:316}); a missing compose file has a way on. Lost edits are gaps entity:compose-project#edit/unsaved-lost."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "A project known only from before keeps its row with Up and Forget (src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml:40)."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. The reason beside the disabled Up and Pull is at the right place (src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml:43\"}); see show-hide-state for the services."
+    }
+   ]
+  },
+  {
+   "id": "screen:containers/cluster",
+   "kind": "screen",
+   "label": "Cluster detail (Access, Load balancer, Storage, Definition, Logs)",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "Access, Load balancer, Storage, Definition, Logs; buttons in words with ellipsis where a dialog follows (src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml:46)."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Six actions in the header (Stop, Use context, Add-ons…, Upgrade…, Duplicate…, Delete…), rare ones such as Recreate on their tab (src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml:135)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "Upgrade… and Duplicate… are in the header (src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml:34); nothing is deeper than one tab."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Counted: 6 buttons, 5 tabs, at most 3 per tab; wraps to two rows in both sizes (containers-cluster-light-default.png)."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "Title and the line version, nodes, state; Close returns (containers-cluster-light-minimum.png)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "Context name, API address and a ready kubectl command are shown and can be copied (src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml:55)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Order on containers-cluster-light-default.png: name, state, actions, tabs; only Delete… is coloured."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "checked",
+     "basis": "The button says Stop or Start by state (src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml:21\"}); a claim without storage says Not provisioned yet (containers-cluster-storage-light-default.png)."
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "A node whose log stops is named with Try again (containers-cluster-logs-light-default.png); a cluster that could not be made again can be from its kept definition (src/Dockyard.Dashboard/Features/Clusters/ClusterCreateDialog.cs:39)."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "No clusters yet says what kind does (src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs:155); first-run help is in the create form (src/Dockyard.Dashboard/Features/Clusters/ClusterCreateDialog.cs:39)."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. The add-ons dialog says beforehand that one choice deletes the cluster (containers-cluster-addons-light-default.png); no further violation found."
+    }
+   ]
+  },
+  {
+   "id": "screen:images",
+   "kind": "screen",
+   "label": "Images",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "Registries…, Pull image and the clean-up in words when there is room; compact they keep the words as tooltip and name (src/Dockyard.Dashboard/Controls/HeaderRow.cs:90)."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Pull is the one primary (src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml:20\"}); per image Terminal and Remove on the row, Scan and Load into cluster… in the panel."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "Files and Scan are one tab away from the image (src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml:155)."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Counted: 3 filter parts and 3 buttons in the header, 2 icons per row, 4 buttons and 3 tabs in the panel (images-light-default.png)."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "Title, count and selected row; in a small window the panel replaces the list and has Close (images-light-minimum.png)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "Names, usage, age and size stay readable beside the panel because the list keeps 600 px (src/Dockyard.Dashboard/Controls/PanelLayout.cs:12; images-light-default.png)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Order on images-light-default.png: names, the blue pull button, the filter, sizes; with the panel open the pull button is an icon but keeps the weight."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-09"
+     ]
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "A list that could not be read has a notice with retry (src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml:28); a refused pull stays in its dialog with the name kept (error-dialog-refused.png)."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "No images yet, with its action (src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml:92). Blank with a filter is gaps entity:image#state-empty/filtered."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. Clean-up names what goes before it goes (src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs:278); no further violation found."
+    }
+   ]
+  },
+  {
+   "id": "screen:volumes",
+   "kind": "screen",
+   "label": "Volumes",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "Open in Explorer / Show in Finder / Open folder by system, Export a copy…, Remove… (src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs:57)."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Page: the filter and Remove unused…; volume: open, export, remove in the panel, only remove on the row (src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml:19)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "Files are one tab away (src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml:125)."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Counted: 3 filter parts and 1 button, 1 icon per row, 3 buttons and 2 tabs (volumes-light-default.png)."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "Title, count, selected row and Close, as Images (volumes-light-minimum.png)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "The container that uses it is on the row, anonymous volumes come last (src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs:233)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Order on volumes-light-default.png: names, sizes, filter, clean-up; no primary, since making a volume is not offered."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-09"
+     ]
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "A folder that cannot be opened says why and points at Export (src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs:164)."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "No volumes yet (src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml:75). Blank with a filter is gaps entity:volume#state-empty/filtered."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. Removal says the data cannot be recovered (src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs:116); looking is read-only until Allow changes (volume-files.png)."
+    }
+   ]
+  },
+  {
+   "id": "screen:networks",
+   "kind": "screen",
+   "label": "Networks",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "Create network…, Remove unused…, Disconnect and Connect say what they do (src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml:18)."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Page: create and clean up; network: remove, connect, disconnect in the panel (src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml:122)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "Connected containers are in the panel, one click away (src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml:97)."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Counted: 2 buttons, 1 icon per row, 1 button, a list and a picker in the panel (networks-light-default.png)."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "Title stays at both sizes; panel replaces the list in a small window (networks-light-minimum.png)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "Containers to connect are picked from a list, not typed (src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml:115\"})."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Order on networks-light-default.png: names, subnets, counts, quiet buttons; create is not primary (src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml:18)."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-09"
+     ]
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "Removing what is built in is stopped before the engine refuses (src/Dockyard.Dashboard/Features/Resources/NetworksViewModel.cs:16). That Disconnect asks nothing is gaps entity:network#undo-destructive/disconnect."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "Docker always has bridge, host and none, so the list is never empty by itself; blank with a search is gaps entity:network#state-empty/filtered."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. No violation beyond the ones named under show-hide-state and in gaps."
+    }
+   ]
+  },
+  {
+   "id": "screen:builds",
+   "kind": "screen",
+   "label": "Builds",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "Name, Started, Took; Remove says from the history and that images stay (src/Dockyard.Dashboard/Features/Builds/BuildsViewModel.cs:154)."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Only Refresh on the page and remove per row (src/Dockyard.Dashboard/Features/Builds/BuildsView.axaml:33)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "Steps and logs are one click away, each step folds open (src/Dockyard.Dashboard/Features/Builds/BuildsView.axaml:134)."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Counted: 1 button, 3 sort headers, 1 icon per row (builds-light-default.png)."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "Title with the number of builds and failures, as the other lists (builds-light-minimum.png)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "The panel shows where a build came from (src/Dockyard.Dashboard/Features/Builds/BuildsView.axaml:119)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Order on builds-light-default.png: names, the red mark of the failed one, times."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "checked",
+     "basis": "Reading the steps shows progress (src/Dockyard.Dashboard/Features/Builds/BuildsView.axaml:129); a running build sorts and reads as running (src/Dockyard.Dashboard/Features/Builds/BuildsView.axaml:77)."
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "A failed list is said in the hint (src/Dockyard.Dashboard/Features/Builds/BuildsViewModel.cs:69). That an unreadable log looks like no steps is code module:Dashboard.Features.Builds#errors-loud-and-typed/build-read-failures-hidden."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "Three reasons for an empty list each have their text: Windows engine, no Buildx, no builds yet (src/Dockyard.Dashboard/Features/Builds/BuildsViewModel.cs:41)."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. No violation found beyond the code finding named under error-recovery."
+    }
+   ]
+  },
+  {
+   "id": "screen:disk",
+   "kind": "screen",
+   "label": "Disk",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "Remove all unused…, Remove stopped…, Remove unused…, Show unused images (src/Dockyard.Dashboard/Features/Resources/DiskCategory.cs:36)."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "One clean-up per category, one for all in the danger style, Refresh beside it (src/Dockyard.Dashboard/Features/Resources/DiskView.axaml:39)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "Show leads to the unused items themselves (src/Dockyard.Dashboard/Features/Resources/DiskView.axaml:70)."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Counted: 2 buttons on the page, 4 cards with 2 actions each (disk-light-default.png)."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "Sidebar Disk, title Disk usage with the totals; no panel (disk-light-minimum.png)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "The legend with both amounts stands under each bar (src/Dockyard.Dashboard/Features/Resources/DiskView.axaml:66)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Order on disk-light-default.png: bars, sizes, legend, actions; unused and in use differ in colour in light and dark (disk-dark-default.png)."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "checked",
+     "basis": "Reads again when shown and when things change (src/Dockyard.Dashboard/Features/Resources/DiskViewModel.cs:70)."
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "Every confirm names what goes and what cannot come back (src/Dockyard.Dashboard/Features/Resources/DiskViewModel.cs:142)."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "A category with nothing unused has its button disabled and shows its size as 0 (src/Dockyard.Dashboard/Features/Resources/DiskCategory.cs:27)."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. No violation found."
+    }
+   ]
+  },
+  {
+   "id": "screen:settings",
+   "kind": "screen",
+   "label": "Settings (gear)",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "Domains, Engine, Shell, Appearance, Registries, Updates & components (settings-default-light-default.png; src/Dockyard.Dashboard/Features/Setup/SettingsViewModel.cs:35)."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Only settings here; Add domain… and Log in… are the one primary of their tab (src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml:13)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "Gear, tab, setting: two clicks; nothing behind an Advanced section."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Six tabs, each with one or a few cards (src/Dockyard.Dashboard/Features/Setup/SettingsViewModel.cs:32)."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "The gear is highlighted, the sidebar selects nothing, tabs show where you are (settings-default-light-default.png)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "Other pages open the tab they mean (src/Dockyard.Dashboard/Features/Setup/SettingsViewModel.cs:74); the one that does not is in screen:containers#recognition-over-recall."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Order on settings-default-light-default.png: tabs, section heads, settings with their switch; labels Linux engine only and Asks for approval are quiet."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "checked",
+     "basis": "A change shows Waiting for your approval… or Applying… and its failure under the row (src/Dockyard.Dashboard/Features/Setup/SettingsViewModel.cs:95; settings-approving-light-default.png)."
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "A refused change puts the switch back and says why on the row (src/Dockyard.Dashboard/Features/Setup/SettingsViewModel.cs:88)."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "Settings always have values; empty domains and registries have their own text (src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml:16)."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. \"A change applies at once.\" stands above the cards (src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml:36); no violation at this level."
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/engine",
+   "kind": "screen",
+   "label": "Settings › Engine",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "Start the active engine at logon, Free memory when idle, Stop the engine when idle, Stop the other engine when switching (src/Dockyard.Setup/SettingDefinitions.cs:72)."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Switches and lists on the page, the file behind Edit… (src/Dockyard.Dashboard/Controls/SettingEditor.cs:21)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "daemon.json opens in a dialog and can go on in your own editor (src/Dockyard.Dashboard/Features/Setup/SettingsViewModel.cs:117)."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "At most six rows, one per engine for the file (src/Dockyard.Setup/SettingDefinitions.cs:91)."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "Tab Engine selected under Settings; the dialog's title names the engine (settings-engine-file-light-default.png)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "Idle times are chosen from a list; the file shows what is set now (src/Dockyard.Setup/SettingDefinitions.cs:20)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "One card of equal rows with the editor at the right (from src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml:38\"}); no picture of this tab itself, only of its dialog."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "checked",
+     "basis": "Same status and error line as the other settings (src/Dockyard.Dashboard/Controls/SettingRow.cs:92)."
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "Invalid JSON is named in the dialog and blocks Apply (src/Dockyard.Dashboard/Features/Setup/SettingsViewModel.cs:116)."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "Every setting has a default, so there is no empty state (src/Dockyard.Setup/SettingDefinitions.cs:11); n/a beyond that."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-08"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/shell",
+   "kind": "screen",
+   "label": "Settings › Shell",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "kubectl shortcuts in my shell; One cluster per terminal (dockctx) (src/Dockyard.Setup/SettingDefinitions.cs:101)."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Three settings, no actions (src/Dockyard.Setup/SettingDefinitions.cs:103)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "All on the tab, nothing folded (src/Dockyard.Setup/SettingDefinitions.cs:98)."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Counted: 3 settings, one checkbox per shell found."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "Tab Shell under Settings (settings-default-light-default.png shows the strip)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "The shells come first and the others refer to \"the shells ticked above\" (src/Dockyard.Setup/SettingDefinitions.cs:154)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "One card of equal rows (src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml:38\"}); no picture of this tab, read from the code."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "checked",
+     "basis": "Same status and error line as the other settings (src/Dockyard.Dashboard/Controls/SettingRow.cs:94)."
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "A profile that cannot be written shows its reason on the row (src/Dockyard.Dashboard/Features/Setup/SettingsViewModel.cs:89)."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "Without shells found the list is left out and the texts change (src/Dockyard.Setup/SettingDefinitions.cs:154)."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. Descriptions say what you can type and what it does (src/Dockyard.Setup/SettingDefinitions.cs:157); no violation found."
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/domains-https",
+   "kind": "screen",
+   "label": "Settings › Domains & HTTPS",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "Now the section DOCKYARD.INTERNAL on Domains: Container domains and Trusted HTTPS for container domains, with an example address (src/Dockyard.Setup/SettingDefinitions.cs:60)."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Two switches, no actions (settings-default-light-default.png)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "First section of the first tab."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Counted: 2 settings."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "Section head DOCKYARD.INTERNAL against YOUR OWN DOMAINS (src/Dockyard.Dashboard/Features/Setup/SettingsView.axaml:47)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "The form of the names is written out in the text (settings-default-light-default.png)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Order on settings-default-light-default.png: section head, titles, switches."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "checked",
+     "basis": "Waiting for your approval… under the row while the system asks (settings-approving-light-minimum.png)."
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "A refused approval turns the switch back with the reason (src/Dockyard.Dashboard/Features/Setup/SettingsViewModel.cs:88)."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "Two switches with defaults; no empty state to design."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. It says beforehand that the system asks to trust the certificate; no violation found."
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/declared-domains",
+   "kind": "screen",
+   "label": "Settings › Declared domains",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "Now the section YOUR OWN DOMAINS on Domains; starts with the outcome and an example (src/Dockyard.Dashboard/Features/Setup/DomainsViewModel.cs:10)."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "One action to add, one Remove… per domain (src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml:23)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "Adding is one dialog from the page (src/Dockyard.Dashboard/Features/Setup/DomainsViewModel.cs:54)."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Counted: 1 button and 1 per domain."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "Second section of the first tab; in a small window it needs scrolling (settings-default-light-minimum.png)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "The example in the text shows what to type (settings-default-light-default.png)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Add domain… is the only primary on the tab (src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml:13)."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "checked",
+     "basis": "Adding reports that it waits for approval (src/Dockyard.Dashboard/Features/Setup/DomainsViewModel.cs:70). A domain whose authority was not trusted looking like any other is gaps entity:domain#read/trust-state."
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "A doubtful domain is explained in the dialog and can be added anyway (src/Dockyard.Dashboard/Features/Setup/DomainsViewModel.cs:64)."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "No domains of your own yet, with what works without (src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml:16)."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. The second sentence is for cluster users and comes after the outcome; no violation found."
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/registries",
+   "kind": "screen",
+   "label": "Settings › Registries",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-14"
+     ]
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Log in… is the primary, per registry Log in again… and Log out… (src/Dockyard.Dashboard/Features/Setup/RegistriesView.axaml:26)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "Login is one dialog (settings-login-light-default.png); Images links here (src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml:18)."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Counted: 1 button and 2 per registry."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "Tab Registries selected (settings-registries-light-minimum.png)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "The field says Docker Hub, or a host such as ghcr.io (settings-login-light-default.png)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Order on settings-registries-light-default.png: Log in…, the registries with their user, quiet buttons."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "checked",
+     "basis": "Each row says as whom, or that the user name is not known (settings-registries-light-default.png)."
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "A refused login stays in the dialog, and the password is emptied (src/Dockyard.Dashboard/Features/Setup/RegistriesViewModel.cs:57}). A login without an end is operations integration:registries#outbound-timeouts/login."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "Says that public images pull without a login (src/Dockyard.Dashboard/Features/Setup/RegistriesView.axaml:18)."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. Labels apart (see label-scent), no violation found."
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/tools",
+   "kind": "screen",
+   "label": "Settings › Tools",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-07"
+     ]
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "CHANGED. Update all is primary, Check for updates beside it; per row Update, Version…, Remove; import and uninstall at the bottom (src/Dockyard.Dashboard/Features/Setup/ToolsView.axaml:17)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "CHANGED. Update is on the page, the version in a dialog, settings for downloads below the list (src/Dockyard.Dashboard/Features/Setup/ToolsView.axaml:64)."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "CHANGED. 2 buttons above, at most 3 per row, components in groups Dockyard, Docker, Kubernetes (src/Dockyard.Dashboard/Features/Setup/ToolsView.axaml:38\"}; tools-default-light-default.png)."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "CHANGED. Tab selected and group heads; in a small window the actions go under the text of their row and stay whole (src/Dockyard.Dashboard/Controls/ComponentRowView.cs:71; tools-default-light-minimum.png)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-06"
+     ]
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "CHANGED. Order on tools-default-light-default.png: Update all, the Update buttons, names and versions, then quiet Version… and Remove. While it runs the disabled ones are clearly weaker in light and dark (tools-updating-dark-default.png)."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-05"
+     ]
+    },
+    {
+     "check": "error-recovery",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-01"
+     ]
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "CHANGED. Checking what is installed… until the first check is in (src/Dockyard.Dashboard/Features/Setup/ToolsViewModel.cs:59); nothing found has its text (src/Dockyard.Dashboard/Features/Setup/ToolsView.axaml:27)."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. CHANGED. Remove and Uninstall open on Cancel, say what stays (tools-remove-light-default.png, tools-uninstall-light-default.png), and the option to delete images follows what is kept (src/Dockyard.Dashboard/Features/Setup/ToolsViewModel.cs:240). A button Version… that only explains is a decision of 2027-01-01. The dialog's focus is in screen:settings/engine#intent-evaluate."
+    }
+   ]
+  },
+  {
+   "id": "screen:setup",
+   "kind": "screen",
+   "label": "Setup (first run / reopened)",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-16"
+     ]
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Install is the one primary (src/Dockyard.Dashboard/Features/Setup/SetupView.axaml:41); after a failure the way that helps is primary (src/Dockyard.Dashboard/Features/Setup/SetupView.axaml:40)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "One page to choose, one to follow; the log is behind Show in Activity by decision of 2026-12-08 (src/Dockyard.Dashboard/Features/Setup/SetupView.axaml:112)."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Ten or eleven components in three groups of at most four plus four options, all ticked well beforehand (setup-before-light-default.png)."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "No sidebar, gear or engine menu until it is done (src/Dockyard.Dashboard/Shell/ShellViewModel.cs:78); steps with Step 4 of 5 (setup-first-run-light-default.png)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "Each part says what uses it; the footer says where to change it later (src/Dockyard.Dashboard/Features/Setup/SetupViewModel.cs:49)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Order on setup-before-light-default.png: title, ticks and names, Install; required parts are grey."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "checked",
+     "basis": "Steps show done, running, to do and failed by icon and weight (src/Dockyard.Dashboard/Features/Setup/SetupView.axaml:136\"}; setup-error-dark-default.png)."
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "Names the step, the cause and a way on, with Back, Try again and Set up without Helm (src/Dockyard.Dashboard/Features/Setup/SetupViewModel.cs:76; setup-error-light-default.png)."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "This is the first run; everything has a default and reopening offers Close (setup-reopened-light-default.png)."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. Cancel is there while it runs (src/Dockyard.Dashboard/Features/Setup/SetupView.axaml:37); no further violation found."
+    }
+   ]
+  },
+  {
+   "id": "screen:shell/search",
+   "kind": "screen",
+   "label": "Global search",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "Search containers, images… with the shortcut of the system (src/Dockyard.Dashboard/Shell/ShellViewModel.cs:73); the Mac pictures show Ctrl+K only because they are drawn on Windows."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "One field, results in a list (src/Dockyard.Dashboard/Shell/MainWindow.axaml:240)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "Ctrl+K from every section."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Results carry their section and scroll in a list of limited height (src/Dockyard.Dashboard/Shell/MainWindow.axaml:240)."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "In the title row on every section, hidden in Settings where it finds nothing (src/Dockyard.Dashboard/Shell/ShellViewModel.cs:77)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "Results show state or usage beside the name (src/Dockyard.Dashboard/Features/Builds/BuildsViewModel.cs:110)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Centred in the title row, quiet until used (containers-light-default.png)."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "checked",
+     "basis": "Hidden in setup and Settings as a whole, never disabled (src/Dockyard.Dashboard/Shell/ShellViewModel.cs:77)."
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "Nothing matches is said (src/Dockyard.Dashboard/Shell/MainWindow.axaml:237). Recent projects not being found is gaps entity:compose-project#search/not-running."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "Without text there is no list; without a match Nothing matches (src/Dockyard.Dashboard/Shell/MainWindow.axaml:237)."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. No violation found; the results list itself is in no picture and was read from the code."
+    }
+   ]
+  },
+  {
+   "id": "screen:shell/log-panel",
+   "kind": "screen",
+   "label": "Activity and log panel",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "Activity, the containers' names, Scroll together, Timestamps, Copy, Clear (src/Dockyard.Dashboard/Shell/MainWindow.axaml:414)."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Tabs left, what applies to all logs right, Copy per column (src/Dockyard.Dashboard/Shell/MainWindow.axaml:439)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "Opens from the status bar, from a log and from a selection (src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml:70)."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Counted: 5 controls beside the tabs (containers-logs-light-default.png)."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "The sidebar and the page's header stay above it at both sizes (src/Dockyard.Dashboard/Shell/LogPanel.cs:44; containers-logs-light-minimum.png)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "Each column has its container's name; ticks show which are side by side (containers-logs-light-default.png)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "Order on containers-logs-light-default.png: the blue Scroll together, tabs, text. Disabled buttons are weaker than enabled ones (src/Dockyard.Dashboard/App.axaml:315)."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "checked",
+     "basis": "Scroll together is filled when on; the panel opens and closes from one place (src/Dockyard.Dashboard/Shell/MainWindow.axaml:297)."
+    },
+    {
+     "check": "error-recovery",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-15"
+     ]
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "An empty activity log says what will show up (src/Dockyard.Dashboard/Shell/MainWindow.axaml:36)."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. Copy per column, clear only for Activity (src/Dockyard.Dashboard/Shell/MainWindow.axaml:419\"}); no further violation found."
+    }
+   ]
+  },
+  {
+   "id": "screen:tray",
+   "kind": "screen",
+   "label": "Tray menu",
+   "checks": [
+    {
+     "check": "label-scent",
+     "status": "checked",
+     "basis": "Open dashboard, Updates & components…, Settings…, Update Dockyard to <version>… (src/Dockyard.Tray/TrayMenu.cs:76…\"})."
+    },
+    {
+     "check": "primary-secondary-split",
+     "status": "checked",
+     "basis": "Engine start and stop on top, containers and contexts in submenus, Quit last (src/Dockyard.Tray/TrayMenu.cs:56)."
+    },
+    {
+     "check": "disclosure-depth",
+     "status": "checked",
+     "basis": "A container's stop is two levels deep, for a rare action from the tray (src/Dockyard.Tray/TrayMenu.cs:188)."
+    },
+    {
+     "check": "options-scannable",
+     "status": "checked",
+     "basis": "Around ten items in blocks between separators; containers under a heading per project and cluster (src/Dockyard.Tray/TrayMenu.cs:162)."
+    },
+    {
+     "check": "wayfinding",
+     "status": "checked",
+     "basis": "The dashboard opens on the page named by the item (src/Dockyard.Tray/TrayMenu.cs:39)."
+    },
+    {
+     "check": "recognition-over-recall",
+     "status": "checked",
+     "basis": "The active engine and ports are named in the items (src/Dockyard.Tray/TrayMenu.cs:191)."
+    },
+    {
+     "check": "visual-hierarchy",
+     "status": "checked",
+     "basis": "A native menu: order is the only means, status first, then actions (src/Dockyard.Tray/TrayMenu.cs:15). Not in the pictures."
+    },
+    {
+     "check": "show-hide-state",
+     "status": "checked",
+     "basis": "Items that do not apply are hidden, not grey (src/Dockyard.Tray/TrayMenu.cs:79)."
+    },
+    {
+     "check": "error-recovery",
+     "status": "checked",
+     "basis": "The last problem is an item with Try again (src/Dockyard.Tray/TrayMenu.cs:81)."
+    },
+    {
+     "check": "empty-and-first-run",
+     "status": "checked",
+     "basis": "Without containers that submenu is hidden (src/Dockyard.Tray/TrayMenu.cs:33)."
+    },
+    {
+     "check": "intent-evaluate",
+     "status": "checked",
+     "basis": "Heuristic pass by inspection of the pictures and the code, without running the intent skill or the app. No violation found in the menu's code; its look needs the running app."
+    }
+   ]
+  },
+  {
+   "id": "task:crash-logs",
+   "kind": "task",
+   "label": "Find out why one of my containers keeps stopping by reading what it printed",
+   "checks": [
+    {
+     "check": "findability",
+     "status": "blocked",
+     "reason": "Needs a fresh person or agent who looks for the way in the running app without the code; nothing may be started in this audit, and the pictures cannot be clicked."
+    },
+    {
+     "check": "task-flow",
+     "status": "checked",
+     "basis": "Containers › the row, whose state says Failed (code n) (src/Dockyard.Dashboard/Store/ContainerItem.cs:82) › panel on Logs, scrolled to the end because Follow is on (src/Dockyard.Dashboard/Parts/Logs/LogsViewModel.cs:174): 1 click."
+    },
+    {
+     "check": "no-manual",
+     "status": "checked",
+     "basis": "Failed, Logs and the code are in words; no docker knowledge needed beyond the container's name (src/Dockyard.Dashboard/Store/ContainerItem.cs:71)."
+    },
+    {
+     "check": "intent-walkthrough",
+     "status": "checked",
+     "basis": "Walked through code and pictures: the failed row differs by dot and text, the log opens on its last lines; no step without a cue."
+    }
+   ]
+  },
+  {
+   "id": "task:open-site",
+   "kind": "task",
+   "label": "Open the website that one of my running containers serves in my browser",
+   "checks": [
+    {
+     "check": "findability",
+     "status": "blocked",
+     "reason": "Needs a fresh person or agent who looks for the way in the running app without the code; nothing may be started in this audit, and the pictures cannot be clicked."
+    },
+    {
+     "check": "task-flow",
+     "status": "checked",
+     "basis": "Containers › the port's link on the row: 1 click (containers-light-default.png); or the domain in the panel (src/Dockyard.Dashboard/Features/Containers/ContainerDetailView.axaml:29)."
+    },
+    {
+     "check": "no-manual",
+     "status": "checked",
+     "basis": "The link shows an external-link icon; the domain is a full address."
+    },
+    {
+     "check": "intent-walkthrough",
+     "status": "checked",
+     "basis": "Walked through code and pictures: the port is the only link on the row; a container without a published port still has its domain in the panel."
+    }
+   ]
+  },
+  {
+   "id": "task:peek-file",
+   "kind": "task",
+   "label": "Check what a config file inside a running container contains",
+   "checks": [
+    {
+     "check": "findability",
+     "status": "blocked",
+     "reason": "Needs a fresh person or agent who looks for the way in the running app without the code; nothing may be started in this audit, and the pictures cannot be clicked."
+    },
+    {
+     "check": "task-flow",
+     "status": "checked",
+     "basis": "Containers › row › Files › folders › file: the preview opens in the same panel without editing (src/Dockyard.Dashboard/Parts/Files/FilesView.axaml:135); from a project's service it is one click to the container (src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml:58)."
+    },
+    {
+     "check": "no-manual",
+     "status": "checked",
+     "basis": "Folders, a filter and a path as in a file manager (image-file-open.png shows the same browser)."
+    },
+    {
+     "check": "intent-walkthrough",
+     "status": "checked",
+     "basis": "Walked through code and pictures: the list keeps its height beside the preview (src/Dockyard.Dashboard/Parts/Files/FilesView.axaml:32) and the file picked last is the one shown."
+    }
+   ]
+  },
+  {
+   "id": "task:compare-logs",
+   "kind": "task",
+   "label": "Read two containers' output next to each other for the same moment in time",
+   "checks": [
+    {
+     "check": "findability",
+     "status": "blocked",
+     "reason": "Needs a fresh person or agent who looks for the way in the running app without the code; nothing may be started in this audit, and the pictures cannot be clicked."
+    },
+    {
+     "check": "task-flow",
+     "status": "checked",
+     "basis": "Tick two rows › Logs side by side: 3 clicks (src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml:69); only those two are ticked in the panel (src/Dockyard.Dashboard/Shell/LogPanel.cs:136)."
+    },
+    {
+     "check": "no-manual",
+     "status": "checked",
+     "basis": "The button says it in words and its tooltip explains it (containers-sorted-light-default.png)."
+    },
+    {
+     "check": "intent-walkthrough",
+     "status": "checked",
+     "basis": "Walked through code and pictures: Scroll together is filled when on, both columns have a name (containers-logs-light-default.png)."
+    }
+   ]
+  },
+  {
+   "id": "task:new-cluster",
+   "kind": "task",
+   "label": "Make a new local Kubernetes cluster",
+   "checks": [
+    {
+     "check": "findability",
+     "status": "blocked",
+     "reason": "Needs a fresh person or agent who looks for the way in the running app without the code; nothing may be started in this audit, and the pictures cannot be clicked."
+    },
+    {
+     "check": "task-flow",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-02"
+     ]
+    },
+    {
+     "check": "no-manual",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-12"
+     ]
+    },
+    {
+     "check": "intent-walkthrough",
+     "status": "checked",
+     "basis": "Walked through code and pictures: New cluster is on the page, the good choices are ticked and each says its benefit first (src/Dockyard.Dashboard/Features/Clusters/ClusterCreateDialog.cs:39). The two places without a cue are under task-flow and no-manual."
+    }
+   ]
+  },
+  {
+   "id": "task:free-space",
+   "kind": "task",
+   "label": "Free up disk space that old Docker stuff is taking",
+   "checks": [
+    {
+     "check": "findability",
+     "status": "blocked",
+     "reason": "Needs a fresh person or agent who looks for the way in the running app without the code; nothing may be started in this audit, and the pictures cannot be clicked."
+    },
+    {
+     "check": "task-flow",
+     "status": "checked",
+     "basis": "Disk › Remove all unused… or per category › confirm: 3 clicks (src/Dockyard.Dashboard/Features/Resources/DiskView.axaml:37)."
+    },
+    {
+     "check": "no-manual",
+     "status": "checked",
+     "basis": "Amounts per category and the confirm name what goes (src/Dockyard.Dashboard/Features/Resources/DiskViewModel.cs:142); no Docker terms needed."
+    },
+    {
+     "check": "intent-walkthrough",
+     "status": "checked",
+     "basis": "Walked through code and pictures: 4 GB of it unused is in the title's line, the button beside it (disk-light-default.png); afterwards Freed … is said (src/Dockyard.Dashboard/Features/Resources/DiskViewModel.cs:31)."
+    }
+   ]
+  },
+  {
+   "id": "task:update-all",
+   "kind": "task",
+   "label": "Bring everything Dockyard installed up to the newest versions",
+   "checks": [
+    {
+     "check": "findability",
+     "status": "blocked",
+     "reason": "Needs a fresh person or agent who looks for the way in the running app without the code; nothing may be started in this audit, and the pictures cannot be clicked."
+    },
+    {
+     "check": "task-flow",
+     "status": "checked",
+     "basis": "Gear › Updates & components › Update all: 3 clicks, or from the tray in one (src/Dockyard.Tray/TrayMenu.cs:39). The first check shows that it is checking (src/Dockyard.Dashboard/Features/Setup/ToolsViewModel.cs:59)."
+    },
+    {
+     "check": "no-manual",
+     "status": "checked",
+     "basis": "The tab and the button use plain words (tools-default-light-default.png)."
+    },
+    {
+     "check": "intent-walkthrough",
+     "status": "finding",
+     "findings": [
+      "usability-2027-01-01-01"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "task:registry-login",
+   "kind": "task",
+   "label": "Sign in to my company's private image registry",
+   "checks": [
+    {
+     "check": "findability",
+     "status": "blocked",
+     "reason": "Needs a fresh person or agent who looks for the way in the running app without the code; nothing may be started in this audit, and the pictures cannot be clicked."
+    },
+    {
+     "check": "task-flow",
+     "status": "checked",
+     "basis": "Images › Registries… › Log in… › three fields: 3 clicks (src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml:18); also Gear › Registries."
+    },
+    {
+     "check": "no-manual",
+     "status": "checked",
+     "basis": "The fields say what they want, Password or access token included (settings-login-light-default.png)."
+    },
+    {
+     "check": "intent-walkthrough",
+     "status": "checked",
+     "basis": "Walked through code and pictures: Images has the entry, the pull dialog points at it (src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs:283), a login that worked shows its user on the row."
+    }
+   ]
+  }
+ ]
+}

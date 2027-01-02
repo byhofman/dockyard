@@ -23,18 +23,25 @@ static class WindowsVersions
         _ => null,
     };
 
+    static (string Component, string Pattern)? Asset(Component c) => c switch
+    {
+        Component.DockyardCli => (ComponentIndex.CliComponent, ComponentIndex.CliAssetPattern),
+        Component.Dashboard => (ComponentIndex.DashboardComponent, ComponentIndex.DashboardZipPattern),
+        Component.DockyardEngine => (ComponentIndex.EngineComponent, ComponentIndex.GuestAsset),
+        Component.Tray => (ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern),
+        _ => null,
+    };
+
+    public static async Task<bool> Has(ComponentReleases releases, Component c, SemVer version) => Asset(c) is var (name, pattern) && await releases.HasRelease(name, version, pattern);
+
     public static async Task<Release?> Latest(ComponentReleases releases, Component c) => c switch
     {
-        Component.DockyardCli => await releases.LatestComponentAsset(ComponentIndex.CliComponent, ComponentIndex.CliAssetPattern),
         Component.Engine or Component.DockerCli => DockerReleases.WindowsDocker,
-        Component.Dashboard => await releases.LatestComponentAsset(ComponentIndex.DashboardComponent, ComponentIndex.DashboardZipPattern),
         Component.Compose => DockerReleases.WindowsCompose,
         Component.Buildx => DockerReleases.WindowsBuildx,
         Component.LinuxEngine => DockerReleases.LinuxDocker,
-        Component.DockyardEngine => await releases.LatestComponentAsset(ComponentIndex.EngineComponent, ComponentIndex.GuestAsset),
-        Component.Tray => await releases.LatestComponentAsset(ComponentIndex.TrayComponent, ComponentIndex.TrayZipPattern),
         Component.Kind or Component.Kubectl or Component.Helm => Tools.Pinned(Tools.Find(c)!),
-        _ => null,
+        _ => Asset(c) is var (name, pattern) ? await releases.LatestComponentAsset(name, pattern) : null,
     };
 
     static async Task<SemVer?> OwnToolVersion(CliTool tool) =>

@@ -5,7 +5,7 @@ using Avalonia.Media;
 
 namespace Dockyard.Dashboard.Controls;
 
-// A warning with the way out of it: a missing tool and Tools, the same wherever it shows, or a lost cluster to make again.
+// A warning with the way out of it: a missing tool and Updates & components, the same wherever it shows, or a lost cluster to make again.
 sealed class ToolNotice : Border
 {
     public static readonly StyledProperty<string?> TextProperty = AvaloniaProperty.Register<ToolNotice, string?>(nameof(Text));

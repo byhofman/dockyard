@@ -52,6 +52,17 @@ public struct VMSettings: Codable, Equatable {
             macAddress: randomMacAddress())
     }
 
+    /// A kernel that oopsed or locked up never recovers by itself. Panicking on it from the first instruction, and resetting
+    /// ten seconds later, covers a crash before the guest's init can ask for the same.
+    static let crashArguments = ["oops=panic", "softlockup_panic=1", "panic=10"]
+
+    /// `commandLine` with what it does not say itself yet: an install's vm.json keeps the one it was made with.
+    public var bootCommandLine: String {
+        let given = commandLine.split(separator: " ").map(String.init)
+        let names = Set(given.map { $0.prefix { $0 != "=" } })
+        return (given + Self.crashArguments.filter { !names.contains($0.prefix { $0 != "=" }) }).joined(separator: " ")
+    }
+
     /// Locally administered and unicast, as a generated MAC address has to be.
     public static func randomMacAddress() -> String {
         var bytes = (0..<6).map { _ in UInt8.random(in: 0...255) }
@@ -61,6 +72,11 @@ public struct VMSettings: Codable, Equatable {
 
     public static func load(path: String) throws -> VMSettings {
         try JSONDecoder().decode(VMSettings.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+    }
+
+    /// Nil only when there is no file yet: one that cannot be read throws, rather than being replaced by the defaults.
+    public static func loadIfPresent(path: String) throws -> VMSettings? {
+        FileManager.default.fileExists(atPath: path) ? try load(path: path) : nil
     }
 
     public func save(path: String) throws {

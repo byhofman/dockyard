@@ -45,12 +45,18 @@ static partial class Screens
 
         public IReadOnlyList<SetupProgress> Lines { get; init; } = [];
         public bool Fails { get; init; }
+        public bool ChecksFail { get; init; }
 
         public bool IsInstalled => installed;
         public string SelfId => "DockyardCli";
         // This computer's: a Mac's on the machine the prototype is made on.
         public IReadOnlyList<SettingDefinition> SettingDefinitions => global::Dockyard.Setup.SettingDefinitions.All;
-        public IReadOnlyList<ComponentRow> Components() => windows ? WindowsRows() : MacRows(installed);
+        public IReadOnlyList<ComponentRow> Components() => (windows ? WindowsRows() : MacRows(installed)).Select(r => !ChecksFail ? r : r.Id switch
+        {
+            "DockerCli" => r with { CanUpdate = false, WaitsUntil = new DateTime(2027, 1, 5, 0, 0, 0, DateTimeKind.Utc) },
+            "Compose" => r with { Newest = null, CanUpdate = false, CheckError = "Could not reach github.com. Check the connection and try again." },
+            _ => r,
+        }).ToList();
         public Task<IReadOnlyList<ComponentRow>> ComponentsAsync(CancellationToken ct) => Task.FromResult(Components());
         public string GetSetting(string key) => key.StartsWith(global::Dockyard.Setup.SettingDefinitions.EngineFilePrefix, StringComparison.Ordinal) ? DaemonJson : values.GetValueOrDefault(key, global::Dockyard.Setup.SettingDefinitions.Off);
 
@@ -125,7 +131,7 @@ static partial class Screens
     public static readonly string[] SetupNames =
     [
         "setup-before", "setup-reopened", "setup-first-run", "setup-installing", "setup-error",
-        "tools-default", "tools-focus", "tools-updating", "tools-remove", "tools-uninstall", "tools-windows",
+        "tools-default", "tools-focus", "tools-updating", "tools-remove", "tools-uninstall", "tools-windows", "tools-version", "tools-hold", "tools-no-version", "tools-held", "tools-checks",
         "settings-default", "settings-approving", "settings-engine-file", "settings-registries", "settings-login",
     ];
 
@@ -149,7 +155,7 @@ static partial class Screens
     static void Render(string screen, string file, double width, double height, string folder)
     {
         var (kind, state) = (screen[..screen.IndexOf('-')], screen[(screen.IndexOf('-') + 1)..]);
-        var windows = state == "windows" || (kind != "setup" && OnWindows);
+        var windows = state is "windows" or "hold" or "held" || (kind != "setup" && OnWindows);
         var fake = new FakeSetup(installed: kind != "setup" || state is "reopened" or "installing" or "error", windows: windows)
         {
             Lines = state switch
@@ -162,6 +168,7 @@ static partial class Screens
                 _ => [],
             },
             Fails = state == "error",
+            ChecksFail = state == "checks",
         };
         var shell = TestShell.New(fake, registries: new ShotRegistries(), host: windows ? HostOs.Windows : null);
         if (windows) Set(shell.Session, "contextName", "linux");
@@ -187,6 +194,13 @@ static partial class Screens
             case "tools-remove":
                 var kindTools = shell.ToolsPage;
                 kindTools.RemoveCommand.Execute(kindTools.Groups.SelectMany(g => g.Items).First(i => i.Row.Id == "Kind"));
+                break;
+            case "tools-held":
+                window.GetVisualDescendants().OfType<ComponentRowView>().First(r => r.Title == "Helm").BringIntoView();
+                break;
+            case "tools-version" or "tools-hold" or "tools-no-version":
+                var versions = shell.ToolsPage;
+                versions.HoldCommand.Execute(versions.Groups.SelectMany(g => g.Items).First(i => i.Row.Id == (screen switch { "tools-version" => "Dashboard", "tools-hold" => "Kubectl", _ => "LinuxEngine" })));
                 break;
             case "tools-updating":
                 var tools = shell.ToolsPage;

@@ -111,7 +111,7 @@ static partial class UserSetup
         return HostProxySettings.WithoutPorts(proxy, unreachable);
     }
 
-    // The app that ran setup finishes it after the restart, and opens the dashboard at Tools when that was chosen.
+    // The app that ran setup finishes it after the restart, and opens the dashboard at Updates & components when that was chosen.
     public static void ResumeAfterReboot(RunningApp app, bool openDashboard, string? localAssets, Action<string> log)
     {
         using var key = Registry.CurrentUser.CreateSubKey(RunOnceKey);

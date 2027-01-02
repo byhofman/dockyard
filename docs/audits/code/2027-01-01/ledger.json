@@ -1,0 +1,1598 @@
+{
+ "schemaVersion": 1,
+ "lens": "code",
+ "repo": "byhofman/dockyard",
+ "date": "2027-01-01",
+ "mode": "full",
+ "range": {
+  "from": null,
+  "to": "15d15a99759626db5c701a040253608680779c3c"
+ },
+ "items": [
+  {
+   "id": "app:dockyard",
+   "kind": "app",
+   "label": "the app as a whole",
+   "checks": [
+    {
+     "check": "conformance-layout",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-114"
+     ]
+    },
+    {
+     "check": "conformance-docs",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-86"
+     ]
+    },
+    {
+     "check": "conformance-issues",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-87"
+     ]
+    },
+    {
+     "check": "shared-packages",
+     "status": "checked",
+     "basis": "git grep -n \"ByHofman\\.|@byhofman\" over *.csproj, *.props, nuget.config and package.json gives no hit, and there is no package.json. The shared packages are for a web front end and an API; this is a .NET desktop app, CLI and agent with neither, so none applies. Hand-written code a public package could replace is #483, already planned."
+    }
+   ]
+  },
+  {
+   "id": "module:macos",
+   "kind": "module",
+   "label": "macos",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-12"
+     ]
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "Package.swift:9 lets dockyard-host depend on DockyardVMCore and not the reverse; git grep for import finds AppKit and Virtualization only in the six files of dockyard-host and in none of DockyardVMCore, and values shared with the agent come from AgentContract.swift:1-2, generated from C#."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-13"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-10",
+      "code-2027-01-01-11"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "Read the control command (ControlServer.swift:20-35 answers unknown to what it does not know), the socket path length (Sockets.swift:63-77), host addresses through inet_pton (Sockets.swift:89, 114) and agent replies (ControlClient.swift:61-68 logs what it cannot decode). No unchecked input found beyond the missing time limit, recorded under anti-patterns."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "One top-level type per Swift file, kept by SwiftOneTypePerFileTests (decisions.md:321-330); names are of the domain (Machine, GuestNetwork, PortForwarder, UdpSessions, VMSettings). Members of Core are public because the executable is another target."
+    },
+    {
+     "check": "complexity",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-64"
+     ]
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-63"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "Sockets.swift (rank 63, 14 commits) and dockyard-host/main.swift (140, 9 commits) are in the top tenth and have findings, ranked high. Helper.swift and Machine.swift are new files and are not in it."
+    }
+   ]
+  },
+  {
+   "id": "module:Dockyard.Agent",
+   "kind": "module",
+   "label": "Dockyard.Agent",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-47"
+     ]
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "Dockyard.Agent.csproj has one ProjectReference, Dockyard.Engine; the usings over all 69 files name only Dockyard.Engine, Dockyard.Engine.Transport and its own namespace. Transports sit behind IListener/IConnection and the cluster engine behind IClusterEngine."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-44",
+      "code-2027-01-01-88"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-45",
+      "code-2027-01-01-46",
+      "code-2027-01-01-89"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "AgentApi.Reply:17-63 is the trust boundary: requests parse into a typed AgentRequest, a port passes PortNumber.IsValid (:25), zones pass DomainNames.IsDeclarable (DomainTable.cs:136), JSON, certificate and argument failures answer as errors (:59). WindowsEngine.Admit:80-85 checks the header's shape and token; DomainTable.cs:21 and :126 check again what comes off disk."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "All 69 files read: one top-level type per file, named after it; types are internal by default. The nested private Stream/Listener classes (FramedConnection, PrefixedConnection, TcpTransport, VsockTransport) are used only by the type around them, which the decision of 2026-12-01 allows."
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "Looked for nesting over three levels, boolean parameters and unnamed conditions. NetworkRules.Apply (NetworkRules.cs:72) and DomainProxy.Serve (:34) take booleans, and their callers name them; the old tri-state is now ServiceWant (ClusterServices.cs:161-188); DomainTable.Run:186-210 is the deepest at three."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "checked",
+     "basis": "Looked for singletons, service locators, inheritance for reuse and stringly states: operations are AgentOps constants, wants are enums, dependencies come by constructor or as functions (connect, log, now). No mutable static state beyond caches of generated JSON contexts."
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "Top tenth of a year's churn is 8 commits or more: Program.cs 20, Agent.cs 14, DomainTable.cs 11, WindowsEngine.cs 9, Services.cs 9, AgentApi.cs 9, HostProxy.cs 8. Those that also fail a check: DomainTable.cs, WindowsEngine.cs, HostProxy.cs and Services.cs; their findings come first."
+    }
+   ]
+  },
+  {
+   "id": "module:Dockyard.Cli",
+   "kind": "module",
+   "label": "Dockyard.Cli",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "checked",
+     "basis": "All 99 files read: one command and one settings class per file, CliApp.cs only registers the tree, CliList/CliDetails only print. Clusters.cs is the cluster commands' use of Kind and its lifecycle now lives in ClusterLifecycle."
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "Dockyard.Cli.csproj references Dockyard.Kind and Dockyard.Setup, both below it, and nothing references the CLI. Running docker through Kind's DockerCommand is the decision of 2026-12-01 (one runner in Dockyard.Kind)."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-92",
+      "code-2027-01-01-93"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-91"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "Arguments are checked before work starts: ClusterNameAttribute on every cluster settings class, SetupSettings.Validate:62, ExactVersion for component target, Clusters.Ports/Addons/Storage:35-54. The workers range is checked in Clusters.Create:99, after the engine check but before anything is made."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "One type per file (CliCommand.cs holds CliCommand and its generic form, the same name). Everything is internal; command classes end in Command, their options in Settings."
+    },
+    {
+     "check": "complexity",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-94"
+     ]
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-50"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "In the top tenth: Clusters.cs 22, CliApp.cs 20, CliEnvironment.cs 10. Clusters.cs also fails anti-patterns and duplicated-knowledge; CliApp.cs and CliEnvironment.cs pass every check."
+    }
+   ]
+  },
+  {
+   "id": "module:Dashboard.root",
+   "kind": "module",
+   "label": "Dashboard.root",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-18"
+     ]
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "Program.cs, Headless.cs, Launch and App.axaml.cs are the composition root: they use Shell, Common, Shared and Dockyard.Setup, and nothing but the entry point uses them."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "checked",
+     "basis": "Arguments are parsed by SetupArguments (Program.cs:31) and the version comes from AppVersion.Current (Program.cs:22); the PATH on macOS comes from CliLocator (Program.cs:52). No second copy of a rule found."
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "checked",
+     "basis": "Program.cs:62-71 logs unhandled, unobserved and UI-thread exceptions; Headless.cs:54 explains a failure through Failures; the message printed at Headless.cs:47-48 is of an ArgumentException setup words itself."
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "Arguments are the boundary: SetupArguments.ParseCommand returns problems and nothing runs while there are any (Program.cs:31-42), and Headless.Section checks the section name (Program.cs:39-42)."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "One type per file; Program, Launch, Headless and App say what they are; all internal but what Avalonia needs."
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "Program.Run (Program.cs:15-43) is a flat list of early returns, one per way to start; no nesting beyond two levels in the root's C# files."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "checked",
+     "basis": "Launch is given to Program.Run, so that it is tested without a window (Program.cs:11, 15). The one static handed over from here, ShellViewModel.InitialSection, is recorded under Dashboard.Shell."
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "App.axaml (rank 14, 24 commits), Program.cs (43, 16), App.axaml.cs (51, 15) and Headless.cs (109, 10) are in the top tenth; App.axaml has a finding, ranked high."
+    }
+   ]
+  },
+  {
+   "id": "module:Dashboard.Common",
+   "kind": "module",
+   "label": "Dashboard.Common",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "checked",
+     "basis": "One type per file, each with one task: CliRunner, ToolCheck, Dialog, DialogField, DashboardSettings, Failures, Selection, SystemApp, ReducedMotion. DashboardSettings.cs holds fields and their storage only."
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "git grep \"^using Dockyard\" in Common gives Dockyard.Kind and Dockyard.Shared once each and nothing of the dashboard; LayeringTests.cs:37 pins it as the lowest layer."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-73"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-72"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "DashboardSettings.cs:25 accepts only a positive size and :37 handles null; AnsiText.cs:9 parses output as text; arguments go through ArgumentList, never a command line (CliRunner.cs:19, 50, 71)."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "Types are internal apart from small enums; names match their files. ToolCheck.cs:54 LastError reads like a property and is part of the finding tool-check-shared-last-error."
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "Read all methods: nesting stays within two levels. Dialog's danger and option arguments are passed by name (SectionViewModel.cs:74)."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-74",
+      "code-2027-01-01-75",
+      "code-2027-01-01-76"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "Same count. No file of Common reaches 8 under its current path; Dialog.cs had 8 as Shell/Dialog.cs before it moved and is named in dialog-field-kind-flags."
+    }
+   ]
+  },
+  {
+   "id": "module:Dashboard.Controls",
+   "kind": "module",
+   "label": "Dashboard.Controls",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "checked",
+     "basis": "Read all controls: each draws one thing (SettingEditor edits one setting value, SettingRow lays one out, UsageFilterBar, ToolNotice, AnsiTextBlock, PanelLayout). SettingEditor.cs:52-61 picks the editor by kind and leaves saving to its binding."
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "git grep of the usings in Controls gives only Dockyard.Dashboard.Common and Dockyard.Setup (SettingEditor.cs:7, for the public SettingKind); no feature or Shell type."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "checked",
+     "basis": "Looked for copies of the contrast calculation (only AnsiTextBlock.cs:119), the history length (ContainerDetailView.axaml:109,119 bind to ContainerItem.HistoryLength) and the filter texts (UsageFilter.cs:32-34). ToolNotice.cs:13 and 26 repeat one default text inside the same class, which is no rule of the domain."
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "checked",
+     "basis": "git grep for catch in src/Dockyard.Dashboard/Controls: no result in its 25 files; the controls raise commands and leave failures to the view models."
+    },
+    {
+     "check": "boundary-validation",
+     "status": "n/a",
+     "reason": "Controls only show and edit bound values; the facade validates a setting when it is saved."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "One type per file (OneTypePerFileTests); all controls are sealed and internal, and styled properties carry the name of what they show (SettingEditor.cs:15-32)."
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "Read SettingEditor.cs (one switch over SettingKind, :54-61), PanelLayout.cs and AnsiTextBlock.cs: no more than three levels of nesting and no boolean parameter that switches behaviour."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-65"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "No file of Controls is in the top tenth by commits (git log count over the repository, rank 181 and up)."
+    }
+   ]
+  },
+  {
+   "id": "module:Dashboard.Features.Builds",
+   "kind": "module",
+   "label": "Dashboard.Features.Builds",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "checked",
+     "basis": "BuildHistory holds the arguments and the parsing, BuildRecord and BuildStep the data, StepRow the row, BuildsViewModel the list and the selection."
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "git grep \"using Dockyard.Dashboard.Features\" in Features/Builds: no result. LayeringTests.cs:37 and 51 pin it."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "checked",
+     "basis": "All buildx arguments are in BuildHistory (:14 and the methods above it) and the duration format in one method (:88), used by BuildRecord.cs:12 and StepRow.cs:11."
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-34"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "buildx output is parsed per line with optional fields (BuildHistory.cs:21-33) and step numbers come from a regex (:61-63); what happens to a record that does not parse is in the finding build-read-failures-hidden."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "Internal, one type per file; names match what the types hold."
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "BuildHistory.ParseSteps (:52-86) stays at two levels inside its loop; no bool parameters in the module."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-78",
+      "code-2027-01-01-79"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "Same count. BuildsViewModel 12, BuildsView.axaml 8. BuildsViewModel fails errors-loud-and-typed."
+    }
+   ]
+  },
+  {
+   "id": "module:Dashboard.Features.Clusters",
+   "kind": "module",
+   "label": "Dashboard.Features.Clusters",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-35"
+     ]
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "git grep \"using Dockyard.Dashboard.Features\" in Features/Clusters finds no other feature; logs and setup come through ILogPanel and IClusterSetup (ClustersViewModel.cs:22). LayeringTests.cs:37 and 51 pin it for code and views."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "checked",
+     "basis": "Add-on rules come from ClusterAddons through AddonChoices.cs:12-32, used by both dialogs; command conditions from ClustersViewModel.cs:125-127. OwnedBy (:287) is reported under Dashboard.Store and the browser copies (:43, :58) and the TTY lookup (ClusterDetail.cs:121) under Dashboard.Features.Containers."
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "checked",
+     "basis": "Kind commands run through RunKind (ClustersViewModel.cs:453) and the base class's Run (Sections/ListSection.cs:28-35), which show Failures.Explain; AskEdit says when Helm is missing (:480-482); CopyHeadlampToken says when the clipboard is not reached (:507)."
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "The create dialog checks the name, the ports and the YAML before it can be confirmed (ClusterCreateDialog.cs:32, 37 with ClusterDefinitions.Problem); ClusterCreateDialog.cs:64 parses the worker count with TryParse."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "One type per file and internal. Is and Can properties name the conditions (ClustersViewModel.cs:125-127, 161). Read AddonChoices, ClusterDetail, ClusterCreateDialog: names match what they do."
+    },
+    {
+     "check": "complexity",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-81"
+     ]
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-36",
+      "code-2027-01-01-80"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "Same count. ClustersViewModel 37, ClusterDetailView.axaml 9, ClusterDetail 8. ClustersViewModel fails one-responsibility and anti-patterns and comes first."
+    }
+   ]
+  },
+  {
+   "id": "module:Dashboard.Features.Containers",
+   "kind": "module",
+   "label": "Dashboard.Features.Containers",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-40"
+     ]
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "git grep \"using Dockyard.Dashboard.Features\" in Features/Containers: no result; clusters come through IClusterRows (ContainersViewModel.cs:24, 333). LayeringTests.cs:37 and 51 pin it."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-37",
+      "code-2027-01-01-38"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-39",
+      "code-2027-01-01-82"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "Paths from containers and labels go through HostPaths and HostFolder.For, which accept plain segments only (Parts/Files/HostFolder.cs:42-49); compose files are parsed with their YAML error shown by line (ComposeFile.cs); the domain port is checked before it is applied (ContainerDetailViewModel.cs, ApplyDomainPort)."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "Internal, one type per file, commands named after what they do. Read ComposeProjects, Selection use, InspectViewModel and StatsSampler."
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "Deepest are ComposeDetailViewModel.cs:328-342 and InspectViewModel.Linked (112-146), both within three levels. The bool for the Windows engine is a named argument of CliRunner."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-41",
+      "code-2027-01-01-83"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "Same count. ContainersViewModel 28, ContainersView.axaml 18, ContainerDetailViewModel 18, ContainerDetailView.axaml 14, ComposeDetailViewModel 11, ComposeDetailView.axaml 10, ContainersView.axaml.cs 8. The three view models fail a check above; ContainersViewModel comes first."
+    }
+   ]
+  },
+  {
+   "id": "module:Dashboard.Features.Resources",
+   "kind": "module",
+   "label": "Dashboard.Features.Resources",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-43"
+     ]
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "git grep \"using Dockyard.Dashboard.Features\" in Features/Resources: no result; loading into a cluster goes through IClusterImages (ImagesViewModel.cs:19). LayeringTests.cs:37 and 51 pin it."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-84",
+      "code-2027-01-01-85"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "checked",
+     "basis": "Actions run through ListSection.Run and Each (Sections/ListSection.cs:28-55), which show each failure; OpenFiles and the scan show theirs (ImagesViewModel.cs:142-146, 215-218; VolumesViewModel.cs:137)."
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "VolumeLocation.cs:29 and 47-54 accept only a valid volume name and the engine's own folder shape; ImageScans.cs:32-33 cleans the id used as a file name; VolumesViewModel.cs:184-187 checks the export name."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "Internal, one type per file; DiskKind names the categories (DiskCategory.cs:13-20). Names match."
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "Read all methods: nesting stays within three levels; ScanImage (ImagesViewModel.cs:185-219) is flat with early returns. writable is passed by name (VolumesViewModel.cs:135)."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-42"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "Same count. ImagesView.axaml 19, VolumesViewModel 16, ImagesViewModel 16, VolumesView.axaml 15, NetworksViewModel 10, NetworksView.axaml 9, DiskViewModel 8. Only ImagesViewModel fails a check above."
+    }
+   ]
+  },
+  {
+   "id": "module:Dashboard.Features.Setup",
+   "kind": "module",
+   "label": "Dashboard.Features.Setup",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-51"
+     ]
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "The usings over the 33 files name Dashboard.Common, one Dashboard.Sections, Dockyard.Setup, Dockyard.Hosts, Dockyard.Core and Dockyard.Engine; no other feature, Shell or Store, so it follows the layers decided in docs/decisions.md. git grep shows only Shell using this folder."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-95",
+      "code-2027-01-01-96"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-52"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "Registries.Parse:32-66 reads docker's config.json with value kinds checked and JsonException shown (RegistriesViewModel.cs:40), secrets go over stdin (Registries.cs:108-113); DomainsViewModel.cs:45 asks the facade for the domain's problem; the engine file passes JsonProblem (SettingsViewModel.cs:149) and then the engine's own check."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "33 files: one type each, view code-behind as View.axaml.cs. The three private IProgress adapters are nested in the one class that uses each. Only the Avalonia view classes are public."
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "The longest methods are ToolsViewModel's constructor:19-39 and Act:293-322, two levels deep. The three Act overloads (:254-262) differ in ids and the callers name it. Booleans are properties, not parameters."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-97",
+      "code-2027-01-01-98"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "In the top tenth: ToolsViewModel.cs 18, SettingsViewModel.cs 14, ISetupSource.cs 11, DockyardSetupSource.cs 10, ToolsView.axaml 9. ToolsViewModel and ISetupSource also fail a check, so their findings lead."
+    }
+   ]
+  },
+  {
+   "id": "module:Dashboard.Parts.Files",
+   "kind": "module",
+   "label": "Dashboard.Parts.Files",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "checked",
+     "basis": "19 files read: sources (ContainerFileSource, ImageFileSource) read, ArchiveTree holds the shared read, ExecListing parses, PathLinks and HostPaths find paths, HostFolder maps them. FileBrowserViewModel (318 lines) is one pane: the folder and its open file, whose state changes together (Go closes the file, :186)."
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "Usings name Dashboard.Common, Dockyard.Engine(.Transport), Dockyard.Hosts (EngineId) and Dockyard.Shared (WslPaths): nothing above Parts in the decided layers. IFileSource keeps the view model off the engine."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-102",
+      "code-2027-01-01-119"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "checked",
+     "basis": "Every catch read: FileBrowserViewModel shows failures in words (:204, :231, :287, :296, :309); what it does not list reaches Command or the UI handler, which report (Common/Command.cs). ExecListing:25 returns null on purpose so the archive is read; PathProbe and HostPaths leave out a path that cannot be looked at, as their comments say; ArchiveTree retries a failed read."
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "What an engine reports is checked before use: HostFolder.Plain:48 and HostPaths.Valid:52 take only plain segments, FileCopies:27 refuses names that are no file name, ExecListing.Parse:73-86 drops lines that do not parse, and Args passes the directory as a parameter, not in the script."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-120"
+     ]
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "FileBrowserViewModel.Go and Open use a token and a version so late answers are dropped (:185, :213), at most two levels deep; HostFolder.For:15 is one switch with a case per host. The boolean windowsEngine is a fact passed on, not a switch on behaviour."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "checked",
+     "basis": "Looked for statics with state, service locators and strings as states: none; HostItem and HostOs are enums, and the sources come in by constructor. FileCopies and FileBrowserViewModel dispose what they own."
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "No file of Parts/Files is in the top tenth (8 or more commits in a year); the folder moved here on 2026-12-01 (27b7df4) and git log counts the old paths apart."
+    }
+   ]
+  },
+  {
+   "id": "module:Dashboard.Parts.Logs",
+   "kind": "module",
+   "label": "Dashboard.Parts.Logs",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "checked",
+     "basis": "LogsViewModel reads the sources and keeps the lines, the view scrolls, and following, filtering and side-by-side panes have types of their own in Parts/Logs."
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "git grep \"using Dockyard.Dashboard.Features\" in Parts: no result; features reach it through ILogPanel. LayeringTests.cs:37 pins it."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "checked",
+     "basis": "Read all files: text goes through Common/AnsiText, prefixes come with the LogSource (LogsViewModel.cs:120). The lookup that makes a LogSource is outside this module and reported under Dashboard.Features.Containers."
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-77"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "Log text is the input: it is kept as plain text in a buffer with a fixed capacity (LogBuffer.cs:10-17, LogsViewModel.cs:171), and the request asks for the last 1000 lines (:117)."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "Internal, one type per file, names match. The bool in Scrolled (LogsViewModel.cs:35) has one raiser and one listener and is explained by the comment above it."
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "The pump is the deepest (LogsViewModel.cs:105-135): try, await foreach, if, three levels. Conditions have names."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "checked",
+     "basis": "Cancellation is a token per reading and stale callbacks are refused (LogsViewModel.cs:130, 139); lines and sources are records, not strings."
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "Same count. No file reaches 8 under its current path; LogsViewModel had 8 as Features/Containers/LogsViewModel.cs before it moved and has the one finding of this module."
+    }
+   ]
+  },
+  {
+   "id": "module:Dashboard.Parts.Terminals",
+   "kind": "module",
+   "label": "Dashboard.Parts.Terminals",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "checked",
+     "basis": "ExecCommand builds the command for a terminal into a container or image; that it also finds the terminal (ExecCommand.cs:65-82) is the duplicated rule recorded under duplicated-knowledge, and moving it leaves one responsibility."
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "The one outside using is Dockyard.Engine (ImageTerminal.cs:2, for DockerClient); ExecCommand uses only its siblings ProcessCommand, TerminalApp and TerminalKind. No feature and no Shell type."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-22"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "checked",
+     "basis": "FindTerminal returns null when there is none (ExecCommand.cs:81) for the caller to report; ExecCommand.cs has no catch. The one catch, ImageTerminal.cs:28, drops two named engine errors while removing the throwaway holder container, so that they do not hide the answer or the error of the lookup itself."
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "Context, id and path go as separate arguments (ExecCommand.cs:11, 24) or quoted for PowerShell, the shell and AppleScript (:43, :84-87); decisions.md:1400-1409 describes the scripts."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "One type per file, static and internal; names say what they build (Build, BuildImageTerminal, FindTerminal)."
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "ExecCommand.cs:47-63 is two flat switches over the kind and name of the terminal; nesting stays within three levels (FindTerminal :65-82)."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "checked",
+     "basis": "The terminal is a type with a kind (TerminalApp, TerminalKind), not a string; the boolean windowsContainer (ExecCommand.cs:9) is a fact about the container and not a mode of the method."
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "No file of Parts/Terminals is in the top tenth by commits (git log count over the repository)."
+    }
+   ]
+  },
+  {
+   "id": "module:Dashboard.Sections",
+   "kind": "module",
+   "label": "Dashboard.Sections",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "checked",
+     "basis": "Eight files read: five ports (IClusterDetail, IClusterImages, IClusterRows, IClusterSetup, ILogPanel) and three base classes that each add one thing: running work (ListSection), loading and searching (SectionViewModel), picking rows (SelectableSection, over Selection)."
+    },
+    {
+     "check": "dependency-direction",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-123"
+     ]
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "checked",
+     "basis": "The retry, the load error, the filter and the selection are only here; the sections that derive from them were the earlier copies. git grep of \"ShowError(Failures.Explain\" shows the shared catch in ListSection.cs:33, and no second list base."
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "checked",
+     "basis": "ListSection.Run:33 and Each:50 catch everything and show it through Failures, which logs it; SafeReload:104 catches the engine's and the transport's failures and keeps them on screen as LoadError, so an old list is never shown as current; a missing client throws (:82)."
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "Nothing untrusted enters here: the clients return typed records, the search text is only compared (SectionViewModel.Matches:70), and Reveal:74 checks the row's type."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "One type per file, all internal. The ports are named after what the caller wants (IClusterRows, IClusterImages) and carry their meaning in a comment where the name cannot."
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "The largest method is Each, 15 lines and three levels deep; SelectableSection has small overridable points. Ask takes no boolean; Dialog's danger: is named."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "checked",
+     "basis": "Inheritance is two deep for what the list screens truly share, and the clusters come in through ports rather than the shell (decision on Sections). No service locator is left: INotifier and EngineSession come by constructor."
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "None of the eight is in the top tenth under its present path; SectionViewModel.cs counts 14 under Features/Resources, where it was until 2026-12-01, and passes all but the one low finding."
+    }
+   ]
+  },
+  {
+   "id": "module:Dashboard.Shell",
+   "kind": "module",
+   "label": "Dashboard.Shell",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-17"
+     ]
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "git grep of the usings: Shell composes the features (MainWindow.axaml:20-94, ShellViewModel), and features reach it only through Common/INavigator.cs; ShellViewModel is named outside Shell only in App.axaml.cs:32,36 and Program.cs:54."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-109"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-14",
+      "code-2027-01-01-15"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "n/a",
+     "reason": "The shell takes no outside input itself: section names are checked in Headless and DashboardCommand, and the setup facade validates settings."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "Each file holds the type it is named after (OneTypePerFileTests, decisions.md:438); types are internal; names follow the screen (EngineControl, EngineLine, LogPanel, SearchHit, Toast)."
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "Read EngineControl.cs, ShellViewModel.cs, LogPanel.cs and MainWindow.axaml.cs in full: nesting stays at three levels (EngineControl.cs:241-255 is the deepest), combined states have names (EngineLine.cs:51-53 IsRunning, IsBusy, CanStart), no method takes a bare boolean flag that changes what it does."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-16",
+      "code-2027-01-01-108"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "ShellViewModel.cs (rank 6, 36 commits), MainWindow.axaml (7, 36), MainWindow.axaml.cs (37, 17) and LogPanel.cs (108, 10) are in the top tenth. ShellViewModel and MainWindow.axaml have findings, ranked high; the other two have none."
+    }
+   ]
+  },
+  {
+   "id": "module:Dashboard.Store",
+   "kind": "module",
+   "label": "Dashboard.Store",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "checked",
+     "basis": "EngineSession holds the connection, ContainerStore the rows, ComposeCatalog the projects, KindClusters the clusters, LoadBalancers the proxies, EventRouter what an event means. ContainerStore.cs:124-168 builds rows and nothing else."
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "git grep \"using Dockyard.Dashboard\" in Store gives only Common (4) and Store (3); no feature, which the 2026-11-30 finding was about. LayeringTests.cs:37 pins it."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-33"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-32"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "ComposeCatalog.cs:41-44 accepts only a local path from a compose label; EventRouter handles events it does not know; labels are read with GetValueOrDefault (ContainerStore.cs:207)."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-113"
+     ]
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "ContainerStore.BuildRows (124-168) is 45 lines with two levels of nesting, three loops over different kinds of row that differ in substance. Its optional arguments are for tests and the one caller passes all (:116)."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "checked",
+     "basis": "ContainerItem carries its own rules (IsRunning, IsSystem, IsManaged, :43-62), sessions have a state enum, event routes a RouteKind (EngineSession.cs:128-134). ProjectRow.cs:9 Chevron is unused, which costs nothing beyond its line, so it is not raised."
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "Same count. ContainerStore 13, EngineSession 10, ContainerItem 9; all three are in a finding above (duplicated-knowledge, errors-loud-and-typed)."
+    }
+   ]
+  },
+  {
+   "id": "module:Dockyard.Engine",
+   "kind": "module",
+   "label": "Dockyard.Engine",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-70"
+     ]
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "git grep \"^using Dockyard\" in src/Dockyard.Engine gives only Dockyard.Engine.Internal and Dockyard.Engine.Transport, and the csproj has no project or package reference."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-71"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-31"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "FileExport.cs:23-27 refuses a path outside the destination; VulnerabilityScanner.cs:33-34 refuses output without matches and :62-66 links only to https; DockerContext.cs:39 and 43 refuse a missing context or endpoint; UpstreamFrames checks a frame's length."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-112"
+     ]
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "EngineImporter.cs:97-143 is the deepest: try, foreach, try, three levels. ContainerFiles.cs:27-46 and FileTree stay at two. Bool parameters are named at the call (EngineImporter.cs:116, 127)."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "checked",
+     "basis": "Read the records, AgentClient and the DockerClient parts: endpoints, components and labels are typed (DockerEndpoint, ContainerLabels.cs:7-12, HelperImages.cs:7-9). JSON nodes are used only where a create request is copied as it is (EngineImporter.cs:157)."
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "Same count. Only AgentClient (11) is in the top tenth, and it fails no check: read whole, one endpoint lookup (:13-23)."
+    }
+   ]
+  },
+  {
+   "id": "module:Dockyard.Host",
+   "kind": "module",
+   "label": "Dockyard.Host",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "checked",
+     "basis": "Two files. WslEngineHost (279 lines) coordinates one engine in WSL; the deciding is in EngineWatch, the following in PortFollower, the pipes in WslEngineRelay, the DNS in DomainResolver. What is left is starting, stopping and wiring them under one gate."
+    },
+    {
+     "check": "dependency-direction",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-105"
+     ]
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "checked",
+     "basis": "The distro name, init path and stop script come from WslPaths (WslEngineHost.cs:116, :137), the port and host from EngineEndpoints (:87, :207), idle settings from IdleSettings (:216). The `wsl -l --running` call is at :64 and :85 through the same DistroRunning."
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-56",
+      "code-2027-01-01-57"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "Input is one line on this user's pipe, parsed into HostRequest by HostPipe (Shared/HostPipe.cs:103) before Handle; ip's output goes through WslEngineGate.AddressFromIp, which returns null for anything else."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "Program and WslEngineHost, one type per file, both internal, with IEngineLink implemented explicitly so that only the watch sees it."
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "FollowPorts:245-258 is now two short methods; WatchIdle:205-226 is the deepest at three levels. Stop(idle: true) is the one boolean parameter and is named at its call (:221)."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "checked",
+     "basis": "No statics with state besides the log's lock; the watch gets its clock, link and log by constructor (EngineWatch.cs), requests are an enum. The mutex in Program.cs:15 is the one-instance guard."
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "WslEngineHost.cs has 14 commits in a year, in the top tenth (8 or more), and fails errors-loud-and-typed twice; Program.cs has 7 and is just below."
+    }
+   ]
+  },
+  {
+   "id": "module:Dockyard.Kind",
+   "kind": "module",
+   "label": "Dockyard.Kind",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "checked",
+     "basis": "All 48 files read: the process runner is CliProcess/DockerCommand, in-cluster access ClusterShell, definitions ClusterDefinitions, one class per add-on. ClusterLifecycle orders the steps and KindActions runs kind and Helm; neither reaches into the other's job."
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "Dockyard.Kind.csproj references Dockyard.Engine and YamlDotNet only; the usings name only Dockyard.Engine(.Transport). What it needs from setup comes in as functions (pushWants, clusterCa in ClusterLifecycle.cs:6; Declared on KindActions)."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-90",
+      "code-2027-01-01-115"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-01",
+      "code-2027-01-01-48",
+      "code-2027-01-01-49"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "ClusterDefinitions.Problem checks the kind YAML before use (roles at :111-112), ParsePorts returns null on a bad list, KindImages.Choose refuses unknown versions, CertManager.Parse:25-31 wants two certificates and a key, helm's JSON is read once in KindActions.Actual:152."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "One type per file throughout. git grep of `public` shows only DomainIssuer public, which DockyardSetup.DomainIssuers returns from a public method; the rest is internal. Names say what they hold (NfsChange, AddonFollowUp, RestoreStep)."
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "KindActions.Create and EditAddons take a ClusterDefinition and NfsChange rather than flags; the longest, ClusterBackup.Save:29-96, is a straight sequence two levels deep. BackupPlan.Skip:83-107 is one named predicate over a switch on kind."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-116"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "In the top tenth (8 or more commits in a year): KindActions.cs 19, NfsStorage.cs 9, ClusterLifecycle.cs 9. KindActions and ClusterLifecycle also fail errors-loud-and-typed (failed-command-reads-as-absent), so that one comes right after the critical one."
+    }
+   ]
+  },
+  {
+   "id": "module:Setup.root",
+   "kind": "module",
+   "label": "Setup.root",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-53"
+     ]
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "The usings of the 29 files name Dockyard.Core, Dockyard.Hosts, Dockyard.Kind and Dockyard.Engine, all below the facade, as the decision of 2026-12-01 orders (Core, Hosts, facade). Front ends are reached only through events and IProgress."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-100",
+      "code-2027-01-01-117"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-54",
+      "code-2027-01-01-55",
+      "code-2027-01-01-99"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "SetupArguments.Parse:12-65 collects problems for unknown options, missing values, a missing --image file (:51), the source and --assets; DockyardSetup.Settings.cs:47-48 checks a value before setting it; cluster names pass ClusterName() (DockyardSetup.cs:647, .Domains.cs:47); versions pass TargetVersions.Exact (:270)."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-101"
+     ]
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "DockyardSetup.Apply:518-567 is a straight sequence with its rules in SetupPlan; HandOver:405-424 names its conditions; SetupArguments.Parse and ParseCommand are flat. Booleans are named at the call sites read (removeData:, update:, wsl:, skipStoppedEngines:)."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-118"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "In the top tenth: DockyardSetup.cs 41 (first in the repository), SettingDefinitions.cs 13, ComponentRow.cs 9, SetupArguments.cs 8, BackgroundDuties.cs 8. DockyardSetup.cs fails three checks and leads; SettingDefinitions.cs fails one on a name."
+    }
+   ]
+  },
+  {
+   "id": "module:Setup.Core",
+   "kind": "module",
+   "label": "Setup.Core",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-06"
+     ]
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "git grep for Hosts., Dockyard.Setup, DockyardSetup and SetupArguments in src/Dockyard.Setup/Core finds only a comment (DomainsSwitch.cs:3) and Paths.WindowsHost; the elevated worker is in Hosts/ElevatedWorker.cs, and ComponentReleases.cs:9 gets what it needs from the host through its constructor."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-61",
+      "code-2027-01-01-05",
+      "code-2027-01-01-106"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-02",
+      "code-2027-01-01-03",
+      "code-2027-01-01-04",
+      "code-2027-01-01-58",
+      "code-2027-01-01-59",
+      "code-2027-01-01-60"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "Read where outside text enters: daemon.json (EngineConfig.cs:17 refuses invalid JSON and leaves the file), the user's daemon.json text (EngineSettings.cs:36-47, DaemonJsonSchema.cs:50-80), release files checked against SHA256SUMS (ComponentReleases.cs:52, Downloads.cs, Pinned), component names read against the catalog (ComponentIds.Parse). DNS queries go through DnsMessage.Parse before use (DomainResolver.cs:123). Nothing to record in this file."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-09"
+     ]
+    },
+    {
+     "check": "complexity",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-07"
+     ]
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-08",
+      "code-2027-01-01-62",
+      "code-2027-01-01-107"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "Churn from git log: of the 181 most changed files these are in Core: MachineSetup (90), UserSetup (104), Settings (105), ShellSetup (161), MachineTools (162), MachineApps (163), Elevation (164). Findings on MachineSetup, UserSetup, Settings, ShellSetup, MachineApps and Elevation are ranked high for it; MachineTools has none of its own."
+    }
+   ]
+  },
+  {
+   "id": "module:Setup.Hosts",
+   "kind": "module",
+   "label": "Setup.Hosts",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-30"
+     ]
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "git grep \"using Dockyard\" in src/Dockyard.Setup/Hosts: hosts use Dockyard.Core and the engine client; the facade DockyardSetup.cs uses the hosts. tests/Dockyard.Setup.Tests/LayeringTests.cs pins the order Core, Hosts, facade."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-26",
+      "code-2027-01-01-111"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-23",
+      "code-2027-01-01-68",
+      "code-2027-01-01-69",
+      "code-2027-01-01-24",
+      "code-2027-01-01-25"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "setup-linux.sh:18 and 22 refuse a version with other characters, :45-48 an unknown tool; DomainDeclaration.cs:42-43 normalises and checks a domain; RenderedEngineSettings.cs:14-25 puts the previous settings back when the engine refuses the new ones; WslEngine.cs:32-36 reads the pipe's failure."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-27"
+     ]
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "Read every method for nesting: none passes three levels. The longest, ElevatedWorker.cs:45-104, is a flat chain of ifs and is part of the finding elevated-worker-string-protocol. Bool parameters such as silent and removeData are passed by name or forwarded (DomainDeclaration.cs:44)."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-28",
+      "code-2027-01-01-29"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "Churn by git log --since=2026-01-01 --format= --name-only; top tenth of the repository is 8 changes or more. WindowsHost 22, MacHost 17, LinuxHost 17, MacLayout 15, MacComponents 15, LinuxComponents 14, IEngineHost 13, MacSetup 12, WindowsSetup 10, setup-linux.sh 9, MacVm 9, LinuxSetup 9. All but MacLayout, MacComponents and MacVm also fail a check above. Order: setup-linux.sh, MacSetup, WindowsSetup, LinuxComponents, IEngineHost."
+    }
+   ]
+  },
+  {
+   "id": "module:Dockyard.Tray",
+   "kind": "module",
+   "label": "Dockyard.Tray",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "checked",
+     "basis": "Read all files: TrayMenu builds the menu from TrayState, TrayController carries out ITrayActions and refreshes, the icon and its colours are in TrayIconRenderer and TrayColors, and the container list is shaped by Core/TrayContainers.cs. The controller leaves engine work to DockyardSetup (TrayController.cs:197-199)."
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "The usings are Dockyard.Core, Dockyard.Shared, Dockyard.Setup and Docker types; nothing in src/Dockyard.Dashboard is referenced, the dashboard is asked through DashboardPipe (TrayController.cs:253)."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "checked",
+     "basis": "The terminal is chosen by ShellTerminal (TrayController.cs:221, 227, 234), the dashboard's arguments by DashboardPipe.Arguments (:254) and the section by SectionId (:220); no copy of a rule found."
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-20"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "n/a",
+     "reason": "The tray takes no outside input itself: its commands come from its own menu, and DockyardSetup validates what it is given."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "One type per file (TrayEngine.cs, TrayState.cs, ITrayActions.cs, TrayMenuItem); types are internal and named after what the menu shows."
+    },
+    {
+     "check": "complexity",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-66"
+     ]
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-19"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "TrayController.cs (rank 56, 14 commits) and TrayMenu.cs (159, 8) are in the top tenth; the two findings on the controller are ranked high, TrayMenu has none."
+    }
+   ]
+  },
+  {
+   "id": "module:Shared",
+   "kind": "module",
+   "label": "Shared",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-67"
+     ]
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "git grep of the usings in src/Shared: the only one of Dockyard's own is Dockyard.Engine (LocalPipe.cs:7), none of the dashboard, the tray or the host; the files are compiled into those projects, not the other way round."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-110"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-21"
+     ]
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "The pipes are the boundary: a request line is parsed to a HostRequest and an unknown one answered with an error (HostPipe.cs:103), and HostPipe.cs:15-27 holds the names once. Nothing to record in this file."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "checked",
+     "basis": "One type per file since #287 (decisions.md:447): CodeCompletion.cs, CodeLanguage.cs, HostRequest.cs, DashboardCommand.cs; names say what they carry."
+    },
+    {
+     "check": "complexity",
+     "status": "checked",
+     "basis": "Read HostPipe.cs:76-110 and LocalPipe.cs:105-136, the densest: the nesting comes from the pipe's using and try blocks, each with one purpose; no boolean parameter switches behaviour."
+    },
+    {
+     "check": "anti-patterns",
+     "status": "checked",
+     "basis": "The host protocol is an enum (HostRequest.cs) and the dashboard's a record (DashboardCommand.cs) instead of strings; no interface with a single made-up implementation found."
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "LocalPipe.cs (rank 66, 13 commits) and HostPipe.cs (67, 13) are in the top tenth; the finding on HostPipe is ranked high, LocalPipe has none."
+    }
+   ]
+  },
+  {
+   "id": "module:Dockyard.Screens",
+   "kind": "module",
+   "label": "Dockyard.Screens",
+   "checks": [
+    {
+     "check": "one-responsibility",
+     "status": "checked",
+     "basis": "Seven files, one per kind of screen (Sections, Setup, Engine, Files, Errors), the window helpers and Program.cs; all of it is drawing prototype screens, which the decision of 2026-11-17 gives to this tool."
+    },
+    {
+     "check": "dependency-direction",
+     "status": "checked",
+     "basis": "The csproj references Dashboard and Kind and links four fixture files of the test project; the decision of 2026-11-17 says the tool shares its fictive data with the tests. Nothing references the tool."
+    },
+    {
+     "check": "duplicated-knowledge",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-121"
+     ]
+    },
+    {
+     "check": "errors-loud-and-typed",
+     "status": "checked",
+     "basis": "No catch in the seven files. Bad arguments print the usage and exit 2 (Program.cs:33-37); Screens.Wait throws after 20 seconds (Screens.Sections.cs:196); RenderEngineMenu:72 and Render (Screens.Setup.cs:224) throw when what should show does not."
+    },
+    {
+     "check": "boundary-validation",
+     "status": "checked",
+     "basis": "The command line is the only input: Program.cs:16-37 parses --scale with the invariant culture and above zero, --os as one of two, refuses unknown options and counts the rest."
+    },
+    {
+     "check": "naming-and-visibility",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-122"
+     ]
+    },
+    {
+     "check": "complexity",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-104"
+     ]
+    },
+    {
+     "check": "anti-patterns",
+     "status": "finding",
+     "findings": [
+      "code-2027-01-01-103"
+     ]
+    },
+    {
+     "check": "hotspot",
+     "status": "checked",
+     "basis": "No file is in the top tenth: Screens.Setup.cs, Screens.Sections.cs and Program.cs have 6 commits, Screens.Files.cs 5, against a threshold of 8."
+    }
+   ]
+  }
+ ]
+}

@@ -42,4 +42,22 @@ public sealed class DialogFocusTests
 
         Assert.Empty(outside);
     }
+
+    // A space or Enter out of habit must not apply an editor or a list nobody touched yet.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_dialog_opens_on_its_editor_or_list_and_not_on_the_button(bool editor) => HeadlessUi.Run(() =>
+    {
+        var vm = TestShell.New();
+        var window = new MainWindow { DataContext = vm };
+        window.Show();
+        var field = editor ? DialogField.Code("File", "{}", Dockyard.Shared.CodeLanguage.Json) : new DialogField("Updates", choices: ["One", "Two"]);
+        vm.Notices.Open(new Dialog("Change", "", "Apply", _ => Task.CompletedTask, fields: [field]));
+        Dispatcher.UIThread.RunJobs();
+        var focused = window.FocusManager?.GetFocusedElement();
+        Assert.True(editor ? focused is AvaloniaEdit.Editing.TextArea : focused is ComboBox, $"{focused?.GetType().Name} has the focus");
+        window.Close();
+        return Task.CompletedTask;
+    });
 }

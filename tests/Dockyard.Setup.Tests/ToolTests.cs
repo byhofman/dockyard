@@ -36,6 +36,7 @@ public sealed class ToolTests : IDisposable
         {
             if (version is null) return Install(log, tool);
             Calls.Add($"install {tool.Command} {version}");
+            if (fails) throw new InvalidOperationException("blocked by policy");
             InstalledVersion = version;
             return Task.CompletedTask;
         }
@@ -161,6 +162,59 @@ public sealed class ToolTests : IDisposable
         Assert.True(await tools.Ensure(Log.Add, Tools.Kind));
 
         Assert.Equal(["install kind 1.2.0"], packages.Calls);
+    }
+
+    [Fact]
+    public async Task An_update_to_a_chosen_version_that_fails_says_so_and_setup_leaves_what_is_there()
+    {
+        var packages = new FakePackages(installed: new Version(1, 5, 0), fails: true);
+        var dockyard = new FakeDockyardSource();
+        var tools = new ToolComponents(packages, dockyard, target: _ => new SemVer(1, 2, 0));
+
+        var failed = await Assert.ThrowsAsync<InvalidOperationException>(() => tools.Install(Log.Add, Tools.Kind));
+        Assert.Contains("1.2.0 could not be installed: blocked by policy", failed.Message);
+        Assert.True(await tools.Ensure(Log.Add, Tools.Kind));
+        Assert.Empty(dockyard.Calls);
+    }
+
+    [Fact]
+    public async Task Dockyard_s_copy_stands_in_for_a_chosen_version_only_when_it_is_that_version()
+    {
+        var same = new FakeDockyardSource();
+        Assert.False(await new ToolComponents(new FakePackages(fails: true), same, target: _ => FakeDockyardSource.Pin.Version).Install(Log.Add, Tools.Kind));
+        Assert.Equal(["install kind"], same.Calls);
+
+        var other = new FakeDockyardSource();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new ToolComponents(new FakePackages(fails: true), other, target: _ => new SemVer(1, 2, 0)).Install(Log.Add, Tools.Kind));
+        Assert.Empty(other.Calls);
+    }
+
+    [Fact]
+    public async Task Without_its_package_manager_a_chosen_version_fails_an_update_and_setup_puts_a_copy_there_that_still_offers_it()
+    {
+        var dockyard = new FakeDockyardSource();
+        var tools = new ToolComponents(new FakePackages(available: false), dockyard, target: _ => new SemVer(1, 2, 0));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => tools.Install(Log.Add, Tools.Kind));
+        Assert.Empty(dockyard.Calls);
+
+        Assert.False(await tools.Ensure(Log.Add, Tools.Kind));
+        Assert.Equal(["install kind"], dockyard.Calls);
+        Assert.Equal(new SemVer(1, 2, 0), (await tools.Latest(Tools.Kind))!.Version);
+    }
+
+    [Fact]
+    public void Chosen_versions_reach_the_administrator_step_as_an_argument_and_nothing_else_passes_for_one()
+    {
+        Dictionary<Component, SemVer> versions = new() { [Component.Kind] = new(0, 32, 0), [Component.Tray] = new(0, 16, 0, "beta.1") };
+        var arguments = TargetVersions.Arguments(versions);
+
+        Assert.Equal(["--versions", "Kind=0.32.0,Tray=0.16.0-beta.1"], arguments);
+        Assert.Equal(versions, TargetVersions.Parse(arguments[1]));
+        Assert.Empty(TargetVersions.Arguments(new Dictionary<Component, SemVer>()));
+        Assert.Empty(TargetVersions.Parse(null));
+        foreach (var wrong in new[] { "Kind", "Kind=", "Kind=1.2", "Kind=1.2.3 --force", "Nothing=1.2.3", "Kind=v1.2.3" })
+            Assert.Throws<ArgumentException>(() => TargetVersions.Parse(wrong));
     }
 
     [Fact]

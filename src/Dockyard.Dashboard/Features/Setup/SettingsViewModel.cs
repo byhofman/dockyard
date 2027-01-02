@@ -4,8 +4,8 @@ using Dockyard.Setup;
 
 namespace Dockyard.Dashboard.Features.Setup;
 
-// A row per setting definition but the download source and prereleases, which are set in Tools beside the tools and the
-// updates they change. A change applies at once; an engine's daemon.json is edited in a dialog and applied there. A tab
+// A row per setting definition but those of Tools' own group, which are set there beside the tools and the updates they
+// change. A change applies at once; an engine's daemon.json is edited in a dialog and applied there. A tab
 // per group of settings, the domains one with the user's own domains under dockyard.internal's, then the registries docker
 // is logged in to, and Tools last. Appearance, before the registries, is the dashboard's own day or night.
 sealed class SettingsViewModel : Observable
@@ -20,7 +20,7 @@ sealed class SettingsViewModel : Observable
         this.source = source;
         this.notices = notices;
         Items = source.SettingDefinitions
-            .Where(d => d.Key is not (SettingDefinitions.Source or SettingDefinitions.IncludePrereleases))
+            .Where(d => d.Group != SettingDefinitions.ToolsGroup)
             .Select(d => new SettingItem(d, d.Kind == SettingKind.EngineFile ? "" : source.GetSetting(d.Key), Change, Edit))
             .ToList();
         // The facade's order keeps a group's settings together.

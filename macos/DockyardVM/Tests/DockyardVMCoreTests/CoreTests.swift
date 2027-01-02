@@ -14,11 +14,29 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(large.commandLine.contains("console=hvc0"))
     }
 
+    func testAnyInstallBootsAKernelThatResetsAfterAnOopsFromItsFirstInstruction() {
+        var settings = VMSettings.defaults(home: "/Users/me", assets: "/app", cores: 4, physicalMemory: 16 * VMSettings.gib)
+        XCTAssertTrue(settings.bootCommandLine.hasPrefix(settings.commandLine))
+        for argument in ["oops=panic", "softlockup_panic=1", "panic=10"] {
+            XCTAssertTrue(settings.bootCommandLine.split(separator: " ").contains(Substring(argument)), argument)
+        }
+        settings.commandLine = "console=hvc0 panic=0"
+        XCTAssertEqual(settings.bootCommandLine, "console=hvc0 panic=0 oops=panic softlockup_panic=1")
+    }
+
     func testSettingsRoundTrip() throws {
         let path = NSTemporaryDirectory() + "dockyard-vm-\(UUID().uuidString).json"
         let settings = VMSettings.defaults(home: "/Users/me", assets: "/app", cores: 4, physicalMemory: 16 * VMSettings.gib)
         try settings.save(path: path)
         XCTAssertEqual(try VMSettings.load(path: path), settings)
+        try? FileManager.default.removeItem(atPath: path)
+    }
+
+    func testSettingsThatCannotBeReadAreNotTakenForMissing() throws {
+        let path = NSTemporaryDirectory() + "dockyard-vm-\(UUID().uuidString).json"
+        XCTAssertNil(try VMSettings.loadIfPresent(path: path))
+        try Data("{ half".utf8).write(to: URL(fileURLWithPath: path))
+        XCTAssertThrowsError(try VMSettings.loadIfPresent(path: path))
         try? FileManager.default.removeItem(atPath: path)
     }
 

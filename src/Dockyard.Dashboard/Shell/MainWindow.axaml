@@ -516,7 +516,7 @@
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,16,0,0">
             <Button Content="Hide" Command="{Binding HideCommand}" IsVisible="{Binding IsWorking}"
                     ToolTip.Tip="Close this; it goes on, and says how it ended" />
-            <Button Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsIdle}" IsCancel="True" />
+            <Button Content="{Binding CancelText}" Command="{Binding CancelCommand}" IsVisible="{Binding IsIdle}" IsCancel="True" />
             <Button Classes="primary" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}" IsDefault="True" IsVisible="{Binding IsPrimary}" />
             <Button Classes="dangerfill" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}" IsVisible="{Binding IsDanger}" />
           </StackPanel>
@@ -529,7 +529,7 @@
             <ProgressBar IsIndeterminate="{Binding IsIndeterminate}" Value="{Binding Percent}" Maximum="100" />
             <TextBlock Classes="muted small" Text="{Binding Progress}" TextWrapping="Wrap" />
           </StackPanel>
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0">
           <StackPanel Spacing="12" Margin="0,0,12,0">
           <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding HasMessage}" />
           <ItemsControl ItemsSource="{Binding Fields}" IsEnabled="{Binding IsIdle}">

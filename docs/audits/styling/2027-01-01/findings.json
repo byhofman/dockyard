@@ -1,0 +1,730 @@
+{
+ "schemaVersion": 1,
+ "lens": "styling",
+ "repo": "byhofman/dockyard",
+ "date": "2027-01-01",
+ "range": {
+  "from": null,
+  "to": "6ca851da4969355cb3ab949c138c9ad8b7d64ba6"
+ },
+ "findings": [
+  {
+   "id": "styling-2027-01-01-01",
+   "fingerprint": "screen:containers#viewport-768/selection-bar-cut-off",
+   "title": "The selection bar loses its count and its Clear link at the minimum window",
+   "item": "screen:containers",
+   "check": "viewport-768",
+   "severity": "high",
+   "effort": "S",
+   "description": "With several rows picked, the bar shows a count, five labelled buttons and Clear in a grid of *,Auto,Auto. At 720x480 the buttons alone fill it: the count gets no width and disappears, and Clear is pushed outside the bar and the window, with only the edge of its C showing (containers-sorted-light-minimum and -dark-minimum, on Windows; the Mac uses the same markup). The user no longer sees how many containers Stop or Remove will act on, and cannot reach Clear with the mouse. At 1240 wide it fits.",
+   "expected": "Nothing is cut off or out of reach at the minimum window.",
+   "improvement": "Put the bar in the HeaderRow that the page header already uses, which drops labels and wraps, or a WrapPanel; keep the count and Clear first.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+     "line": 57,
+     "note": "<Grid ColumnDefinitions=\"*,Auto,Auto\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+     "line": 58,
+     "note": "<TextBlock Classes=\"count\" Text=\"{Binding SelectionText}\" />"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+     "line": 76,
+     "note": "<Button Grid.Column=\"2\" Classes=\"link\" Content=\"Clear\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "survived",
+    "note": "Opened containers-sorted light and dark at the minimum size, on win and mac: all four show no count and only a sliver of Clear at the window's edge. 720x480 is an allowed size (src/Dockyard.Dashboard/Shell/MainWindow.axaml:16). ContainersView.axaml:57-76 is a plain *,Auto,Auto grid with no wrapping; the code there has not changed since the pictures. High by the lens: content cut off or unreachable at a viewport. Limits on the consequence: Remove asks first and names the number (ContainersViewModel.cs:375), and the selection can be changed through the rows or the select-all box. Stop, Start and Restart act at once (59-61), so for those the missing count matters. Images, volumes, networks and builds have a similar bar with other buttons; not judged here."
+   }
+  },
+  {
+   "id": "styling-2027-01-01-02",
+   "fingerprint": "screen:containers#contrast-text/failed-on-selected",
+   "title": "The red state of a failed container is 4.29:1 in a selected row in the dark theme",
+   "item": "screen:containers",
+   "check": "contrast-text",
+   "severity": "high",
+   "effort": "S",
+   "description": "A failed container's state is 12 px text in Bad. On the dark Selected fill that is 4.29:1, below 4.5:1 (light is 5.41:1, and unselected rows are 6.64:1). Selecting the row is what one does to look at the failure. Calculated from the tokens; no picture has a failed container.",
+   "expected": "Small text is at least 4.5:1 on every surface it stands on.",
+   "improvement": "Lighten the dark Bad token slightly, or use Text with the error dot for the state in a selected row.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml",
+     "line": 197,
+     "note": "Classes.failed=\"{Binding Failed}\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/App.axaml",
+     "line": 794,
+     "note": "ListBox.rows ListBoxItem:selected /template/"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "survived",
+    "note": "Recomputed: Bad #F4716E (App.axaml:25) on Selected #18375A (16) is 4.29:1; light is 5.41:1. The text is 12 px (231), TextBlock.failed (724) comes after .muted and wins, and the selected fill is set at 798-799, also on hover (804). ContainersView.axaml:197 is the state text. Nothing in docs/decisions.md covers it. High by the letter of the lens: contrast-text asks 4.5:1 with the smallest tier included, and a contrast fail on body text is listed as high, with no allowance for a near miss or a passing state. By consequence alone it would be medium or lower: 0.21 short, one theme, selected rows of failed containers only, and the error dot beside the name marks the failure too. Calculated from tokens; no picture has a failed container."
+   }
+  },
+  {
+   "id": "styling-2027-01-01-03",
+   "fingerprint": "component:toast#impeccable-audit/covers-status-bar",
+   "title": "An error toast lies over the status bar until it is dismissed",
+   "item": "component:toast",
+   "check": "impeccable-audit",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The toasts are anchored to the bottom right of the whole window with a 16 px margin, so the lowest one covers the status bar: Report an issue, the engine button and the version are hidden and cannot be clicked (error-toast-bug, error-toast-timeout, at 1100x640). Error toasts stay until dismissed, up to three, so this is not brief. \"Report an issue\" is exactly what someone wants after \"Something went wrong inside Dockyard\".",
+   "expected": "Shell layers do not cover controls that are needed at that moment.",
+   "improvement": "Anchor the toasts above the status bar, for instance in the content row or with a bottom margin of the bar's height plus 16.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+     "line": 483,
+     "note": "HorizontalAlignment=\"Right\" VerticalAlignment=\"Bottom\" Margin=\"16\" MaxWidth=\"420\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/Notices.cs",
+     "line": 47,
+     "note": "if (!toast.IsError) DispatcherTimer.RunOnce("
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "survived",
+    "note": "The overlap is real: the toasts are anchored bottom right over the window with a 16 px margin (MainWindow.axaml:483), later in the same panel than the status bar (290), and error toasts do not go by themselves (Notices.cs:47). error-toast-bug and error-toast-timeout show Report an issue, the engine button and the version covered for the most part. Re-rated from high. Overstated: 'hidden and cannot be clicked' - a strip of each stays visible below the toast and nothing covers that strip; and each toast has a Dismiss button that uncovers the bar in one click (494), plus Show in Activity. The lens's high line is about content that is unreachable or a shell over content; here an in-app notice covers controls until it is dismissed, with an obvious way out, so nothing is lost. That is Impeccable P2 (annoyance, workaround exists), which the lens maps to medium. Behaviour at the strip was read from the layout, not clicked."
+   }
+  },
+  {
+   "id": "styling-2027-01-01-04",
+   "fingerprint": "screen:settings/tools#contrast-text/selected-field-text",
+   "title": "Selected text in a field is 3.45:1 in the light theme",
+   "item": "screen:settings/tools",
+   "check": "contrast-text",
+   "severity": "medium",
+   "effort": "S",
+   "description": "App.axaml sets no selection foreground, so selected text keeps the field's dark #1A1F29 on the accent #1B74C9: 3.45:1, where 13 px text needs 4.5:1. Both colours were read back from tools-hold-light-default. The dark theme is fine. The version dialog (CHANGED) opens with its version selected, so this is the first thing seen there; the Pull dialog with a refused image shows the same (error-dialog-refused). Medium because it lasts only while the text is selected.",
+   "expected": "Body text is at least 4.5:1 in both themes, in every state.",
+   "improvement": "Set SelectionForegroundBrush to OnAccent on TextBox and SelectableTextBlock (white on the accent is 4.79:1).",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/App.axaml",
+     "line": 109,
+     "note": "<SolidColorBrush x:Key=\"TextControlForegroundFocused\" Color=\"#1A1F29\" />"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/App.axaml",
+     "line": 148,
+     "note": "<Color x:Key=\"SystemAccentColor\">#1B74C9</Color>"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+     "line": 548,
+     "note": "<TextBox Classes=\"dialogfield\" Text=\"{Binding Text}\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "refuted",
+    "note": "Stale: fixed at HEAD. Commit 0d6cc20 (2027-01-01 23:16) sets SelectionForegroundBrush to OnAccent on SelectableTextBlock and TextBox (src/Dockyard.Dashboard/App.axaml:244-248); the pictures are from 22:59-23:01, before it. White on #1B74C9 is 4.79:1. The finding was right when written: #1A1F29 on #1B74C9 is 3.45:1, recomputed, and tools-hold-light-default shows it. The severity given is what the lens's rule gave before the fix: a contrast fail on 13 px text is high, and the rule has no exception for text that is only briefly selected. The fix is confirmed from the code only; no picture was made after it, so a new tools-hold-light-default should be looked at once."
+   }
+  },
+  {
+   "id": "styling-2027-01-01-05",
+   "fingerprint": "component:files-view#state-coverage/rows-splitter-invisible",
+   "title": "The splitter above an open file cannot be seen, hovered or focused",
+   "item": "component:files-view",
+   "check": "state-coverage",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The bar between the file list and the preview is transparent in every state. App.axaml gives hover, pressed and focus to splitters that resize columns only (line 607), so this one resizes rows without showing that it can be dragged, and it gets no keyboard focus from the style as the column one does. image-file-open shows only the preview's own hairline.",
+   "expected": "A control has hover, focus and pressed states.",
+   "improvement": "Extend the GridSplitter style to ResizeDirection=Rows and drop the local Background.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Files/FilesView.axaml",
+     "line": 124,
+     "note": "ResizeDirection=\"Rows\" Height=\"5\" Background=\"Transparent\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/App.axaml",
+     "line": 607,
+     "note": "GridSplitter[ResizeDirection=Columns]"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-06",
+   "fingerprint": "component:files-view#target-size/under-24-px",
+   "title": "The file browser still has targets of 5 to 20 px",
+   "item": "component:files-view",
+   "check": "target-size",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The preview splitter is 5 px high, the link marks set MinHeight 0 with no vertical padding (about 16 px) inside a row that is itself clickable, and breadcrumbs set MinHeight 0 with 2 px padding (about 20 px). The decision of 2026-11-30 says every control in the dashboard is at least 24 px. A miss on a mark opens or selects the row instead of following the mark.",
+   "expected": "Every target is at least 24 px high, as docs/decisions.md decides.",
+   "improvement": "Use the 24 px minimum of Button.link and give the crumbs the same; give the splitter the column splitter's wider hit area.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Files/FilesView.axaml",
+     "line": 124,
+     "note": "Height=\"5\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Files/FilesView.axaml",
+     "line": 105,
+     "note": "MinHeight=\"0\" Padding=\"4,0\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Files/FilesView.axaml",
+     "line": 76,
+     "note": "MinHeight=\"0\" Padding=\"4,0\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Files/FilesView.axaml",
+     "line": 11,
+     "note": "<Setter Property=\"MinHeight\" Value=\"0\" />"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-07",
+   "fingerprint": "component:app-styles#target-size/sort-header",
+   "title": "Sort headers are about 18 px high",
+   "item": "component:app-styles",
+   "check": "target-size",
+   "severity": "medium",
+   "effort": "S",
+   "description": "Button.sorthead sets MinHeight 0 and 1 px vertical padding around 12 px text, about 18 px high, on all five list screens. The decision of 2026-11-30 puts every control at 24 px or more; the sort headers are not in its list of exceptions.",
+   "expected": "Every target is at least 24 px high, as docs/decisions.md decides.",
+   "improvement": "Set MinHeight 24 and take the difference from the margins around the header row.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/App.axaml",
+     "line": 370,
+     "note": "<Setter Property=\"MinHeight\" Value=\"0\" />"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/App.axaml",
+     "line": 371,
+     "note": "<Setter Property=\"Padding\" Value=\"2,1\" />"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-08",
+   "fingerprint": "component:app-styles#state-coverage/danger-hover",
+   "title": "The red of a danger button is set only at rest",
+   "item": "component:app-styles",
+   "check": "state-coverage",
+   "severity": "medium",
+   "effort": "S",
+   "description": "Button.danger sets just its Foreground. On hover and press Fluent's own style sets the foreground on the content presenter, which outranks it; link, primary and the other classes repeat their colour in those states for that reason, danger does not. Remove and Delete therefore lose their red at the moment the pointer is on them. Read from the styles; no picture shows a hovered button.",
+   "expected": "A variant keeps its meaning in hover, pressed and disabled.",
+   "improvement": "Add :pointerover and :pressed rules for Button.danger that keep Bad, and check 4.5:1 on the dark hover fill, where today's Bad would be 4.29:1.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/App.axaml",
+     "line": 323,
+     "note": "<Style Selector=\"Button.danger\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/App.axaml",
+     "line": 324,
+     "note": "<Setter Property=\"Foreground\" Value=\"{DynamicResource Bad}\" />"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-09",
+   "fingerprint": "screen:containers/cluster#measure-long-text/host-folder-cut-off",
+   "title": "The folder of a cluster volume is cut off without an ellipsis",
+   "item": "screen:containers/cluster",
+   "check": "measure-long-text",
+   "severity": "medium",
+   "effort": "S",
+   "description": "The link to a volume's files is a button with the whole path as its content. In the 420 px detail panel it stops in the middle of a letter, \"...\\dockyard-nfs\\data\\contoso\\pg\", with no ellipsis, and the tooltip says what the link does rather than the path (containers-cluster-storage-light-default and -dark-default on Windows). What is lost is the end, the only part that differs between volumes.",
+   "expected": "Long text wraps or trims with an ellipsis, and the full text can be had.",
+   "improvement": "Trim the path at its start (LeadingCharacterEllipsis, as the compose location does) and put the full path in the tooltip.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml",
+     "line": 120,
+     "note": "<Button Classes=\"link\" Content=\"{Binding HostFolder}\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Clusters/ClusterDetailView.axaml",
+     "line": 122,
+     "note": "ToolTip.Tip=\"Opens its files on this computer\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-10",
+   "fingerprint": "screen:shell/log-panel#one-component-per-pattern/log-view-copied",
+   "title": "The log panel keeps its own copy of the log view and its warning box",
+   "item": "screen:shell/log-panel",
+   "check": "one-component-per-pattern",
+   "severity": "medium",
+   "effort": "M",
+   "description": "LogsPane was made for the three detail views, but a tab of the log panel still writes out the same \"stopped reading\" box, list and empty text. Both set the warning fill by hand on Border.notice, because that class has only a bad variant. A change to one does not reach the other.",
+   "expected": "One component per pattern.",
+   "improvement": "Let the log tab use LogsPane without its toolbar, or move box and list into one control; add a warn variant to Border.notice.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+     "line": 53,
+     "note": "Classes=\"notice\" Background=\"{DynamicResource WarnBg}\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Logs/LogsPane.axaml",
+     "line": 22,
+     "note": "Classes=\"notice\" Background=\"{DynamicResource WarnBg}\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-11",
+   "fingerprint": "screen:builds#one-component-per-pattern/row-label",
+   "title": "Build rows write out the title and detail that RowLabel gives",
+   "item": "screen:builds",
+   "check": "one-component-per-pattern",
+   "severity": "low",
+   "effort": "S",
+   "description": "Containers, images, volumes and networks now use RowLabel; the build rows still build a SemiBold title over a muted line by hand, so a change to RowLabel skips this one list.",
+   "expected": "One component per pattern.",
+   "improvement": "Use ctl:RowLabel with Name and StepsLine.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Builds/BuildsView.axaml",
+     "line": 79,
+     "note": "<StackPanel Grid.Column=\"2\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Builds/BuildsView.axaml",
+     "line": 80,
+     "note": "FontWeight=\"SemiBold\" TextTrimming=\"CharacterEllipsis\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-12",
+   "fingerprint": "screen:settings/tools#one-component-per-pattern/hand-made-hairlines",
+   "title": "The downloads card draws its own hairlines",
+   "item": "screen:settings/tools",
+   "check": "one-component-per-pattern",
+   "severity": "low",
+   "effort": "S",
+   "description": "CHANGED on this branch. The three settings under \"Downloads and updates\" are separated by two hand-written Borders, while every other settings card, the component groups on this same page included, uses ItemsControl.hairlines. A change to the shared line does not reach them.",
+   "expected": "One component per pattern.",
+   "improvement": "Bind the three settings as items of an ItemsControl with the hairlines class.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/ToolsView.axaml",
+     "line": 72,
+     "note": "<Border BorderBrush=\"{DynamicResource Line}\" BorderThickness=\"0,1,0,0\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/ToolsView.axaml",
+     "line": 79,
+     "note": "<Border BorderBrush=\"{DynamicResource Line}\" BorderThickness=\"0,1,0,0\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/ToolsView.axaml",
+     "line": 40,
+     "note": "<ItemsControl Classes=\"hairlines\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-13",
+   "fingerprint": "component:component-row#type-and-spacing-scale/version-column-shifts",
+   "title": "\"Version…\" shifts 6 px in rows that are required",
+   "item": "component:component-row",
+   "check": "type-and-spacing-scale",
+   "severity": "low",
+   "effort": "S",
+   "description": "CHANGED on this branch. The last item is 72 px wide as a Remove button and 78 px as the Required badge, and the row is aligned right, so \"Version…\" stands 6 px further left in required rows (tools-default, Docker CLI on Windows and four rows on the Mac). The comment in the control says buttons line up from card to card.",
+   "expected": "Repeated columns share their edges.",
+   "improvement": "Give both the same minimum width.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Controls/ComponentRowView.cs",
+     "line": 73,
+     "note": "MinWidth = 78"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Controls/ComponentRowView.cs",
+     "line": 79,
+     "note": "MinWidth = 72"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-14",
+   "fingerprint": "screen:disk#impeccable-critique/legend-off-centre",
+   "title": "The Disk legend text sits above its dots and link",
+   "item": "screen:disk",
+   "check": "impeccable-critique",
+   "severity": "low",
+   "effort": "S",
+   "description": "The two legend texts have no vertical alignment, so in a row with a 24 px link they stay at the top while the dots and the link are centred: about 3 px apart on Images, Containers and Volumes, and level on Build cache, which has no link (disk-light-default, disk-dark-default).",
+   "expected": "Items on one line share a centre.",
+   "improvement": "Set VerticalAlignment Center on both TextBlocks.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/DiskView.axaml",
+     "line": 66,
+     "note": "<TextBlock Classes=\"muted small\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/DiskView.axaml",
+     "line": 68,
+     "note": "<TextBlock Classes=\"muted small\">"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-15",
+   "fingerprint": "screen:containers/compose#impeccable-critique/empty-location-line",
+   "title": "A project without a known file leaves an empty line in its header",
+   "item": "screen:containers/compose",
+   "check": "impeccable-critique",
+   "severity": "low",
+   "effort": "S",
+   "description": "The location line is always there, also when docker did not record where the file is, so a blank line plus two gaps stands between the name and the state (containers-compose-logs, all sizes). At 720x480 that costs a log line or two of the five that fit.",
+   "expected": "Empty content takes no room.",
+   "improvement": "Hide the line when Location is empty.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Containers/ComposeDetailView.axaml",
+     "line": 19,
+     "note": "Text=\"{Binding Project.Location}\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-16",
+   "fingerprint": "screen:setup#viewport-768/footer-inset",
+   "title": "The setup footer does not line up with the page at the minimum window",
+   "item": "screen:setup",
+   "check": "viewport-768",
+   "severity": "low",
+   "effort": "S",
+   "description": "The footer has a side padding of 24 and the page 16. Above about 800 px both are centred at 760 and agree; at 720 the footer text starts 8 px to the right of the cards and Install ends 8 px before them (setup-before-light-minimum, setup-error-light-minimum).",
+   "expected": "The same edges at every width.",
+   "improvement": "Use 16 in the footer.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Setup/SetupView.axaml",
+     "line": 28,
+     "note": "Padding=\"24,10\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-17",
+   "fingerprint": "component:dialog#impeccable-audit/wide-dialog-fills-window",
+   "title": "A dialog with an editor runs to the window's edges at the minimum width",
+   "item": "component:dialog",
+   "check": "impeccable-audit",
+   "severity": "low",
+   "effort": "S",
+   "description": "Dialogs with code are a fixed 720 wide, the window's own minimum, so the 16 px margin is not kept: border and rounded corners touch both sides of the window and its frame disappears (settings-engine-file and containers-cluster-create, minimum). Nothing is cut off.",
+   "expected": "A dialog stays recognisable as a layer at every size.",
+   "improvement": "Use MaxWidth with a stretch inside the margin instead of a fixed Width.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+     "line": 511,
+     "note": "Width=\"{Binding Width}\" Margin=\"16\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Common/Dialog.cs",
+     "line": 49,
+     "note": "? 720 : 460"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-18",
+   "fingerprint": "component:dialog#type-and-spacing-scale/fields-end-early",
+   "title": "Dialog fields end 12 px before the buttons",
+   "item": "component:dialog",
+   "check": "type-and-spacing-scale",
+   "severity": "low",
+   "effort": "S",
+   "description": "The scrolling part keeps 12 px free for a scroll bar that most dialogs never show, so fields stop short of the error box and the buttons below (tools-version, tools-hold, settings-login, error-dialog-refused). The version dialog (CHANGED) shows it clearly: its list ends 12 px left of Set.",
+   "expected": "One right edge within a dialog.",
+   "improvement": "Let the scroll bar lie in the dialog's own 20 px padding by giving the viewer a negative right margin.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+     "line": 533,
+     "note": "<StackPanel Spacing=\"12\" Margin=\"0,0,12,0\">"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-19",
+   "fingerprint": "screen:volumes#text-resize-and-spacing/fixed-usage-column",
+   "title": "The usage column of Volumes is still a fixed 200 px",
+   "item": "screen:volumes",
+   "check": "text-resize-and-spacing",
+   "severity": "low",
+   "effort": "S",
+   "description": "The other lists' metadata columns now size to their content with a minimum. Volumes keeps 200 px for the container names: with one short name or \"unused\" it takes room from the volume name, and a longer list trims.",
+   "expected": "Columns follow their text.",
+   "improvement": "Use Auto with a minimum and maximum, as Images does.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml",
+     "line": 42,
+     "note": "<ColumnDefinition Width=\"200\" />"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml",
+     "line": 57,
+     "note": "<ColumnDefinition Width=\"200\" />"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-20",
+   "fingerprint": "component:files-view#contrast-non-text/selected-file",
+   "title": "The open file is marked only by a faint wash",
+   "item": "component:files-view",
+   "check": "contrast-non-text",
+   "severity": "low",
+   "effort": "S",
+   "description": "The selected row in the file list differs from the rest by its fill alone, 1.18:1 in light and 1.32:1 in dark; there is no check box as in the other lists, no weight and no edge (image-file-open). The preview's header names the file, which limits the harm.",
+   "expected": "A state is shown by 3:1 or by a second cue.",
+   "improvement": "Make the name SemiBold or add an accent edge in the selected row.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/App.axaml",
+     "line": 794,
+     "note": "ListBox.rows ListBoxItem:selected /template/"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Parts/Files/FilesView.axaml",
+     "line": 104,
+     "note": "<TextBlock Text=\"{Binding Name}\" TextTrimming=\"CharacterEllipsis\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-21",
+   "fingerprint": "component:row-parts#impeccable-audit/pulse-ignores-reduced-motion",
+   "title": "The busy dot pulses for ever, also with reduced motion",
+   "item": "component:row-parts",
+   "check": "impeccable-audit",
+   "severity": "low",
+   "effort": "S",
+   "description": "The dot of a starting engine fades in and out every second without end. The search box asks ReducedMotion first (decision of 2026-12-02); this animation does not.",
+   "expected": "Motion respects the system's reduced-motion setting.",
+   "improvement": "Set a class on the window from ReducedMotion and animate the dot only without it.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/App.axaml",
+     "line": 709,
+     "note": "<Style.Animations>"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/App.axaml",
+     "line": 710,
+     "note": "<Animation Duration=\"0:0:1\" IterationCount=\"Infinite\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml.cs",
+     "line": 25,
+     "note": "SearchWidth.Animate(SearchBox, asked.Result)"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-22",
+   "fingerprint": "component:app-styles#semantic-tokens-only/fluent-button-colours",
+   "title": "Plain buttons take their text and disabled colours from Fluent",
+   "item": "component:app-styles",
+   "check": "semantic-tokens-only",
+   "severity": "low",
+   "effort": "S",
+   "description": "Button sets its fill and border from tokens but not its foreground or disabled state. In light its text is pure black instead of Text (#1A1F29), and a disabled button becomes a #C3C5C7 block, heavier than an enabled one at #EEF1F5: in tools-updating \"Check for updates\" looks more present while it cannot be used. Colours read from tools-default and tools-updating. Ghost, update and primary buttons dim instead.",
+   "expected": "Components use semantic tokens in every state.",
+   "improvement": "Set Foreground to Text and override ButtonBackgroundDisabled and ButtonForegroundDisabled in both themes, or dim as Button.ghost does.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/App.axaml",
+     "line": 286,
+     "note": "<Style Selector=\"Button\">"
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/App.axaml",
+     "line": 427,
+     "note": "Button.ghost:disabled, Button.update:disabled"
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  },
+  {
+   "id": "styling-2027-01-01-23",
+   "fingerprint": "component:shell#type-and-spacing-scale/off-scale-insets",
+   "title": "Three insets in the shell are off the spacing scale",
+   "item": "component:shell",
+   "check": "type-and-spacing-scale",
+   "severity": "low",
+   "effort": "S",
+   "description": "The engine button spaces by 7 and the engine and search rows pad by 9,8 and 8,7, where the rest uses 2, 4, 6, 8, 10, 12 and 16. The rows end up a pixel off comparable ones.",
+   "expected": "Spacing comes from the scale.",
+   "improvement": "Use 8 in all three.",
+   "evidence": [
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+     "line": 306,
+     "note": "Spacing=\"7\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+     "line": 333,
+     "note": "Padding=\"9,8\""
+    },
+    {
+     "type": "file",
+     "file": "src/Dockyard.Dashboard/Shell/MainWindow.axaml",
+     "line": 166,
+     "note": "Padding=\"8,7\""
+    }
+   ],
+   "status": "new",
+   "verification": {
+    "verdict": "unverified"
+   }
+  }
+ ]
+}

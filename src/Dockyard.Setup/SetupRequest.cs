@@ -15,7 +15,7 @@ public sealed record SetupRequest(IReadOnlyList<string> With, IReadOnlyList<stri
     public bool RemoveData { get; init; }
     // No desktop session here: a new install leaves the tray and the dashboard out unless With names them.
     public bool Headless { get; init; }
-    // Open the dashboard at Tools when done.
+    // Open the dashboard at Settings > Updates & components when done.
     public bool OpenDashboard { get; init; }
     // Dockyard's own release files come from this folder instead of a download; the app makes its DockyardSetup with it.
     public string? Assets { get; init; }

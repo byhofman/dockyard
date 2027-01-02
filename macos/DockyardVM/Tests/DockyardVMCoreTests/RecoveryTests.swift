@@ -54,6 +54,30 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(health.check(problem: "no ping", now: start + 150), .restart("not answering for 120 seconds: no ping"))
     }
 
+    func testTheTimeAMacSleptDoesNotCountAgainstABoot() {
+        XCTAssertEqual(BootHealth.countedFrom(bootedAt: start, lastCheck: start + 15, now: start + 30), start)
+        XCTAssertEqual(BootHealth.countedFrom(bootedAt: start, lastCheck: nil, now: start + 15), start)
+        XCTAssertEqual(BootHealth.countedFrom(bootedAt: start, lastCheck: start + 15, now: start + 615), start + 600)
+        XCTAssertEqual(BootHealth.countedFrom(bootedAt: start + 614, lastCheck: start + 15, now: start + 615), start + 614)
+    }
+
+    func testABootThatNeverReachesTheAgentIsReportedAndThenRestarted() {
+        XCTAssertEqual(BootHealth.check(bootedAt: start, now: start + 89), .booting)
+        XCTAssertEqual(BootHealth.check(bootedAt: start, now: start + 90), .late("did not answer within 90 seconds of booting"))
+        XCTAssertEqual(BootHealth.check(bootedAt: start, now: start + 180), .restart("it did not answer within 180 seconds of booting"))
+    }
+
+    func testAnEngineStartedByHandThatHangsWhileBootingIsStartedAgain() {
+        var recovery = EngineRecovery(time: { _ in "09:00" })
+        recovery.clear()
+        recovery.unhealthy("did not answer within 90 seconds of booting", since: start)
+        XCTAssertTrue(recovery.wire.hasPrefix(VmControl.recoveryUnhealthy + " "))
+        XCTAssertEqual(recovery.lost("it did not answer within 180 seconds of booting", at: start + 180), 0)
+        XCTAssertTrue(recovery.isStarting)
+        recovery.started()
+        XCTAssertEqual(recovery.state, .restarted)
+    }
+
     func testAnAgentThatStaysSilentIsAProblem() {
         XCTAssertNil(EngineHealth.silence(lastHeard: start, now: start + 10))
         XCTAssertEqual(EngineHealth.silence(lastHeard: start, now: start + 50), "the agent in the VM has sent nothing for 50 seconds")
@@ -101,7 +125,7 @@ final class RecoveryTests: XCTestCase {
     func testThePingAsksAsDockyardAndReadsTheStatus() throws {
         func answer(_ reply: String?) throws -> (String, String?) {
             var fds: [Int32] = [0, 0]
-            XCTAssertEqual(socketpair(AF_UNIX, Int32(SOCK_STREAM), 0, &fds), 0)
+            XCTAssertEqual(socketpair(AF_UNIX, streamType, 0, &fds), 0)
             defer { close(fds[0]); close(fds[1]) }
             let guest = fds[1]
             let request = Headers()

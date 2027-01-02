@@ -1,6 +1,6 @@
 #!/bin/sh
-# End-to-end check of the Dockyard VM on an Apple-silicon Mac. Run from the unpacked Dockyard folder (or the
-# app's Contents/MacOS) after `./Dockyard --install`:  sh scripts/mac-e2e.sh /path/to/Dockyard
+# End-to-end check of the Dockyard VM on an Apple-silicon Mac. Run after `dockyard setup`, with the folder
+# that holds dockyard-host (the app's Contents/MacOS):  sh scripts/mac-e2e.sh /path/to/Dockyard
 set -eu
 dir="${1:?usage: mac-e2e.sh <dockyard folder>}"
 docker="$HOME/.dockyard/bin/docker --context dockyard"

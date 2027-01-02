@@ -1,7 +1,7 @@
 #!/bin/sh
 # Dockyard setup for Linux, run as root (pkexec): setup-linux.sh install <user> [agent] [daemon.json] [dns-upstreams] [engine-version]
 #   | uninstall "" [daemon.json] | packages
-#   | add-bin <tool> <file> | remove-bin <tool> | add-tool <tool> [kubernetes-minor] | remove-tool <tool> | daemon-json "" <file>
+#   | add-bin <tool> <file> | remove-bin <tool> | add-tool <tool> [kubernetes-minor] [version] | remove-tool <tool> | daemon-json "" <file>
 #   | declare-domain <domain> <certificate> | remove-domain <domain>
 #   | agent "" <agent> <engine-version>
 set -eu
@@ -17,6 +17,9 @@ engine_version=""
 case "$action" in agent) engine_version="${4:-}" ;; install) engine_version="${6:-}" ;; esac
 case "$engine_version" in *[!0-9A-Za-z.-]*) echo "not a version: $engine_version" >&2; exit 2 ;; esac
 tool_arg="${3:-}"
+tool_version=""
+[ "$action" = add-tool ] && tool_version="${4:-}"
+case "$tool_version" in *[!0-9.]*) echo "not a version: $tool_version" >&2; exit 2 ;; esac
 # uninstall: the tools, by command and comma separated, that stay.
 kept_tools=""
 [ "$action" = uninstall ] && kept_tools="${4:-}"
@@ -66,6 +69,25 @@ remove_bin() {
   echo "Removed /usr/local/bin/$name"
 }
 
+# A version that is not there, or a repository that does not answer, leaves the repository as it was.
+keep_repo() {
+  repo="$1"
+  kept_repo="$(mktemp)"
+  [ ! -f "$repo" ] || cat "$repo" > "$kept_repo"
+  trap restore_repo EXIT
+}
+
+restore_repo() {
+  if [ -s "$kept_repo" ]; then cat "$kept_repo" > "$repo"; else rm -f "$repo"; fi
+  rm -f "$kept_repo"
+  [ "$family" != apt ] || apt-get update -qq || true
+}
+
+drop_kept_repo() {
+  trap - EXIT
+  rm -f "${kept_repo:-}"
+}
+
 # pkgs.k8s.io has a repository per minor version, so the one named replaces whichever was there.
 add_kubernetes_repo() {
   minor="${tool_arg:?add-tool kubectl needs the minor version}"
@@ -73,6 +95,7 @@ add_kubernetes_repo() {
   url="https://pkgs.k8s.io/core:/stable:/v$minor"
   case "$family" in
     apt)
+      keep_repo /etc/apt/sources.list.d/kubernetes.list
       export DEBIAN_FRONTEND=noninteractive
       apt-get update -qq
       apt-get install -y -qq ca-certificates curl >/dev/null
@@ -83,6 +106,7 @@ add_kubernetes_repo() {
       apt-get update -qq
       ;;
     dnf)
+      keep_repo /etc/yum.repos.d/kubernetes.repo
       cat > /etc/yum.repos.d/kubernetes.repo <<REPO
 [kubernetes]
 name=Kubernetes
@@ -109,7 +133,12 @@ add_helm_repo() {
   apt-get update -qq
 }
 
-# Installs or upgrades the package, and takes away Dockyard's copy, which would come first on the PATH.
+# A package's version has a revision after it, such as 1.37.2-1.1, which apt wants in full.
+apt_version() {
+  apt-cache madison "$1" | awk -F '|' -v wanted="$2" '{ gsub(/ /, "", $2); v = $2; sub(/-.*/, "", v); if (v == wanted) { print $2; exit } }'
+}
+
+# Installs or upgrades the package, or moves it to the version chosen, and takes away Dockyard's copy, which would come first on the PATH.
 add_tool() {
   name="$(tool_name)"
   case "$name" in
@@ -117,12 +146,21 @@ add_tool() {
     helm) add_helm_repo ;;
     *) echo "$name has no package" >&2; exit 2 ;;
   esac
-  case "$family" in
+  case "$family${tool_version:+ chosen}" in
     apt) DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$name" >/dev/null ;;
-    dnf) dnf -y -q install "$name" && dnf -y -q upgrade "$name" ;;
+    dnf)
+      dnf -y -q install "$name"
+      dnf -y -q upgrade "$name"
+      ;;
+    "apt chosen")
+      package="$(apt_version "$name" "$tool_version")"
+      [ -n "$package" ] || { echo "apt has no $name $tool_version" >&2; exit 4; }
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --allow-downgrades "$name=$package" >/dev/null ;;
+    "dnf chosen") dnf -y -q install "$name-$tool_version" || { echo "dnf did not install $name $tool_version: its repository may not have it, see dnf's own message" >&2; exit 4; } ;;
     *) echo "No apt or dnf for $name" >&2; exit 4 ;;
   esac
-  echo "Installed $name with $family"
+  drop_kept_repo
+  echo "Installed $name${tool_version:+ $tool_version} with $family"
   remove_bin
 }
 

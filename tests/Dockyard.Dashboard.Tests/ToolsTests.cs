@@ -232,13 +232,108 @@ public sealed class ToolsTests
         return Task.CompletedTask;
     });
 
+    [Fact]
+    public Task Version_sets_the_chosen_one_and_says_why_where_there_is_none_to_choose() => HeadlessUi.Run(async () =>
+    {
+        var setup = new RecordingSetup { Rows = Fictive.WindowsRows() };
+        var (shell, tools) = Page(setup);
+        ComponentItem Item(string id) => tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == id);
+
+        tools.HoldCommand.Execute(Item("Kubectl"));
+        var dialog = shell.Notices.Dialog!;
+        Assert.False(dialog.Field("Version").HasProblem);
+        dialog.Field("Updates").Choice = ToolsViewModel.HoldAt;
+        Assert.True(dialog.Field("Version").IsShown);
+        dialog.Field("Version").Text = "v1.34.1";
+        await dialog.Confirm();
+        Assert.Equal(["target Kubectl 1.34.1"], setup.Calls);
+        Assert.Contains("held at 1.34.1", shell.Notices.Toasts.Last().Message);
+
+        tools.HoldCommand.Execute(Item("LinuxEngine"));
+        dialog = shell.Notices.Dialog!;
+        Assert.Contains("no checksums", dialog.Message);
+        Assert.Empty(dialog.Fields);
+        await dialog.Confirm();
+        Assert.Single(setup.Calls);
+    });
+
+    static RecordingSetup WithKubectl(Func<ComponentRow, ComponentRow> change) =>
+        new() { Rows = Fictive.MacRows(installed: true).Select(r => r.Id == "Kubectl" ? change(r with { CanUpdate = false }) : r with { CanUpdate = false }).ToList() };
+
+    [Fact]
+    public Task A_check_that_failed_is_said_and_not_counted_as_up_to_date() => HeadlessUi.Run(() =>
+    {
+        var (window, _, tools) = Open(WithKubectl(r => r with { Newest = null, CheckError = "No connection to github.com" }));
+        Assert.EndsWith("installed, 1 could not be checked", tools.Summary);
+        var texts = window.GetVisualDescendants().OfType<ComponentRowView>().Single(r => r.Title == "kubectl").GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+        Assert.Contains("not checked", texts);
+        Assert.Contains(texts, t => t?.Contains("No connection to github.com") == true);
+        window.Close();
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_release_that_waits_is_counted_and_can_be_taken_now() => HeadlessUi.Run(() =>
+    {
+        var setup = WithKubectl(r => r with { Installed = "1.33.0", Newest = "1.34.0", WaitsUntil = DateTime.UtcNow.AddDays(3) });
+        var (window, _, tools) = Open(setup);
+        Assert.EndsWith("installed, 1 update waiting", tools.Summary);
+        Assert.False(tools.HasUpdates);
+        Assert.True(HasButton(window.GetVisualDescendants().OfType<ComponentRowView>().Single(r => r.Title == "kubectl"), "Update now"));
+        tools.UpdateCommand.Execute(tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Kubectl"));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["update Kubectl"], setup.Calls);
+        setup.Release();
+        window.Close();
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_move_to_the_chosen_version_is_not_called_an_update() => HeadlessUi.Run(() =>
+    {
+        var setup = WithKubectl(r => r with { Installed = "1.34.0", Newest = "1.33.0", Target = "1.33.0", CanUpdate = true });
+        var (shell, tools) = Page(setup);
+        Assert.EndsWith("installed, 1 to move to the version you chose", tools.Summary);
+        tools.UpdateAllCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Moving kubectl to 1.33.0", tools.Run!.Heading);
+        setup.Release();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Moved kubectl to 1.33.0", shell.Notices.Toasts.Last().Message);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Update_shows_at_once_that_it_checks_what_uses_the_files() => HeadlessUi.Run(() =>
+    {
+        var setup = WithKubectl(r => r with { Installed = "1.33.0", Newest = "1.34.0", CanUpdate = true });
+        setup.LockHold = new();
+        var (shell, tools) = Page(setup);
+        ComponentItem Kubectl() => tools.Groups.SelectMany(g => g.Items).Single(i => i.Row.Id == "Kubectl");
+
+        tools.UpdateCommand.Execute(Kubectl());
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(tools.IsBusy);
+        Assert.True(tools.ShowsProgress);
+        Assert.Equal(ToolsViewModel.CheckingText, Kubectl().BusyText);
+        Assert.Empty(setup.Calls);
+
+        setup.LockHold.SetResult([new Dockyard.Core.LockingProcess(1, "kubectl", "kubectl get pods")]);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(tools.IsBusy);
+        Assert.Null(Kubectl().BusyText);
+        Assert.Equal("Stop running processes?", shell.Notices.Dialog!.Title);
+        return Task.CompletedTask;
+    });
+
     [Theory]
     [InlineData("1.2.3", true)]
-    [InlineData(" latest ", true)]
-    [InlineData("LATEST", true)]
+    [InlineData("0.17.0-beta.1", true)]
+    [InlineData("latest", false)]
     [InlineData("1.2", false)]
-    [InlineData("v1.2.3", false)]
-    [InlineData("", false)]
-    public void A_held_version_is_a_plain_version_or_latest(string text, bool accepted) =>
+    [InlineData(" v1.2.3 ", true)]
+    [InlineData("version", false)]
+    [InlineData("", true)]
+    public void A_held_version_is_a_version_or_its_tag(string text, bool accepted) =>
         Assert.Equal(accepted, ToolsViewModel.HoldProblem(text) is null);
 }

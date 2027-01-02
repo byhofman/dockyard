@@ -1,0 +1,953 @@
+{
+ "schemaVersion": 1,
+ "lens": "gaps",
+ "repo": "byhofman/dockyard",
+ "date": "2027-01-01",
+ "mode": "full",
+ "range": {
+  "from": null,
+  "to": "cc029407097bee16f4962a7c0c3a1caac209d261"
+ },
+ "items": [
+  {
+   "id": "entity:container",
+   "kind": "entity",
+   "label": "A container",
+   "checks": [
+    {
+     "check": "erase-account",
+     "status": "n/a",
+     "reason": "There are no accounts: a desktop app for one user. What uninstalling removes is the operations and done lenses' matter."
+    },
+    {
+     "check": "share",
+     "status": "n/a",
+     "reason": "Nothing is shared with other people: everything is on this computer and there are no accounts."
+    },
+    {
+     "check": "unshare",
+     "status": "n/a",
+     "reason": "There is no sharing to take back: no accounts and no other users."
+    },
+    {
+     "check": "access-enforced",
+     "status": "n/a",
+     "reason": "No accounts or roles, so there is no other user's data behind the same API; the engine is reached over this user's own pipe or socket."
+    },
+    {
+     "check": "state-signed-out",
+     "status": "n/a",
+     "reason": "There is no sign-in to Dockyard."
+    },
+    {
+     "check": "state-no-plan",
+     "status": "n/a",
+     "reason": "There are no plans or paid tiers."
+    },
+    {
+     "check": "reorder",
+     "status": "n/a",
+     "reason": "Lists are sorted by a column the user picks (decision of 2026-12-01 on sorting); there is no order of the user's own to keep."
+    },
+    {
+     "check": "state-offline",
+     "status": "checked",
+     "basis": "An engine that is down puts a full state with Start engine over the section: src/Dockyard.Dashboard/Shell/ShellViewModel.cs:70 and src/Dockyard.Dashboard/Shell/MainWindow.axaml:475."
+    },
+    {
+     "check": "create",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-12"
+     ]
+    },
+    {
+     "check": "read",
+     "status": "checked",
+     "basis": "Name, state, ports, CPU and memory in the row; logs, inspect, files, domains and links in the detail (src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs:331; docs/reference.md:156)."
+    },
+    {
+     "check": "edit",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-13",
+      "gaps-2027-01-01-01"
+     ]
+    },
+    {
+     "check": "delete",
+     "status": "checked",
+     "basis": "Row, detail, selection bar and the Delete key all go to AskRemove (src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs:371, src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml.cs:97). On the command line it is docker rm."
+    },
+    {
+     "check": "undo-destructive",
+     "status": "checked",
+     "basis": "Removal cannot be undone and asks first: docs/decisions.md:1355 decides that each removal asks in one dialog that names the thing."
+    },
+    {
+     "check": "restore",
+     "status": "n/a",
+     "reason": "The engine has no trash: a removed container is gone, and the dialog before it says what goes."
+    },
+    {
+     "check": "undo-shared",
+     "status": "checked",
+     "basis": "There is one user, but docker and Compose change containers too: the list follows the engine's events and the picks survive by key (src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs:338). A refresh that fails is code-2027-01-01-32."
+    },
+    {
+     "check": "search",
+     "status": "checked",
+     "basis": "The list filters while typing and the search box finds containers of every section (src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs:263)."
+    },
+    {
+     "check": "bulk-select",
+     "status": "checked",
+     "basis": "Start, stop, restart, logs and remove for several (src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs:59)."
+    },
+    {
+     "check": "export-portable",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-14"
+     ]
+    },
+    {
+     "check": "import",
+     "status": "blocked",
+     "reason": "Importing from another Docker makes containers again with their settings (EngineImporter.CreateRequest, src/Dockyard.Engine/EngineImporter.cs:157; tests/Dockyard.Engine.Tests/EngineImporterTests.cs), but whether a real import is complete needs two live engines."
+    },
+    {
+     "check": "state-empty",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-02"
+     ]
+    },
+    {
+     "check": "state-loading-error",
+     "status": "checked",
+     "basis": "A lost connection shows the engine state (src/Dockyard.Dashboard/Shell/ShellViewModel.cs:70) and a failed action becomes a toast through Notices.ShowError. One container that could not be refreshed is code-2027-01-01-32."
+    }
+   ]
+  },
+  {
+   "id": "entity:compose-project",
+   "kind": "entity",
+   "label": "A compose project",
+   "checks": [
+    {
+     "check": "erase-account",
+     "status": "n/a",
+     "reason": "There are no accounts: a desktop app for one user. What uninstalling removes is the operations and done lenses' matter."
+    },
+    {
+     "check": "share",
+     "status": "n/a",
+     "reason": "Nothing is shared with other people: everything is on this computer and there are no accounts."
+    },
+    {
+     "check": "unshare",
+     "status": "n/a",
+     "reason": "There is no sharing to take back: no accounts and no other users."
+    },
+    {
+     "check": "access-enforced",
+     "status": "n/a",
+     "reason": "No accounts or roles, so there is no other user's data behind the same API; the engine is reached over this user's own pipe or socket."
+    },
+    {
+     "check": "state-signed-out",
+     "status": "n/a",
+     "reason": "There is no sign-in to Dockyard."
+    },
+    {
+     "check": "state-no-plan",
+     "status": "n/a",
+     "reason": "There are no plans or paid tiers."
+    },
+    {
+     "check": "reorder",
+     "status": "n/a",
+     "reason": "Lists are sorted by a column the user picks (decision of 2026-12-01 on sorting); there is no order of the user's own to keep."
+    },
+    {
+     "check": "state-offline",
+     "status": "checked",
+     "basis": "An engine that is down puts a full state with Start engine over the section: src/Dockyard.Dashboard/Shell/ShellViewModel.cs:70 and src/Dockyard.Dashboard/Shell/MainWindow.axaml:475."
+    },
+    {
+     "check": "create",
+     "status": "checked",
+     "basis": "Open compose file… starts a project from its file (src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs:284). With a filter on, it is not started: code-2027-01-01-39. On the command line it is docker compose up."
+    },
+    {
+     "check": "read",
+     "status": "checked",
+     "basis": "Services with their containers, the files and the logs in the detail (src/Dockyard.Dashboard/Features/Containers/ComposeDetailViewModel.cs:47)."
+    },
+    {
+     "check": "edit",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-03"
+     ]
+    },
+    {
+     "check": "delete",
+     "status": "checked",
+     "basis": "Remove containers runs docker compose down, with volumes and images as choices (src/Dockyard.Dashboard/Features/Containers/ComposeProjects.cs:88); a recent project is forgotten with Forget (src/Dockyard.Dashboard/Features/Containers/ComposeDetailViewModel.cs:44)."
+    },
+    {
+     "check": "undo-destructive",
+     "status": "checked",
+     "basis": "The dialog names what goes and what stays (src/Dockyard.Dashboard/Features/Containers/ComposeProjects.cs:88)."
+    },
+    {
+     "check": "restore",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-04"
+     ]
+    },
+    {
+     "check": "undo-shared",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-05"
+     ]
+    },
+    {
+     "check": "search",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-15"
+     ]
+    },
+    {
+     "check": "bulk-select",
+     "status": "checked",
+     "basis": "A picked project stands for its containers in start, stop, restart and remove (src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs:172), as the decision at docs/decisions.md:1354 says."
+    },
+    {
+     "check": "export-portable",
+     "status": "checked",
+     "basis": "A project is its compose file, which stays the user's own file in their folder; Dockyard keeps only its path (src/Dockyard.Dashboard/Common/DashboardSettings.cs:9)."
+    },
+    {
+     "check": "import",
+     "status": "checked",
+     "basis": "Any compose file opens through the file picker (src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml.cs:50)."
+    },
+    {
+     "check": "state-empty",
+     "status": "checked",
+     "basis": "The shared list's empty state offers Open compose file… (src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml:224); the wrong text under a search is raised on entity:container."
+    },
+    {
+     "check": "state-loading-error",
+     "status": "checked",
+     "basis": "A compose file with an error names the line (src/Dockyard.Dashboard/Features/Containers/ComposeFile.cs:43), and failures of docker compose reach the toast and the activity log through showError."
+    }
+   ]
+  },
+  {
+   "id": "entity:cluster",
+   "kind": "entity",
+   "label": "A kind cluster",
+   "checks": [
+    {
+     "check": "erase-account",
+     "status": "n/a",
+     "reason": "There are no accounts: a desktop app for one user. What uninstalling removes is the operations and done lenses' matter."
+    },
+    {
+     "check": "share",
+     "status": "n/a",
+     "reason": "Nothing is shared with other people: everything is on this computer and there are no accounts."
+    },
+    {
+     "check": "unshare",
+     "status": "n/a",
+     "reason": "There is no sharing to take back: no accounts and no other users."
+    },
+    {
+     "check": "access-enforced",
+     "status": "n/a",
+     "reason": "No accounts or roles, so there is no other user's data behind the same API; the engine is reached over this user's own pipe or socket."
+    },
+    {
+     "check": "state-signed-out",
+     "status": "n/a",
+     "reason": "There is no sign-in to Dockyard."
+    },
+    {
+     "check": "state-no-plan",
+     "status": "n/a",
+     "reason": "There are no plans or paid tiers."
+    },
+    {
+     "check": "reorder",
+     "status": "n/a",
+     "reason": "Lists are sorted by a column the user picks (decision of 2026-12-01 on sorting); there is no order of the user's own to keep."
+    },
+    {
+     "check": "state-offline",
+     "status": "checked",
+     "basis": "An engine that is down puts a full state with Start engine over the section: src/Dockyard.Dashboard/Shell/ShellViewModel.cs:70 and src/Dockyard.Dashboard/Shell/MainWindow.axaml:475."
+    },
+    {
+     "check": "create",
+     "status": "checked",
+     "basis": "New cluster in the dashboard (src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs:33) and dockyard cluster create (src/Dockyard.Cli/ClusterCommands/CreateSettings.cs:25)."
+    },
+    {
+     "check": "read",
+     "status": "checked",
+     "basis": "Cluster detail with access, nodes, storage and definition; on the command line cluster ls and describe (src/Dockyard.Cli/ClusterCommands/ClusterListCommand.cs:56)."
+    },
+    {
+     "check": "edit",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-06",
+      "gaps-2027-01-01-16"
+     ]
+    },
+    {
+     "check": "delete",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-17"
+     ]
+    },
+    {
+     "check": "undo-destructive",
+     "status": "checked",
+     "basis": "Delete asks and says the nodes, what is in it and its context go (src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs:448). An upgrade that deletes without saying so is code-2027-01-01-01."
+    },
+    {
+     "check": "restore",
+     "status": "checked",
+     "basis": "A cluster whose remake failed is kept as lost and can be made again or forgotten (src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs:36); a deleted one is gone, which the dialog says."
+    },
+    {
+     "check": "undo-shared",
+     "status": "checked",
+     "basis": "kind and the dockyard command change clusters too: a definition kept aside is read again at each use (src/Dockyard.Cli/Clusters.cs:134) and the kubeconfig is changed under a lock (docs/decisions.md:1438)."
+    },
+    {
+     "check": "search",
+     "status": "checked",
+     "basis": "Cluster rows are part of the containers list and of the search across sections (src/Dockyard.Dashboard/Features/Containers/ContainersViewModel.cs:263)."
+    },
+    {
+     "check": "bulk-select",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-18"
+     ]
+    },
+    {
+     "check": "export-portable",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-19"
+     ]
+    },
+    {
+     "check": "import",
+     "status": "checked",
+     "basis": "A definition can be given to cluster recreate and edited in the dashboard, and Duplicate… starts from another cluster's (src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs:50). A given definition without a saved one is raised under edit."
+    },
+    {
+     "check": "state-empty",
+     "status": "checked",
+     "basis": "The shared list's empty state offers New cluster (src/Dockyard.Dashboard/Features/Containers/ContainersView.axaml:225), with a hint when kind is missing (src/Dockyard.Dashboard/Features/Clusters/ClustersViewModel.cs:32)."
+    },
+    {
+     "check": "state-loading-error",
+     "status": "checked",
+     "basis": "A failure stays in the dialog to read or retry (docs/decisions.md:1355); the detail's storage can be read again (src/Dockyard.Dashboard/Features/Clusters/ClusterDetail.cs:42). A failed command read as \"not there\" is code-2027-01-01-49."
+    }
+   ]
+  },
+  {
+   "id": "entity:image",
+   "kind": "entity",
+   "label": "An image",
+   "checks": [
+    {
+     "check": "erase-account",
+     "status": "n/a",
+     "reason": "There are no accounts: a desktop app for one user. What uninstalling removes is the operations and done lenses' matter."
+    },
+    {
+     "check": "share",
+     "status": "n/a",
+     "reason": "Nothing is shared with other people: everything is on this computer and there are no accounts."
+    },
+    {
+     "check": "unshare",
+     "status": "n/a",
+     "reason": "There is no sharing to take back: no accounts and no other users."
+    },
+    {
+     "check": "access-enforced",
+     "status": "n/a",
+     "reason": "No accounts or roles, so there is no other user's data behind the same API; the engine is reached over this user's own pipe or socket."
+    },
+    {
+     "check": "state-signed-out",
+     "status": "n/a",
+     "reason": "There is no sign-in to Dockyard."
+    },
+    {
+     "check": "state-no-plan",
+     "status": "n/a",
+     "reason": "There are no plans or paid tiers."
+    },
+    {
+     "check": "reorder",
+     "status": "n/a",
+     "reason": "Lists are sorted by a column the user picks (decision of 2026-12-01 on sorting); there is no order of the user's own to keep."
+    },
+    {
+     "check": "state-offline",
+     "status": "checked",
+     "basis": "An engine that is down puts a full state with Start engine over the section: src/Dockyard.Dashboard/Shell/ShellViewModel.cs:70 and src/Dockyard.Dashboard/Shell/MainWindow.axaml:475."
+    },
+    {
+     "check": "create",
+     "status": "checked",
+     "basis": "Pull… (src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs:25); building is docker build's, whose history has a section of its own (docs/reference.md:161)."
+    },
+    {
+     "check": "read",
+     "status": "checked",
+     "basis": "Details, layers, files and a vulnerability scan (src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs:32)."
+    },
+    {
+     "check": "edit",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-20"
+     ]
+    },
+    {
+     "check": "delete",
+     "status": "checked",
+     "basis": "Remove for one or several and Remove untagged (src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs:28)."
+    },
+    {
+     "check": "undo-destructive",
+     "status": "checked",
+     "basis": "Removing asks and names the images (src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs:255)."
+    },
+    {
+     "check": "restore",
+     "status": "n/a",
+     "reason": "The engine has no trash; an image from a registry is pulled again, and the dialog before removal names what goes."
+    },
+    {
+     "check": "undo-shared",
+     "status": "checked",
+     "basis": "Other tools change images as well: the section reloads on the engine's events and keeps the picks by key (src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs:26, SelectableSection.Key). Files of another image showing is code-2027-01-01-42."
+    },
+    {
+     "check": "search",
+     "status": "checked",
+     "basis": "Filters on its words, and the search box finds images from every section (src/Dockyard.Dashboard/Sections/SelectableSection.cs:70)."
+    },
+    {
+     "check": "bulk-select",
+     "status": "checked",
+     "basis": "Remove and load into a cluster for several (src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs:31)."
+    },
+    {
+     "check": "export-portable",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-21"
+     ]
+    },
+    {
+     "check": "import",
+     "status": "blocked",
+     "reason": "Importing from another Docker copies its images (src/Dockyard.Engine/EngineImporter.cs:12), but that it copies them all needs two live engines."
+    },
+    {
+     "check": "state-empty",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-07"
+     ]
+    },
+    {
+     "check": "state-loading-error",
+     "status": "checked",
+     "basis": "A failed load shows its reason with Retry (src/Dockyard.Dashboard/Features/Resources/ImagesView.axaml:28, src/Dockyard.Dashboard/Sections/SectionViewModel.cs:106)."
+    }
+   ]
+  },
+  {
+   "id": "entity:volume",
+   "kind": "entity",
+   "label": "A volume",
+   "checks": [
+    {
+     "check": "erase-account",
+     "status": "n/a",
+     "reason": "There are no accounts: a desktop app for one user. What uninstalling removes is the operations and done lenses' matter."
+    },
+    {
+     "check": "share",
+     "status": "n/a",
+     "reason": "Nothing is shared with other people: everything is on this computer and there are no accounts."
+    },
+    {
+     "check": "unshare",
+     "status": "n/a",
+     "reason": "There is no sharing to take back: no accounts and no other users."
+    },
+    {
+     "check": "access-enforced",
+     "status": "n/a",
+     "reason": "No accounts or roles, so there is no other user's data behind the same API; the engine is reached over this user's own pipe or socket."
+    },
+    {
+     "check": "state-signed-out",
+     "status": "n/a",
+     "reason": "There is no sign-in to Dockyard."
+    },
+    {
+     "check": "state-no-plan",
+     "status": "n/a",
+     "reason": "There are no plans or paid tiers."
+    },
+    {
+     "check": "reorder",
+     "status": "n/a",
+     "reason": "Lists are sorted by a column the user picks (decision of 2026-12-01 on sorting); there is no order of the user's own to keep."
+    },
+    {
+     "check": "state-offline",
+     "status": "checked",
+     "basis": "An engine that is down puts a full state with Start engine over the section: src/Dockyard.Dashboard/Shell/ShellViewModel.cs:70 and src/Dockyard.Dashboard/Shell/MainWindow.axaml:475."
+    },
+    {
+     "check": "create",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-22"
+     ]
+    },
+    {
+     "check": "read",
+     "status": "checked",
+     "basis": "Size, what uses it, its files and its location (src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs:23)."
+    },
+    {
+     "check": "edit",
+     "status": "checked",
+     "basis": "A volume has no field the engine can change. Its files open in the same browser as a container's; losing an edited file there is raised on entity:container (src/Dockyard.Dashboard/Parts/Files/FileBrowserViewModel.cs:95)."
+    },
+    {
+     "check": "delete",
+     "status": "checked",
+     "basis": "Remove for one or several, and Remove unused (src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs:22)."
+    },
+    {
+     "check": "undo-destructive",
+     "status": "checked",
+     "basis": "Removing asks and names the volumes (src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs:95, src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs:106)."
+    },
+    {
+     "check": "restore",
+     "status": "n/a",
+     "reason": "The engine has no trash: a removed volume's data is gone, which is why it asks first and Export exists."
+    },
+    {
+     "check": "undo-shared",
+     "status": "checked",
+     "basis": "Containers write to a volume while it is shown; the list reloads on the engine's events and keeps picks by key (SelectableSection.Key), and a file is written back with the entry it was read from (src/Dockyard.Dashboard/Parts/Files/FileBrowserViewModel.cs:280)."
+    },
+    {
+     "check": "search",
+     "status": "checked",
+     "basis": "Filters on its words, and the search box finds volumes from every section (src/Dockyard.Dashboard/Sections/SelectableSection.cs:70)."
+    },
+    {
+     "check": "bulk-select",
+     "status": "checked",
+     "basis": "Several can be removed at once (src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs:95)."
+    },
+    {
+     "check": "export-portable",
+     "status": "checked",
+     "basis": "Export… writes the files to a folder and says how many and what it skipped (src/Dockyard.Dashboard/Features/Resources/VolumesViewModel.cs:197)."
+    },
+    {
+     "check": "import",
+     "status": "blocked",
+     "reason": "Importing from another Docker copies volumes (src/Dockyard.Engine/EngineImporter.cs:12); completeness needs two live engines. A failed copy that is skipped next time is code-2027-01-01-31."
+    },
+    {
+     "check": "state-empty",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-08"
+     ]
+    },
+    {
+     "check": "state-loading-error",
+     "status": "checked",
+     "basis": "A failed load shows its reason with Retry (src/Dockyard.Dashboard/Features/Resources/VolumesView.axaml:23, src/Dockyard.Dashboard/Sections/SectionViewModel.cs:106)."
+    }
+   ]
+  },
+  {
+   "id": "entity:network",
+   "kind": "entity",
+   "label": "A network",
+   "checks": [
+    {
+     "check": "erase-account",
+     "status": "n/a",
+     "reason": "There are no accounts: a desktop app for one user. What uninstalling removes is the operations and done lenses' matter."
+    },
+    {
+     "check": "share",
+     "status": "n/a",
+     "reason": "Nothing is shared with other people: everything is on this computer and there are no accounts."
+    },
+    {
+     "check": "unshare",
+     "status": "n/a",
+     "reason": "There is no sharing to take back: no accounts and no other users."
+    },
+    {
+     "check": "access-enforced",
+     "status": "n/a",
+     "reason": "No accounts or roles, so there is no other user's data behind the same API; the engine is reached over this user's own pipe or socket."
+    },
+    {
+     "check": "state-signed-out",
+     "status": "n/a",
+     "reason": "There is no sign-in to Dockyard."
+    },
+    {
+     "check": "state-no-plan",
+     "status": "n/a",
+     "reason": "There are no plans or paid tiers."
+    },
+    {
+     "check": "reorder",
+     "status": "n/a",
+     "reason": "Lists are sorted by a column the user picks (decision of 2026-12-01 on sorting); there is no order of the user's own to keep."
+    },
+    {
+     "check": "state-offline",
+     "status": "checked",
+     "basis": "An engine that is down puts a full state with Start engine over the section: src/Dockyard.Dashboard/Shell/ShellViewModel.cs:70 and src/Dockyard.Dashboard/Shell/MainWindow.axaml:475."
+    },
+    {
+     "check": "create",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-23"
+     ]
+    },
+    {
+     "check": "read",
+     "status": "checked",
+     "basis": "Driver, subnet and the containers on it with their addresses (src/Dockyard.Dashboard/Features/Resources/NetworksViewModel.cs:122)."
+    },
+    {
+     "check": "edit",
+     "status": "checked",
+     "basis": "What the engine can change is who is on it: Connect and Disconnect (src/Dockyard.Dashboard/Features/Resources/NetworksViewModel.cs:34)."
+    },
+    {
+     "check": "delete",
+     "status": "checked",
+     "basis": "Remove for one or several and Remove unused; Docker's own stay (src/Dockyard.Dashboard/Features/Resources/NetworksViewModel.cs:136)."
+    },
+    {
+     "check": "undo-destructive",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-09"
+     ]
+    },
+    {
+     "check": "restore",
+     "status": "n/a",
+     "reason": "The engine has no trash; a removed network holds no data and is made again with Create or by Compose."
+    },
+    {
+     "check": "undo-shared",
+     "status": "checked",
+     "basis": "Other tools change networks as well: the section reloads on the engine's events (src/Dockyard.Dashboard/Features/Resources/NetworksViewModel.cs:41)."
+    },
+    {
+     "check": "search",
+     "status": "checked",
+     "basis": "Filters on name, driver and subnet (src/Dockyard.Dashboard/Features/Resources/NetworksViewModel.cs:114)."
+    },
+    {
+     "check": "bulk-select",
+     "status": "checked",
+     "basis": "Several can be removed at once (src/Dockyard.Dashboard/Features/Resources/NetworksViewModel.cs:137)."
+    },
+    {
+     "check": "export-portable",
+     "status": "n/a",
+     "reason": "A network holds no data of the user's: a name, a driver and a subnet, all shown and made again by Compose."
+    },
+    {
+     "check": "import",
+     "status": "blocked",
+     "reason": "Whether an import from another Docker brings the user's own networks along with the containers on them needs two live engines; the code path starts at src/Dockyard.Engine/EngineImporter.cs:12."
+    },
+    {
+     "check": "state-empty",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-10"
+     ]
+    },
+    {
+     "check": "state-loading-error",
+     "status": "checked",
+     "basis": "A failed load shows its reason with Retry (src/Dockyard.Dashboard/Features/Resources/NetworksView.axaml:25, src/Dockyard.Dashboard/Sections/SectionViewModel.cs:106)."
+    }
+   ]
+  },
+  {
+   "id": "entity:registry",
+   "kind": "entity",
+   "label": "A registry sign-in",
+   "checks": [
+    {
+     "check": "erase-account",
+     "status": "n/a",
+     "reason": "There are no accounts: a desktop app for one user. What uninstalling removes is the operations and done lenses' matter."
+    },
+    {
+     "check": "share",
+     "status": "n/a",
+     "reason": "Nothing is shared with other people: everything is on this computer and there are no accounts."
+    },
+    {
+     "check": "unshare",
+     "status": "n/a",
+     "reason": "There is no sharing to take back: no accounts and no other users."
+    },
+    {
+     "check": "access-enforced",
+     "status": "n/a",
+     "reason": "No accounts or roles, so there is no other user's data behind the same API; the engine is reached over this user's own pipe or socket."
+    },
+    {
+     "check": "state-signed-out",
+     "status": "n/a",
+     "reason": "There is no sign-in to Dockyard."
+    },
+    {
+     "check": "state-no-plan",
+     "status": "n/a",
+     "reason": "There are no plans or paid tiers."
+    },
+    {
+     "check": "reorder",
+     "status": "n/a",
+     "reason": "A short settings list in a fixed order; the order has no meaning to docker or to name lookup."
+    },
+    {
+     "check": "create",
+     "status": "checked",
+     "basis": "Log in… runs docker login with the password on stdin (src/Dockyard.Dashboard/Features/Setup/Registries.cs:111); on the command line it is docker login (docs/reference.md:164)."
+    },
+    {
+     "check": "read",
+     "status": "checked",
+     "basis": "Each registry with its user, from docker's own config and credential stores (src/Dockyard.Dashboard/Features/Setup/Registries.cs:23)."
+    },
+    {
+     "check": "edit",
+     "status": "checked",
+     "basis": "Log in again… opens with the registry and the user filled in (src/Dockyard.Dashboard/Features/Setup/RegistriesViewModel.cs:50)."
+    },
+    {
+     "check": "delete",
+     "status": "checked",
+     "basis": "Log out… (src/Dockyard.Dashboard/Features/Setup/RegistriesViewModel.cs:66)."
+    },
+    {
+     "check": "undo-destructive",
+     "status": "checked",
+     "basis": "Logging out asks and names the registry (src/Dockyard.Dashboard/Features/Setup/RegistriesViewModel.cs:66)."
+    },
+    {
+     "check": "restore",
+     "status": "n/a",
+     "reason": "A login is not kept after logging out, on purpose: the password is a secret. Logging in again makes it."
+    },
+    {
+     "check": "undo-shared",
+     "status": "checked",
+     "basis": "docker login in a terminal changes the same file; Dockyard keeps no copy and reads it at each List (src/Dockyard.Dashboard/Features/Setup/Registries.cs:27)."
+    },
+    {
+     "check": "search",
+     "status": "n/a",
+     "reason": "A handful of logins in a settings page, not a long list."
+    },
+    {
+     "check": "bulk-select",
+     "status": "n/a",
+     "reason": "The lists with several picks are named in the decision (docs/decisions.md:1354); registries are not among them."
+    },
+    {
+     "check": "export-portable",
+     "status": "n/a",
+     "reason": "The logins are in docker's own config.json and credential store, and a file with secrets is not something to export."
+    },
+    {
+     "check": "import",
+     "status": "n/a",
+     "reason": "Logins docker already has are shown as they are: it is docker's own file."
+    },
+    {
+     "check": "state-empty",
+     "status": "checked",
+     "basis": "Says docker is not logged in and that public images pull without it, with Log in… on the page (src/Dockyard.Dashboard/Features/Setup/RegistriesView.axaml:18)."
+    },
+    {
+     "check": "state-loading-error",
+     "status": "checked",
+     "basis": "A config.json that cannot be read shows its reason in place of the list (src/Dockyard.Dashboard/Features/Setup/RegistriesViewModel.cs:42); opening the page reads it again."
+    },
+    {
+     "check": "state-offline",
+     "status": "checked",
+     "basis": "The list comes from files on this computer and needs neither the engine nor the network (src/Dockyard.Dashboard/Features/Setup/Registries.cs:25)."
+    }
+   ]
+  },
+  {
+   "id": "entity:domain",
+   "kind": "entity",
+   "label": "A domain of the user's own",
+   "checks": [
+    {
+     "check": "erase-account",
+     "status": "n/a",
+     "reason": "There are no accounts: a desktop app for one user. What uninstalling removes is the operations and done lenses' matter."
+    },
+    {
+     "check": "share",
+     "status": "n/a",
+     "reason": "Nothing is shared with other people: everything is on this computer and there are no accounts."
+    },
+    {
+     "check": "unshare",
+     "status": "n/a",
+     "reason": "There is no sharing to take back: no accounts and no other users."
+    },
+    {
+     "check": "access-enforced",
+     "status": "n/a",
+     "reason": "No accounts or roles, so there is no other user's data behind the same API; the engine is reached over this user's own pipe or socket."
+    },
+    {
+     "check": "state-signed-out",
+     "status": "n/a",
+     "reason": "There is no sign-in to Dockyard."
+    },
+    {
+     "check": "state-no-plan",
+     "status": "n/a",
+     "reason": "There are no plans or paid tiers."
+    },
+    {
+     "check": "reorder",
+     "status": "n/a",
+     "reason": "A short settings list in a fixed order; the order has no meaning to docker or to name lookup."
+    },
+    {
+     "check": "create",
+     "status": "checked",
+     "basis": "Add… in the dashboard with a check while typing (src/Dockyard.Dashboard/Features/Setup/DomainsViewModel.cs:45) and dockyard domain add (src/Dockyard.Cli/CliApp.cs:56)."
+    },
+    {
+     "check": "read",
+     "status": "finding",
+     "findings": [
+      "gaps-2027-01-01-11"
+     ]
+    },
+    {
+     "check": "edit",
+     "status": "n/a",
+     "reason": "A domain is only its name, and its certificate authority is made for that name: another name is another domain."
+    },
+    {
+     "check": "delete",
+     "status": "checked",
+     "basis": "Remove in the dashboard and dockyard domain remove take the trust, the key and the DNS rule back (src/Dockyard.Setup/Hosts/DomainDeclaration.cs:39)."
+    },
+    {
+     "check": "undo-destructive",
+     "status": "checked",
+     "basis": "Removing asks and names the domain (src/Dockyard.Dashboard/Features/Setup/DomainsViewModel.cs:81)."
+    },
+    {
+     "check": "restore",
+     "status": "n/a",
+     "reason": "The authority's key is destroyed on purpose when the domain goes; adding the domain again makes a new one."
+    },
+    {
+     "check": "undo-shared",
+     "status": "checked",
+     "basis": "The command and the dashboard change the same list: both read the settings again before they write (src/Dockyard.Setup/Hosts/DomainDeclaration.cs:15)."
+    },
+    {
+     "check": "search",
+     "status": "n/a",
+     "reason": "A handful of names in a settings page, not a long list."
+    },
+    {
+     "check": "bulk-select",
+     "status": "n/a",
+     "reason": "The lists with several picks are named in the decision (docs/decisions.md:1354); domains are not among them."
+    },
+    {
+     "check": "export-portable",
+     "status": "n/a",
+     "reason": "A domain is a name the user typed, kept in settings.json; its key must not leave the computer."
+    },
+    {
+     "check": "import",
+     "status": "n/a",
+     "reason": "A domain is one name to type; there is no list elsewhere to bring in."
+    },
+    {
+     "check": "state-empty",
+     "status": "checked",
+     "basis": "Says there are no own domains yet and what answers without one (src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml:16), with Add on the page (src/Dockyard.Dashboard/Features/Setup/DomainsViewModel.cs:23)."
+    },
+    {
+     "check": "state-loading-error",
+     "status": "checked",
+     "basis": "The reason is shown in place of the list (src/Dockyard.Dashboard/Features/Setup/DomainsView.axaml:15); a failed add or remove stays in its dialog."
+    },
+    {
+     "check": "state-offline",
+     "status": "checked",
+     "basis": "A domain can be added while the engine is down: the log says Dockyard answers for it once the engine runs (src/Dockyard.Setup/Hosts/DomainDeclaration.cs:72)."
+    }
+   ]
+  }
+ ]
+}

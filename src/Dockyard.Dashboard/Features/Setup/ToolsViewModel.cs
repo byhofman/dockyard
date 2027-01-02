@@ -12,7 +12,7 @@ sealed class ToolsViewModel : Observable
     readonly ToolCheck? tools;
     IReadOnlyList<ComponentGroup> groups = [];
     SetupRun? run;
-    bool isLoading;
+    bool isLoading, isChecking;
     // By component: the rows are made anew on every load, also while a run goes on.
     readonly Dictionary<string, string> busy = [];
 
@@ -24,12 +24,14 @@ sealed class ToolsViewModel : Observable
         var definition = source.SettingDefinitions.First(d => d.Key == SettingDefinitions.Source);
         SourceSetting = new SettingItem(definition, source.GetSetting(definition.Key), ChangeSource);
         var prereleases = source.SettingDefinitions.First(d => d.Key == SettingDefinitions.IncludePrereleases);
-        PrereleaseSetting = new SettingItem(prereleases, source.GetSetting(prereleases.Key), ChangePrereleases);
+        PrereleaseSetting = new SettingItem(prereleases, source.GetSetting(prereleases.Key), ChangeWhatIsOffered);
+        var cooldown = source.SettingDefinitions.First(d => d.Key == SettingDefinitions.UpdateCooldown);
+        CooldownSetting = new SettingItem(cooldown, source.GetSetting(cooldown.Key), ChangeWhatIsOffered);
         RefreshCommand = new Command(Load, () => !IsBusy);
         UpdateAllCommand = new Command(UpdateAll, () => !IsBusy && HasUpdates);
         ImportCommand = new Command(AskImport, () => !IsBusy);
         AddCommand = new Command<ComponentItem>(item => Act(item, $"Adding {item.Row.Title}", "Adding…", $"Added {item.Row.Title}", p => source.Add(item.Row.Id, p)));
-        UpdateCommand = new Command<ComponentItem>(item => Act(item, $"Updating {item.Row.Title}", "Updating…", $"Updated {item.Row.Title}", p => source.Update([item.Row.Id], p), ids: [item.Row.Id]));
+        UpdateCommand = new Command<ComponentItem>(UpdateOne);
         RemoveCommand = new Command<ComponentItem>(AskRemove);
         HoldCommand = new Command<ComponentItem>(AskHold);
         UninstallCommand = new Command(AskUninstall, () => !IsBusy);
@@ -38,6 +40,7 @@ sealed class ToolsViewModel : Observable
 
     public SettingItem SourceSetting { get; }
     public SettingItem PrereleaseSetting { get; }
+    public SettingItem CooldownSetting { get; }
     public IReadOnlyList<ComponentGroup> Groups { get => groups; private set { if (Set(ref groups, value)) Raise(nameof(HasUpdates), nameof(Summary), nameof(IsEmpty)); } }
     public bool IsEmpty => groups.Count == 0 && hasLoaded;
     public bool IsLoading { get => isLoading; private set { if (Set(ref isLoading, value)) Raise(nameof(IsEmpty), nameof(Summary), nameof(ShowsProgress)); } }
@@ -55,15 +58,24 @@ sealed class ToolsViewModel : Observable
         {
             if (!hasLoaded) return loadFailed ? "Could not check what is installed. Check for updates to try again." : "Checking what is installed…";
             var installed = Items.Count(i => i.Row.Installed is not null);
-            var updates = Items.Count(i => i.Row.CanUpdate);
-            var counted = $"{installed} of {Items.Count()} installed";
-            return updates switch { 0 => counted + ", all up to date", 1 => counted + ", 1 update available", _ => $"{counted}, {updates} updates available" };
+            var moves = Items.Count(i => i.Moves);
+            var updates = Updatable.Count - moves;
+            var waiting = Items.Count(i => i.WaitText is not null);
+            var failed = Items.Count(i => i.Row.CheckError is not null);
+            List<string> parts = [$"{installed} of {Items.Count()} installed"];
+            if (updates > 0) parts.Add(updates == 1 ? "1 update available" : $"{updates} updates available");
+            if (moves > 0) parts.Add($"{moves} to move to the version you chose");
+            if (waiting > 0) parts.Add(waiting == 1 ? "1 update waiting" : $"{waiting} updates waiting");
+            if (failed > 0) parts.Add($"{failed} could not be checked");
+            if (parts.Count == 1) parts.Add("all up to date");
+            return string.Join(", ", parts);
         }
     }
 
     // What runs now or ran last; one at a time, as the facade does.
     public SetupRun? Run { get => run; private set { if (Set(ref run, value)) Raise(nameof(IsBusy), nameof(ShowsProgress)); Refresh(); } }
-    public bool IsBusy => run is { IsRunning: true };
+    public bool IsChecking => isChecking;
+    public bool IsBusy => isChecking || run is { IsRunning: true };
     public bool ShowsProgress => IsLoading || IsBusy;
 
     public Command RefreshCommand { get; }
@@ -110,7 +122,7 @@ sealed class ToolsViewModel : Observable
     // What is set, which a move that did not happen or a change from the command line makes differ from what the picker shows.
     void ShowSource()
     {
-        foreach (var item in new[] { SourceSetting, PrereleaseSetting }.Where(i => !i.IsWorking))
+        foreach (var item in new[] { SourceSetting, PrereleaseSetting, CooldownSetting }.Where(i => !i.IsWorking))
             try { item.Show(source.GetSetting(item.Definition.Key)); }
             catch (Exception ex) when (ex is InvalidOperationException or IOException) { }
     }
@@ -123,11 +135,15 @@ sealed class ToolsViewModel : Observable
         UninstallCommand.Refresh();
     }
 
+    Task UpdateOne(ComponentItem item) => item.Moves
+        ? Act(item, $"Moving {item.Row.Title} to {item.Row.Target}", "Moving…", $"Moved {item.Row.Title} to {item.Row.Target}", p => source.Update([item.Row.Id], p), ids: [item.Row.Id])
+        : Act(item, $"Updating {item.Row.Title}", "Updating…", $"Updated {item.Row.Title}", p => source.Update([item.Row.Id], p), ids: [item.Row.Id]);
+
     Task UpdateAll()
     {
         var items = Updatable;
-        return Act(items, items.Count == 1 ? $"Updating {items[0].Row.Title}" : $"Updating {items.Count} components", "Updating…",
-            items.Count == 1 ? $"Updated {items[0].Row.Title}" : $"Updated {items.Count} components",
+        if (items.Count == 1) return UpdateOne(items[0]);
+        return Act(items, $"Updating {items.Count} components", "Updating…", $"Updated {items.Count} components",
             p => source.Update(items.Select(i => i.Row.Id).ToList(), p), ids: items.Select(i => i.Row.Id).ToList());
     }
 
@@ -143,7 +159,7 @@ sealed class ToolsViewModel : Observable
     }
 
     // What has an update depends on it, so the components are checked again.
-    async Task ChangePrereleases(SettingItem item, string value)
+    async Task ChangeWhatIsOffered(SettingItem item, string value)
     {
         item.Error = null;
         try { await source.SetSetting(item.Definition.Key, value, new Progress<SetupProgress>()); }
@@ -169,22 +185,44 @@ sealed class ToolsViewModel : Observable
 
     Task AskHold(ComponentItem item)
     {
-        var field = new DialogField("Version", item.Row.Target ?? "", "1.2.3, or latest") { Validate = HoldProblem };
+        if (item.Row.NoVersionBecause is { } why)
+        {
+            notices?.Open(item.Row.Target is null
+                ? Dialog.Notice($"Version of {item.Row.Title}", why)
+                : new Dialog($"Version of {item.Row.Title}", $"It is held at {item.Row.Target}, which cannot be had here. {why}", "Follow the newest", async _ =>
+                {
+                    await source.SetTargetVersion(item.Row.Id, null);
+                    await LoadAfterChange();
+                }));
+            return Task.CompletedTask;
+        }
+        var updates = new DialogField("Updates", choices: [FollowNewest, HoldAt]) { Choice = item.Row.Target is null ? FollowNewest : HoldAt };
+        var version = new DialogField("Version", item.Row.Target ?? item.Row.Installed ?? "", "1.2.3") { Validate = HoldProblem, IsShown = item.Row.Target is not null };
+        updates.Changed += () => version.IsShown = updates.Choice == HoldAt;
         notices?.Open(new Dialog($"Version of {item.Row.Title}", HoldText(item.Row), "Set", async d =>
         {
-            var text = d.Field("Version").Value.Trim();
-            await source.SetTargetVersion(item.Row.Id, text.Equals("latest", StringComparison.OrdinalIgnoreCase) ? null : text);
+            var held = updates.Choice == HoldAt ? Typed(version.Value) : null;
+            await source.SetTargetVersion(item.Row.Id, held);
             await LoadAfterChange();
-        }, fields: [field]));
+            notices.ShowInfo(held is null ? $"{item.Row.Title} follows the newest version"
+                : held == item.Row.Installed ? $"{item.Row.Title} stays at {held}"
+                : $"{item.Row.Title} is held at {held}. Move brings it there.");
+        }, fields: [updates, version], canConfirm: _ => updates.Choice == FollowNewest || version.Value.Length > 0 && HoldProblem(version.Value) is null));
         return Task.CompletedTask;
     }
 
+    internal const string FollowNewest = "Follow the newest", HoldAt = "Hold at a version";
+
+    // A release's tag as it is copied from its page.
+    static string Typed(string text) => text.Trim() is ['v' or 'V', >= '0' and <= '9', ..] tag ? tag[1..] : text.Trim();
+
     internal static string HoldText(ComponentRow row) =>
-        $"{row.Title} is {(row.Target is { } held ? $"held at {held}" : "following the newest version")}. Give a version to hold it there, or latest to follow the newest. "
-        + "Updating moves it to that version, also from a newer one, and leaves it there.";
+        $"{row.Installed} is installed{(row.Target is null && row.Newest is { } newest ? newest == row.Installed ? ", the newest" : $"; {newest} is the newest" : "")}. "
+        + "Held at a version, updates move it there, also from a newer one, and leave it there."
+        + (row.Group == "Dockyard" ? " An older Dockyard can lack what you use now, and forgets settings it does not know." : "");
 
     internal static string? HoldProblem(string text) =>
-        text.Trim().Equals("latest", StringComparison.OrdinalIgnoreCase) || System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"^\d+\.\d+\.\d+$") ? null : "Use a version such as 1.2.3, or latest";
+        text.Trim().Length == 0 || System.Text.RegularExpressions.Regex.IsMatch(Typed(text), @"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$") ? null : "Use a version such as 1.2.3";
 
     // What goes and what stays.
     internal static string RemoveText(ComponentRow row)
@@ -248,8 +286,14 @@ sealed class ToolsViewModel : Observable
     {
         if (IsBusy) return;
         IReadOnlyList<LockingProcess> locking;
+        Checking(items, true);
         try { locking = await source.LockingProcesses(ids); }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException) { locking = []; }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException)
+        {
+            notices?.ShowInfo("Could not check whether a running program uses these files. If the update fails, close what uses them and try again.");
+            locking = [];
+        }
+        finally { Checking(items, false); }
         if (locking.Count == 0)
         {
             await Act(items, heading, busyText, doneText, act);
@@ -262,6 +306,22 @@ sealed class ToolsViewModel : Observable
             await Act(items, heading, busyText, doneText, act);
         }, danger: true));
     }
+
+    // Asking Windows which programs use the files can take a while, and the click must not look lost.
+    void Checking(IReadOnlyList<ComponentItem> items, bool on)
+    {
+        isChecking = on;
+        foreach (var i in items)
+        {
+            if (on) busy[i.Row.Id] = CheckingText;
+            else busy.Remove(i.Row.Id);
+            foreach (var shown in Items.Append(i).Where(s => s.Row.Id == i.Row.Id)) shown.BusyText = on ? CheckingText : null;
+        }
+        Raise(nameof(IsChecking), nameof(IsBusy), nameof(ShowsProgress));
+        Refresh();
+    }
+
+    public const string CheckingText = "Checking what uses its files…";
 
     internal static string LockText(IReadOnlyList<LockingProcess> processes)
     {

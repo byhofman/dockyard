@@ -19,6 +19,9 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
     var lost: String?
     /// When the agent last reported, on the main queue; it sends its memory every few seconds.
     var lastHeard = Date()
+    /// When it was booted, on the main queue, for as long as its engine has not answered yet.
+    var bootedAt = Date()
+    var bootCheckedAt: Date?
     /// How far the health check has read this run's console log.
     var consoleRead: UInt64 = 0
     /// Non-zero when the VM stops because something it needs failed, so launchd starts it again.
@@ -45,7 +48,7 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
 
         let boot = VZLinuxBootLoader(kernelURL: URL(fileURLWithPath: settings.kernel))
         boot.initialRamdiskURL = URL(fileURLWithPath: settings.initramfs)
-        boot.commandLine = settings.commandLine
+        boot.commandLine = settings.bootCommandLine
         config.bootLoader = boot
 
         config.storageDevices = [

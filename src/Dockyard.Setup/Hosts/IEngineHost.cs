@@ -20,6 +20,11 @@ interface IEngineHost
     Task<SemVer?> Installed(Component component);
     Task<Release?> Latest(Component component);
 
+    // Why no version can be chosen for it here, null when one can.
+    string? NoVersionBecause(Component component) => null;
+    // Whether a version can be had, as far as its source says so without installing it.
+    Task<bool> HasVersion(Component component, SemVer version) => Task.FromResult(true);
+
     // Returns true when Dockyard itself is being replaced and should exit.
     Task<bool> Update(Action<string> log, IReadOnlyList<(Component Component, Release? Release)> components);
 

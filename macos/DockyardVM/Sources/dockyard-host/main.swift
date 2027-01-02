@@ -73,7 +73,9 @@ func prepare(assets: String) throws {
     try fm.createDirectory(atPath: dir + "/logs", withIntermediateDirectories: true)
     try fm.createDirectory(atPath: dir + "/run", withIntermediateDirectories: true)
 
-    var settings = (try? VMSettings.load(path: configPath))
+    let saved: VMSettings?
+    do { saved = try VMSettings.loadIfPresent(path: configPath) } catch { fail("cannot read \(configPath): \(error); correct it, or remove it to start from the defaults") }
+    var settings = saved
         ?? VMSettings.defaults(home: home, assets: assets, cores: ProcessInfo.processInfo.processorCount,
                                physicalMemory: ProcessInfo.processInfo.physicalMemory)
     settings.kernel = assets + "/kernel"

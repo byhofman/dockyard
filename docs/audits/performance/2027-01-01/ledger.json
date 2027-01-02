@@ -1,0 +1,492 @@
+{
+ "schemaVersion": 1,
+ "lens": "performance",
+ "repo": "byhofman/dockyard",
+ "date": "2027-01-01",
+ "mode": "full",
+ "range": {
+  "from": null,
+  "to": "fbeb7881bb59116fe9ca43f08ba5028d914d2cc3"
+ },
+ "items": [
+  {
+   "id": "app:dockyard",
+   "kind": "app",
+   "label": "the app as a whole",
+   "checks": [
+    {
+     "check": "bundle-budget",
+     "status": "finding",
+     "findings": [
+      "performance-2027-01-01-13"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "screen:containers",
+   "kind": "screen",
+   "label": "Containers",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "finding",
+     "findings": [
+      "performance-2027-01-01-02"
+     ]
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "finding",
+     "findings": [
+      "performance-2027-01-01-03"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "screen:containers/container",
+   "kind": "screen",
+   "label": "Container detail (Logs, Files, Inspect, Stats)",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "finding",
+     "findings": [
+      "performance-2027-01-01-04"
+     ]
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "finding",
+     "findings": [
+      "performance-2027-01-01-08"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "screen:containers/compose",
+   "kind": "screen",
+   "label": "Compose project detail (Services, Compose file, Logs)",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "blocked",
+     "reason": "Needs a measurement in the running app (time to open a project and its logs), and nothing may be measured while other work runs on this laptop. No UI-thread defect was proven from the code read."
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "finding",
+     "findings": [
+      "performance-2027-01-01-05"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "screen:containers/cluster",
+   "kind": "screen",
+   "label": "Cluster detail (Access, Load balancer, Storage, Definition, Logs)",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "blocked",
+     "reason": "Needs a measurement in the running app (time to open a cluster), and nothing may be measured while other work runs on this laptop. No UI-thread defect was proven from the code read."
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Clusters/ClusterDetail.cs:116 starts logs only on the Logs tab, :143-144 unsubscribes and stops them on close. The shared log class is covered by the findings on screen:containers/container; the definitions read from disk are code-2027-01-01-36."
+    }
+   ]
+  },
+  {
+   "id": "screen:images",
+   "kind": "screen",
+   "label": "Images",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "finding",
+     "findings": [
+      "performance-2027-01-01-06",
+      "performance-2027-01-01-09"
+     ]
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "checked",
+     "basis": "ImagesView.axaml:61 and :191 are ListBoxes, and git grep ItemsPanel finds no replaced panel for them; src/Dockyard.Dashboard/Features/Resources/ImagesViewModel.cs:87 makes one list request per reload, throttled to 300 ms by Sections/SectionViewModel.cs:84-92."
+    }
+   ]
+  },
+  {
+   "id": "screen:volumes",
+   "kind": "screen",
+   "label": "Volumes",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "blocked",
+     "reason": "Needs a measurement in the running app (time until rows and sizes show), and nothing may be measured while other work runs on this laptop. No UI-thread defect was proven from the code read."
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "finding",
+     "findings": [
+      "performance-2027-01-01-07"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "screen:networks",
+   "kind": "screen",
+   "label": "Networks",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "blocked",
+     "reason": "Needs a measurement in the running app (time until the list shows), and nothing may be measured while other work runs on this laptop. No UI-thread defect was proven from the code read."
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "finding",
+     "findings": [
+      "performance-2027-01-01-10"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "screen:builds",
+   "kind": "screen",
+   "label": "Builds",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "blocked",
+     "reason": "Needs a measurement in the running app (time until the history shows, and opening a step with a long log, which BuildsView.axaml:150 puts in one text block), and nothing may be measured while other work runs on this laptop. No UI-thread defect was proven from the code read."
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "finding",
+     "findings": [
+      "performance-2027-01-01-11"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "screen:disk",
+   "kind": "screen",
+   "label": "Disk",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "blocked",
+     "reason": "Needs a measurement in the running app (time until the sizes show), and nothing may be measured while other work runs on this laptop. No UI-thread defect was proven from the code read."
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Resources/DiskViewModel.cs:55-56 reloads only while shown; :72 does not start a second load on open."
+    }
+   ]
+  },
+  {
+   "id": "screen:settings",
+   "kind": "screen",
+   "label": "Settings (gear)",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "blocked",
+     "reason": "Needs a measurement in the running app (time to open Settings; SettingsViewModel.cs:88 reads each setting synchronously), and nothing may be measured while other work runs on this laptop. No UI-thread defect was proven from the code read."
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Setup/SettingsViewModel.cs:85-89 reads settings only when Settings opens, :68-70 loads a tab when it is picked; grep for Timer in Features/Setup finds none."
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/engine",
+   "kind": "screen",
+   "label": "Settings › Engine",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "blocked",
+     "reason": "Needs a measurement in the running app (time to open the tab and the engine file), and nothing may be measured while other work runs on this laptop. No UI-thread defect was proven from the code read."
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Setup/SettingsViewModel.cs:87 leaves the engine files out of the load; src/Dockyard.Dashboard/Features/Setup/DockyardSetupSource.cs:20 applies a setting on the thread pool; :138 of SettingsViewModel.cs disposes the file watcher when the dialog closes."
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/shell",
+   "kind": "screen",
+   "label": "Settings › Shell",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "blocked",
+     "reason": "Needs a measurement in the running app (time to open the tab), and nothing may be measured while other work runs on this laptop. No UI-thread defect was proven from the code read."
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Setup/DockyardSetupSource.cs:20 applies a setting on the thread pool; grep for Timer and Process.Start in SettingsViewModel.cs finds none."
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/domains-https",
+   "kind": "screen",
+   "label": "Settings › Domains & HTTPS",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "blocked",
+     "reason": "Needs a measurement in the running app (time to open the tab and switch HTTPS), and nothing may be measured while other work runs on this laptop. No UI-thread defect was proven from the code read."
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Setup/DockyardSetupSource.cs:20 applies the switches on the thread pool; grep for Timer in Features/Setup finds none."
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/declared-domains",
+   "kind": "screen",
+   "label": "Settings › Declared domains",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "blocked",
+     "reason": "Needs a measurement in the running app (time to open the tab), and nothing may be measured while other work runs on this laptop. No UI-thread defect was proven from the code read."
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Setup/DomainsViewModel.cs:32-36 loads when the tab is picked (SettingsViewModel.cs:70) and has no polling; src/Dockyard.Dashboard/Features/Setup/DockyardSetupSource.cs:40-42 checks, declares and removes on the thread pool."
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/registries",
+   "kind": "screen",
+   "label": "Settings › Registries",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "blocked",
+     "reason": "Needs a measurement in the running app (time until the logins show), and nothing may be measured while other work runs on this laptop. No UI-thread defect was proven from the code read."
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Setup/Registries.cs:28 asks the credential helper on the thread pool, once per load; SettingsViewModel.cs:69 loads when the tab is picked."
+    }
+   ]
+  },
+  {
+   "id": "screen:settings/tools",
+   "kind": "screen",
+   "label": "Settings › Tools",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "blocked",
+     "reason": "Needs a measurement in the running app (time until versions and updates show), and nothing may be measured while other work runs on this laptop. No UI-thread defect was proven from the code read."
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Setup/ToolsViewModel.cs:81 joins a running load instead of starting a second; src/Dockyard.Dashboard/Features/Setup/DockyardSetupSource.cs:17 asks for the components on the thread pool."
+    }
+   ]
+  },
+  {
+   "id": "screen:setup",
+   "kind": "screen",
+   "label": "Setup (first run / reopened)",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "blocked",
+     "reason": "Needs a measurement in the running app (time to the window and duration of a setup run), and nothing may be measured while other work runs on this laptop. No UI-thread defect was proven from the code read."
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Features/Setup/DockyardSetupSource.cs:21 runs setup on the thread pool; grep for Timer and Delay in SetupViewModel.cs finds none."
+    }
+   ]
+  },
+  {
+   "id": "screen:shell/search",
+   "kind": "screen",
+   "label": "Global search",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "finding",
+     "findings": [
+      "performance-2027-01-01-01"
+     ]
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Shell/SearchHit.cs:20 and :33 show at most 5 results per kind in a ListBox (MainWindow.axaml:240). The work repeated per keystroke is the finding under core-web-vitals."
+    }
+   ]
+  },
+  {
+   "id": "screen:shell/log-panel",
+   "kind": "screen",
+   "label": "Activity and log panel",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "finding",
+     "findings": [
+      "performance-2027-01-01-04"
+     ]
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "checked",
+     "basis": "src/Dockyard.Dashboard/Shell/LogPanel.cs:114 reuses the tab of a container that is already open; the activity log is a ListBox (MainWindow.axaml:37) capped at 500 lines. The timer of the shared log class is the best-practices finding on screen:containers/container."
+    }
+   ]
+  },
+  {
+   "id": "screen:tray",
+   "kind": "screen",
+   "label": "Tray menu",
+   "checks": [
+    {
+     "check": "core-web-vitals",
+     "status": "blocked",
+     "reason": "Needs a measurement in the running app (time to the icon and menu, and idle CPU), and nothing may be measured while other work runs on this laptop. No UI-thread defect was proven from the code read."
+    },
+    {
+     "check": "seo",
+     "status": "n/a",
+     "reason": "Desktop app: there is no web page for a search engine to index."
+    },
+    {
+     "check": "best-practices",
+     "status": "finding",
+     "findings": [
+      "performance-2027-01-01-12"
+     ]
+    }
+   ]
+  }
+ ]
+}

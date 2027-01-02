@@ -36,26 +36,45 @@ sealed class ComposeProjects(EngineSession session, ActivityLog activity, Dashbo
     public async Task Run(ComposeProject project, string what, IReadOnlyList<string> verb, Dialog? dialog = null)
     {
         var args = ComposeCli.Args(session.CliContext, project, [.. verb]);
+        var byName = ComposeCli.ArgsByName(session.CliContext, project, [.. verb]);
         using var working = dialog is null ? activity.Working($"{what} {project.Name}…") : null;
-        activity.Note($"docker {string.Join(' ', args)}", ActivityKind.Command);
         dialog?.Report($"docker compose {string.Join(' ', verb)} {project.Name}…");
-        var last = "";
-        int exit;
-        try
+        var (exit, last) = await RunOnce(args, dialog);
+        // A file can need variables only the shell that ran Up had. The containers it made are still found by their labels.
+        if (exit != 0 && ComposeCli.WorksByName(verb[0]) && !args.SequenceEqual(byName) && !await FileLoads(project))
         {
-            exit = await run(args, line =>
-            {
-                if (line.Trim() is not { Length: > 0 } text) return;
-                last = text;
-                if (dialog is null) activity.Note(text);
-                else dialog.Report(text);
-            }, session.IsWindowsEngine);
+            var note = $"The compose file of {project.Name} does not load here ({last}), so its containers are found by the project's name instead";
+            if (dialog is null) activity.Note(note);
+            else dialog.Report(note);
+            (exit, last) = await RunOnce(byName, dialog);
         }
+        if (exit != 0) throw new ComposeFailedException($"docker compose {verb[0]} failed for {project.Name}: {(last.Length > 0 ? last : $"exit code {exit}")}");
+    }
+
+    async Task<(int Exit, string Last)> RunOnce(IReadOnlyList<string> args, Dialog? dialog)
+    {
+        activity.Note($"docker {string.Join(' ', args)}", ActivityKind.Command);
+        var last = "";
+        var exit = await Docker(args, line =>
+        {
+            if (line.Trim() is not { Length: > 0 } text) return;
+            last = text;
+            if (dialog is null) activity.Note(text);
+            else dialog.Report(text);
+        });
+        return (exit, last);
+    }
+
+    async Task<bool> FileLoads(ComposeProject project) =>
+        await Docker(ComposeCli.Args(session.CliContext, project, "config", "--quiet"), _ => { }) == 0;
+
+    async Task<int> Docker(IReadOnlyList<string> args, Action<string> onLine)
+    {
+        try { return await run(args, onLine, session.IsWindowsEngine); }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
         {
             throw new ComposeFailedException($"Could not run docker compose: {Failures.Explain(ex, "compose")}");
         }
-        if (exit != 0) throw new ComposeFailedException($"docker compose {verb[0]} failed for {project.Name}: {(last.Length > 0 ? last : $"exit code {exit}")}");
     }
 
     public void AskDown(ComposeProject project)
