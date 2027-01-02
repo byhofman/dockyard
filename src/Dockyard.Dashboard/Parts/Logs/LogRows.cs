@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using Dockyard.Dashboard.Common;
 
 namespace Dockyard.Dashboard.Parts.Logs;
 

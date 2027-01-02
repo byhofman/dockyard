@@ -1,6 +1,7 @@
 using System.IO.Pipelines;
 using System.Text;
 using Dockyard.Core;
+using Dockyard.Engine;
 using Dockyard.Hosts;
 using Dockyard.Shared;
 
