@@ -31,7 +31,7 @@ static class MachineTools
     }
 
     public static ToolComponents For(ToolSource source, PinnedDownloads pinned, IReadOnlyDictionary<Component, SemVer> versions) =>
-        new(new Winget(ProcessRunner.Instance, MachineApps.ExcludeFromAsr), new DockyardSource(pinned), () => source, Ledger, tool => versions.GetValueOrDefault(tool.Id));
+        new(new Winget(ProcessRunner.Instance), new DockyardSource(pinned), () => source, Ledger, tool => versions.GetValueOrDefault(tool.Id));
 
     // In Program Files, next to the tools: winget runs in the administrator step, which may be another account.
     public static ToolLedger Ledger => new(Path.Combine(Paths.AppDir, "package-tools.json"));

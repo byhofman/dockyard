@@ -13,7 +13,6 @@ static class MachineSetup
         InUseFiles.CleanUp(Paths.DockerDir);
         InUseFiles.CleanUp(Paths.AppDir);
         // First, so that a setup that stops halfway leaves the command that finishes it.
-        await MachineApps.AddDefenderExclusions(log);
         if (InstallsCli(without)) await MachineApps.InstallCli(releases, log, MachineApps.CliFile(runningCli, releases.LocalAssets));
         else MachineApps.RemoveCli(log);
         var withWindows = !without.Contains(Component.Engine);
@@ -33,6 +32,7 @@ static class MachineSetup
         await MachineApps.InstallCredentialHelper(pinned, log);
         log(InstallPhases.Start(InstallPhases.Dockyard));
         await InstallApps(releases, log, keepPid, tray: !without.Contains(Component.Tray), dashboard: !engineOnly);
+        await MachineApps.SayWhenBlocked(log);
         if (withLinux)
         {
             log(InstallPhases.Start(InstallPhases.ContainerDomains));
@@ -98,13 +98,11 @@ static class MachineSetup
         switch (component)
         {
             case Component.Engine: await MachineEngine.Update(pinned, log, onlyIfNewer: false); break;
-            // Defender's rule goes by path, and an update can bring a file that is not excluded yet.
             case Component.DockyardCli:
-                await MachineApps.AddDefenderExclusions(log);
                 await MachineApps.InstallCli(releases, log, null, tag);
+                await MachineApps.SayWhenBlocked(log);
                 break;
             case Component.Tray:
-                await MachineApps.AddDefenderExclusions(log);
                 MachineApps.StopApps(keepPid, trayOnly: true);
                 await MachineApps.InstallTray(releases, log, tag);
                 Shell.StartUnelevated(Paths.AppExe);
@@ -127,7 +125,7 @@ static class MachineSetup
                 $"Remove-MpPreference -ControlledFolderAccessAllowedApplications {Shell.PsQuote(Paths.DockerdExe)}");
         }
         var kept = KeptFiles(keep);
-        var unexcluded = MachineApps.EverExcludedFromAsr.Where(f => !kept.Contains(f, StringComparer.OrdinalIgnoreCase)).ToList();
+        var unexcluded = MachineApps.MayBeExcludedFromAsr.Where(f => !kept.Contains(f, StringComparer.OrdinalIgnoreCase)).ToList();
         await Shell.Run("powershell.exe", "-NoProfile", "-Command",
             $"Remove-MpPreference -AttackSurfaceReductionOnlyExclusions {string.Join(',', unexcluded.Select(Shell.PsQuote))}");
         if (!Keeps(Component.Engine) && !Keeps(Component.LinuxEngine)) await Shell.Run("net.exe", "localgroup", "docker-users", "/delete");
@@ -246,8 +244,8 @@ static class MachineSetup
                 break;
             case Component.DockyardCli:
                 if (!installed) { MachineApps.RemoveCli(log); break; }
-                await MachineApps.AddDefenderExclusions(log);
                 await MachineApps.InstallCli(releases, log, MachineApps.CliFile(null, releases.LocalAssets));
+                await MachineApps.SayWhenBlocked(log);
                 break;
             default: throw new ArgumentException($"{component} cannot be changed here");
         }
@@ -256,7 +254,6 @@ static class MachineSetup
     public static async Task UpdateDashboard(ComponentReleases releases, Action<string> log, string? tag, int keepPid)
     {
         MachineApps.StopApps(keepPid, dashboardOnly: true);
-        await MachineApps.AddDefenderExclusions(log);
         await MachineApps.InstallDashboard(releases, log, null, tag);
     }
 

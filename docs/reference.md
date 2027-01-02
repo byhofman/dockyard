@@ -78,7 +78,7 @@ The dashboard has releases of its own (`dashboard/v<version>`): `Dockyard.Dashbo
 - **Dockyard's own engine image** on Windows and macOS: Alpine with Docker's static engine, Compose and Buildx, and Dockyard's agent, every download checked against a SHA-256 kept in the repository. On Windows it is a small WSL distro, on macOS a VM on Apple's Virtualization.framework.
 - **Engines start when they are needed.** The Windows engine is a service started on demand. Switching between the Linux and the Windows engine stops the other one, unless you turn that off.
 
-**Windows.** WSL if it is missing, the Windows `Containers` feature, Docker's static engine in `C:\Program Files\Docker`, the docker CLI with compose and buildx, kind, kubectl and helm from winget (for all users; `~/.docker/config.json` gets winget's folder in `cliPluginsExtraDirs` so `docker compose` finds it), Dockyard itself in `C:\Program Files\Dockyard` (`bin\dockyard.exe` on the PATH when the command is chosen, `dockyard-tray.exe`, `dockyard-dashboard.exe` and `dockyard-host.exe`), the `docker` service started on demand, a small `dockyard` WSL distro for Linux containers, the `linux` and `win` docker contexts, Defender exclusions for Dockyard, mirrored WSL networking unless you chose otherwise in `.wslconfig`, and autostart at logon.
+**Windows.** WSL if it is missing, the Windows `Containers` feature, Docker's static engine in `C:\Program Files\Docker`, the docker CLI with compose and buildx, kind, kubectl and helm from winget (for all users; `~/.docker/config.json` gets winget's folder in `cliPluginsExtraDirs` so `docker compose` finds it), Dockyard itself in `C:\Program Files\Dockyard` (`bin\dockyard.exe` on the PATH when the command is chosen, `dockyard-tray.exe`, `dockyard-dashboard.exe` and `dockyard-host.exe`), the `docker` service started on demand, a small `dockyard` WSL distro for Linux containers, the `linux` and `win` docker contexts, mirrored WSL networking unless you chose otherwise in `.wslconfig`, and autostart at logon.
 
 | Context | Engine | Endpoint |
 |---|---|---|
@@ -312,7 +312,7 @@ Containers reach your machine as `host.docker.internal`, including services that
 - A proxy auto-config (PAC) file is not followed: it can choose a different proxy per address, and the engine takes one fixed proxy. Set a fixed proxy in your system's settings if pulls fail behind one.
 - On macOS, `/var/run/docker.sock` stays with another Docker app when one already has it, such as OrbStack or Docker Desktop. Tools that ignore docker contexts keep using that app until it gives up the path.
 - On Linux without a desktop session there is no OS credential store, so `docker login` keeps Docker's default there.
-- On a device whose Defender settings are managed by an organisation (Intune), local exclusions may not count. If Defender blocks Dockyard (event 1121) or `dockerd.exe` (event 1127), your administrator has to allow `C:\Program Files\Dockyard\` and `C:\Program Files\Docker\dockerd.exe`.
+- Dockyard's Windows builds are not signed, and Dockyard changes nothing in Defender. When Defender blocks one of its files (event 1121) or keeps `dockerd.exe` from unpacking Windows images (Controlled Folder Access, event 1127), Dockyard names the file and the command that allows it, and you decide. `dockyard uninstall` takes such exclusions back. On a device managed by an organisation (Intune) a local exclusion may not count: your administrator then has to allow `C:\Program Files\Dockyard\` and `C:\Program Files\Docker\dockerd.exe`.
 
 ## How it fits together
 

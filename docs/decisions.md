@@ -2,6 +2,17 @@
 
 Non-obvious choices, newest first.
 
+## 2027-01-02: Setup changes nothing in Microsoft Defender
+
+The owner's rule: no workarounds for Defender in code. Setup used to add its own programs and winget's tools to the attack
+surface reduction exclusions, and `dockerd.exe` to Controlled Folder Access. It no longer does; this replaces what the
+entries below say about adding exclusions.
+
+- **A blocked file is named with the command that allows it** (`DefenderHelp`): at the end of setup, when a program does not
+  start, and when `dockerd` cannot unpack an image's layers. Running that command is the user's decision.
+- **Uninstall still removes those exclusions**, since the user made them for Dockyard's files on Dockyard's advice.
+- A tool from winget that Windows will not run still counts as not installed, as before.
+
 ## 2027-01-02: Versions that only work together move together, and an older one can be had back
 
 #461, settled by the owner on 2027-01-01: the same minor version is asked of the command, the dashboard and the tray only,

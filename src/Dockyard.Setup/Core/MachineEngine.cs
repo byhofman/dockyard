@@ -138,11 +138,6 @@ static class MachineEngine
         else if (!(add.Output + add.Error).Contains("1378"))
             throw new InvalidOperationException($"Adding {userName} to docker-users failed: {(add.Error + add.Output).Trim()}");
 
-        // Controlled Folder Access otherwise blocks dockerd unpacking image layers ("hcsshim::ProcessBaseLayer ... Access is denied").
-        // When Intune manages this list it may override the local entry; then it has to be added there.
-        await Shell.Run("powershell.exe", "-NoProfile", "-Command",
-            $"Add-MpPreference -ControlledFolderAccessAllowedApplications {Shell.PsQuote(Paths.DockerdExe)}");
-
         Directory.CreateDirectory(Paths.DaemonConfigDir);
         File.WriteAllText(DaemonJsonFile, config);
         var changed = existing != config;

@@ -32,11 +32,20 @@ public static partial class KnownFailures
         TimeoutException or OperationCanceledException => "It did not answer in time.",
         Win32Exception { NativeErrorCode: FileNotFound } and not SocketException when StartedFile().Match(e.Message) is { Success: true } start =>
             NotStarted(start.Groups["file"].Value),
+        Win32Exception { NativeErrorCode: AccessDenied or BlockedAsVirus } and not SocketException
+            when OperatingSystem.IsWindows() && StartedFile().Match(e.Message) is { Success: true } start => DefenderHelp.NotStarted(start.Groups["file"].Value),
+        // dockerd unpacks a Windows image's layers through hcsshim, which Controlled Folder Access stops.
+        DockerException when e.Message.Contains("hcsshim::", StringComparison.Ordinal) && e.Message.Contains("Access is denied", StringComparison.Ordinal) =>
+            $"{e.Message.TrimEnd('.', ' ', '\n')}. {DefenderHelp.EngineFoldersBlocked(@"C:\Program Files\Docker\dockerd.exe")}",
         _ => e.Message,
     };
 
     // ERROR_FILE_NOT_FOUND on Windows, ENOENT on Linux and macOS.
     const int FileNotFound = 2;
+
+    // ERROR_ACCESS_DENIED, which an attack surface reduction rule gives, and ERROR_VIRUS_INFECTED.
+    const int AccessDenied = 5;
+    const int BlockedAsVirus = 225;
 
     // Process.Start names the file only in its message.
     [GeneratedRegex("^An error occurred trying to start process '(?<file>[^']+)'")]
